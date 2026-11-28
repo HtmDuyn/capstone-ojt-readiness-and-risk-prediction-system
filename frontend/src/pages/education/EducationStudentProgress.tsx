@@ -269,6 +269,9 @@ const EducationStudentProgress: React.FC = () => {
                       ? "—"
                       : `Kỳ ${selectedStudent.currentCurriculumSemester}`}
                   </p>
+                  <p className="mt-1 text-sm text-slate-600">
+                    Kỳ thực tế: {selectedStudent.actualSemester == null ? "Chưa xác định" : `Kỳ ${selectedStudent.actualSemester}`}
+                  </p>
                   {selectedStudent.courseSemesterTag != null && (
                     <p className="mt-1 text-sm font-medium text-orange-700">
                       Tag môn đang học: Kỳ {selectedStudent.courseSemesterTag}

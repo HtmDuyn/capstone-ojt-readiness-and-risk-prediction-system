@@ -30,6 +30,6 @@ export async function requireMultiRoundSchema(c: PoolClient) {
   if (!(await c.query(`SELECT to_regprocedure('public."RecruitmentRoundPolicyVersion"()') IS NOT NULL
     AND NOT EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid=to_regclass('public."RecruitmentWindows"')
       AND tgname='TR_RecruitmentRound' AND NOT tgisinternal) AS ready`)).rows[0].ready) {
-    throw invalid('Cần cập nhật quy tắc nhiều đợt tuyển dụng bằng npm run db:migrate:recruitment-rounds.', 503, 'RECRUITMENT_MULTI_ROUND_MIGRATION_REQUIRED');
+    throw invalid('Cơ sở dữ liệu chưa có quy tắc nhiều đợt tuyển dụng. Hãy dựng lại từ db/database.', 503, 'RECRUITMENT_MULTI_ROUND_MIGRATION_REQUIRED');
   }
 }

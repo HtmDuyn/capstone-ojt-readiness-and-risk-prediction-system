@@ -60,16 +60,16 @@ async function main() {
     const summary = await client.query(`
       SELECT
         (SELECT count(*)::int FROM public."Students"
-          WHERE "StudentCode" IN ('IS191621','SE191622','IS201641','SE201642')) AS "targetStudents",
+          WHERE "StudentCode" IN ('IS211621','SE211622','IS211641','SE211642')) AS "targetStudents",
         (SELECT count(*)::int FROM public."JobApplications" application
           JOIN public."Students" student ON student."StudentID"=application."StudentID"
-          WHERE student."StudentCode" IN ('IS191621','SE191622','IS201641','SE201642')
+          WHERE student."StudentCode" IN ('IS211621','SE211622','IS211641','SE211642')
             AND application."CVFileID" IS NOT NULL) AS "applicationsWithCV",
         (SELECT count(*)::int FROM public."RecruitmentPosts" post
           JOIN public."Enterprises" enterprise ON enterprise."EnterpriseID"=post."EnterpriseID"
           WHERE enterprise."EnterpriseCode"='FINBRIDGE'
-            AND (post."SubmissionKey"='SEED-FALL2026-POST-SEED-JOB-FALL2026-FINBRIDGE'
-              OR post."SubmissionKey" LIKE 'SEED-FALL2026-POST-SEED-JOB-FALL2026-FINBRIDGE-%')) AS "finBridgePosts"`);
+            AND (post."SubmissionKey"='SEED-SPRING2027-POST-SEED-JOB-SPRING2027-FINBRIDGE'
+              OR post."SubmissionKey" LIKE 'SEED-SPRING2027-POST-SEED-JOB-SPRING2027-FINBRIDGE-%')) AS "finBridgePosts"`);
     console.log(`Seed summary: ${JSON.stringify(summary.rows[0])}`);
   } catch (error) {
     await client.query('ROLLBACK').catch(() => {});

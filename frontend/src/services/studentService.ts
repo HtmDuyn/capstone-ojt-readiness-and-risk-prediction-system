@@ -225,6 +225,8 @@ export const getStudentAcademicProgress = (id: number, signal?: AbortSignal) =>
     `/students/${id}` + studentQuery({ include: 'academicProgress' }), signal,
   ).then(profile => profile.academicProgress);
 export interface StudyOverview {
+  /** Current placement only; historical views return null. Entry semester is 0. */
+  actualSemester: number | null;
   period: StudyPeriod;
   historical: boolean;
   cutoff: string | null;
@@ -498,7 +500,7 @@ export async function matchStudentJobs(windowId:number, signal:AbortSignal) {
 
 export interface RiskAssessment {
   status:'ASSESSED'|'INSUFFICIENT_DATA';
-  student:{id:number;fullName:string;studentCode:string;currentSemester:number|null};
+  student:{id:number;fullName:string;studentCode:string;currentSemester:number|null;actualSemester:number|null};
   risk:{level:'LOW'|'MEDIUM'|'HIGH'|'INSUFFICIENT_DATA';label:string;computedAt:string;
     reasons:{code:string;message:string}[];limitations:string[];
     evidence:{earnedCredits:number|null;missingCredits:number|null;failedCourseCount:number;maxUnpassedCourses?:number|null;assessmentDeadline:string|null;

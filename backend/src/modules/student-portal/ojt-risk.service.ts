@@ -19,7 +19,7 @@ export function buildRiskAndRoadmap(profile:Row,plan:Row|null) {
   }):[];
   return {
     status:available?'ASSESSED':'INSUFFICIENT_DATA',
-    student:{id:profile.id,fullName:profile.fullName,studentCode:profile.studentCode,currentSemester:profile.currentSemester??null},
+    student:{id:profile.id,fullName:profile.fullName,studentCode:profile.studentCode,currentSemester:profile.currentSemester??null,actualSemester:profile.actualSemester??null},
     ojtSemesterId:profile.ojtSemesterId??null,
     risk:{...warning,label:({LOW:'Thấp',MEDIUM:'Trung bình',HIGH:'Cao',INSUFFICIENT_DATA:'Chưa đủ dữ liệu'} as Record<string,string>)[warning.level],
       target:'OJT_READINESS',method:'ACADEMIC_RULES',isAiPrediction:false,riskScore:null},

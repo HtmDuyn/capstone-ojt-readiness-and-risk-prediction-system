@@ -161,7 +161,7 @@ export function describeStudentRest(spec: Schema): Schema {
     summary:'Đánh giá rủi ro OJT và đề xuất lộ trình tương ứng',
     description:'Luồng mới: đánh giá rủi ro theo quy tắc học vụ trước, sau đó đề xuất môn học từ chương trình đã đối soát. Không nhận body hoặc query; tự lấy sinh viên và kỳ OJT từ JWT. Kỳ dưới 2, chưa có tín chỉ hoặc dữ liệu không hợp lệ: INSUFFICIENT_DATA, roadmap NOT_AVAILABLE và không gợi ý môn. Thiếu dữ liệu tiên quyết: roadmap DATA_INCOMPLETE. Không gọi Gemini, không tính xác suất hoặc ghi kết quả chính thức. Lộ trình là thứ tự ưu tiên, chưa phải lịch mở lớp hay đăng ký môn. Các API cảnh báo, tư vấn, hỏi đáp và mô phỏng cũ đã được bỏ.',
     responses:{200:envelope(object({status:{type:'string',enum:['ASSESSED','INSUFFICIENT_DATA']},
-      student:object({id,fullName:text,studentCode:text,currentSemester:number}),ojtSemesterId:nullable(id),
+      student:object({id,fullName:text,studentCode:text,currentSemester:number,actualSemester:{type:"integer",minimum:0,nullable:true}}),ojtSemesterId:nullable(id),
       risk:reference('AcademicRuleWarning'),roadmap:object({status:{type:'string',enum:['READY','NOT_AVAILABLE','DATA_INCOMPLETE']},
         basedOnRiskLevel:warningLevel,targetSemester:{type:'integer',enum:[5]},objective:text,message:text,actions:array(text),limitations:array(text),
         items:array(object({courseId:id,courseCode:nullableText,name:nullableText,priority:id,
@@ -183,7 +183,7 @@ export function describeStudentRest(spec: Schema): Schema {
     parameters:[{in:'query',name:'academicPeriodId',schema:id,description:'Học kỳ xem lịch sử; không gửi cùng view=current.'},
       {in:'query',name:'view',schema:{type:'string',enum:['current']},description:'Dữ liệu học vụ mới nhất và kỳ hiện tại theo hồ sơ, không phụ thuộc bộ lọc kỳ hoặc lịch học đã hết hạn.'}],
     description:'view=current dùng cho Dashboard và cảnh báo: đọc dữ liệu học vụ mới nhất, xác định kỳ hiện tại từ hồ sơ/lộ trình sinh viên; không bị chặn khi chưa có kỳ lịch đang diễn ra hoặc đợt OJT. Trả period=null nếu không có kỳ lịch đang diễn ra, cutoff=null và currentSemester theo hồ sơ. Mỗi lần đọc tính lại tín chỉ, nợ môn, điều kiện và rủi ro từ cùng nguồn dữ liệu. Nếu gửi academicPeriodId thì chỉ chấp nhận kỳ thuộc study-periods của chính sinh viên, tích lũy đến cuối kỳ đã chọn hoặc hiện tại nếu đang học; kỳ cũ trả assessment=null, academicWarning=null, earlyWarning=null. Kỳ cũ chỉ phục vụ bảng điểm và tiến độ. Đối chiếu khung và quy tắc hiện hành; không phải bản chụp lịch sử hoặc kết quả xét OJT chính thức. Không ghi dữ liệu.',
-    responses:{...studyOperation.responses,200:envelope(object({period:nullable(studyPeriod),currentSemester:{type:'integer',nullable:true},historical:{type:'boolean'},cutoff:nullable(text),basis:text,note:text,
+    responses:{...studyOperation.responses,200:envelope(object({period:nullable(studyPeriod),actualSemester:{type:"integer",minimum:0,nullable:true,description:"Kỳ thực tế theo placement hiện tại, nhập học = 0; view lịch sử trả null."},currentSemester:{type:'integer',nullable:true},historical:{type:'boolean'},cutoff:nullable(text),basis:text,note:text,
       academic:{type:'object',additionalProperties:true},assessment:nullable(data('/api/students/me/ojt-risk-assessment')),courseResults:array(courseResult)})),
       400:{description:'Cần academicPeriodId hoặc view=current; không gửi đồng thời hai bộ chọn'},404:{description:'Học kỳ không thuộc phạm vi đang/đã học của sinh viên'}}}};
   for (const [path, item] of Object.entries(spec.paths) as [string, Schema][]) {

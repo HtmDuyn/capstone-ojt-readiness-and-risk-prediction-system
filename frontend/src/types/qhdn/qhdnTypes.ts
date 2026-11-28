@@ -70,6 +70,7 @@ export interface QhdnStudentDossier {
   cohortName: string | null;
   groupCode: string | null;
   currentPeriodName: string | null;
+  actualSemester: number | null;
   ojtSemesterId: number;
   semesterName: string;
   cv: QhdnStudentCv | null;

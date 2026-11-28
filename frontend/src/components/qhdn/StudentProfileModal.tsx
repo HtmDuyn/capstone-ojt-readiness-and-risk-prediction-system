@@ -93,6 +93,7 @@ export function StudentProfileModal({ studentId, ojtSemesterId, fullName, onClos
         <ProfileFields fields={[
           ['Ngành / chuyên ngành', profile.majorName], ['Mã ngành', profile.majorCode], ['Chương trình đào tạo', profile.programName], ['Mã chương trình', profile.programCode],
           ['Khóa', profile.cohortName], ['Nhóm', profile.groupCode], ['Năm nhập học', profile.enrollmentYear],
+          ['Kỳ thực tế', profile.actualSemester == null ? 'Chưa xác định' : `Kỳ ${profile.actualSemester}`],
           ['Học kỳ hiện tại', profile.currentPeriodName], ['Kỳ OJT đang xem', profile.semesterName],
         ]} />
       </section>

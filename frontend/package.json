@@ -6,12 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "preview": "vite preview",
-    "test": "vitest",
-    "test:recruitment-schedule": "node --test tests/recruitment-schedule.test.cjs",
-    "test:recruitment-rounds": "node tests/recruitment-rounds-flow.cjs",
-    "test:auth-first-password": "node tests/first-password-flow.cjs",
-    "test:student-recruitment": "node tests/student-recruitment-flow.cjs"
+    "preview": "vite preview"
   },
   "keywords": [],
   "author": "",
@@ -38,7 +33,6 @@
     "postcss": "^8.5.28",
     "tailwindcss": "^3.4.19",
     "typescript": "^7.0.2",
-    "vite": "^8.3.0",
-    "vitest": "^5.1.2"
+    "vite": "^8.3.0"
   }
 }

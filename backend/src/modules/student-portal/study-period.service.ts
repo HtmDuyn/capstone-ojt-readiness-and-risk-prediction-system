@@ -111,7 +111,7 @@ export async function studyOverview(params: Row, actor: Actor) {
       const plan = canPlan ? await coursePlanWithClient(c, student.StudentID, reads) : null;
       const identity = (await c.query('SELECT "FullName" FROM "Users" WHERE "UserID"=$1', [actor.userId])).rows[0];
       assessment = buildRiskAndRoadmap({ id: student.StudentID, fullName: identity.FullName, studentCode: student.StudentCode,
-        currentSemester, ojtSemesterId: target, academic, academicProgress: progress }, plan);
+        currentSemester, actualSemester: student.ActualSemester ?? null, ojtSemesterId: target, academic, academicProgress: progress }, plan);
     }
     const aliasMap = new Map<number, number>(source.aliases.map(alias => [alias.SourceCourseID, alias.TargetCourseID]));
     const canonicalCourseId = (courseId: number) => {
@@ -135,7 +135,7 @@ export async function studyOverview(params: Row, actor: Actor) {
       : item.periodStartDate }));
     // The student transcript displays a weighted average of stored ten-point scores.
     const displayProgress = progressFromData({ ...source, policy: { GpaScale: 10 } }, false, false);
-    return { period, currentSemester, historical, cutoff,
+    return { period, currentSemester, actualSemester: historical ? null : student.ActualSemester ?? null, historical, cutoff,
       academic: { ...academic, academicProgress: displayProgress, gpa: displayProgress.gpa,
         gpaScale: displayProgress.gpaScale, issues: displayProgress.issues,
         academicWarning: historical ? null : academic.academicWarning,
