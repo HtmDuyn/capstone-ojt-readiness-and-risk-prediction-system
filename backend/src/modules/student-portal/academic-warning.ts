@@ -1,66 +1,67 @@
-import { OJT_ROADMAP_TARGET_SEMESTER } from './course-plan';
-
-const OJT_SEMESTER = OJT_ROADMAP_TARGET_SEMESTER + 1;
-
+﻿import type { RiskContext } from './ojt-risk-context';
+import type { OjtHorizon } from './ojt-horizon';
 export type WarningLevel='LOW'|'MEDIUM'|'HIGH'|'INSUFFICIENT_DATA';
 type Input={available:boolean;gateReasons:string[];semester:number|null;status:string;
-  earnedCredits:number|null;missingCredits:number|null;debt:number;maxDebt:number|null;
-  overdueCredits:number|null;overdueCourses:string[];blockingCourses:string[]|null;
-  projectedStatus:string|null;projectedCredits:number|null;projectedDebt:number|null;
-  deadline:string|null;now?:Date};
-
-export function assessAcademicWarning(input:Input) {
-  const now=input.now??new Date();
-  const deadline=input.deadline&&Number.isFinite(Date.parse(input.deadline))?input.deadline:null;
-  const deadlinePassed=deadline!==null&&Date.parse(deadline)<=now.getTime();
-  const reasons:{code:string;message:string}[]=[];
-  const actions:string[]=[];
-  const limitations=['Mức cảnh báo theo quy tắc học vụ, không phải xác suất trễ OJT hoặc quyết định chính thức.'];
-  if(!deadline)limitations.push('Chưa có hạn xét OJT hợp lệ; chưa đánh giá khả năng hoàn thành trước hạn.');
-  limitations.push('Kịch bản đạt môn đang học chưa xác nhận thời điểm chốt điểm; không chứng minh có thể đạt điều kiện trước hạn.');
-  let level:WarningLevel='INSUFFICIENT_DATA';
-  const reason=(code:string,message:string)=>reasons.push({code,message});
-  if(!input.available){reason('MONITORING_UNAVAILABLE','Chưa đủ điều kiện theo dõi sớm hoặc dữ liệu cần đối soát.');}
-  else if(input.status==='ELIGIBLE'){
-    level='LOW';reason('CURRENT_REQUIREMENTS_MET',input.maxDebt===null ? 'Hiện đáp ứng ngưỡng tín chỉ để xét OJT.' : 'Hiện đáp ứng ngưỡng tín chỉ và môn nợ để xét OJT.');
-    actions.push('Duy trì kết quả học tập và theo dõi xác nhận chính thức của nhà trường.');
-  }else if(deadlinePassed || (input.semester!==null&&input.semester>=OJT_SEMESTER)){
-    level='HIGH';reason(deadlinePassed?'ASSESSMENT_DEADLINE_PASSED':'OJT_STAGE_REACHED',deadlinePassed?'Đã đến hoặc qua hạn xét nhưng chưa đáp ứng điều kiện.':'Đã đến giai đoạn OJT nhưng hiện chưa đáp ứng điều kiện.');
-  }else if(input.semester===OJT_ROADMAP_TARGET_SEMESTER){
-    if(input.projectedStatus===null||input.projectedStatus==='REVIEW_REQUIRED')reason('SCENARIO_UNAVAILABLE','Chưa đủ dữ liệu cho kịch bản đạt các môn đang học.');
-    else if(input.projectedStatus==='ELIGIBLE'){
-      level='MEDIUM';reason('CURRENT_COURSES_COULD_CLOSE_GAP','Nếu đạt toàn bộ môn đang học, phép tính đạt ngưỡng OJT; cần theo dõi điểm và thời hạn.');
-    }else{
-      level='HIGH';reason('CURRENT_COURSES_DO_NOT_CLOSE_GAP','Ở kỳ 5, ngay cả kịch bản đạt toàn bộ môn đang học vẫn chưa đáp ứng điều kiện; cần bổ sung kế hoạch học/học lại.');
-    }
-  }else if(input.overdueCredits===null||input.blockingCourses===null){
-    reason('PATHWAY_BASELINE_INCOMPLETE','Chưa đủ mốc học kỳ hoặc quy tắc tiên quyết để so tiến độ với lộ trình.');
-  }else if(input.semester===4&&input.blockingCourses.length){
-    level='HIGH';reason('LATE_STAGE_PREREQUISITE_BOTTLENECK','Ở kỳ 4, môn còn nợ đang chặn môn đã đến hạn theo lộ trình.');
-  }else if(input.overdueCredits>0 || (input.maxDebt!==null&&input.debt>input.maxDebt) || input.blockingCourses.length){
-    level='MEDIUM';reason('PATHWAY_FOLLOW_UP_REQUIRED','Còn môn theo lộ trình kỳ trước chưa hoàn thành hoặc môn nợ cần được xử lý.');
-  }else{
-    level='LOW';reason('ON_TRACK_FOR_CURRENT_STAGE','Tiến độ các kỳ đã hoàn thành phù hợp với lộ trình; chưa đạt ngưỡng tín chỉ OJT ở giai đoạn này không tự tạo mức cao.');
-  }
-  if(input.available&&input.status!=='ELIGIBLE'){
-    if(input.missingCredits!==null&&input.missingCredits>0){
-      const message=input.missingCredits<=3
-        ? `Bạn chỉ còn thiếu ${input.missingCredits} tín chỉ để đạt ngưỡng OJT — thường chỉ cần hoàn thành thêm một môn được tính tín chỉ OJT. Khi điểm môn học được cập nhật, bạn có thể được xét lại điều kiện.`
-        : `Còn thiếu ${input.missingCredits} tín chỉ so với ngưỡng OJT.`;
-      reason('CREDIT_SHORTFALL',message);
-    }
-    if(input.maxDebt!==null&&input.debt>input.maxDebt)reason('EXCESS_DEBT',`Có ${input.debt} môn nợ, vượt giới hạn ${input.maxDebt} môn.`);
-    if(input.blockingCourses?.length)actions.push('Ưu tiên học lại các môn tiên quyết đang chặn môn theo lộ trình.');
-    if(level==='HIGH')actions.push('Trao đổi sớm với phòng đào tạo/cố vấn để lập kế hoạch bổ sung và kiểm tra hạn xét.');
-    else actions.push('Theo dõi môn đang học, hoàn thành môn nợ và cập nhật tiến độ khi có điểm mới.');
-  }
-  if(level==='INSUFFICIENT_DATA')actions.push('Liên hệ phòng đào tạo để bổ sung dữ liệu hoặc xác nhận lộ trình học vụ.');
-  return {level,label:{LOW:'Thấp',MEDIUM:'Cần theo dõi',HIGH:'Cần ưu tiên hỗ trợ',INSUFFICIENT_DATA:'Chưa đủ dữ liệu'}[level],
-    method:'ACADEMIC_RULES',policyVersion:'ACADEMIC_RULES_V1',isAiPrediction:false,riskScore:null,
-    reasons,actions,limitations,computedAt:now.toISOString(),
-    evidence:{currentSemester:input.semester,earnedCredits:input.earnedCredits,missingCredits:input.missingCredits,
-      failedCourseCount:input.debt,maxUnpassedCourses:input.maxDebt,overdueCredits:input.overdueCredits,
-      overdueCourses:input.overdueCourses,blockingCourses:input.blockingCourses,monitoringGateReasons:input.gateReasons,
-      scenario:{assumption:'ALL_CURRENT_COURSES_PASSED',status:input.projectedStatus,earnedCredits:input.projectedCredits,failedCourseCount:input.projectedDebt},
-      assessmentDeadline:deadline,daysUntilAssessment:deadline?Math.ceil((Date.parse(deadline)-now.getTime())/86400000):null}};
+ earnedCredits:number|null;missingCredits:number|null;debt:number;maxDebt:number|null;
+ overdueCredits:number|null;overdueCourses:string[];blockingCourses:string[]|null;
+ projectedStatus:string|null;projectedCredits:number|null;projectedDebt:number|null;
+ deadline:string|null;now?:Date;context?:RiskContext;horizon?:OjtHorizon};
+export function assessAcademicWarning(input:Input){
+ const now=input.now??new Date(),context=input.context,horizon=input.horizon;
+ const deadline=context?.deadline??input.deadline;
+ const reasons:{code:string;message:string}[]=[],actions:string[]=[];
+ const reason=(code:string,message:string)=>reasons.push({code,message});
+ let level:WarningLevel='INSUFFICIENT_DATA';
+ const issues=[...(context?.issues??['RISK_CONTEXT_UNAVAILABLE']),...(horizon?.issues??['HORIZON_UNAVAILABLE']),...input.gateReasons];
+ if(input.semester!==null&&input.semester<2){
+   reason('FIRST_SEMESTER_NOT_COMPLETED','Chưa hoàn thành kỳ 1 để có dữ liệu đánh giá từ kỳ 2.');
+   actions.push('Hoàn thành kỳ 1 và cập nhật kết quả học tập.');
+ }else if(!input.available||issues.length){
+   const messages:Record<string,string>={ACTUAL_SEMESTER_STALE:'Kỳ thực tế chưa đồng bộ với lịch học; cần Phòng Đào tạo cập nhật.',
+    ACTUAL_SEMESTER_UNAVAILABLE:'Chưa có kỳ thực tế hợp lệ.',OJT_RULE_INVALID:'Chưa có điều kiện OJT hợp lệ được công bố cho kỳ mục tiêu.',
+    ASSESSMENT_DEADLINE_UNAVAILABLE:'Chưa có hạn xét OJT hợp lệ cho kỳ mục tiêu.',OJT_TARGET_UNAVAILABLE:'Chưa xác định được kỳ OJT mục tiêu.',
+    PREREQUISITES_NOT_REVIEWED:'Chương trình chưa xác nhận dữ liệu tiên quyết.'};
+   for(const code of [...new Set(issues)])reason(code,messages[code]??'Cần đối soát dữ liệu học vụ, lịch học hoặc lộ trình trước khi đánh giá.');
+   actions.push('Liên hệ Phòng Đào tạo để cập nhật dữ liệu và cấu hình kỳ OJT mục tiêu.');
+ }else if(input.status==='ELIGIBLE'){
+   level='LOW';reason('CURRENT_REQUIREMENTS_MET','Kết quả thực tế hiện đáp ứng điều kiện tín chỉ và môn nợ của kỳ OJT mục tiêu.');
+ }else if(deadline&&Date.parse(deadline)<=now.getTime()){
+   level='HIGH';reason('ASSESSMENT_DEADLINE_PASSED','Đã đến hạn xét OJT nhưng kết quả thực tế chưa đáp ứng điều kiện.');
+ }else if(horizon?.recovery.feasibility==='IMPOSSIBLE'&&horizon.enrolled.status!=='ELIGIBLE'){
+   level='HIGH';reason('CANNOT_RECOVER_BEFORE_DEADLINE','Ngay cả giới hạn bù lạc quan theo lịch và chuỗi tiên quyết cũng không đáp ứng điều kiện OJT trước hạn.');
+ }else if(input.debt>0||(context?.delayedSemesters??0)>0||(input.overdueCredits??0)>0
+   ||input.blockingCourses?.length||horizon?.scheduled.status!=='ELIGIBLE'
+   ||horizon.timingUnknown||context?.remainingByDeadline===0){
+   level='MEDIUM';reason('RECOVERY_OR_RESULTS_FOLLOW_UP','Còn môn nợ, chậm tiến độ hoặc cần xác nhận kế hoạch học và thời điểm có kết quả trước hạn OJT.');
+ }else{
+   level='LOW';reason('ON_TRACK_FOR_CURRENT_STAGE','Tiến độ hiện tại và kịch bản theo lộ trình có khả năng đáp ứng điều kiện OJT; tiếp tục theo dõi kết quả.');
+ }
+ if(context){
+   if(context.delayedSemesters!==null)reason('STUDY_PACE',context.progressStatus==='DELAYED'?`Chậm ${context.delayedSemesters} kỳ so với lộ trình; mức rủi ro còn xét tín chỉ, môn nợ và khả năng hoàn thành trước hạn.`:context.progressStatus==='AHEAD'?'Kỳ thực tế ít hơn kỳ theo lộ trình: đang vượt tiến độ.':'Kỳ thực tế phù hợp lộ trình.');
+   if(context.remainingByDeadline!==null)reason('REMAINING_STUDY_TIME',`Còn ${context.remainingByDeadline} kỳ tiếp theo trong lịch trước hạn mục tiêu; còn ${context.remainingByCurriculum??'chưa xác định'} kỳ theo lộ trình đến hết kỳ 5.`);
+ }
+ if(horizon?.available){
+   reason('PROJECTED_REQUIREMENTS',`Kịch bản theo lộ trình: ${horizon.scheduled.earnedCredits} tín chỉ, ${horizon.scheduled.failedCourseCount} môn nợ. Đây là kết quả dự kiến, không thay thế kết quả thực tế.`);
+   if(horizon.lateCourses.length)reason('RESULTS_AFTER_DEADLINE',`${horizon.lateCourses.length} môn đang học kết thúc sau hạn xét, không dùng để bù điều kiện trước hạn.`);
+ }
+ if(input.missingCredits!==null&&input.missingCredits>0)reason('CREDIT_SHORTFALL',`Kết quả thực tế còn thiếu ${input.missingCredits} tín chỉ so với điều kiện kỳ OJT mục tiêu.`);
+ if(input.maxDebt!==null&&input.debt>input.maxDebt)reason('EXCESS_DEBT',`Có ${input.debt} môn nợ, vượt mức cho phép ${input.maxDebt} môn.`);
+ if(level!=='INSUFFICIENT_DATA'){
+   if(input.debt>0)actions.push(`Lập kế hoạch xử lý ${input.debt} môn nợ; môn đang học lại vẫn là môn nợ đến khi có kết quả đạt.`);
+   if(input.blockingCourses?.length||horizon?.blocked.length)actions.push('Ưu tiên môn tiên quyết và kiểm tra chuỗi môn bị chặn trong lộ trình đề xuất.');
+   actions.push(level==='HIGH'?'Trao đổi với Phòng Đào tạo về kế hoạch bù hoặc điều chỉnh kỳ OJT mục tiêu.':'Theo dõi kết quả và xác nhận lịch mở lớp, tải tín chỉ, ngày chốt điểm trước hạn xét.');
+ }
+ return {level,label:{LOW:'Thấp',MEDIUM:'Trung bình',HIGH:'Cao',INSUFFICIENT_DATA:'Chưa đủ dữ liệu'}[level],
+  method:'ACADEMIC_RULES',policyVersion:'ACADEMIC_RULES_V4',isAiPrediction:false,riskScore:null,reasons,actions,
+  limitations:horizon?.limitations??['Chưa đủ dữ liệu để dự kiến khả năng hoàn thành trước hạn OJT.'],computedAt:now.toISOString(),
+  evidence:{currentSemester:context?.curriculumSemester??input.semester,actualSemester:context?.actualSemester??null,
+   expectedActualSemester:context?.expectedActualSemester??null,delayedSemesters:context?.delayedSemesters??null,
+   progressStatus:context?.progressStatus??'UNKNOWN',remainingByCurriculum:context?.remainingByCurriculum??null,
+   remainingByDeadline:context?.remainingByDeadline??null,ojtSemesterId:context?.ojtSemesterId??null,
+   rule:context?.rule?{id:context.rule.RuleSetID,version:context.rule.Version,minCredits:Number(context.rule.MinCredits),maxUnpassedCourses:context.rule.MaxUnpassedCourses,ojtSemesterId:context.rule.OJTSemesterID}:null,
+   earnedCredits:input.earnedCredits,missingCredits:input.missingCredits,failedCourseCount:input.debt,maxUnpassedCourses:input.maxDebt,
+   overdueCredits:input.overdueCredits,overdueCourses:input.overdueCourses,blockingCourses:input.blockingCourses,
+   monitoringGateReasons:issues,horizon:horizon??null,
+   scenario:{assumption:'ALL_CURRENT_COURSES_PASSED',status:input.projectedStatus,earnedCredits:input.projectedCredits,failedCourseCount:input.projectedDebt},
+   assessmentDeadline:deadline,daysUntilAssessment:deadline?Math.ceil((Date.parse(deadline)-now.getTime())/86400000):null}};
 }

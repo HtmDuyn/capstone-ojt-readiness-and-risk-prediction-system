@@ -91,7 +91,8 @@ export function EnterpriseJobs() {
       ? `Đã công bố tin “${post.title}”. Sinh viên có thể xem ngay.`
       : `Đã lưu tin “${post.title}”. Trạng thái: ${recruitmentStatusLabels[post.status]}.`, post.status === 'PUBLISHED' ? 'Công bố thành công' : 'Đã lưu bản nháp', 'success');
     setPosts(current => [...current.filter(item => item.id !== post.id), post].sort((a, b) => b.id - a.id));
-    setSelectedWindowId(post.windowId); setEditor(null); setPage(1); setSearch(''); selectStatus(''); reloadProfile();
+    setSelectedWindowId(post.windowId); setEditor(null); setPage(1); setSearch(''); selectStatus('');
+    refresh(); reloadProfile();
   };
 
   const changePost = async (post: RecruitmentPost, action: 'publish' | 'delete') => {
@@ -114,6 +115,7 @@ export function EnterpriseJobs() {
         const response = await enterpriseService.publishRecruitmentPost(post.id);
         if (!response.success || !response.data) throw new Error('Chưa cập nhật được trạng thái tin.');
         setPosts(current => current.map(item => item.id === post.id ? response.data : item));
+        refresh();
         feedback.notify(`Đã công bố tin “${post.title}”. Sinh viên có thể xem ngay.`, 'Công bố thành công', 'success');
       }
       reloadProfile();

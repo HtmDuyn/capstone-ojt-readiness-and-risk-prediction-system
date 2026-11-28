@@ -87,7 +87,7 @@ export function StudentProgressList({ students, loading, error, warning, onSelec
     if (loading || error) return;
     // Load the active page; sorting by GPA loads all filtered rows so ordering is accurate.
     const rows = sort?.key === 'gpa' ? filtered : visible;
-    const ids = rows.filter(student => !student.gpaLoaded && !student.gpaLoading && !student.detailsLoaded).map(student => student.id);
+    const ids = rows.filter(student => !student.gpaLoaded && !student.gpaLoading && !student.gpaLoadFailed && !student.detailsLoaded).map(student => student.id);
     if (ids.length) onLoadGpa(ids);
   }, [visible, filtered, loading, error, sort, onLoadGpa]);
   const active = (Object.entries(filters) as [FilterKey, string][]).filter(([, value]) => value.trim());
@@ -131,6 +131,7 @@ export function StudentProgressList({ students, loading, error, warning, onSelec
       </div>
       </div>
       {warning && <p role="status" className="border-b border-amber-100 bg-amber-50 px-5 py-3 text-sm text-amber-800">{warning}</p>}
+      {filtered.some(student => student.gpaLoadFailed) && <p role="status" className="border-b border-amber-100 bg-amber-50 px-5 py-3 text-sm text-amber-800">Chưa tải được GPA của một số sinh viên. <button type="button" onClick={onReload} className="font-semibold underline">Thử tải lại</button></p>}
       <div className="overflow-x-auto border-t border-slate-100"><table className="w-full min-w-[1120px] text-left text-sm">
         <thead className="border-b border-[#CBD5E1] bg-[#EFF6FF] text-xs font-semibold text-[#334155]"><tr>{sortableColumns.map(({ title, key }) => <th key={title} scope="col"
           aria-sort={key && sort?.key === key ? sort.direction === 'asc' ? 'ascending' : 'descending' : undefined}

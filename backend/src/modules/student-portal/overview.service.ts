@@ -7,14 +7,14 @@ import { list as listResults } from '../ojt-results/result.service';
 import { currentAssignment, notifications, summaryWithClient, supplementaryWithClient } from './academic.service';
 import { ownStudent, publicEligibility, type Actor, type Row } from './shared';
 import { loadAcademicProgress, progressFromData } from '../students/academic-progress';
-import { eligibility, evaluateEligibility } from '../eligibility/eligibility.service';
-import { ojtAssessmentCondition } from '../eligibility/ojt-policy.service';
+import { eligibility, evaluateEligibility, activeRule } from '../eligibility/eligibility.service';
 import { pagination, positiveId, invalid, enumValue } from '../students/student.validation';
 import { enrichStudentTasks, studentTaskProgress } from './task.service';
 import { studentAdmission } from './admission.service';
 
 async function currentConditionDecision(c:PoolClient,s:Row,term:number,source:Awaited<ReturnType<typeof loadAcademicProgress>>) {
-  const condition=await ojtAssessmentCondition(c),rule={...condition,MaxUnpassedCourses:null};
+  const candidate=await activeRule(c,s.ProgramID,term);
+  const rule=candidate?.Status==='PUBLISHED'&&candidate.ProgramID===s.ProgramID&&(candidate.OJTSemesterID===null||candidate.OJTSemesterID===term)?candidate:null;
   const current=evaluateEligibility({student:{StudentID:s.StudentID,Status:s.Status,AccountStatus:s.AccountStatus},
     semester:{OJTSemesterID:term},rule,progress:progressFromData(source,false,false),attempts:source.attempts,aliases:source.aliases});
   return {current,rule};

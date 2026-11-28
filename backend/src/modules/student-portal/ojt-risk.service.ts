@@ -10,16 +10,22 @@ export function buildRiskAndRoadmap(profile:Row,plan:Row|null) {
     projectedStatus:null,projectedCredits:null,projectedDebt:null,deadline:null});
   const available=!!academic?.earlyWarning?.available&&warning.level!=='INSUFFICIENT_DATA';
   const status=!available?'NOT_AVAILABLE':plan?.status==='READY'?'READY':'DATA_INCOMPLETE';
-  const items=status==='READY'?plan!.items.map((item:Row)=>({...item,stage:item.canPlan?'PRIORITIZE_NOW':'AFTER_PREREQUISITES'})):[];
+  const horizon=academic?.academicWarning?.evidence?.horizon;
+  const items=status==='READY'?plan!.items.map((item:Row)=>{
+    const candidate=horizon?.recovery?.items?.find((r:Row)=>r.courseId===item.courseId);
+    return {...item,stage:item.canPlan?'PRIORITIZE_NOW':'AFTER_PREREQUISITES',
+      earliestPeriodId:candidate?.periodId??null,earliestSemester:candidate?.semester??null,
+      feasibility:candidate?'CONDITIONAL':'NOT_SCHEDULED_BEFORE_DEADLINE'};
+  }):[];
   return {
     status:available?'ASSESSED':'INSUFFICIENT_DATA',
-    student:{id:profile.id,fullName:profile.fullName,studentCode:profile.studentCode,currentSemester:profile.currentSemester??null},
+    student:{id:profile.id,fullName:profile.fullName,studentCode:profile.studentCode,currentSemester:profile.currentSemester??null,actualSemester:profile.actualSemester??null},
     ojtSemesterId:profile.ojtSemesterId??null,
     risk:{...warning,label:({LOW:'Thấp',MEDIUM:'Trung bình',HIGH:'Cao',INSUFFICIENT_DATA:'Chưa đủ dữ liệu'} as Record<string,string>)[warning.level],
       target:'OJT_READINESS',method:'ACADEMIC_RULES',isAiPrediction:false,riskScore:null},
     roadmap:{status,basedOnRiskLevel:warning.level,targetSemester:OJT_ROADMAP_TARGET_SEMESTER,
       objective:warning.level==='LOW'?'Duy trì tiến độ và chuẩn bị điều kiện OJT.':'Khắc phục các nguyên nhân rủi ro và hoàn thành điều kiện OJT.',
-      message:!available?(academic?.earlyWarning?.message??'Chưa đủ dữ liệu hợp lệ để đánh giá rủi ro và đề xuất lộ trình.'):
+      message:!available?(warning.reasons.map((r:Row)=>r.message).join(' ')||'Chưa đủ dữ liệu hợp lệ để đánh giá rủi ro và đề xuất lộ trình.'):
         plan?.message??'Cần đối soát chương trình và điều kiện tiên quyết trước khi đề xuất môn học.',
       actions:warning.actions,items,
       limitations:['Thứ tự ưu tiên dựa trên chương trình và điều kiện tiên quyết hiện tại; chưa phải lịch đăng ký theo học kỳ.',

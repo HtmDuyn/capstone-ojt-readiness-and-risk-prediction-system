@@ -22,9 +22,10 @@ const quickAccounts = [
   { role: "Phòng Đào tạo", email: "academic@ojtrpa.edu.vn", password: "Academic@123" },
   { role: "Phòng QHDN", email: "ojt.coord@ojtrpa.edu.vn", password: "Ojt@123" },
   { role: "Doanh nghiệp", email: "hr@techviet.vn", password: "Enterprise@123" },
-  { role: "Sinh viên - Chưa apply", email: "linhdtis201644@fpt.edu.vn", password: "Student@123" },
-  { role: "Sinh viên Anh", email: "anhltnse181602@fpt.edu.vn", password: "Student@123" },
-  { role: "Sinh viên - Thiếu 1 môn", email: "dangthis181613@fpt.edu.vn", password: "Student@123" },
+  { role: "Sinh viên - Chưa ứng tuyển", email: "linhdtis211644@fpt.edu.vn", password: "Student@123" },
+  { role: "Sinh viên - DN đã nhận", email: "baopgis211621@fpt.edu.vn", password: "Student@123" },
+  { role: "Sinh viên - 69 tín chỉ, đang học 1 môn", email: "phatntse211643@fpt.edu.vn", password: "Student@123" },
+  { role: "Sinh viên - Kỳ 2", email: "is221621@fpt.edu.vn", password: "Student@123" },
 ];
 
 interface InputFieldProps {
