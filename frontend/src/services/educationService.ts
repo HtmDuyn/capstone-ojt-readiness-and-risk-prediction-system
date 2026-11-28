@@ -1,5 +1,6 @@
+import { isAxiosError } from 'axios';
 import type { Page, Query } from '@/types/education/api.types';
-import API, { API_ORIGIN } from './apiService';
+import API, { apiRequest } from './apiService';
 import type { AcademicPeriod, AcademicYear, CreateAcademicPeriodPayload, CreateAcademicYearPayload, OjtSemester, SearchAcademicPeriodsPayload, SearchOjtSemestersPayload } from '@/types/education/academic.types';
 import type { AcademicCalendar, SemesterDates } from '@/types/education/academic.types';
 import type { Cohort, CourseDemand, DemandReport, ReportPeriod, ReportScope, RetakeClassReport } from '@/types/education/reporting.types';
@@ -9,7 +10,6 @@ import type { AcademicCatalogs, CatalogOption } from '@/types/education/import.t
 import { dashboardSummary } from '@/utils/education/educationDashboardSummary';
 import type { QueryParams } from '@/types/education/dashboard.types';
 import type { SavedOjtEligibility } from '@/utils/education/savedOjtEligibility';
-import { clearSharedReads, sharedRead } from '../utils/shared/sharedRead';
 import type { OjtFinalResult } from '@/types/education/ojtWorkflow.types';
 import type { ImportCommitResponse, ImportPreviewResponse, StudentImportPayload } from '@/types/education/import.types';
 import type { ImportedStudent, ImportedStudentFilters, ImportedStudentProfile, StoredCourseResult, StudentImportBatch } from '@/types/education/import.types';
@@ -17,7 +17,7 @@ import type { AssessmentWindow, CreateOjtRuleSetPayload, EligibilityCheck, OjtRu
 import type { OjtEligibilityStatus, StudentProgress, StudentSubject, SubjectStatus } from '@/types/education/studentProgress.types';
 import { savedOjtProgressLabel } from '@/utils/education/savedOjtEligibility';
 import { friendlyErrorMessage } from '@/utils/shared/friendlyError';
-import { educationRead, educationReadKey, invalidateEducationReadCache } from '@/utils/education/educationReadCache';
+import { educationRead, educationReadKey } from '@/utils/education/educationReadCache';
 
 export const cleanQuery = (params: Query = {}) =>
   Object.fromEntries(
@@ -30,11 +30,18 @@ export async function getJson<T>(
   params: Query = {},
   signal?: AbortSignal,
   timeout = 30000,
+  ttlMs?: number,
 ): Promise<T> {
   const cleaned=cleanQuery(params);
   const stableKey=educationReadKey(path,cleaned);
   const catalog=/^\/(academic-years|academic-periods|majors|curricula|cohorts)(\/|$)/.test(path)?5*60_000:60_000;
-  return educationRead(stableKey,async requestSignal => (await API.get<T>(path,{params:cleaned,signal:requestSignal,timeout})).data,signal,catalog);
+  return educationRead(stableKey, async requestSignal => {
+    const { data } = await API.get<T & { success?: boolean; message?: string }>(path, { params: cleaned, signal: requestSignal, timeout });
+    if (data?.success === false) {
+      throw new Error(friendlyErrorMessage(data.message, 'Chưa tải được dữ liệu. Vui lòng thử lại.'));
+    }
+    return data;
+  }, signal, ttlMs ?? catalog);
 }
 export function apiData<T>(response: unknown): T {
   const root = response as { success?: boolean; message?: string; data?: T };
@@ -47,8 +54,9 @@ export async function getPage<T>(
   params: Query = {},
   signal?: AbortSignal,
   timeout = 30000,
+  ttlMs?: number,
 ): Promise<Page<T>> {
-  const result = apiData<Page<T>>(await getJson(path, params, signal, timeout));
+  const result = apiData<Page<T>>(await getJson(path, params, signal, timeout, ttlMs));
   if (!Array.isArray(result?.items))
     throw new Error("Chưa thể tải danh sách lúc này. Vui lòng thử lại.");
   return result;
@@ -73,8 +81,6 @@ export async function getAllItems<T>(
   throw new Error("Danh sách vượt giới hạn tải; hãy thu hẹp bộ lọc.");
 }
 
-const academicApiOrigin = API_ORIGIN;
-
 // ======================================================
 // TYPES - ACADEMIC YEAR
 // ======================================================
@@ -89,128 +95,6 @@ const academicApiOrigin = API_ORIGIN;
 // ======================================================
 // TYPES - OJT
 // ======================================================
-
-// ======================================================
-// RESPONSE TYPES
-// ======================================================
-
-interface ApiErrorResponse {
-  success?: boolean;
-  errorCode?: string;
-  message?: string;
-}
-
-interface ListResponse<T> {
-  success?: boolean;
-  items: T[];
-  page: number;
-  limit: number;
-  total: number;
-  message?: string;
-}
-
-interface DataResponse<T> {
-  success?: boolean;
-  data?: T;
-  message?: string;
-}
-
-// ======================================================
-// COMMON HELPERS
-// ======================================================
-
-const getAuthToken = (): string => {
-  const token = localStorage.getItem("ojt_auth_token");
-
-  if (!token) {
-    throw new Error("Không tìm thấy token đăng nhập. Vui lòng đăng nhập lại.");
-  }
-
-  return token;
-};
-
-const authorizedFetch = async (
-  path: string,
-  method: "GET" | "POST",
-  payload?: unknown,
-): Promise<Response> => {
-  const token = getAuthToken();
-
-  try {
-    return await fetch(`${academicApiOrigin}${path}`, {
-      cache:'no-store',
-      method,
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      ...(payload === undefined
-        ? {}
-        : {
-            body: JSON.stringify(payload),
-          }),
-    });
-  } catch (error) {
-    if (error instanceof DOMException && error.name === 'AbortError') throw error;
-    throw new Error(friendlyErrorMessage(error, 'Không thể kết nối lúc này. Vui lòng kiểm tra mạng và thử lại.'));
-  }
-};
-
-const readJson = async <T>(response: Response): Promise<T> => {
-  const text = await response.text();
-
-  if (!text) {
-    return {} as T;
-  }
-
-  try {
-    return JSON.parse(text) as T;
-  } catch {
-    throw new Error("Chưa thể xử lý dữ liệu lúc này. Vui lòng thử lại sau.");
-  }
-};
-
-const getErrorMessage = (
-  status: number,
-  error: ApiErrorResponse,
-  fallback: string,
-): string => {
-  if (status === 401) {
-    return "Phiên đăng nhập đã hết hạn hoặc không hợp lệ.";
-  }
-
-  if (status === 403) {
-    return "Bạn không có quyền thực hiện thao tác này.";
-  }
-
-  if (error.errorCode === "ACADEMIC_CALENDAR_CONFLICT") {
-    return (
-      "Thời gian kỳ học bị trùng với kỳ học " +
-      "đã tồn tại trong hệ thống, bao gồm cả Block 3. " +
-      "Vui lòng kiểm tra lại lịch học."
-    );
-  }
-
-  if (error.errorCode === "ACADEMIC_DUPLICATE") {
-    return "Dữ liệu năm học hoặc kỳ học đã tồn tại trong hệ thống.";
-  }
-
-  if (status === 409) {
-    return friendlyErrorMessage({ response: { status, data: error } }, "Dữ liệu bị xung đột với thông tin đã tồn tại.");
-  }
-
-  return friendlyErrorMessage({ response: { status, data: error } }, fallback);
-};
-
-const checkResponse = (
-  response: Response,
-  result: ApiErrorResponse,
-  fallback: string,
-): void => {
-  if (!response.ok || result.success === false) {
-    throw new Error(getErrorMessage(response.status, result, fallback));
-  }
-};
 
 // ======================================================
 // COMMON PAGINATED LIST API
@@ -251,39 +135,9 @@ const listAllAcademicPeriods = (): Promise<AcademicPeriod[]> => {
 
 const searchAcademicPeriods = async (
   payload: SearchAcademicPeriodsPayload,
-): Promise<AcademicPeriod[]> => {
-  const cacheKey=educationReadKey('/academic-periods',payload);
-  return educationRead(cacheKey,async()=>{
-  const params = new URLSearchParams();
-
-  params.set("page", String(payload.page));
-
-  params.set("limit", String(payload.limit));
-
-  if (payload.academicYearId !== undefined) {
-    params.set("academicYearId", String(payload.academicYearId));
-  }
-
-  if (payload.search) {
-    params.set("search", payload.search);
-  }
-
-  const response = await authorizedFetch(
-    `/api/academic-periods?${params.toString()}`,
-    "GET",
-  );
-
-  const result = await readJson<ListResponse<AcademicPeriod>>(response);
-
-  checkResponse(response, result, "Không thể tìm kiếm kỳ học.");
-
-  if (!Array.isArray(result.items)) {
-    throw new Error("Dữ liệu tìm kiếm kỳ học không hợp lệ.");
-  }
-
-  return result.items;
-  },undefined,5*60_000);
-};
+  ttlMs?: number,
+): Promise<AcademicPeriod[]> =>
+  (await getPage<AcademicPeriod>('/academic-periods', { ...payload }, undefined, undefined, ttlMs)).items;
 
 // Tìm chính xác kỳ theo academicYearId và periodCode.
 //
@@ -301,7 +155,7 @@ const findAcademicPeriod = async (
       limit,
       academicYearId,
       search: periodCode,
-    });
+    }, 0);
 
     const exactPeriod = periods.find(
       (period) =>
@@ -328,24 +182,7 @@ const findAcademicPeriod = async (
 
 const createAcademicPeriod = async (
   payload: CreateAcademicPeriodPayload,
-): Promise<AcademicPeriod | undefined> => {
-  const response = await authorizedFetch(
-    "/api/academic-periods",
-    "POST",
-    payload,
-  );
-
-  const result = await readJson<
-    DataResponse<AcademicPeriod> & ApiErrorResponse
-  >(response);
-
-  checkResponse(response, result, "Không thể tạo kỳ học.");
-  invalidateEducationReadCache();
-
-  // FE sẽ tải lại danh sách từ BE sau khi tạo.
-  // Không bắt buộc response phải có data.
-  return result.data;
-};
+): Promise<AcademicPeriod | undefined> => (await API.post<{ data?: AcademicPeriod }>('/academic-periods', payload)).data.data;
 
 // ======================================================
 // OJT SEMESTERS
@@ -384,7 +221,7 @@ const searchOjtSemesters = async (
 export const academicService = {
   getOjtGradingCriteria: async () => apiData<{items: Array<{id:number;ojtSemesterId:number|null;effectiveFrom:string|null;effectiveAt:string|null;name:string;criteria:Array<{key:string;label:string;weight:number}>;version:number}>;semesters:Array<{id:number;code:string;name:string;startDate:string;endDate:string;status:string}>;currentOjtSemesterId:number|null}>(await getJson('/ojt-grading-criteria')),
   saveOjtGradingCriteria: async (payload:{name:string;criteria:Array<{key:string;label:string;weight:number}>;reason:string}) => apiData((await API.put('/ojt-grading-criteria',payload)).data),
-  getCalendar: async (id: number, signal?: AbortSignal) => apiData<AcademicCalendar>(await getJson(`/academic-years/${id}/calendar`, {}, signal)),
+  getCalendar: async (id: number, signal?: AbortSignal) => apiData<AcademicCalendar>(await getJson(`/academic-years/${id}/calendar`, {}, signal, undefined, 0)),
   updateCalendar: async (id: number, semesters: SemesterDates[], revision: string, blocks?: SemesterDates[], block10?: SemesterDates[]) =>
     apiData<AcademicCalendar>((await API.put(`/academic-years/${id}/calendar`, { semesters, revision, blocks, block10 })).data),
   createAcademicYear,
@@ -797,80 +634,10 @@ export const educationOjtWorkflowService = {
     getPage<OjtFinalResult>('/ojt-results', query, signal),
 };
 
-type StudentImportErrorResponse = {
-  success?: boolean;
-  errorCode?: string;
-  message?: string;
-};
-
-const sendImportRequest = async <T>(
-  endpoint: string,
+const sendImportRequest = <T>(
   payload: unknown,
-  fallbackError: string,
   method: 'POST' | 'PATCH' = 'POST',
-): Promise<T> => {
-  const token = localStorage.getItem("ojt_auth_token");
-
-  if (!token) {
-    throw new Error("Không tìm thấy token đăng nhập. Vui lòng đăng nhập lại.");
-  }
-
-  const response = await fetch(`${API_ORIGIN}${endpoint}`, {
-    method,
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify(payload),
-  });
-
-  let result: unknown;
-
-  try {
-    result = await response.json();
-  } catch {
-    if (response.status === 404) {
-      throw new Error("Không tìm thấy dữ liệu cần thiết. Vui lòng tải lại trang.");
-    }
-    throw new Error("Chưa thể xử lý dữ liệu lúc này. Vui lòng thử lại sau.");
-  }
-
-  const body =
-    result !== null && typeof result === "object" && !Array.isArray(result)
-      ? (result as StudentImportErrorResponse)
-      : null;
-
-  if (response.status === 401) {
-    throw new Error("Phiên đăng nhập đã hết hạn hoặc không hợp lệ.");
-  }
-
-  if (response.status === 403) {
-    throw new Error("Tài khoản không có quyền thực hiện chức năng này.");
-  }
-
-  if (response.status === 404) {
-    if (body?.errorCode === 'ROUTE_NOT_FOUND') {
-      throw new Error('Chức năng này hiện chưa khả dụng. Vui lòng liên hệ quản trị viên nếu cần hỗ trợ.');
-    }
-    throw new Error(
-      typeof body?.message === 'string' && body.message.trim()
-        ? friendlyErrorMessage({ response: { status: response.status, data: body } }, 'Không tìm thấy dữ liệu cần thiết. Vui lòng tải lại trang.')
-        : "Không tìm thấy dữ liệu cần thiết. Vui lòng tải lại trang.",
-    );
-  }
-
-  if (!response.ok || body?.success === false) {
-    throw new Error(friendlyErrorMessage({ response: { status: response.status, data: body } }, fallbackError));
-  }
-
-  if (!body) {
-    throw new Error("Chưa thể xử lý dữ liệu lúc này. Vui lòng thử lại sau.");
-  }
-
-  clearSharedReads();
-  invalidateEducationReadCache();
-  return result as T;
-};
+): Promise<T> => apiRequest<T>('/student-imports', { method, body: JSON.stringify(payload) }, undefined, 120_000);
 
 interface StudentImportResource {
   id: number;
@@ -898,9 +665,7 @@ export const importService = {
     ).courseResults,
   previewStudentImport: async (payload: StudentImportPayload): Promise<ImportPreviewResponse> => {
     const response = await sendImportRequest<unknown>(
-      '/api/student-imports',
       { idempotencyKey: payload.idempotencyKey, rows: payload.rows },
-      'Không thể kiểm tra dữ liệu sinh viên',
     );
     const resource = apiData<StudentImportResource>(response);
     if (resource.status !== 'VALIDATED' || resource.preview?.preview !== true)
@@ -910,8 +675,7 @@ export const importService = {
 
   commitStudentImport: async (importId: number): Promise<ImportCommitResponse> => {
     const response = await sendImportRequest<unknown>(
-      '/api/student-imports', { id: importId, status: 'COMMITTED' },
-      'Không thể nhập dữ liệu sinh viên', 'PATCH',
+      { id: importId, status: 'COMMITTED' }, 'PATCH',
     );
     const resource = apiData<StudentImportResource>(response);
     if (resource.status !== 'COMMITTED' || !resource.result)
@@ -938,8 +702,6 @@ export async function runOjtEligibilityAssessment(): Promise<OjtAssessmentSummar
   const response = await API.post<{ success: boolean; message?: string; data?: OjtAssessmentSummary }>(OJT_ELIGIBILITY_RESULTS_ENDPOINT, {});
   if (response.data.success !== true || !response.data.data)
     throw new Error(friendlyErrorMessage(response.data.message, 'Chưa nhận được kết quả xét OJT từ máy chủ.'));
-  clearSharedReads();
-  invalidateEducationReadCache();
   return response.data.data;
 }
 export const loadStudentAcademicCredits = async (studentId: number, signal?: AbortSignal): Promise<number | null> => {
@@ -947,15 +709,17 @@ export const loadStudentAcademicCredits = async (studentId: number, signal?: Abo
   const earned = profile.academicProgress?.credits?.earned;
   return typeof earned === 'number' && Number.isFinite(earned) ? earned : null;
 };
+const GPA_BATCH_SIZE = 20;
+const getGpaSummaries = async (ids: number[], signal?: AbortSignal) =>
+  apiData<{ items: Array<{ studentId: number; gpa: number | null; gpaScale: number | null; earnedCredits: number | null; totalCredits: number | null }> }>(
+    await getJson('/students/gpa-summaries', { ids: ids.join(',') }, signal, undefined, 0),
+  );
 export const loadStudentAcademicCreditsBatch = async (studentIds: number[], signal?: AbortSignal): Promise<Map<number, number | null>> => {
   const ids = [...new Set(studentIds)].filter(id => Number.isSafeInteger(id) && id > 0);
   const summaries = new Map<number, number | null>();
-  for (let offset = 0; offset < ids.length; offset += 100) {
-    const batch = ids.slice(offset, offset + 100);
-    const response = apiData<{ items?: { studentId: number; earnedCredits: number | null }[] }>(
-      await getJson('/students/gpa-summaries', { ids: batch.join(',') }, signal),
-    );
-    for (const item of response.items ?? []) summaries.set(Number(item.studentId), item.earnedCredits);
+  for (let offset = 0; offset < ids.length; offset += GPA_BATCH_SIZE) {
+    const response = await getGpaSummaries(ids.slice(offset, offset + GPA_BATCH_SIZE), signal);
+    for (const item of response.items) summaries.set(Number(item.studentId), item.earnedCredits);
   }
   return summaries;
 };
@@ -972,9 +736,7 @@ export const previewOjtPolicy = async (minCredits: number, maxUnpassedCourses: n
   apiData<OjtPolicyPreview>((await API.post('/ojt-condition-policy/preview', { minCredits, maxUnpassedCourses })).data);
 export const publishOjtPolicy = async (minCredits: number, maxUnpassedCourses: number, token: string) =>
   apiData<CurrentOjtRule>((await API.post('/ojt-condition-policy', { minCredits, maxUnpassedCourses, token })).data);
-const eligibilityApiOrigin = API_ORIGIN;
 
-const TOKEN_KEY = "ojt_auth_token";
 
 /* =========================================================
    COMMON
@@ -1004,57 +766,22 @@ const requestJson = async <T>(
   path: string,
   options: RequestInit = {},
 ): Promise<T> => {
-  const token = localStorage.getItem(TOKEN_KEY);
-
-  const headers = new Headers(options.headers);
-
-  headers.set("Content-Type", "application/json");
-
-  if (token) {
-    headers.set("Authorization", `Bearer ${token}`);
-  }
-
-  let response: Response;
   try {
-    response = await fetch(`${eligibilityApiOrigin}${path}`, {
-      ...options,
-      cache:'no-store',
-      headers,
+    const { data } = await API.request<T>({
+      url: path.replace(/^\/api(?=\/)/, ''),
+      method: options.method,
+      data: options.body,
     });
+    return data;
   } catch (error) {
-    if (error instanceof DOMException && error.name === 'AbortError') throw error;
+    if (!isAxiosError<{ errorCode?: string; data?: unknown }>(error)) throw error;
     throw new OjtEligibilityApiError(
-      friendlyErrorMessage(error, 'Không thể kết nối lúc này. Vui lòng kiểm tra mạng và thử lại.'),
-      0,
+      error.message,
+      error.response?.status ?? 0,
+      error.response?.data?.errorCode,
+      error.response?.data?.data,
     );
   }
-
-  let responseData: unknown = null;
-
-  try {
-    responseData = await response.json();
-  } catch {
-    responseData = null;
-  }
-
-  if (!response.ok) {
-    const errorBody = responseData as {
-      message?: string;
-      errorCode?: string;
-      data?: unknown;
-    } | null;
-
-    throw new OjtEligibilityApiError(
-      friendlyErrorMessage({ response: { status: response.status, data: errorBody } }, 'Không thể tải dữ liệu điều kiện OJT. Vui lòng thử lại.'),
-      response.status,
-      errorBody?.errorCode,
-      errorBody?.data,
-    );
-  }
-
-  if(!['GET','HEAD'].includes((options.method??'GET').toUpperCase()))invalidateEducationReadCache();
-
-  return responseData as T;
 };
 
 const postJson = <T>(path: string, body: unknown) =>
@@ -1306,10 +1033,10 @@ let progressRows = new Map<number, Row>();
 let progressSavedResults = new Map<number, SavedOjtEligibility>();
 let progressCurricula = new Map<number, Promise<Row>>();
 let progressDetailCache = new Map<number, Promise<StudentProgress>>();
-let progressGpaCache = new Map<number, Promise<{
+export type StudentGpaSummary = {
   gpa: number | null; gpaScale: number | null;
   completedCredits: number | null; totalCredits: number | null;
-}>>();
+};
 let progressSession: string | null = null;
 
 function progressSummary(row: Row): StudentProgress {
@@ -1355,32 +1082,25 @@ export const studentProgressService = {
       : []));
     progressCurricula = new Map();
     progressDetailCache = new Map();
-    progressGpaCache = new Map();
     return rows.map(progressSummary);
   },
 
-  async loadGpa(studentIds: number[]) {
+  async loadGpa(studentIds: number[], signal: AbortSignal,
+    publish: (ids: number[], values: Map<number, StudentGpaSummary>) => void) {
     if (progressSession !== localStorage.getItem('ojt_auth_token')) {
       throw new Error('Phiên đăng nhập đã thay đổi. Vui lòng tải lại danh sách sinh viên.');
     }
     const ids = [...new Set(studentIds)].filter(id => progressRows.has(id));
-    const missing = ids.filter(id => !progressGpaCache.has(id));
-    for (let offset = 0; offset < missing.length; offset += 100) {
-      const batch = missing.slice(offset, offset + 100);
-      const response = apiData<Row>(await getJson('/students/gpa-summaries', { ids: batch.join(',') }));
-      const items = Array.isArray(response.items) ? response.items as Row[] : [];
-      const returned = new Map(items.map(item => [Number(item.studentId), {
+    for (let offset = 0; offset < ids.length; offset += GPA_BATCH_SIZE) {
+      signal.throwIfAborted();
+      const batch = ids.slice(offset, offset + GPA_BATCH_SIZE);
+      const { items } = await getGpaSummaries(batch, signal);
+      signal.throwIfAborted();
+      publish(batch, new Map(items.map(item => [Number(item.studentId), {
         gpa: number(item.gpa), gpaScale: number(item.gpaScale),
         completedCredits: number(item.earnedCredits), totalCredits: number(item.totalCredits),
-      }]));
-      for (const id of batch) {
-        const summary = returned.get(id);
-        if (!summary) throw new Error(`Không tải được GPA của sinh viên ${id}.`);
-        progressGpaCache.set(id, Promise.resolve(summary));
-      }
+      }])));
     }
-    const entries = await Promise.all(ids.map(async id => [id, await progressGpaCache.get(id)!] as const));
-    return new Map(entries);
   },
 
   async loadDetails(studentId: number): Promise<StudentProgress> {

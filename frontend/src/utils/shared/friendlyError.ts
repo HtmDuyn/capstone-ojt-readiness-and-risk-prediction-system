@@ -1,4 +1,5 @@
 type ErrorShape = {
+  name?: unknown;
   message?: unknown;
   code?: unknown;
   response?: {
@@ -25,7 +26,7 @@ export function friendlyErrorMessage(error: unknown, fallback = 'Chưa thể ho�
   if (status === 401) return 'Thông tin đăng nhập hoặc phiên làm việc không hợp lệ. Vui lòng kiểm tra lại hoặc đăng nhập lại.';
   if (status === 403) return 'Bạn không có quyền thực hiện thao tác này.';
   if (status === 404) return 'Không tìm thấy dữ liệu cần thiết. Vui lòng tải lại trang.';
-  if (status === 408 || status === 504 || shape.code === 'ECONNABORTED' || shape.code === 'ETIMEDOUT') {
+  if (status === 408 || status === 504 || shape.name === 'TimeoutError' || shape.code === 'ECONNABORTED' || shape.code === 'ETIMEDOUT') {
     return 'Yêu cầu mất quá nhiều thời gian. Vui lòng thử lại sau.';
   }
   if (status === 429) return 'Có quá nhiều yêu cầu trong thời gian ngắn. Vui lòng đợi một chút rồi thử lại.';

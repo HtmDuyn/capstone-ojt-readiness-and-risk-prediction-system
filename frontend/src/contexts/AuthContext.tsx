@@ -12,7 +12,7 @@ import type {
 } from "../types/auth.types";
 import { authService } from "../services/authService";
 import { expireSession, SESSION_EXPIRED_EVENT, tokenExpiry } from '../utils/shared/authSession';
-import { clearSharedReads } from '../utils/shared/sharedRead';
+import { invalidateRecordReads } from '../utils/shared/recordReadCache';
 import { toAuthUser } from '../utils/shared/authUser';
 
 export type { UserRole, AuthUser, AuthContextValue };
@@ -111,9 +111,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
         console.warn('Không gọi được API logout. Đã xóa phiên đăng nhập trên trình duyệt.');
       });
     }
+    invalidateRecordReads();
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
-    clearSharedReads();
     setToken(null);
     setUser(null);
   }, []);

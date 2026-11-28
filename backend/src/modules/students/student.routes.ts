@@ -28,7 +28,19 @@ router.get('/job-applications',authenticate,authorizeRoles('ADMIN','OJT_COORD','
 router.get('/students/progress',...staff,handle(req=>listStudentProgress(req.query)));
 router.get('/students',...staff,handle(req=>listStudents(req.query)));
 router.get('/students/overview',...staff,handle(req=>studentOverview(req.query)));
-router.get('/students/gpa-summaries',...staff,handle(req=>getAcademicProgressSummaries(req.query.ids)));
+router.get('/students/gpa-summaries', ...staff, async (req, res, next) => {
+  const controller = new AbortController();
+  const cancel = () => controller.abort();
+  res.once('close', cancel);
+  try {
+    const data = await getAcademicProgressSummaries(req.query.ids, controller.signal);
+    if (!controller.signal.aborted) res.json({ success: true, data });
+  } catch (error) {
+    if (!controller.signal.aborted) next(error);
+  } finally {
+    res.off('close', cancel);
+  }
+});
 router.get('/students/:id',...read,handle(req=>studentProfile(positiveId(req.params.id),req.query,req.user)));
 router.patch('/students/:id',...staff,handle(req=>patchStudent(positiveId(req.params.id),req.body,req.user.userId)));
 router.patch('/course-results/:id',...staff,handle(req=>patchResult(positiveId(req.params.id),req.body,req.user.userId)));

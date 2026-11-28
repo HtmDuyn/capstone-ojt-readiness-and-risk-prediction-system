@@ -1,8 +1,9 @@
 import axios from 'axios';
 import { expireBearerSession } from '../utils/shared/authSession';
 import { API_BASE_URL } from '@/services/apiService';
-import { studentReads } from '../utils/student/studentReads';
+import { studentRead } from '../utils/student/studentReads';
 import { initializeStudentSnapshots, studentSnapshots } from '../utils/student/studentSnapshots';
+import { invalidateRecordReads, isRecordWrite, mayHaveWritten } from '../utils/shared/recordReadCache';
 import { friendlyErrorMessage } from '@/utils/shared/friendlyError';
 
 import { downloadFile } from '@/utils/shared/downloadFile';
@@ -78,25 +79,26 @@ export function isRequestCanceled(error: unknown): boolean {
 export async function apiRequest<T>(path: string, options: StudentRequestConfig = {}, token?: string | null): Promise<T> {
   const headers = { ...options.headers };
   if (token !== undefined) headers.Authorization = token ? 'Bearer ' + token : false;
+  const write = isRecordWrite(options.method, path);
   try {
     const response = await API.request({ ...options, url: path, headers, responseType: 'json' }) as { data: T; status: number };
     const body = response.data;
-    if (!body || typeof body !== 'object') throw new ApiError('Chưa thể tải dữ liệu lúc này. Vui lòng thử lại.', response.status, 'INVALID_API_RESPONSE');
+    if (!body || typeof body !== 'object') {
+      if (write) invalidateRecordReads();
+      throw new ApiError('Chưa thể tải dữ liệu lúc này. Vui lòng thử lại.', response.status, 'INVALID_API_RESPONSE');
+    }
     const result = body as ErrorBody;
     if (result.success === false) throw new ApiError(friendlyErrorMessage({ response: { status: response.status, data: result } }, 'Yêu cầu chưa thể hoàn thành. Vui lòng thử lại.'), response.status, result.errorCode ?? result.code);
-    if (!['get', 'head'].includes(options.method?.toLowerCase() ?? 'get')) {
-      studentReads.invalidate();
-      studentSnapshots.invalidate();
-    }
+    if (write) invalidateRecordReads();
     return body;
   } catch (error) {
+    if (write && axios.isAxiosError(error) && mayHaveWritten(error.response?.status)) invalidateRecordReads();
     if (isRequestCanceled(error) || error instanceof ApiError) throw error;
     if (!axios.isAxiosError<ErrorBody>(error)) throw error;
     const failure = error;
     if (!failure.response) throw new ApiError(friendlyErrorMessage(failure, 'Không thể kết nối lúc này. Vui lòng kiểm tra mạng và thử lại.'), 0, failure.code);
     const { status, data } = failure.response;
-    if (status === 401) {
-      studentSnapshots.invalidate();
+    if (status === 401 && !(path === '/auth/change-password' && data?.errorCode === 'INVALID_CREDENTIALS')) {
       expireBearerSession(failure.config?.headers?.Authorization);
     }
     const errorCode = data?.errorCode ?? data?.code;
@@ -116,14 +118,14 @@ export const studentQuery = (
 export async function studentGet<T>(
   path: string,
   signal?: AbortSignal,
-  timeout?: number,
 ): Promise<T> {
-  return studentReads.read(localStorage.getItem('ojt_auth_token'), path, async sharedSignal => {
-    const response = await apiRequest<{ data: T }>(path, { signal: sharedSignal, timeout });
+  const live = /^\/(ojt-registration-windows|students\/me\/(opportunities|recruitment-assignment|matching-profile|ojt-risk-assessment))(\?|$)/.test(path);
+  return studentRead(path, async sharedSignal => {
+    const response = await apiRequest<{ data: T }>(path, { signal: sharedSignal });
     if (!Object.prototype.hasOwnProperty.call(response, 'data'))
       throw new ApiError('Chưa thể tải đầy đủ dữ liệu. Vui lòng thử lại sau.', 502, 'STUDENT_API_CONTRACT_MISMATCH');
     return response.data;
-  }, signal);
+  }, signal, live ? 0 : undefined);
 }
 export async function studentPost<T>(path: string, body: unknown): Promise<T> {
   return (
@@ -505,5 +507,5 @@ export interface RiskAssessment {
       prerequisites:{satisfied:boolean;remainingRequired:number;courses:{courseId:number;courseCode:string|null;passed:boolean}[]}[];}[]};
 }
 export async function getOjtRiskAssessment(signal:AbortSignal):Promise<RiskAssessment>{
-  return studentGet<RiskAssessment>('/students/me/ojt-risk-assessment',signal,0);
+  return studentGet<RiskAssessment>('/students/me/ojt-risk-assessment', signal);
 }

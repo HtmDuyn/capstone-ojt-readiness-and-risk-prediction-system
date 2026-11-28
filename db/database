@@ -10282,7 +10282,7 @@ CREATE OR REPLACE FUNCTION public.invalidate_progress_cache_for_student(p_studen
 RETURNS void LANGUAGE sql AS $$
   UPDATE public."StudentAcademicProgressCache"
   SET "IsDirty"=true,"UpdatedAt"=clock_timestamp()
-  WHERE "StudentID"=p_student_id AND NOT "IsDirty";
+  WHERE "StudentID"=p_student_id;
 $$;
 
 CREATE OR REPLACE FUNCTION public.invalidate_progress_cache_for_program(p_program_id integer)
@@ -10290,7 +10290,7 @@ RETURNS void LANGUAGE sql AS $$
   UPDATE public."StudentAcademicProgressCache" cache
   SET "IsDirty"=true,"UpdatedAt"=clock_timestamp()
   FROM public."Students" student
-  WHERE cache."StudentID"=student."StudentID" AND student."ProgramID"=p_program_id AND NOT cache."IsDirty";
+  WHERE cache."StudentID"=student."StudentID" AND student."ProgramID"=p_program_id;
 $$;
 
 CREATE OR REPLACE FUNCTION public.invalidate_student_academic_progress_cache()
@@ -10319,7 +10319,7 @@ BEGIN
         UPDATE public."StudentAcademicProgressCache" cache
         SET "IsDirty"=true,"UpdatedAt"=clock_timestamp()
         FROM public."StudentComboSelections" selection
-        WHERE selection."SelectionID"=selection_id AND cache."StudentID"=selection."StudentID" AND NOT cache."IsDirty";
+        WHERE selection."SelectionID"=selection_id AND cache."StudentID"=selection."StudentID";
       END IF;
     END LOOP;
 
@@ -10411,8 +10411,7 @@ BEGIN
       IF combo_id IS NOT NULL THEN
         UPDATE public."StudentAcademicProgressCache" cache
         SET "IsDirty"=true,"UpdatedAt"=clock_timestamp()
-        WHERE cache."StudentID" IN (SELECT result."StudentID" FROM public."StudentCourseResults" result WHERE result."AcademicPeriodID"=combo_id)
-          AND NOT cache."IsDirty";
+        WHERE cache."StudentID" IN (SELECT result."StudentID" FROM public."StudentCourseResults" result WHERE result."AcademicPeriodID"=combo_id);
       END IF;
     END LOOP;
   END IF;

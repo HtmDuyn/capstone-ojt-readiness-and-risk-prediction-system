@@ -31,6 +31,8 @@ npm --prefix ..\backend run db:backend:reset -- --confirm-reset
 
 Lệnh yêu cầu `--confirm-reset` vì nó xóa dữ liệu trong các bảng ứng dụng rồi nạp lại seed. Runner kiểm tra host có phải Supabase trước khi chạy. Script SQL chạy trong transaction; nếu lỗi trước khi commit, thay đổi của lần chạy đó sẽ rollback.
 
+Với cơ sở dữ liệu đang sử dụng, áp dụng [migration cache tiến độ học tập](migrations/student-academic-progress-invalidation.sql) trước khi triển khai backend mới. Migration cập nhật trigger và đánh dấu các bản tóm tắt GPA để tính lại ở lần đọc tiếp theo. Dữ liệu nguồn của sinh viên được giữ nguyên.
+
 ## 3. Chạy Backend
 
 Mở terminal riêng:

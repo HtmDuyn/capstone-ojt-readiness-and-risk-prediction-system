@@ -1,11 +1,9 @@
 import axios, { type AxiosError, type AxiosResponse, type InternalAxiosRequestConfig } from 'axios';
-import { clearSharedReads } from '../utils/shared/sharedRead';
 import { expireBearerSession, expireSession } from '../utils/shared/authSession';
 import { friendlyErrorMessage } from '../utils/shared/friendlyError';
-import { invalidateEducationReadCache } from '../utils/education/educationReadCache';
-import { invalidateQhdnReadCache } from '../utils/qhdn/qhdnReadCache';
-import { invalidateEnterpriseReadCache } from '../utils/enterprise/enterpriseReadCache';
-import { invalidateStudentReadCache } from '../utils/student/studentReads';
+import { invalidateRecordReads, isRecordWrite, mayHaveWritten } from '../utils/shared/recordReadCache';
+
+const REQUEST_TIMEOUT = 60_000;
 
 // Tất cả vai trò dùng chung backend; môi trường local đi qua proxy của Vite.
 export const API_BASE_URL = (
@@ -26,6 +24,7 @@ export function describeApiError(error: unknown, fallback: string): string {
 // Axios instance dùng chung cho toàn bộ service để đồng nhất baseURL và token.
 export const API = axios.create({
   baseURL: API_BASE_URL,
+  timeout: REQUEST_TIMEOUT,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -55,16 +54,13 @@ API.interceptors.request.use(
 // Response interceptor: dọn cache sau mutation và hết phiên khi nhận 401.
 API.interceptors.response.use(
   (response: AxiosResponse) => {
-    if (!['get', 'head'].includes(response.config.method?.toLowerCase() ?? 'get')) {
-      clearSharedReads();
-      invalidateEducationReadCache();
-      invalidateQhdnReadCache();
-      invalidateEnterpriseReadCache();
-      invalidateStudentReadCache();
-    }
+    if (isRecordWrite(response.config.method, response.config.url) && response.data?.success !== false) invalidateRecordReads();
     return response;
   },
   (error: AxiosError) => {
+    if (error.config && isRecordWrite(error.config.method, error.config.url) && mayHaveWritten(error.response?.status)) {
+      invalidateRecordReads();
+    }
     const incorrectCurrentPassword = error.config?.url === '/auth/change-password'
       && (error.response?.data as { errorCode?: string } | undefined)?.errorCode === 'INVALID_CREDENTIALS';
     if (error.response?.status === 401 && !incorrectCurrentPassword) {
@@ -77,35 +73,45 @@ API.interceptors.response.use(
   }
 );
 
+function fetchWithApiTimeout(url: string, options: RequestInit, timeout: number): Promise<Response> {
+  const deadline = AbortSignal.timeout(timeout);
+  const signal = options.signal ? AbortSignal.any([options.signal, deadline]) : deadline;
+  return fetch(url, { ...options, signal, cache: 'no-store' });
+}
+
 export async function apiRequest<T>(
   path: string,
   options: RequestInit = {},
-  token = localStorage.getItem('ojt_auth_token')
+  token = localStorage.getItem('ojt_auth_token'),
+  timeout = REQUEST_TIMEOUT,
 ): Promise<T> {
   const headers = new Headers(options.headers);
   if (options.body) headers.set('Content-Type', 'application/json');
   if (token) headers.set('Authorization', 'Bearer ' + token);
 
+  const write = isRecordWrite(options.method, path);
   let response: Response;
+  let body;
   try {
-    response = await fetch(`${API_BASE_URL}${path}`, { ...options, headers, cache: 'no-store' });
+    response = await fetchWithApiTimeout(`${API_BASE_URL}${path}`, { ...options, headers }, timeout);
+    body = await response.json().catch(error => {
+      if (error instanceof DOMException) throw error;
+      return null;
+    });
   } catch (error: unknown) {
+    if (write) invalidateRecordReads();
     if (error instanceof DOMException && error.name === 'AbortError') throw error;
-    throw new Error('Không thể kết nối lúc này. Vui lòng kiểm tra mạng và thử lại.');
+    throw new Error(friendlyErrorMessage(error, 'Không thể kết nối lúc này. Vui lòng kiểm tra mạng và thử lại.'));
   }
 
-  const body = await response.json().catch(() => null);
-  if (response.status === 401) expireSession(token);
-  if ([502, 503, 504].includes(response.status)) {
-    throw new Error('Hệ thống đang gặp sự cố tạm thời. Vui lòng thử lại sau.');
-  }
+  if (write && ((response.ok && body?.success !== false) || mayHaveWritten(response.status))) invalidateRecordReads();
+  if (response.status === 401 && !(path === '/auth/change-password' && body?.errorCode === 'INVALID_CREDENTIALS')) expireSession(token);
   if (!response.ok || body?.success === false) {
     throw new Error(friendlyErrorMessage({ response: { status: response.status, data: body } }, 'Chưa thể hoàn thành yêu cầu. Vui lòng thử lại.'));
   }
   if (!body) {
     throw new Error('Chưa thể xử lý phản hồi lúc này. Vui lòng thử lại sau.');
   }
-  if (!['GET', 'HEAD'].includes((options.method ?? 'GET').toUpperCase())) { clearSharedReads(); invalidateEducationReadCache(); invalidateQhdnReadCache(); invalidateEnterpriseReadCache(); invalidateStudentReadCache(); }
   return body as T;
 }
 

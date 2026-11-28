@@ -4,15 +4,18 @@ const MAX_ENTRIES = 1000;
 interface Entry { value: Promise<unknown>; expiresAt: number }
 const entries = new Map<string, Entry>();
 let session: string | null | undefined;
+let generation = 0;
 
 export function clearSharedReads() {
   entries.clear();
+  generation++;
 }
 
 export function sharedRead<T>(key: string, load: () => Promise<T>, signal?: AbortSignal, ttlMs = 0): Promise<T> {
   signal?.throwIfAborted();
   const token = localStorage.getItem('ojt_auth_token');
-  if (session !== token) { entries.clear(); session = token; }
+  if (session !== token) { clearSharedReads(); session = token; }
+  const ticket = generation;
   let entry = entries.get(key);
   if (entry && entry.expiresAt <= Date.now() && entry.expiresAt !== 0) {
     entries.delete(key);
@@ -35,7 +38,11 @@ export function sharedRead<T>(key: string, load: () => Promise<T>, signal?: Abor
     entry = created;
   }
   // Each consumer can cancel its wait without cancelling a request another consumer needs.
-  const value = entry.value as Promise<T>;
+  const value = (entry.value as Promise<T>).then(result => {
+    signal?.throwIfAborted();
+    if (token !== localStorage.getItem('ojt_auth_token')) throw new DOMException('Session changed', 'AbortError');
+    return ticket === generation ? result : sharedRead(key, load, signal, ttlMs);
+  });
   if (!signal) return value;
   return new Promise<T>((resolve, reject) => {
     const abort = () => { cleanup(); reject(signal.reason ?? new DOMException('Aborted', 'AbortError')); };

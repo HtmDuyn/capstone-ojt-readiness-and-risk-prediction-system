@@ -1,4 +1,4 @@
-import { studentProgressService } from '@/services/educationService';
+import { studentProgressService, type StudentGpaSummary } from '@/services/educationService';
 import type { StudentProgress } from '@/types/education/studentProgress.types';
 import { friendlyErrorMessage } from '@/utils/shared/friendlyError';
 import React from 'react';
@@ -15,10 +15,14 @@ export function useEducationStudentProgress() {
   const [loadError, setLoadError] = React.useState<string | null>(null);
 
   const [loadWarning, setLoadWarning] = React.useState<string | null>(null);
+  const gpaController = React.useRef<AbortController | null>(null);
+  const requestedGpa = React.useRef(new Set<string>());
 
   React.useEffect(() => {
     let active = true;
     const controller = new AbortController();
+    gpaController.current = controller;
+    requestedGpa.current.clear();
 
     const loadStudents = async () => {
       setLoading(true);
@@ -60,40 +64,38 @@ export function useEducationStudentProgress() {
   }, [revision]);
 
   const loadDetails = React.useCallback(async (studentId: number) => {
+    const signal = gpaController.current?.signal;
     const detail = await studentProgressService.loadDetails(studentId);
+    signal?.throwIfAborted();
     setStudents(current => current.map(student => student.id === detail.id ? detail : student));
     return detail;
   }, []);
 
   const loadGpa = React.useCallback(async (studentIds: string[]) => {
-    const pending = [...new Set(studentIds)].filter(id => {
-      const student = students.find(item => item.id === id);
-      return student && !student.gpaLoaded && !student.gpaLoading && !student.detailsLoaded;
-    });
-    if (!pending.length) return;
-    setStudents(current => current.map(student => pending.includes(student.id)
+    const signal = gpaController.current?.signal;
+    if (!signal || signal.aborted) return;
+    const pending = new Set(studentIds.filter(id => !requestedGpa.current.has(id)));
+    if (!pending.size) return;
+    pending.forEach(id => requestedGpa.current.add(id));
+    setStudents(current => current.map(student => pending.has(student.id)
       ? { ...student, gpaLoading: true }
       : student));
-    let resolved: Map<number, {
-      gpa: number | null; gpaScale: number | null;
-      completedCredits: number | null; totalCredits: number | null;
-    }>;
+    const remaining = new Set(pending);
+    const publish = (ids: number[], values: Map<number, StudentGpaSummary>) => {
+      const batch = new Set(ids.map(String));
+      batch.forEach(id => remaining.delete(id));
+      setStudents(current => current.map(student => {
+        if (!batch.has(student.id) || student.detailsLoaded) return student;
+        const value = values.get(Number(student.id));
+        return { ...student, ...value, gpaLoaded: Boolean(value), gpaLoading: false, gpaLoadFailed: !value };
+      }));
+    };
     try {
-      resolved = await studentProgressService.loadGpa(pending.map(Number));
+      await studentProgressService.loadGpa([...pending].map(Number), signal, publish);
     } catch {
-      resolved = new Map();
+      if (!signal.aborted) publish([...remaining].map(Number), new Map());
     }
-    setStudents(current => current.map(student => {
-      if (!pending.includes(student.id)) return student;
-      const value = resolved.get(Number(student.id));
-      return {
-        ...student,
-        ...(value ?? {}),
-        gpaLoaded: Boolean(value),
-        gpaLoading: false,
-      };
-    }));
-  }, [students]);
+  }, []);
 
   return { students, loading, loadError, loadWarning, reload, loadDetails, loadGpa };
 }

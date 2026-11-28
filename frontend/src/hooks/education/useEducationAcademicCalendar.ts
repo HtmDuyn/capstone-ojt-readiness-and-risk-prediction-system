@@ -19,7 +19,8 @@ export function useEducationAcademicCalendar() {
   const [calendarError, setCalendarError] = useState('');
   const [notice, setNotice] = useState('');
   const [refresh, setRefresh] = useState(0);
-  useEducationCacheRefresh(['/academic-years:','/academic-periods:'],()=>setRefresh(value=>value+1));
+  const [catalogRevision, setCatalogRevision] = useState(0);
+  useEducationCacheRefresh(['/academic-years:', '/academic-periods:'], () => setCatalogRevision(value => value + 1));
   const locked = useRef(false);
   useEffect(() => {
     const c = new AbortController();
@@ -33,7 +34,7 @@ export function useEducationAcademicCalendar() {
       }).catch(e => { if (!c.signal.aborted) setCatalogError(errorText(e)); })
       .finally(() => { if (!c.signal.aborted) setLoading(false); });
     return () => c.abort();
-  }, [refresh]);
+  }, [refresh, catalogRevision]);
   useEffect(() => {
     const c = new AbortController();
     setCalendar(null); setCalendarError(''); setCalendarLoading(Boolean(selectedId));
