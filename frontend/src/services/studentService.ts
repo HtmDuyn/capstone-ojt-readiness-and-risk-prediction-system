@@ -3,7 +3,7 @@ import { expireBearerSession } from '../utils/shared/authSession';
 import { API_BASE_URL } from '@/services/apiService';
 import { studentRead } from '../utils/student/studentReads';
 import { initializeStudentSnapshots, studentSnapshots } from '../utils/student/studentSnapshots';
-import { invalidateRecordReads, isRecordWrite, mayHaveWritten } from '../utils/shared/recordReadCache';
+import { invalidateRecordReads, isRecordWrite, needsReadRefresh } from '../utils/shared/recordReadCache';
 import { friendlyErrorMessage } from '@/utils/shared/friendlyError';
 
 import { downloadFile } from '@/utils/shared/downloadFile';
@@ -80,19 +80,21 @@ export async function apiRequest<T>(path: string, options: StudentRequestConfig 
   const headers = { ...options.headers };
   if (token !== undefined) headers.Authorization = token ? 'Bearer ' + token : false;
   const write = isRecordWrite(options.method, path);
+  const requestToken=token===undefined?localStorage.getItem('ojt_auth_token'):token;
   try {
     const response = await API.request({ ...options, url: path, headers, responseType: 'json' }) as { data: T; status: number };
     const body = response.data;
+    if (response.status===204) { if(write)invalidateRecordReads(requestToken); return undefined as T; }
     if (!body || typeof body !== 'object') {
-      if (write) invalidateRecordReads();
+      if (write) invalidateRecordReads(requestToken);
       throw new ApiError('Chưa thể tải dữ liệu lúc này. Vui lòng thử lại.', response.status, 'INVALID_API_RESPONSE');
     }
     const result = body as ErrorBody;
     if (result.success === false) throw new ApiError(friendlyErrorMessage({ response: { status: response.status, data: result } }, 'Yêu cầu chưa thể hoàn thành. Vui lòng thử lại.'), response.status, result.errorCode ?? result.code);
-    if (write) invalidateRecordReads();
+    if (write) invalidateRecordReads(requestToken);
     return body;
   } catch (error) {
-    if (write && axios.isAxiosError(error) && mayHaveWritten(error.response?.status)) invalidateRecordReads();
+    if (write && axios.isAxiosError(error) && needsReadRefresh(error.response?.status)) invalidateRecordReads(requestToken);
     if (isRequestCanceled(error) || error instanceof ApiError) throw error;
     if (!axios.isAxiosError<ErrorBody>(error)) throw error;
     const failure = error;
@@ -499,10 +501,16 @@ export interface RiskAssessment {
   student:{id:number;fullName:string;studentCode:string;currentSemester:number|null};
   risk:{level:'LOW'|'MEDIUM'|'HIGH'|'INSUFFICIENT_DATA';label:string;computedAt:string;
     reasons:{code:string;message:string}[];limitations:string[];
-    evidence:{earnedCredits:number|null;missingCredits:number|null;failedCourseCount:number;maxUnpassedCourses?:number|null;assessmentDeadline:string|null}};
+    evidence:{earnedCredits:number|null;missingCredits:number|null;failedCourseCount:number;maxUnpassedCourses?:number|null;assessmentDeadline:string|null;
+      currentSemester?:number|null;actualSemester?:number|null;expectedActualSemester?:number|null;delayedSemesters?:number|null;
+      progressStatus?:'ON_TRACK'|'DELAYED'|'AHEAD'|'UNKNOWN';remainingByCurriculum?:number|null;remainingByDeadline?:number|null;
+      rule?:{id:number;version:number;minCredits:number;maxUnpassedCourses:number|null;ojtSemesterId:number|null}|null;
+      horizon?:{available:boolean;timingUnknown:boolean;issues:string[];actual:{earnedCredits:number;failedCourseCount:number};
+        enrolled:{earnedCredits:number;failedCourseCount:number};scheduled:{earnedCredits:number;failedCourseCount:number};
+        recovery:{kind:'OPTIMISTIC_BOUND';feasibility:string};lateCourses:number[]}|null}};
   roadmap:{status:'READY'|'NOT_AVAILABLE'|'DATA_INCOMPLETE';targetSemester:number;objective:string;message:string;actions:string[];limitations:string[];
     items:{courseId:number;courseCode:string|null;name:string|null;requirementId?:number;credits?:number|null;recommendedSemester:number;priority:number;action:string;stage:string;
-      canPlan:boolean;explanation:string;isAlternative:boolean;
+      canPlan:boolean;explanation:string;isAlternative:boolean;earliestPeriodId?:number|null;earliestSemester?:number|null;feasibility?:string;
       dependentCourses?:{courseId:number;courseCode:string|null;name:string|null;unlocksAfterPassing:boolean;mandatory:boolean}[];
       prerequisites:{satisfied:boolean;remainingRequired:number;courses:{courseId:number;courseCode:string|null;passed:boolean}[]}[];}[]};
 }

@@ -1,19 +1,20 @@
 BEGIN;
+SET LOCAL lock_timeout = '5s';
 
 -- Bump the cache row version for source changes during GPA calculation.
 CREATE OR REPLACE FUNCTION public.invalidate_progress_cache_for_student(p_student_id integer)
 RETURNS void LANGUAGE sql AS $$
-  UPDATE public."StudentAcademicProgressCache"
-  SET "IsDirty"=true,"UpdatedAt"=clock_timestamp()
-  WHERE "StudentID"=p_student_id;
+  INSERT INTO public."StudentAcademicProgressCache" ("StudentID","ProgramID","IsDirty")
+  SELECT "StudentID","ProgramID",true FROM public."Students" WHERE "StudentID"=p_student_id
+  ON CONFLICT ("StudentID") DO UPDATE SET "IsDirty"=true,"UpdatedAt"=clock_timestamp();
 $$;
 
 CREATE OR REPLACE FUNCTION public.invalidate_progress_cache_for_program(p_program_id integer)
 RETURNS void LANGUAGE sql AS $$
-  UPDATE public."StudentAcademicProgressCache" cache
-  SET "IsDirty"=true,"UpdatedAt"=clock_timestamp()
-  FROM public."Students" student
-  WHERE cache."StudentID"=student."StudentID" AND student."ProgramID"=p_program_id;
+  INSERT INTO public."StudentAcademicProgressCache" ("StudentID","ProgramID","IsDirty")
+  SELECT "StudentID","ProgramID",true FROM public."Students"
+  WHERE "ProgramID"=p_program_id ORDER BY "StudentID"
+  ON CONFLICT ("StudentID") DO UPDATE SET "IsDirty"=true,"UpdatedAt"=clock_timestamp();
 $$;
 
 CREATE OR REPLACE FUNCTION public.invalidate_student_academic_progress_cache()
@@ -139,6 +140,27 @@ BEGIN
     END LOOP;
   END IF;
   RETURN NULL;
+END;
+$$;
+
+-- Defining trigger functions alone does not attach them to the source tables.
+DO $$
+DECLARE source_table text;
+BEGIN
+  FOREACH source_table IN ARRAY ARRAY[
+    'StudentCourseResults','StudentComboSelections','StudentComboCourseSelections',
+    'TrainingPrograms','AcademicGradingPolicies','ProgramCourses','ProgramCourseEquivalences',
+    'ProgramSlotOptions','ProgramCombos','ComboCourses','ComboCourseChoiceGroups',
+    'ComboCourseChoiceMembers','Courses','AcademicPeriods'
+  ] LOOP
+    EXECUTE format('DROP TRIGGER IF EXISTS %I ON public.%I','TR_AcademicProgressInvalidate_'||source_table,source_table);
+    EXECUTE format('CREATE TRIGGER %I AFTER INSERT OR UPDATE OR DELETE ON public.%I FOR EACH ROW EXECUTE FUNCTION public.invalidate_student_academic_progress_cache()',
+      'TR_AcademicProgressInvalidate_'||source_table,source_table);
+  END LOOP;
+  DROP TRIGGER IF EXISTS "TR_AcademicProgressInvalidate_Students" ON public."Students";
+  CREATE TRIGGER "TR_AcademicProgressInvalidate_Students"
+    AFTER INSERT OR UPDATE OF "ProgramID" ON public."Students"
+    FOR EACH ROW EXECUTE FUNCTION public.invalidate_student_academic_progress_cache();
 END;
 $$;
 

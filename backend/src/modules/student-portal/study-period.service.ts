@@ -1,4 +1,3 @@
-import { ojtAssessmentCondition } from '../eligibility/ojt-policy.service';
 import type { PoolClient } from 'pg';
 import { readTransaction } from '../qhdn/read.repository';
 import { invalid, positiveId } from '../students/student.validation';
@@ -92,14 +91,17 @@ export async function studyOverview(params: Row, actor: Actor) {
     const target = (await c.query(`SELECT COALESCE(
       (SELECT "OJTSemesterID" FROM "OJTRegistrations" WHERE "StudentID"=$1 ORDER BY "RegistrationID" DESC LIMIT 1),
       (SELECT o."OJTSemesterID" FROM "OJTSemesters" o
-      WHERE o."AcademicPeriodID"="DefaultOJTAcademicPeriod"($1))) AS "OJTSemesterID"`, [student.StudentID])).rows[0]?.OJTSemesterID ?? null;
-    const currentCondition = historical ? null : await ojtAssessmentCondition(c);
-    const configuredRule = historical ? await activeRule(c, student.ProgramID, target ?? 0) : null;
-    const rule = currentCondition ? { ...currentCondition, MaxUnpassedCourses: null } : configuredRule?.Status === 'PUBLISHED' && configuredRule.ProgramID === student.ProgramID
+      JOIN "StudentAcademicPlacements" placement ON placement."StudentID"=$1
+      JOIN "CohortCurriculumPeriods" map ON map."CohortID"=placement."CohortID" AND map."GroupCode"=placement."GroupCode"
+        AND map."AcademicPeriodID"=o."AcademicPeriodID"
+      WHERE map."CurriculumSemester"=(SELECT pc."RecommendedSemester" FROM "ProgramCourses" pc JOIN "Courses" course USING("CourseID")
+        WHERE pc."ProgramID"=$2 AND upper(course."CourseCode")='OJT202' AND pc."EntryKind"='COURSE' LIMIT 1))) AS "OJTSemesterID"`, [student.StudentID,student.ProgramID])).rows[0]?.OJTSemesterID ?? null;
+    const configuredRule = await activeRule(c, student.ProgramID, target ?? 0);
+    const rule = configuredRule?.Status === 'PUBLISHED' && configuredRule.ProgramID === student.ProgramID
       && (configuredRule.OJTSemesterID === null || configuredRule.OJTSemesterID === target) ? configuredRule : null;
     const current = evaluateEligibility({ student, semester: { OJTSemesterID: target }, rule, progress, attempts: source.attempts, aliases: source.aliases });
-    const reads: AssessmentReadContext = { source, studyPeriod: { curriculumSemester: currentSemester, referenceDate: cutoff ? new Date(cutoff + '+07:00') : new Date() } };
-    const academic = await summaryWithClient(c, student.StudentID, target, source, { current, official: null }, reads, currentCondition ? rule : undefined);
+    const reads: AssessmentReadContext = { source, historical, studyPeriod: { curriculumSemester: currentSemester, referenceDate: cutoff ? new Date(cutoff + '+07:00') : new Date() } };
+    const academic = await summaryWithClient(c, student.StudentID, target, source, { current, official: null }, reads, rule??undefined);
     academic.academicWarning.computedAt = new Date().toISOString();
     // Historic terms are for transcripts and accumulated progress only.
     // Risk and the personal roadmap are evaluated only for the ongoing semester.

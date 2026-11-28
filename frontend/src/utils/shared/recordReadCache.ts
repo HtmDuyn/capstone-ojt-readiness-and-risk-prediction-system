@@ -15,11 +15,13 @@ const readOnlyPosts = new Set([
 
 export function isRecordWrite(method = 'GET', url = '') {
   const verb = method.toUpperCase();
-  const path = (url.split(/[?#]/, 1)[0]).replace(/^\/api\//, '/').replace(/\/+$/, '');
+  const path = (url.replace(/^https?:\/\/[^/]+/i, '').split(/[?#]/, 1)[0]).replace(/^\/api\//, '/').replace(/\/+$/, '');
   return ['POST', 'PUT', 'PATCH', 'DELETE'].includes(verb) && !(verb === 'POST' && readOnlyPosts.has(path));
 }
 
-export function invalidateRecordReads() {
+export function invalidateRecordReads(requestToken?: string | null) {
+  // A response from an earlier account must not invalidate the new session.
+  if (requestToken !== undefined && requestToken !== localStorage.getItem('ojt_auth_token')) return;
   clearSharedReads();
   invalidateAdminCache();
   invalidateEducationReadCache();
@@ -31,4 +33,9 @@ export function invalidateRecordReads() {
 
 export function mayHaveWritten(status?: number) {
   return status === undefined || [408, 500, 502, 503, 504].includes(status);
+}
+
+export function needsReadRefresh(status?: number) {
+  // Deleted records and failed version checks can be caused by stale cached lists.
+  return mayHaveWritten(status) || [404,409,412].includes(status??0);
 }

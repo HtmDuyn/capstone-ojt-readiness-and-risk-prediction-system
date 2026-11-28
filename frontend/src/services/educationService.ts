@@ -1,3 +1,4 @@
+import { pollPendingRead } from '@/utils/shared/pollPendingRead';
 import { isAxiosError } from 'axios';
 import type { Page, Query } from '@/types/education/api.types';
 import API, { apiRequest } from './apiService';
@@ -17,7 +18,7 @@ import type { AssessmentWindow, CreateOjtRuleSetPayload, EligibilityCheck, OjtRu
 import type { OjtEligibilityStatus, StudentProgress, StudentSubject, SubjectStatus } from '@/types/education/studentProgress.types';
 import { savedOjtProgressLabel } from '@/utils/education/savedOjtEligibility';
 import { friendlyErrorMessage } from '@/utils/shared/friendlyError';
-import { educationRead, educationReadKey } from '@/utils/education/educationReadCache';
+import { educationRead, educationReadKey, educationReadGeneration } from '@/utils/education/educationReadCache';
 
 export const cleanQuery = (params: Query = {}) =>
   Object.fromEntries(
@@ -710,10 +711,11 @@ export const loadStudentAcademicCredits = async (studentId: number, signal?: Abo
   return typeof earned === 'number' && Number.isFinite(earned) ? earned : null;
 };
 const GPA_BATCH_SIZE = 20;
-const getGpaSummaries = async (ids: number[], signal?: AbortSignal) =>
-  apiData<{ items: Array<{ studentId: number; gpa: number | null; gpaScale: number | null; earnedCredits: number | null; totalCredits: number | null }> }>(
-    await getJson('/students/gpa-summaries', { ids: ids.join(',') }, signal, undefined, 0),
+const readGpaSummaries = async (ids: number[], signal?: AbortSignal) =>
+  apiData<{ pendingIds?:number[]; items: Array<{ studentId: number; gpa: number | null; gpaScale: number | null; earnedCredits: number | null; totalCredits: number | null }> }>(
+    await getJson('/students/gpa-summaries', { ids: ids.join(',') }, signal, 10_000, 0),
   );
+const getGpaSummaries=(ids:number[],signal?:AbortSignal)=>pollPendingRead(ids,batch=>readGpaSummaries(batch,signal),signal);
 export const loadStudentAcademicCreditsBatch = async (studentIds: number[], signal?: AbortSignal): Promise<Map<number, number | null>> => {
   const ids = [...new Set(studentIds)].filter(id => Number.isSafeInteger(id) && id > 0);
   const summaries = new Map<number, number | null>();
@@ -1038,6 +1040,7 @@ export type StudentGpaSummary = {
   completedCredits: number | null; totalCredits: number | null;
 };
 let progressSession: string | null = null;
+let progressGeneration = -1;
 
 function progressSummary(row: Row): StudentProgress {
   const saved = row.calculatedEligibility as SavedOjtEligibility | null | undefined;
@@ -1072,9 +1075,17 @@ function progressSummary(row: Row): StudentProgress {
 }
 
 export const studentProgressService = {
-  async loadAll(signal?: AbortSignal): Promise<StudentProgress[]> {
+  async loadAll(signal?: AbortSignal,retries=1): Promise<StudentProgress[]> {
     const token = localStorage.getItem('ojt_auth_token');
+    const generation=educationReadGeneration();
     const rows = await getAllItems<Row>('/students/progress', {}, signal);
+    signal?.throwIfAborted();
+    if(token!==localStorage.getItem('ojt_auth_token'))throw new DOMException('Session changed','AbortError');
+    if(generation!==educationReadGeneration()){
+      if(retries>0)return studentProgressService.loadAll(signal,retries-1);
+      throw new Error('Dữ liệu vừa thay đổi. Vui lòng tải lại danh sách sinh viên.');
+    }
+    progressGeneration=generation;
     progressSession = token;
     progressRows = new Map(rows.map(row => [Number(row.id), row]));
     progressSavedResults = new Map(rows.flatMap(row => row.calculatedEligibility
@@ -1107,19 +1118,24 @@ export const studentProgressService = {
     if (progressSession !== localStorage.getItem('ojt_auth_token')) {
       throw new Error('Phiên đăng nhập đã thay đổi. Vui lòng tải lại danh sách sinh viên.');
     }
+    if(progressGeneration!==educationReadGeneration())await studentProgressService.loadAll();
     const cached = progressDetailCache.get(studentId);
     if (cached) return cached;
     const row = progressRows.get(studentId);
     if (!row) throw new Error('Không tìm thấy sinh viên trong danh sách hiện tại.');
 
+    const generation=educationReadGeneration(),session=progressSession;
     const request = loadStudent(row, progressCurricula, progressSavedResults)
-      .then(student => ({
+      .then(student => {
+        if(session!==localStorage.getItem('ojt_auth_token'))throw new DOMException('Session changed','AbortError');
+        if(generation!==educationReadGeneration())return studentProgressService.loadDetails(studentId);
+        return {
         ...student,
         detailsLoaded: true,
         unpassedCourseCount: student.subjects.filter(subject => subject.status === 'Not Passed').length,
-      }))
+      };})
       .catch(error => {
-        progressDetailCache.delete(studentId);
+        if(progressDetailCache.get(studentId)===request)progressDetailCache.delete(studentId);
         throw error;
       });
     progressDetailCache.set(studentId, request);

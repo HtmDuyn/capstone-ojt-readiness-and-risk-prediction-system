@@ -1,7 +1,7 @@
 import axios, { type AxiosError, type AxiosResponse, type InternalAxiosRequestConfig } from 'axios';
 import { expireBearerSession, expireSession } from '../utils/shared/authSession';
 import { friendlyErrorMessage } from '../utils/shared/friendlyError';
-import { invalidateRecordReads, isRecordWrite, mayHaveWritten } from '../utils/shared/recordReadCache';
+import { invalidateRecordReads, isRecordWrite, needsReadRefresh } from '../utils/shared/recordReadCache';
 
 const REQUEST_TIMEOUT = 60_000;
 
@@ -38,6 +38,7 @@ API.interceptors.request.use(
       config.headers.set('Pragma', 'no-cache');
     }
     
+    if (config.data instanceof FormData) config.headers.delete('Content-Type');
     const token = localStorage.getItem('ojt_auth_token');
     if (
       !['/auth/login', '/auth/forgot-password', '/auth/reset-password'].includes(config.url ?? '') &&
@@ -54,12 +55,12 @@ API.interceptors.request.use(
 // Response interceptor: dọn cache sau mutation và hết phiên khi nhận 401.
 API.interceptors.response.use(
   (response: AxiosResponse) => {
-    if (isRecordWrite(response.config.method, response.config.url) && response.data?.success !== false) invalidateRecordReads();
+    if (isRecordWrite(response.config.method, response.config.url) && response.data?.success !== false) invalidateRecordReads(response.config.headers.get('Authorization')?.toString().replace(/^Bearer /, '')??null);
     return response;
   },
   (error: AxiosError) => {
-    if (error.config && isRecordWrite(error.config.method, error.config.url) && mayHaveWritten(error.response?.status)) {
-      invalidateRecordReads();
+    if (error.config && isRecordWrite(error.config.method, error.config.url) && needsReadRefresh(error.response?.status)) {
+      invalidateRecordReads(error.config.headers.get('Authorization')?.toString().replace(/^Bearer /, '')??null);
     }
     const incorrectCurrentPassword = error.config?.url === '/auth/change-password'
       && (error.response?.data as { errorCode?: string } | undefined)?.errorCode === 'INVALID_CREDENTIALS';
@@ -86,7 +87,7 @@ export async function apiRequest<T>(
   timeout = REQUEST_TIMEOUT,
 ): Promise<T> {
   const headers = new Headers(options.headers);
-  if (options.body) headers.set('Content-Type', 'application/json');
+  if (options.body && !(options.body instanceof FormData) && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
   if (token) headers.set('Authorization', 'Bearer ' + token);
 
   const write = isRecordWrite(options.method, path);
@@ -99,16 +100,17 @@ export async function apiRequest<T>(
       return null;
     });
   } catch (error: unknown) {
-    if (write) invalidateRecordReads();
+    if (write) invalidateRecordReads(token);
     if (error instanceof DOMException && error.name === 'AbortError') throw error;
     throw new Error(friendlyErrorMessage(error, 'Không thể kết nối lúc này. Vui lòng kiểm tra mạng và thử lại.'));
   }
 
-  if (write && ((response.ok && body?.success !== false) || mayHaveWritten(response.status))) invalidateRecordReads();
+  if (write && ((response.ok && body?.success !== false) || needsReadRefresh(response.status))) invalidateRecordReads(token);
   if (response.status === 401 && !(path === '/auth/change-password' && body?.errorCode === 'INVALID_CREDENTIALS')) expireSession(token);
   if (!response.ok || body?.success === false) {
     throw new Error(friendlyErrorMessage({ response: { status: response.status, data: body } }, 'Chưa thể hoàn thành yêu cầu. Vui lòng thử lại.'));
   }
+  if (response.status === 204) return undefined as T;
   if (!body) {
     throw new Error('Chưa thể xử lý phản hồi lúc này. Vui lòng thử lại sau.');
   }

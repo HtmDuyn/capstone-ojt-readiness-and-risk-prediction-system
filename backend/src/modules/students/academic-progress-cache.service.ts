@@ -77,8 +77,10 @@ async function refreshStudentSummary(studentId: number): Promise<ProgressSummary
     // Source writes update this row, even when it was already dirty. Publish
     // only if its version still matches the inputs from the read-only snapshot.
     // SKIP LOCKED lets an active source write win without waiting for its lock.
+    await client.query('BEGIN');
+    await client.query("SET LOCAL statement_timeout = '5s'");
     if (saved.revision !== null) {
-      await client.query(
+      const published = await client.query(
         `WITH target AS (
            SELECT "StudentID" FROM "StudentAcademicProgressCache"
            WHERE "StudentID" = $1 AND xmin::text = $2 FOR UPDATE SKIP LOCKED
@@ -91,7 +93,19 @@ async function refreshStudentSummary(studentId: number): Promise<ProgressSummary
           summary.gpaCredits, summary.earnedCredits, summary.totalCredits, summary.ojtEligibleCredits,
           JSON.stringify(progress.issues ?? []), summary.computedAt],
       );
+      // A source write or lock won the race. Never return the obsolete calculation.
+      if (!published.rowCount) { await client.query('COMMIT'); return undefined; }
+    } else {
+      // A missing cache row must be persisted too. Source invalidation wins conflicts.
+      const inserted=await client.query(`INSERT INTO "StudentAcademicProgressCache"
+        ("StudentID","ProgramID","Gpa","GpaScale","GpaCredits","EarnedCredits","TotalCredits","OjtEligibleCredits","Issues","IsDirty","ComputedAt","UpdatedAt")
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,false,$10,clock_timestamp())
+        ON CONFLICT ("StudentID") DO NOTHING`,
+        [studentId,data.program?.ProgramID??null,summary.gpa,summary.gpaScale,summary.gpaCredits,
+          summary.earnedCredits,summary.totalCredits,summary.ojtEligibleCredits,JSON.stringify(progress.issues??[]),summary.computedAt]);
+      if(!inserted.rowCount){await client.query('COMMIT');return undefined;}
     }
+    await client.query('COMMIT');
     return summary;
   } catch (error) {
     await client.query('ROLLBACK').catch(() => undefined);
@@ -125,7 +139,7 @@ function refreshOne({ studentId, revision }: SummaryRow, signal?: AbortSignal): 
   return request;
 }
 
-export async function getAcademicProgressSummaries(rawIds: unknown, signal?: AbortSignal): Promise<{ items: ProgressSummary[] }> {
+export async function getAcademicProgressSummaries(rawIds: unknown, signal?: AbortSignal): Promise<{ items: ProgressSummary[]; pendingIds:number[] }> {
   if (typeof rawIds !== 'string' || !rawIds.trim()) throw invalid('ids is required.');
   const parts = rawIds.split(',');
   if (parts.length > 100) throw invalid('Request no more than 100 student summaries at a time.');
@@ -136,6 +150,7 @@ export async function getAcademicProgressSummaries(rawIds: unknown, signal?: Abo
   const { rows } = await pool.query<SummaryRow>(summarySql, [ids]);
   const saved = new Map(rows.map(row => [row.studentId, row]));
   const items: ProgressSummary[] = [];
+  const pendingIds:number[]=[];
   for (const id of ids) {
     signal?.throwIfAborted();
     const row = saved.get(id);
@@ -144,9 +159,10 @@ export async function getAcademicProgressSummaries(rawIds: unknown, signal?: Abo
       items.push(summaryFromRow(row));
       continue;
     }
-    const summary = await refreshOne(row, signal);
-    signal?.throwIfAborted();
-    if (summary) items.push(summary);
+    pendingIds.push(id);
+    // Do not keep an HTTP request waiting behind up to 100 sequential calculations.
+    // A bounded background queue reserves at most one pool connection for refreshes.
+    if(pending.size<100)void refreshOne(row).catch(()=>undefined);
   }
-  return { items };
+  return { items,pendingIds };
 }

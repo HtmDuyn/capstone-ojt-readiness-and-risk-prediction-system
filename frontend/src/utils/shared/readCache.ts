@@ -7,6 +7,7 @@ type Pending<T> = {
   promise: Promise<T>;
   readers: number;
   background: boolean;
+  promote?: () => void;
 };
 
 function readCacheSession(): string | null {
@@ -21,6 +22,11 @@ export function readCacheKey(path: string, params: unknown = {}) {
 export function createReadCache(prefix: string, maxEntries = 80) {
   const pending = new Map<string, Pending<unknown>>();
   let generation = 0;
+  let backgroundActive = 0;
+  const backgroundQueue = new Set<() => void>();
+  const drain = () => {
+    while (backgroundActive < 2 && backgroundQueue.size) backgroundQueue.values().next().value!();
+  };
 
   function scopePrefix(scope: string | null) {
     const token = scope ?? 'anonymous';
@@ -85,18 +91,44 @@ export function createReadCache(prefix: string, maxEntries = 80) {
       const existing = pending.get(requestKey) as Pending<T> | undefined;
       if (existing) {
         existing.background ||= background;
+        if (!background) existing.promote?.();
         return existing;
       }
       const controller = new AbortController();
       const entry: Pending<T> = { controller, readers: 0, background, promise: Promise.resolve().then(() => {
         controller.signal.throwIfAborted();
         if (scope !== readCacheSession()) throw new DOMException('Session changed', 'AbortError');
-        return load(controller.signal);
+        if (!background) return load(controller.signal);
+        // Stale paginated lists can return hundreds of snapshots immediately.
+        // Limit their revalidation instead of flooding the API and delaying writes.
+        return new Promise<T>((resolve, reject) => {
+          const abort = () => {
+            backgroundQueue.delete(start);
+            reject(controller.signal.reason ?? new DOMException('Aborted', 'AbortError'));
+          };
+          const start = () => {
+            backgroundQueue.delete(start);
+            controller.signal.removeEventListener('abort', abort);
+            entry.promote = undefined;
+            if (controller.signal.aborted) { abort(); return; }
+            backgroundActive++;
+            Promise.resolve().then(() => load(controller.signal)).then(resolve, reject).finally(() => {
+              backgroundActive--;
+              drain();
+            });
+          };
+          entry.promote = start;
+          backgroundQueue.add(start);
+          controller.signal.addEventListener('abort', abort, { once: true });
+          drain();
+        });
       }).then(value => {
         if (scope !== readCacheSession()) throw new DOMException('Session changed', 'AbortError');
         if (pending.get(requestKey) === entry && ttlMs > 0 && scope !== null) {
           const saved = store(namespace, storageKey, value);
-          if (saved && entry.background) onRefresh?.(value);
+          if (saved && entry.background) {
+            try { onRefresh?.(value); } catch { /* A UI notification cannot fail a successful read. */ }
+          }
         }
         return value;
       }).finally(() => {
@@ -151,6 +183,7 @@ export function createReadCache(prefix: string, maxEntries = 80) {
 
   return {
     read,
+    getGeneration: () => generation,
     invalidate,
     peek<T>(key: string, ttlMs: number): T | null {
       const scope = readCacheSession();
@@ -165,6 +198,7 @@ export function createRoleReadCache(role: string, maxEntries?: number) {
   const cache = createReadCache(`ojt_${role}_read_v1:`, maxEntries);
   return {
     invalidate: cache.invalidate,
+    getGeneration: cache.getGeneration,
     read<T>(key: string, load: (signal: AbortSignal) => Promise<T>, signal?: AbortSignal, ttlMs = DEFAULT_TTL) {
       return cache.read(key, load, signal, ttlMs, () => {
         window.dispatchEvent(new CustomEvent(`${role}:read-cache-updated`, { detail: { key } }));

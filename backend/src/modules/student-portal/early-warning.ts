@@ -24,8 +24,8 @@ export function earlyWarning(input: WarningInput) {
   let message: string;
   if (!available) {
     const descriptions: Record<string,string> = {
-      CURRENT_SEMESTER_UNAVAILABLE:'Chưa có học kỳ nào có ít nhất hai môn học khác nhau trong lịch sử học vụ.',
-      BEFORE_SEMESTER_2:'Theo dõi sớm chỉ bắt đầu từ kỳ 2.',
+      CURRENT_SEMESTER_UNAVAILABLE:'Chưa xác định được kỳ theo lộ trình từ hồ sơ và lịch học của sinh viên.',
+      BEFORE_SEMESTER_2:'Chưa hoàn thành kỳ 1 để có dữ liệu đánh giá; theo dõi sớm bắt đầu từ kỳ 2.',
       EARNED_CREDITS_UNAVAILABLE:'Dữ liệu tín chỉ tích lũy chưa hợp lệ.',
       ACADEMIC_DATA_INVALID:'Dữ liệu học vụ hoặc quy tắc xét OJT cần được kiểm tra, đối soát trước khi tư vấn.',
     };

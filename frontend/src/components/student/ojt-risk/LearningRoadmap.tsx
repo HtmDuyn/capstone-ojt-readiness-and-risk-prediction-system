@@ -58,6 +58,7 @@ export function LearningRoadmap({ roadmap, embedded = false, timeline = false, a
             {countsForOjt && <p className="my-1 inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-white px-2 py-1 text-xs font-semibold text-emerald-700"><CheckCircle2 size={14} aria-hidden="true" />Tính {requirement?.credits} tín chỉ xét OJT khi đạt</p>}
             {requirement?.excludedFromOjtCredits === true && <p className="my-1 text-xs text-slate-500">Không tính vào tín chỉ xét OJT</p>}
             {timeline && <p className="mt-1 text-sm leading-6 text-slate-600">{course.explanation}</p>}
+            {course.feasibility&&<p className="mt-1 text-xs text-slate-500">{course.feasibility==='CONDITIONAL'?`Phương án bù sớm nhất: kỳ ${course.earliestSemester}. Cần xác nhận lớp mở, tải học và ngày có điểm.`:'Chưa xếp được môn này trước hạn xét theo lịch và tiên quyết hiện có.'}</p>}
             <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs leading-6">
               <span className={`inline-flex items-center gap-1.5 ${course.canPlan ? 'text-emerald-700' : 'text-amber-700'}`}>
                 {course.canPlan ? <CheckCircle2 size={12} aria-hidden="true" /> : <LockKeyhole size={12} aria-hidden="true" />}

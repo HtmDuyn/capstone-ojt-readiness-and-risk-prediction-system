@@ -42,6 +42,11 @@ export function sharedRead<T>(key: string, load: () => Promise<T>, signal?: Abor
     signal?.throwIfAborted();
     if (token !== localStorage.getItem('ojt_auth_token')) throw new DOMException('Session changed', 'AbortError');
     return ticket === generation ? result : sharedRead(key, load, signal, ttlMs);
+  }, error => {
+    signal?.throwIfAborted();
+    if (token !== localStorage.getItem('ojt_auth_token')) throw new DOMException('Session changed', 'AbortError');
+    if (ticket !== generation) return sharedRead(key, load, signal, ttlMs);
+    throw error;
   });
   if (!signal) return value;
   return new Promise<T>((resolve, reject) => {
