@@ -39,6 +39,7 @@ export function describeImportWorkflow(spec: Record<string,any>) {
         tasks:{type:'array',minItems:1,maxItems:50,items:{type:'object',additionalProperties:false,required:['name','dueDate'],properties:{
           name:{type:'string',minLength:1,maxLength:200},
           description:{type:'string',maxLength:10000},
+          assignedByName:{type:'string',maxLength:150,nullable:true,description:'Tên mentor/leader giao nhiệm vụ, hiển thị cho sinh viên. Bỏ qua hoặc để trống nếu chưa có thông tin.'},
           dueDate:{type:'string',example:'2027-01-12T15:30',description:'Ngày giờ Việt Nam (YYYY-MM-DDTHH:mm), phải sau thời điểm giao. Payload cũ chỉ có ngày dùng hạn cuối ngày.'},
         }}},
       },
@@ -46,7 +47,7 @@ export function describeImportWorkflow(spec: Record<string,any>) {
     responses:{
       200:{description:'Đã giao task hoặc trả lại kết quả của request idempotent trước đó.',content:{'application/json':{schema:{
         type:'object',properties:{success:{type:'boolean'},data:{type:'object',properties:{
-          created:{type:'integer'},tasks:{type:'array',items:{type:'object',properties:{id:integer,assignmentId:integer}}},
+          created:{type:'integer'},tasks:{type:'array',items:{type:'object',properties:{id:integer,assignmentId:integer,assignedByName:{type:'string',maxLength:150,nullable:true}}}},
           replayed:{type:'boolean'},
         }}},
       }}}},

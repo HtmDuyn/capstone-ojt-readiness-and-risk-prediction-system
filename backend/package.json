@@ -10,6 +10,8 @@
     "start": "node dist/server.js",
     "dev": "tsx watch src/server.ts",
     "check:db": "node scripts/check-db.cjs",
+    "check:task-assigner": "npm run build && node --test scripts/check-task-assigner.cjs",
+    "db:task-assigner": "node scripts/ensure-task-assigner.cjs",
     "db:backend:reset": "node scripts/run-db-backend.cjs",
     "ojt:assess-due": "node dist/jobs/run-due-ojt-assessments.js",
     "jobs:provisioning": "node scripts/provisioning-jobs.cjs",

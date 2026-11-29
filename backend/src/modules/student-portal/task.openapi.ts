@@ -63,6 +63,7 @@ export function describeStudentTaskResponses(spec: Spec): Spec {
   const tasks = schemas.StudentInternships.properties.tasks;
   const base = structuredClone(tasks.properties.items.items);
   schemas.StudentTask = { ...base, properties: { ...base.properties,
+    assignedByName: { type: 'string', maxLength: 150, nullable: true, description: 'Tên mentor/leader giao nhiệm vụ do doanh nghiệp cung cấp; null nếu task cũ chưa lưu thông tin.' },
     percentComplete: { type: 'integer', minimum: 0, maximum: 100 }, canSubmit: { type: 'boolean' }, submissionCount: { type: 'integer', minimum: 0 },
     latestSubmission: { allOf: [ref('StudentTaskSubmission')], nullable: true },
   } };

@@ -18,14 +18,16 @@ export async function assignTasks(body: unknown, actor: Actor) {
   if (new Set(ids).size!==ids.length) throw invalid('Duplicate assignment IDs.');
   if (!Array.isArray(b.tasks) || !b.tasks.length || b.tasks.length>50 || b.tasks.length*ids.length>5000) throw invalid('Provide 1–50 tasks, at most 5000 assignments of tasks.');
   const tasks = b.tasks.map((raw:unknown)=>{
-    const t=inputObject(raw,['name','description','dueDate']);
+    const t=inputObject(raw,['name','description','dueDate','assignedByName']);
     const dueDate = requiredText(t.dueDate,'dueDate',16);
     dateInput(dueDate.slice(0,10),'dueDate');
     if (dueDate.length !== 10 && !/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d$/.test(dueDate))
       throw invalid('Hạn nộp phải có ngày và giờ hợp lệ theo giờ Việt Nam.');
-    return {name:requiredText(t.name,'name',200),description:optionalText(t.description,'description',10000),dueDate};
+    const assignedByName=typeof t.assignedByName==='string'&&!t.assignedByName.trim()?null:optionalText(t.assignedByName,'assignedByName',150);
+    return {name:requiredText(t.name,'name',200),description:optionalText(t.description,'description',10000),dueDate,assignedByName};
   });
-  const hash=fingerprint({ids,tasks});
+  // Giữ hash cũ cho request chưa có tên mentor; đổi tên người giao phải tạo nội dung idempotency khác.
+  const hash=fingerprint({ids,tasks:tasks.map(({assignedByName,...task})=>assignedByName===null?task:{...task,assignedByName})});
   return academicTransaction(async c=>{
     const old=(await c.query(`SELECT "UserID","Detail"::jsonb->'after' AS data FROM "AuditLogs" WHERE "EntityType"='InternshipTaskBatch' AND "Detail"::jsonb->'after'->>'key'=$1 LIMIT 1`,[key])).rows[0];
     if(old){if(old.UserID!==actor.userId||old.data.hash!==hash)throw invalid('Idempotency key conflict.',409);return {...old.data.result,replayed:true};}
@@ -49,15 +51,15 @@ export async function assignTasks(body: unknown, actor: Actor) {
           OR NOT COALESCE(due_dates."dueDate"::date <= a."EndDate",false))
       LIMIT 1`,[ids,deadlines,assignedAt]);
     if(invalidDeadline.rowCount)throw invalid('Hạn nộp phải sau thời điểm giao và không vượt ngày kết thúc thực tập của các sinh viên đã chọn.');
-    const {rows:[schema]}=await c.query(`SELECT count(*)=2 AS ready FROM pg_attribute
-      WHERE attrelid='"InternshipTasks"'::regclass AND attname IN ('AssignedAt','DueAt') AND NOT attisdropped`);
-    if(!schema.ready)throw invalid('Cần cập nhật cơ sở dữ liệu internship_task_times_v1 để giao nhiệm vụ theo giờ.',503,'TASK_TIME_MIGRATION_REQUIRED');
-    const created=(await c.query(`INSERT INTO "InternshipTasks" ("AssignmentID","TaskName","Description","AssignedDate","DueDate","Status","AssignedAt","DueAt")
-      SELECT selected."assignmentId",task."name",task."description",$5::timestamp::date,task."dueDate"::date,'TODO',$5::timestamp,task."dueDate"
+    const {rows:[schema]}=await c.query(`SELECT count(*)=3 AS ready FROM pg_attribute
+      WHERE attrelid='"InternshipTasks"'::regclass AND attname IN ('AssignedAt','DueAt','AssignedByName') AND NOT attisdropped`);
+    if(!schema.ready)throw invalid('Hệ thống chưa sẵn sàng lưu thông tin người giao nhiệm vụ. Vui lòng liên hệ quản trị viên.',503,'TASK_TIME_MIGRATION_REQUIRED');
+    const created=(await c.query(`INSERT INTO "InternshipTasks" ("AssignmentID","TaskName","Description","AssignedDate","DueDate","Status","AssignedAt","DueAt","AssignedByName")
+      SELECT selected."assignmentId",task."name",task."description",$5::timestamp::date,task."dueDate"::date,'TODO',$5::timestamp,task."dueDate",task."assignedByName"
       FROM unnest($1::int[]) AS selected("assignmentId")
-      CROSS JOIN unnest($2::text[],$3::text[],$4::timestamp[]) AS task("name","description","dueDate")
-      RETURNING "TaskID" AS id,"AssignmentID" AS "assignmentId",to_char("AssignedAt",'YYYY-MM-DD"T"HH24:MI:SS.US') AS "assignedAt"`,
-      [ids,tasks.map(task=>task.name),tasks.map(task=>task.description),deadlines,assignedAt])).rows;
+      CROSS JOIN unnest($2::text[],$3::text[],$4::timestamp[],$6::text[]) AS task("name","description","dueDate","assignedByName")
+      RETURNING "TaskID" AS id,"AssignmentID" AS "assignmentId",to_char("AssignedAt",'YYYY-MM-DD"T"HH24:MI:SS.US') AS "assignedAt","AssignedByName" AS "assignedByName"`,
+      [ids,tasks.map(task=>task.name),tasks.map(task=>task.description),deadlines,assignedAt,tasks.map(task=>task.assignedByName)])).rows;
     const result={created:created.length,tasks:created};
     await audit(c,actor.userId,'InternshipTaskBatch',created[0].id,'ASSIGN_TASKS',null,{key,hash,result});
     return {...result,replayed:false};
@@ -133,6 +135,7 @@ export async function listTasks(params:Record<string,unknown>, actor:Actor,exist
     const semesterId=params.ojtSemesterId===undefined?null:positiveId(params.ojtSemesterId,'ojtSemesterId');
     const rows=await c.query(`WITH filtered AS (SELECT t."TaskID" AS id,t."AssignmentID" AS "assignmentId",t."TaskName" AS name,t."Description" AS description,t."AssignedDate" AS "assignedDate",t."DueDate" AS "dueDate",t."Status" AS status,
       to_jsonb(t)->>'AssignedAt' AS "assignedAt",to_jsonb(t)->>'DueAt' AS "dueAt",
+      NULLIF(btrim(to_jsonb(t)->>'AssignedByName'),'') AS "assignedByName",
       ${actor.roleCode==='ENTERPRISE' ? `${enterpriseTaskStatus} AS "enterpriseStatus",
         NOT ${hasTaskHistory} AS "canDelete",` : ''}
       a."StudentID" AS "studentId",a."EnterpriseID" AS "companyId",a."PositionID" AS "positionId",co."OJTSemesterID" AS "ojtSemesterId",

@@ -292,6 +292,7 @@ export interface Task {
   assignmentId: number;
   name: string;
   description: string | null;
+  assignedByName?: string | null;
   assignedAt?: string | null;
   dueAt?: string | null;
   assignedDate: string | null;

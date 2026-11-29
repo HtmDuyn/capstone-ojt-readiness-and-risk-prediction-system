@@ -125,7 +125,7 @@ export function describeAdditionalListResponses(spec:Schema) {
   if(path==='/api/students/me/ojt-results')list.items=structuredClone(spec.paths['/api/ojt-results'].get.responses['200'].content['application/json'].schema.properties.data.properties.items.items);
   describeListDisplayFields(list.items,keys);
   if(path==='/api/internship-tasks')Object.assign(list.items.properties,{
-    id,assignmentId:id,studentId:id,companyId:id,positionId:id,ojtSemesterId:id,name:text,description:{...text,nullable:true},status:text,assignedDate:date,dueDate:date,
+    id,assignmentId:id,studentId:id,companyId:id,positionId:id,ojtSemesterId:id,name:text,description:{...text,nullable:true},assignedByName:{...text,nullable:true,maxLength:150},status:text,assignedDate:date,dueDate:date,
     assignment:obj({id,status:text,startDate:date,endDate:date}),studentCode:text,fullName:text,companyName:text,positionTitle:text,semesterCode:text,
   });
   if(path==='/api/academic/advisory-runs')Object.assign(list.items.properties,{id,kind:text,status:text,createdBy:id,ojtSemesterId:id,academicPeriodId:id,createdAt:time,completedAt:{...time,nullable:true}});

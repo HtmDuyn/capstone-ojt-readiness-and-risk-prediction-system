@@ -45,7 +45,7 @@ export interface BulkTaskAssignmentResponse {
   success: boolean;
   data: {
     created: number;
-    tasks: Array<{ id: number; assignmentId: number; assignedAt?: string }>;
+    tasks: Array<{ id: number; assignmentId: number; assignedAt?: string; assignedByName?: string | null }>;
     replayed: boolean;
   };
 }
@@ -336,6 +336,7 @@ export interface BulkEvaluationResponse {
 }
 
 export interface EnterpriseInternshipTask {
+  assignedByName?: string | null;
   assignedAt?: string | null;
   dueAt?: string | null;
   enterpriseStatus: 'TODO' | 'DONE' | 'OVERDUE';
@@ -554,7 +555,7 @@ export const enterpriseService = {
 
   assignTasksBulk: async (
     assignmentIds: number[],
-    tasks: Array<{ name: string; description?: string; dueDate: string }>,
+    tasks: Array<{ name: string; description?: string; dueDate: string; assignedByName?: string | null }>,
     idempotencyKey: string
   ): Promise<BulkTaskAssignmentResponse> => {
     const response = await API.post<BulkTaskAssignmentResponse>('/enterprise/tasks/bulk', {
