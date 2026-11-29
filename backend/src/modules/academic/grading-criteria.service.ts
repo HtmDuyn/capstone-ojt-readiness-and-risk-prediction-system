@@ -53,12 +53,12 @@ export async function getEnterpriseGradingCriteria(params: Row, actor: { userId:
 // semesterSql is a trusted SQL expression supplied only by server code.
 export function gradingCriteriaSelection(semesterSql: string) {
   return `SELECT chosen.* FROM (
-    SELECT global_template.*,0 AS "GlobalPriority",global_template."PublishedAt" AS "SelectionTime"
+    SELECT global_template.*,1 AS "GlobalPriority",global_template."PublishedAt" AS "SelectionTime"
       FROM "AssessmentTemplates" global_template
       WHERE global_template."OJTSemesterID" IS NULL AND global_template."Status"='PUBLISHED'
         AND global_template."PublishedAt"<=statement_timestamp()
     UNION ALL
-    SELECT legacy.*,1 AS "GlobalPriority",COALESCE(legacy."EffectiveFrom",source."StartDate")::timestamptz AS "SelectionTime"
+    SELECT legacy.*,0 AS "GlobalPriority",COALESCE(legacy."EffectiveFrom",source."StartDate")::timestamptz AS "SelectionTime"
       FROM "AssessmentTemplates" legacy
       JOIN "OJTSemesters" source ON source."OJTSemesterID"=legacy."OJTSemesterID"
       JOIN "OJTSemesters" target ON target."OJTSemesterID"=${semesterSql}
@@ -69,6 +69,9 @@ export function gradingCriteriaSelection(semesterSql: string) {
           THEN (statement_timestamp() AT TIME ZONE 'Asia/Saigon')::date
           ELSE target."StartDate"
         END
+        AND NOT EXISTS (SELECT 1 FROM "AssessmentTemplates" active_global
+          WHERE active_global."OJTSemesterID" IS NULL AND active_global."Status"='PUBLISHED'
+            AND active_global."PublishedAt"<=statement_timestamp())
   ) chosen
   ORDER BY chosen."GlobalPriority" DESC,chosen."SelectionTime" DESC,chosen."Version" DESC,chosen."TemplateID" DESC
   LIMIT 1`;
