@@ -267,6 +267,14 @@ export interface EnterpriseCandidatePeriod {
   endDate: string | null;
 }
 
+export interface EnterpriseCandidatePeriodsResponse {
+  success: boolean;
+  data: {
+    items: EnterpriseCandidatePeriod[];
+    academicYears: Array<{ id: number; code: string }>;
+  };
+}
+
 // Bản ghi thực tập và task được liên kết với từng sinh viên.
 export interface EnterpriseInternshipItem {
   id: number; // AssignmentID
@@ -512,8 +520,8 @@ export const enterpriseService = {
     (await API.delete(`/enterprise/recruitment/posts/${id}`)).data,
 
   // GET tự giới hạn theo doanh nghiệp trong token; bỏ page/limit để lấy toàn bộ danh sách.
-  listCandidatePeriods: async (signal?: AbortSignal): Promise<{ success: boolean; data: { items: EnterpriseCandidatePeriod[] } }> => {
-    return enterpriseRead(enterpriseReadKey('/enterprise/candidate-periods'),async requestSignal=>(await API.get<{ success: boolean; data: { items: EnterpriseCandidatePeriod[] } }>('/enterprise/candidate-periods',{signal:requestSignal})).data,signal,5*60_000);
+  listCandidatePeriods: async (signal?: AbortSignal): Promise<EnterpriseCandidatePeriodsResponse> => {
+    return enterpriseRead(enterpriseReadKey('/enterprise/candidate-periods',{schemaVersion:2}),async requestSignal=>(await API.get<EnterpriseCandidatePeriodsResponse>('/enterprise/candidate-periods',{signal:requestSignal})).data,signal,5*60_000);
   },
 
   dashboardTasks: async (signal: AbortSignal) => {
