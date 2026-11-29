@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "check:evaluation-columns": "node --test scripts/check-evaluation-columns.mjs",
+    "check:application-status": "node --test scripts/check-application-status.mjs",
     "preview": "vite preview"
   },
   "keywords": [],
