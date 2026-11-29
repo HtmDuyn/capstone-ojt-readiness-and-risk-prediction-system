@@ -118,7 +118,15 @@ export async function saveWindow(body:unknown,actor:number,id?:number) {
     WHERE "CampaignID"=$1 RETURNING *`,[campaign.CampaignID,schedule.start,schedule.end])).rows[0];
   }else campaign=(await c.query(`INSERT INTO "RecruitmentCampaigns" ("OJTSemesterID","Name","CreatedBy","StartsAt","EndsAt","ScheduleVersion")
     VALUES ($1,$2,$3,$4,$5,3) RETURNING *`,[semesterId,campaignName,actor,schedule.start,schedule.end])).rows[0];
-  const roundNumber=Number((await c.query('SELECT COALESCE(max("RoundNumber"),0)+1 AS "nextRound" FROM "RecruitmentWindows" WHERE "CampaignID"=$1',[campaign.CampaignID])).rows[0].nextRound);
+  // The QHDN list includes every round opened in this academic period, even
+  // when it recruits for a different OJT semester. Preserve campaign uniqueness too.
+  const roundNumber=Number((await c.query(`SELECT GREATEST(
+    COALESCE(max(w."RoundNumber"),0),
+    count(*) FILTER (WHERE (w."StartsAt" AT TIME ZONE 'Asia/Ho_Chi_Minh')::date BETWEEN p."StartDate" AND p."EndDate")
+    )+1 AS "nextRound"
+    FROM "RecruitmentWindows" w JOIN "AcademicPeriods" p ON p."AcademicPeriodID"=$2
+    WHERE w."CampaignID"=$1 OR (w."StartsAt" AT TIME ZONE 'Asia/Ho_Chi_Minh')::date BETWEEN p."StartDate" AND p."EndDate"`,
+    [campaign.CampaignID,periodId])).rows[0].nextRound);
   const createdByQhdn=(await c.query(`SELECT 1 FROM "Users" u JOIN "Roles" r USING("RoleID")
    WHERE u."UserID"=$1 AND u."Status"='ACTIVE' AND r."RoleCode"='OJT_COORD'`,[actor])).rowCount;
   const children=[];
