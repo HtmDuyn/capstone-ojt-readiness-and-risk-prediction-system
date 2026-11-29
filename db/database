@@ -11000,5 +11000,22 @@ BEGIN
 END $fall_coordination$;
 -- END FALL2026 COORDINATION DEMO
 
+-- Fall 2026 partner companies. These positions establish the semester link with no recruiting quota.
+INSERT INTO public."InternshipPositions"
+  ("EnterpriseID","OJTSemesterID","Title","JobRoleID","Location","WorkMode","RecruitmentCode","Status","Capacity","RemainingSlots")
+SELECT e."EnterpriseID",fall."OJTSemesterID",p."Title",p."JobRoleID",p."Location",p."WorkMode",
+  replace(p."RecruitmentCode",'SPRING2027','FALL2026'),'CLOSED',0,0
+FROM public."Enterprises" e
+JOIN public."InternshipPositions" p ON p."EnterpriseID"=e."EnterpriseID"
+  AND p."RecruitmentCode"='SEED-JOB-SPRING2027-'||e."EnterpriseCode"
+JOIN public."OJTSemesters" spring ON spring."OJTSemesterID"=p."OJTSemesterID"
+JOIN public."AcademicPeriods" sp ON sp."AcademicPeriodID"=spring."AcademicPeriodID" AND sp."PeriodCode"='SPRING2027'
+JOIN public."AcademicPeriods" fp ON fp."PeriodCode"='FALL2026'
+JOIN public."OJTSemesters" fall ON fall."AcademicPeriodID"=fp."AcademicPeriodID"
+WHERE e."EnterpriseCode" IN ('DATAVIT','SAIGONSOFT','FINNEXT','NEXUSLAB','BLUEOCEAN','GREENBYTE','CLOUDNOVA','FINBRIDGE','MEDTECHVN')
+  AND e."DeletedAt" IS NULL AND p."DeletedAt" IS NULL
+  AND NOT EXISTS (SELECT 1 FROM public."InternshipPositions" existing
+    WHERE existing."OJTSemesterID"=fall."OJTSemesterID" AND existing."EnterpriseID"=e."EnterpriseID" AND existing."DeletedAt" IS NULL);
+
 COMMIT;
 -- END OJT202 ELIGIBILITY GATE V1
