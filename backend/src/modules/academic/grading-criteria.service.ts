@@ -46,7 +46,7 @@ export async function getEnterpriseGradingCriteria(params: Row, actor: { userId:
     const assignment = (await c.query(`SELECT co."OJTSemesterID",a."EnterpriseID" FROM "InternshipAssignments" a JOIN "StudentEnterpriseCoordination" co USING("CoordinationID") WHERE a."AssignmentID"=$1`, [assignmentId])).rows[0];
     if (!assignment) throw invalid('Internship assignment not found.',404);
     await assertScope(c, actor, assignment.EnterpriseID);
-    return activeCriteria(c, assignment.OJTSemesterID);
+    return assignmentGradingCriteria(c, assignmentId);
   });
 }
 // The same effective-date selection is used by the roster and every score write.
@@ -79,6 +79,47 @@ export function gradingCriteriaSelection(semesterSql: string) {
 export async function activeCriteria(c: PoolClient, semesterId: number) {
   const row = (await c.query(gradingCriteriaSelection('$1'), [semesterId])).rows[0];
   return row ? api(row) : { id:null, ojtSemesterId:semesterId, name:'Chưa có quy ước chấm điểm do Phòng Đào tạo ban hành', criteria:[] as Criterion[] };
+}
+
+// Cùng doanh nghiệp và đợt tiếp nhận dùng bộ của điểm gửi QHDN đầu tiên.
+// Đợt chưa gửi điểm dùng bộ hiện hành; hồ sơ không qua đợt được nhóm theo kỳ OJT.
+// Các biểu thức SQL bên dưới chỉ được truyền từ mã phía server.
+export function roundGradingCriteriaSelection(semesterSql: string, enterpriseSql: string, roundSql: string) {
+  return `SELECT round_template.* FROM "AssessmentTemplates" round_template
+    WHERE round_template."TemplateID"=COALESCE(
+      (SELECT cohort_evaluation."TemplateID"
+        FROM "InternshipEvaluations" cohort_evaluation
+        JOIN "InternshipAssignments" cohort_assignment ON cohort_assignment."AssignmentID"=cohort_evaluation."AssignmentID"
+        JOIN "StudentEnterpriseCoordination" cohort_coordination ON cohort_coordination."CoordinationID"=cohort_assignment."CoordinationID"
+        JOIN "OJTRegistrations" cohort_registration ON cohort_registration."RegistrationID"=cohort_coordination."RegistrationID"
+        LEFT JOIN "JobApplications" cohort_application ON cohort_application."ApplicationID"=cohort_coordination."ApplicationID"
+        LEFT JOIN "RecruitmentPosts" cohort_post ON cohort_post."PostID"=cohort_application."PostID"
+        LEFT JOIN "OJTRegistrationWindows" cohort_intake ON cohort_intake."WindowID"=cohort_registration."WindowID"
+        LEFT JOIN "RecruitmentWindows" cohort_round ON cohort_round."WindowID"=COALESCE(cohort_post."WindowID",cohort_intake."RecruitmentRoundID")
+          AND cohort_round."OJTSemesterID"=cohort_registration."OJTSemesterID"
+        WHERE cohort_assignment."EnterpriseID"=${enterpriseSql} AND cohort_registration."OJTSemesterID"=${semesterSql}
+          AND cohort_round."WindowID" IS NOT DISTINCT FROM ${roundSql}
+          AND cohort_evaluation."Status"='SUBMITTED' AND cohort_evaluation."TemplateID" IS NOT NULL
+        ORDER BY cohort_evaluation."EvaluatedAt" ASC NULLS LAST,cohort_evaluation."EvaluationID" ASC
+        LIMIT 1
+      ),
+      (SELECT current_template."TemplateID" FROM (${gradingCriteriaSelection(semesterSql)}) current_template)
+    )`;
+}
+
+export async function assignmentGradingCriteria(c: PoolClient, assignmentId: number) {
+  const row = (await c.query(`SELECT selected.*
+    FROM "InternshipAssignments" assignment
+    JOIN "StudentEnterpriseCoordination" coordination ON coordination."CoordinationID"=assignment."CoordinationID"
+    JOIN "OJTRegistrations" registration ON registration."RegistrationID"=coordination."RegistrationID"
+    LEFT JOIN "JobApplications" application ON application."ApplicationID"=coordination."ApplicationID"
+    LEFT JOIN "RecruitmentPosts" post ON post."PostID"=application."PostID"
+    LEFT JOIN "OJTRegistrationWindows" intake ON intake."WindowID"=registration."WindowID"
+    LEFT JOIN "RecruitmentWindows" recruitment ON recruitment."WindowID"=COALESCE(post."WindowID",intake."RecruitmentRoundID")
+      AND recruitment."OJTSemesterID"=registration."OJTSemesterID"
+    JOIN LATERAL (${roundGradingCriteriaSelection('registration."OJTSemesterID"','assignment."EnterpriseID"','recruitment."WindowID"')}) selected ON true
+    WHERE assignment."AssignmentID"=$1`, [assignmentId])).rows[0];
+  return row ? api(row) : { id:null, name:'Chưa có quy ước chấm điểm do Phòng Đào tạo ban hành', criteria:[] as Criterion[] };
 }
 export async function saveGradingCriteria(body: unknown, actor: {userId:number;roleCode:string}) {
   if(!['ACADEMIC','ADMIN'].includes(actor.roleCode))throw invalid('Only Academic Affairs may manage grading criteria.',403,'FORBIDDEN');

@@ -39,7 +39,7 @@ export default function EducationGradingCriteria() {
     setBusy(true); setError(''); setNotice('');
     try {
       await academicService.saveOjtGradingCriteria({ name, criteria, reason });
-      setNotice('Đã tạo phiên bản tiêu chí mới và áp dụng cho toàn hệ thống từ thời điểm lưu.');
+      setNotice('Đã ban hành bộ tiêu chí mới cho các đợt chưa có điểm gửi QHDN. Đợt đã gửi điểm tiếp tục dùng chung bộ tiêu chí đã chốt.');
       setReason('Cập nhật tỷ trọng đánh giá để phản ánh đầy đủ năng lực chuyên môn, kỹ năng phối hợp và thái độ làm việc trong kỳ thực tập.');
       await load();
     } catch (e) {
@@ -56,7 +56,7 @@ export default function EducationGradingCriteria() {
     {notice && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800"><CheckCircle2 className="mr-2 inline" size={17} />{notice}</div>}
 
     <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-      <div className="border-b border-slate-100 px-5 py-4 sm:px-6"><h2 className="text-lg font-bold text-slate-900">Phiên bản tiêu chí mới</h2><p className="mt-1 text-sm leading-6 text-slate-500">Bộ tiêu chí được áp dụng cho toàn bộ doanh nghiệp ngay sau khi lưu. Các điểm đã gửi chính thức vẫn giữ phiên bản đã chấm.</p></div>
+      <div className="border-b border-slate-100 px-5 py-4 sm:px-6"><h2 className="text-lg font-bold text-slate-900">Phiên bản tiêu chí mới</h2><p className="mt-1 text-sm leading-6 text-slate-500">Bộ tiêu chí áp dụng cho các đợt chưa có điểm gửi QHDN. Trong cùng doanh nghiệp và đợt tiếp nhận, tất cả sinh viên dùng chung một bộ tiêu chí; khi đã gửi điểm đầu tiên, bộ tiêu chí của đợt được giữ cố định.</p></div>
       <div className="space-y-5 p-5 sm:p-6">
         <label className="block text-sm font-medium text-slate-700">Tên bộ tiêu chí<input className="mt-1.5 block min-h-11 w-full rounded-xl border border-slate-200 px-3 py-2.5 outline-none transition focus:border-orange-400 focus:ring-4 focus:ring-orange-100" value={name} onChange={event => setName(event.target.value)} /></label>
         <div className="space-y-3">

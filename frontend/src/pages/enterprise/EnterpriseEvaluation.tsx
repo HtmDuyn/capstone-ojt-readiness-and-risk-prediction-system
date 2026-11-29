@@ -8,7 +8,7 @@ import { enterpriseService, type EnterpriseInternshipItem, type EnterpriseIntern
 import { useEnterprise } from '@/contexts/EnterpriseContext';
 import { loadAllPages } from '@/utils/enterprise/recruitment';
 import { friendlyErrorMessage } from '@/utils/shared/friendlyError';
-import { applyEvaluationScore, evaluationAverage, parseEvaluationScore, taskScoreSuggestion,
+import { applyEvaluationScore, evaluationAverage, evaluationTableColumns, parseEvaluationScore, taskScoreSuggestion,
   type EvaluationScores } from '@/utils/enterprise/enterpriseEvaluation';
 import { useEnterpriseCacheRefresh } from '@/hooks/enterprise/useEnterpriseCacheRefresh';
 
@@ -164,13 +164,9 @@ export function EnterpriseEvaluation() {
   const editableVisible = visible.filter(row => !row.locked);
   const checked = editableVisible.length > 0 && editableVisible.every(row => selected.has(row.id));
   const selectedRows = filtered.filter(row => selected.has(row.id) && !row.locked);
-  // Keep columns separate across issued templates, even when their keys are identical.
-  const tableColumns = Array.from(new Map(filtered.flatMap(row => row.criteria.map(field => ({
-    ...field, templateId: row.templateId, templateName: row.templateName, columnId: `${row.templateId}:${field.key}`,
-  }))).map(field => [field.columnId, field])).values());
+  const tableColumns = useMemo(() => evaluationTableColumns(filtered, { includeSubmittedCriteria: round !== 'all' }), [filtered, round]);
   const bulkColumns = selectedRows.length && selectedRows.every(row => row.templateId === selectedRows[0].templateId)
     ? selectedRows[0].criteria : [];
-  const mixedTemplates = new Set(filtered.map(row => row.templateId).filter(id => id !== null)).size > 1;
   const detail = rows.find(row => row.id === detailId);
   const evaluationDetail = rows.find(row => row.id === evaluationDetailId);
   const editingRow = rows.find(row => row.id === editor?.id);
@@ -289,7 +285,7 @@ export function EnterpriseEvaluation() {
     {rows.some(row => row.gradingChanged && !row.locked) && <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">Bộ tiêu chí áp dụng đã thay đổi so với đánh giá đã lưu. Vui lòng nhập lại điểm theo các cột và tỷ lệ mới trước khi lưu.</div>}
     <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm" aria-busy={loading || busy}>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-5">
-        <div><h2 className="text-lg font-bold text-slate-900">Đánh giá thực tập sinh</h2><p className="mt-1 text-sm text-slate-500">Điểm tổng = tổng (điểm từng tiêu chí × tỷ lệ %) / 100. Các cột và tỷ lệ do Phòng Đào tạo ban hành, chấm theo thang 0–10.</p></div>
+        <div><h2 className="text-lg font-bold text-slate-900">Đánh giá thực tập sinh</h2><p className="mt-1 text-sm text-slate-500">Điểm tổng = tổng (điểm từng tiêu chí × tỷ lệ %) / 100, thang điểm 0–10. Sinh viên cùng đợt tiếp nhận dùng chung bộ tiêu chí, cố định từ khi gửi điểm đầu tiên đến QHDN.</p></div>
         <span className="rounded-full bg-orange-50 px-3 py-1.5 text-xs font-semibold text-orange-700">Đã chốt điểm {rows.filter(row => row.status === 'SUBMITTED').length} / {rows.length} sinh viên</span>
       </div>
       <div className="space-y-4 border-b border-slate-100 bg-slate-50/60 p-5">
@@ -317,7 +313,7 @@ export function EnterpriseEvaluation() {
                 <th scope="col" className="w-14 px-3 py-4 text-center">STT</th>
                 <th className="min-w-56 px-3 py-4">Sinh viên</th>
                 <th className="w-32 px-3 py-4">Task</th>
-                {tableColumns.map(field => <th key={field.columnId} className="w-36 px-3 py-4 text-center">{field.label}<span className="block font-normal">{field.weight}%</span>{mixedTemplates && <span className="mt-1 block font-normal text-slate-400">{field.templateName}</span>}</th>)}
+                {tableColumns.map(field => <th key={field.key} className="w-36 px-3 py-4 text-center">{field.label}<span className="mt-1 block font-normal">{field.weight === null ? 'Trọng số theo hồ sơ' : `${field.weight}%`}</span></th>)}
                 <th className="w-32 px-3 py-4 text-center">Điểm tổng</th><th className="w-36 px-4 py-4">Trạng thái</th>
                 <th className="w-32 px-4 py-4 text-right">Thao tác</th>
               </tr></thead>
@@ -327,6 +323,8 @@ export function EnterpriseEvaluation() {
                 const state = evaluationState(row);
                 const hasScores = row.criteria.some(field => (row.scoreDetails[field.key] ?? '').trim() !== '');
                 const scoreAction = row.locked ? 'Đã khóa chấm điểm' : hasScores ? 'Chỉnh sửa điểm' : 'Chấm điểm';
+                const usesHistoricalCriteria = round === 'all' && row.status === 'SUBMITTED'
+                  && row.criteria.some(criterion => !tableColumns.some(field => field.key === criterion.key));
                 return <tr key={row.id} className={selected.has(row.id) ? 'bg-orange-50/40' : 'hover:bg-slate-50/50'}>
                   <td className="px-4 py-5 align-top"><input type="checkbox" aria-label={`Chọn ${row.fullName} (${row.studentCode})`} className="mt-1 h-4 w-4 accent-orange-500" checked={selected.has(row.id)} disabled={busy || row.locked} onChange={() => toggle(row.id)} /></td>
                   <td className="px-3 py-4 text-center tabular-nums text-slate-500">{(page - 1) * limit + index + 1}</td>
@@ -336,16 +334,25 @@ export function EnterpriseEvaluation() {
                     {!taskError && row.tasks.length > 0 && <div className="mt-1.5 h-1.5 w-20 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label={`Tiến độ task của ${row.fullName}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(completed / row.tasks.length * 100)}><div className={'h-full rounded-full ' + (completed / row.tasks.length >= 0.8 ? 'bg-emerald-500' : 'bg-amber-400')} style={{ width: `${completed / row.tasks.length * 100}%` }} /></div>}
                     <button type="button" disabled={busy} onClick={() => setDetailId(row.id)} aria-label={`Chi tiết task của ${row.fullName}`} className="mt-2 text-xs text-emerald-700 hover:underline">Chi tiết</button>
                   </td>
-                  {tableColumns.map(field => <td key={field.columnId} className="px-3 py-4 text-center align-middle">
+                  {usesHistoricalCriteria && tableColumns.length > 0 ? <td colSpan={tableColumns.length} className="px-3 py-4 text-center align-middle">
+                    <p className="text-xs font-medium text-slate-600">Đã chốt theo bộ tiêu chí khác</p>
+                    <button type="button" className="mt-1 text-xs font-semibold text-orange-600 hover:underline disabled:opacity-50" disabled={busy}
+                      aria-label={`Xem điểm theo bộ tiêu chí đã chốt của ${row.fullName} (${row.studentCode})`}
+                      onClick={() => setEvaluationDetailId(row.id)}>Xem điểm đã chốt</button>
+                  </td> : tableColumns.map(field => {
+                    const criterion = row.templateId === null ? undefined : field.criteriaByTemplate.get(row.templateId);
+                    return <td key={field.key} className="px-3 py-4 text-center align-middle">
                     <div className="flex min-h-[2.875rem] flex-col items-center justify-center">
-                      <span aria-label={`${field.label} của ${row.fullName} (${row.studentCode})`} className="text-base font-semibold tabular-nums text-slate-800">{row.templateId === field.templateId ? row.scoreDetails[field.key] || '—' : '—'}</span>
-                      {row.templateId === field.templateId && field.key === 'completionScore' && row.suggestion !== null
+                      <span aria-label={`${criterion?.label ?? field.label} của ${row.fullName} (${row.studentCode})`} className="text-base font-semibold tabular-nums text-slate-800">{criterion ? row.scoreDetails[criterion.key] || '—' : '—'}</span>
+                      {criterion && field.weight === null && <span title={row.templateName} aria-label={`Trọng số ${criterion.label} của ${row.fullName}: ${criterion.weight}%`} className="mt-1 text-[11px] leading-4 text-slate-500">Trọng số {criterion.weight}%</span>}
+                      {criterion?.key === 'completionScore' && row.suggestion !== null
                         ? <p className="mt-1 h-4 whitespace-nowrap text-[11px] leading-4 text-slate-500">Gợi ý task: {row.suggestion.toFixed(2)}</p>
-                        : row.templateId === field.templateId && field.key === 'completionScore' && !taskError && !row.tasks.length
+                        : criterion?.key === 'completionScore' && !taskError && !row.tasks.length
                           ? <p className="mt-1 h-4 whitespace-nowrap text-[11px] leading-4 text-slate-400">Chưa có task để gợi ý</p>
                           : <span aria-hidden="true" className="mt-1 h-4" />}
                     </div>
-                  </td>)}
+                  </td>;
+                  })}
                   <td className="px-3 py-4 text-center align-middle">
                     <div className="flex min-h-[2.875rem] flex-col items-center justify-center">
                       <output aria-label={`Điểm tổng của ${row.fullName}`} className="text-base font-bold tabular-nums text-orange-600">{average === null ? '—' : average.toFixed(2)}</output>
