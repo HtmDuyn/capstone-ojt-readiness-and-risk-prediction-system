@@ -243,6 +243,10 @@ export const getEligibleStudentsPage = async <T>(params:{page:number;limit:numbe
   qhdnRead(qhdnReadKey('/qhdn/eligible-students',params),async requestSignal=>
     (await API.get<{data:T}>('/qhdn/eligible-students',{params,signal:requestSignal})).data.data,signal);
 
+export const getCoordinationStudentsPage = async <T>(params:{page:number;limit:number},signal?:AbortSignal):Promise<T> =>
+  qhdnRead(qhdnReadKey('/qhdn/coordination-students',params),async requestSignal=>
+    (await API.get<{data:T}>('/qhdn/coordination-students',{params,signal:requestSignal})).data.data,signal);
+
 export const publishOjtResults = async (
   payload: PublishOjtResultsRequest,
 ): Promise<PublishOjtResultsResponse> =>

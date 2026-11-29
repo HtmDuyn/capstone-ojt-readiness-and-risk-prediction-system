@@ -21,6 +21,7 @@ export async function eligibleStudents(params: Row, actor: Actor) {
     `saved."Status"='ELIGIBLE'`,
     `latest_ojt202."Status" IS DISTINCT FROM 'PASSED'`,
     `COALESCE((((${calculatedEligibilitySql('s')}) ->> 'isStale')::boolean),true)=false`,
+    `target."Status" IN ('ACTIVE','OPEN','CLOSED')`,
   ];
   const add = (column: string, value: unknown) => {
     args.push(value);
@@ -63,8 +64,19 @@ export async function eligibleStudents(params: Row, actor: Actor) {
       LEFT JOIN LATERAL (${recruitmentRoundForStudentSql}) open_target ON true
       LEFT JOIN "OJTSemesters" target ON target."OJTSemesterID"=COALESCE(
         open_target."OJTSemesterID",
-        (SELECT default_term."OJTSemesterID" FROM "OJTSemesters" default_term
-         WHERE default_term."AcademicPeriodID"=public."DefaultOJTAcademicPeriod"(s."StudentID") LIMIT 1)
+        (SELECT registration."OJTSemesterID"
+         FROM "OJTRegistrations" registration
+         JOIN "OJTSemesters" registration_term ON registration_term."OJTSemesterID"=registration."OJTSemesterID"
+         WHERE registration."StudentID"=s."StudentID"
+           AND registration_term."Status" IN ('ACTIVE','OPEN','CLOSED')
+         ORDER BY registration_term."EndDate" DESC NULLS LAST,registration."RegistrationID" DESC
+         LIMIT 1),
+        (SELECT available_term."OJTSemesterID"
+         FROM "OJTSemesters" available_term
+         WHERE available_term."Status" IN ('ACTIVE','OPEN','CLOSED')
+         ORDER BY CASE WHEN available_term."Status" IN ('ACTIVE','OPEN') THEN 0 ELSE 1 END,
+                  available_term."EndDate" DESC NULLS LAST,available_term."OJTSemesterID" DESC
+         LIMIT 1)
       )
       LEFT JOIN LATERAL (
         SELECT registration.* FROM "OJTRegistrations" registration
@@ -77,7 +89,8 @@ export async function eligibleStudents(params: Row, actor: Actor) {
       s."StudentCode" AS "studentCode",u."FullName" AS "fullName",u."Email" AS email,
       s."ProgramID" AS "programId",program."ProgramName" AS "programName",
       placement."CohortID" AS "cohortId",cohort."Name" AS "cohortName",placement."GroupCode" AS "groupCode",
-      target."OJTSemesterID" AS "ojtSemesterId",target."Name" AS "semesterName",target."Status" AS "semesterStatus",
+      target."OJTSemesterID" AS "ojtSemesterId",target."Name" AS "semesterName",
+      CASE WHEN target."Status"='OPEN' THEN 'ACTIVE' ELSE target."Status" END AS "semesterStatus",
       COALESCE((SELECT jsonb_agg(jsonb_build_object(
         'resultId',history."ResultID",'courseCode',course."CourseCode",'courseName',course."CourseName",
         'semesterTaken',history."SemesterTaken",'periodName',period."Name",'score',history."Score",

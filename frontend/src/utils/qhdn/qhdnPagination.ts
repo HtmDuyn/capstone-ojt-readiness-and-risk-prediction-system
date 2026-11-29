@@ -6,7 +6,7 @@ export function paginateItems<T>(items: readonly T[], requestedPage: number, lim
 }
 
 // Header checkboxes only change the visible page; other pages retain their selections.
-export function selectPage(previous: ReadonlySet<number>, ids: readonly number[], checked: boolean) {
+export function selectPage<T extends string | number>(previous: ReadonlySet<T>, ids: readonly T[], checked: boolean) {
   const next = new Set(previous);
   for (const id of ids) {
     if (checked) next.add(id);

@@ -1,7 +1,14 @@
+export const coordinationStudentKey = (student: { id: number; ojtSemesterId: number | null }) =>
+  `${student.ojtSemesterId}:${student.id}`;
+
 export function canSelectForCoordination(student: {
   canCoordinate?: boolean; decision?: string; receivedAt?: string; hasAssignment?: boolean;
 }) {
-  return student.canCoordinate === true && student.decision !== 'ACCEPTED' && !student.receivedAt && !student.hasAssignment;
+  const decision = String(student.decision || "").trim().toUpperCase();
+  return student.canCoordinate === true
+    && !["ACCEPTED", "ACCEPT", "APPROVED"].includes(decision)
+    && !student.receivedAt
+    && !student.hasAssignment;
 }
 
 export async function coordinateBatch<T extends { id: number }>(

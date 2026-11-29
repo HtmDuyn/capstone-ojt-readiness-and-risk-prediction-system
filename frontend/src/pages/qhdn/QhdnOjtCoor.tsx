@@ -6,11 +6,11 @@ import { WorkflowModal, workflowInput, workflowPrimary, workflowSecondary } from
 import { Field, Notice, Pager, errorMessage } from '@/components/qhdn/QhdnUi';
 import { StudentProfileModal } from '@/components/qhdn/StudentProfileModal';
 import { placementStatus, placementStatuses, placementStatusLabels, placementStatusColors, type PlacementStatus } from '@/utils/qhdn/qhdnPlacement';
-import { canSelectForCoordination, coordinateBatch } from '@/utils/qhdn/qhdnCoordination';
+import { canSelectForCoordination, coordinateBatch, coordinationStudentKey } from '@/utils/qhdn/qhdnCoordination';
 import { summarizePlacementCompanies } from '@/utils/qhdn/qhdnCompanySummary';
 import { paginateItems, selectPage } from '@/utils/qhdn/qhdnPagination';
 import { loadAllPages } from '@/utils/shared/loadAllPages';
-import { getEligibleStudentsPage } from '@/services/qhdnService';
+import { getCoordinationStudentsPage } from '@/services/qhdnService';
 import { useQhdnCacheRefresh } from '@/hooks/qhdn/useQhdnCacheRefresh';
 
 type Student = {
@@ -23,6 +23,8 @@ type Student = {
   coordinationId?: number;
   registrationId?: number | null;
   registrationStatus?: string | null;
+  applicationId?: number | null;
+  applicationStatus?: string | null;
   decision?: string;
   source?: string;
   companyName?: string;
@@ -39,42 +41,48 @@ type Student = {
 type Position = { id: number; title: string;companyId?:number; companyName: string; capacity: number | null; actualCount: number };
 type Company = { id:number;name:string;availableSlots:number;capacity:number;actualCount:number };
 type SemesterBoard = { ojtSemesterId: number; canCoordinate: boolean; context: { roundCount: number; unfinished: number }; companies:Company[];positions: Position[]; items: Student[] };
-type Board = { items: Student[]; semesterBoards: SemesterBoard[]; total: number; limit: number; page: number };
+type SemesterStatusFilter = 'ALL' | 'ACTIVE' | 'CLOSED';
+type Semester = { id: number; name: string; status: string };
+type Board = { items: Student[]; semesters: Semester[]; semesterBoards: SemesterBoard[]; total: number; limit: number; page: number };
 const cell = 'px-4 py-4 align-middle';
 const filterInput = workflowInput + ' h-11 min-w-0 truncate';
 const compactAction = 'inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border px-3 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-50';
 
-const semesterStatusLabels: Record<string, string> = { PLANNED: 'Sắp diễn ra', ACTIVE: 'Đang diễn ra', OPEN: 'Đang mở', CLOSED: 'Đã đóng', ARCHIVED: 'Đã lưu trữ', DRAFT: 'Bản nháp' };
 const statusIcons = { REJECTED: CircleX, ACCEPTED: BadgeCheck, APPLIED: Send, WAITING_RESPONSE: Clock3, NOT_APPLIED: UserRound };
 
 export default function QhdnOjtCoordination() {
   const [data, setData] = useState<Board | null>(null), [loading, setLoading] = useState(false);
   const [error, setError] = useState(''), [message, setMessage] = useState(''), [revision, setRevision] = useState(0);
-  useQhdnCacheRefresh(['/qhdn/eligible-students:'],()=>setRevision(value=>value+1),300);
+  useQhdnCacheRefresh(['/qhdn/coordination-students:'],()=>setRevision(value=>value+1),300);
   const [search, setSearch] = useState(''), [filter, setFilter] = useState<PlacementStatus | 'ALL'>('ALL'), [busy, setBusy] = useState(false);
   const [semesterFilter, setSemesterFilter] = useState('ALL');
-  const [semesterStatusFilter, setSemesterStatusFilter] = useState('ALL');
+  const [semesterStatusFilter, setSemesterStatusFilter] = useState<SemesterStatusFilter>('ACTIVE');
   const [followUpOnly, setFollowUpOnly] = useState(false);
   const [page, setPage] = useState(1), [limit, setLimit] = useState(10);
   const [companyPage, setCompanyPage] = useState(1), [companyLimit, setCompanyLimit] = useState(10);
   const [task, setTask] = useState<{ students: Student[];bulk:boolean } | null>(null);
   const [detail, setDetail] = useState<Student | null>(null);
-  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [batchErrors, setBatchErrors] = useState<string[]>([]);
   const [completed, setCompleted] = useState(0);
   const request = useRef<AbortController | null>(null);
-  const companies=useMemo(()=>data?data.semesterBoards.flatMap(board=>{
-    const label=data.items.find(student=>student.ojtSemesterId===board.ojtSemesterId)?.semesterName??`Kỳ OJT #${board.ojtSemesterId}`;
+  const companies=useMemo(()=>data?data.semesterBoards.filter(board => {
+    const semester = data.semesters.find(item => item.id === board.ojtSemesterId);
+    return (semesterFilter === 'ALL' || String(board.ojtSemesterId) === semesterFilter)
+      && (semesterStatusFilter === 'ALL' || semester?.status === semesterStatusFilter);
+  }).flatMap(board=>{
+    const label=data.semesters.find(semester=>semester.id===board.ojtSemesterId)?.name??`Kỳ OJT #${board.ojtSemesterId}`;
     return summarizePlacementCompanies(board).map(company=>({...company,key:`${board.ojtSemesterId}:${company.key}`,name:`${company.name} · ${label}`}));
-  }):[],[data]);
+  }):[],[data,semesterFilter,semesterStatusFilter]);
   const taskSemesterId = task?.students[0]?.ojtSemesterId ?? null;
   const taskBoard = data?.semesterBoards.find(board => board.ojtSemesterId === taskSemesterId);
   const taskCompanies = taskBoard ? summarizePlacementCompanies(taskBoard) : [];
 
   useEffect(() => { setSelectedIds(new Set()); }, [search, filter, followUpOnly, semesterFilter, semesterStatusFilter]);
   useEffect(() => { setPage(1); }, [search, filter, followUpOnly, semesterFilter, semesterStatusFilter, limit]);
+  useEffect(() => { setCompanyPage(1); }, [semesterFilter, semesterStatusFilter, companyLimit]);
   useEffect(() => {
-    const selectable = new Set(data?.items.filter(canSelectForCoordination).map(student => student.id));
+    const selectable = new Set(data?.items.filter(canSelectForCoordination).map(coordinationStudentKey));
     setSelectedIds(previous => new Set([...previous].filter(id => selectable.has(id))));
   }, [data]);
 
@@ -94,12 +102,12 @@ export default function QhdnOjtCoordination() {
       let firstPage: Board | null = null;
       const semesterBoards = new Map<number, SemesterBoard>();
       return loadAllPages(async page => {
-        const result = await getEligibleStudentsPage<Board & { total:number;limit:number }>({page,limit:100},controller.signal);
+        const result = await getCoordinationStudentsPage<Board>({page,limit:100},controller.signal);
         if (page === 1) firstPage = result;
         for (const board of result.semesterBoards ?? []) semesterBoards.set(board.ojtSemesterId, board);
         return result;
       }, controller.signal).then(items => {
-        if (!firstPage) throw new Error('Không tải được danh sách sinh viên đủ điều kiện.');
+        if (!firstPage) throw new Error('Không tải được danh sách sinh viên điều phối.');
         return { ...(firstPage as Board), items, semesterBoards: [...semesterBoards.values()] };
       });
     }).then(result => { if (!controller.signal.aborted) setData(result); })
@@ -133,7 +141,7 @@ export default function QhdnOjtCoordination() {
           studentId: student.id, ojtSemesterId: Number(student.ojtSemesterId),
           ...(task.bulk?{companyId}:{positionId:Number(form.get('positionId'))}), source: form.get('source'), reason: form.get('reason'),
         }), setCompleted);
-        setSelectedIds(previous => new Set([...previous].filter(id => !result.succeeded.some(student => student.id === id))));
+        setSelectedIds(previous => new Set([...previous].filter(id => !result.succeeded.some(student => coordinationStudentKey(student) === id))));
         setMessage(`Đã điều phối ${result.succeeded.length}/${task.students.length} sinh viên đến doanh nghiệp. Hồ sơ đã gửi đang chờ doanh nghiệp phản hồi.`);
         refresh();
         if (result.failed.length) {
@@ -145,8 +153,8 @@ export default function QhdnOjtCoordination() {
     } catch (e) { setError(errorMessage(e)); }
     finally { setBusy(false); }
   };
-  const semesters = [...new Map((data?.items ?? []).filter(student => student.ojtSemesterId !== null).map(student => [String(student.ojtSemesterId), { id: String(student.ojtSemesterId), name: student.semesterName ?? 'Kỳ OJT #' + student.ojtSemesterId, status: student.semesterStatus }])).values()];
-  const availableSemesters = semesters.filter(semester => semesterStatusFilter === 'ALL' || semester.status === semesterStatusFilter);
+  const availableSemesters = (data?.semesters ?? []).filter(semester =>
+    semesterStatusFilter === 'ALL' || semester.status === semesterStatusFilter);
   const semesterStudents = (data?.items ?? []).filter(student =>
     (semesterFilter === 'ALL' || String(student.ojtSemesterId) === semesterFilter) &&
     (semesterStatusFilter === 'ALL' || student.semesterStatus === semesterStatusFilter));
@@ -155,14 +163,14 @@ export default function QhdnOjtCoordination() {
     `${s.studentCode} ${s.fullName}`.toLowerCase().includes(search.toLowerCase()),
   );
   const selectable = students.filter(canSelectForCoordination);
-  const selected = selectable.filter(student => selectedIds.has(student.id));
+  const selected = selectable.filter(student => selectedIds.has(coordinationStudentKey(student)));
   const paged = paginateItems(students, page, limit);
   const pagedCompanies = paginateItems(companies, companyPage, companyLimit);
   const selectedSemesterId = selected[0]?.ojtSemesterId ?? null;
   const pageCandidateStudents = paged.items.filter(canSelectForCoordination);
   const pageSemesterId = selectedSemesterId ?? pageCandidateStudents[0]?.ojtSemesterId ?? null;
   const pageSelectable = pageCandidateStudents.filter(student => student.ojtSemesterId === pageSemesterId);
-  const pageSelectedCount = pageSelectable.filter(student => selectedIds.has(student.id)).length;
+  const pageSelectedCount = pageSelectable.filter(student => selectedIds.has(coordinationStudentKey(student))).length;
   const allSelected = pageSelectable.length > 0 && pageSelectedCount === pageSelectable.length;
   useEffect(() => { setPage(current => Math.min(current, paged.pages)); }, [paged.pages]);
   useEffect(() => { setCompanyPage(current => Math.min(current, pagedCompanies.pages)); }, [pagedCompanies.pages]);
@@ -172,7 +180,7 @@ export default function QhdnOjtCoordination() {
   };
 
   return <div className="space-y-5 pb-10">
-    <PageBanner variant="qhdn" title="Điều phối sinh viên và quản lý thực nhận" description="Điều phối sinh viên có kết quả xét OJT hợp lệ đến doanh nghiệp; theo dõi phản hồi tiếp nhận và số lượng thực nhận." badge="Phòng QHDN" />
+    <PageBanner variant="qhdn" title="Điều phối sinh viên và quản lý thực nhận" description="Theo dõi hồ sơ và phản hồi doanh nghiệp theo từng kỳ OJT; điều phối sinh viên có kết quả xét OJT hợp lệ." badge="Phòng QHDN" />
     {error && <Notice>{error}</Notice>}
     {message && <Notice>{message}</Notice>}
     <div className="grid grid-flow-col auto-cols-[minmax(180px,1fr)] gap-3 overflow-x-auto pb-2" aria-label="Thống kê trạng thái điều phối">
@@ -184,7 +192,7 @@ export default function QhdnOjtCoordination() {
             <span className={'flex size-10 items-center justify-center rounded-xl border ' + (status === 'ALL' ? 'border-orange-200 bg-orange-50 text-orange-700' : placementStatusColors[status])}><Icon size={20} aria-hidden="true" /></span>
           </div>
           <p className="mt-4 text-3xl font-bold tracking-tight tabular-nums text-slate-900">{loading ? '—' : count}</p>
-          <p className="mt-1 min-h-10 text-sm font-medium leading-5 text-slate-600">{status === 'ALL' ? 'Tổng số sinh viên' : placementStatusLabels[status]}</p>
+          <p className="mt-1 min-h-10 text-sm font-medium leading-5 text-slate-600">{status === 'ALL' ? 'Tổng số hồ sơ sinh viên' : placementStatusLabels[status]}</p>
         </div>;
       })}
     </div>
@@ -196,9 +204,10 @@ export default function QhdnOjtCoordination() {
           </div>
         </div>
         <div className="min-w-0">
-          <select className={filterInput} aria-label="Lọc trạng thái kỳ" value={semesterStatusFilter} onChange={e => { setSemesterStatusFilter(e.target.value); setSemesterFilter('ALL'); }}>
+          <select className={filterInput} aria-label="Lọc trạng thái kỳ" value={semesterStatusFilter} onChange={e => { setSemesterStatusFilter(e.target.value as SemesterStatusFilter); setSemesterFilter('ALL'); }}>
             <option value="ALL">Tất cả trạng thái kỳ</option>
-            {[...new Set(semesters.map(semester => semester.status).filter((status): status is string => !!status))].map(status => <option key={status} value={status}>{semesterStatusLabels[status] ?? status}</option>)}
+            <option value="ACTIVE">Đang diễn ra</option>
+            <option value="CLOSED">Đã đóng</option>
           </select>
         </div>
         <div className="min-w-0">
@@ -214,7 +223,7 @@ export default function QhdnOjtCoordination() {
           </select>
         </div>
       </fieldset>
-      <p className="border-b border-slate-100 px-5 py-3 text-xs text-slate-500">Danh sách và số liệu thống kê hiển thị theo kỳ OJT và trạng thái kỳ đã chọn. Chọn sinh viên cùng kỳ OJT để điều phối hàng loạt.</p>
+      <p className="border-b border-slate-100 px-5 py-3 text-xs text-slate-500">Mỗi sinh viên có một hồ sơ cho mỗi kỳ OJT. Danh sách và thống kê hiển thị theo bộ lọc kỳ đã chọn. Chọn sinh viên cùng kỳ để điều phối hàng loạt; kỳ đã đóng chỉ cho xem.</p>
       <label className="flex items-center gap-2 border-b border-slate-100 px-5 py-3 text-sm text-slate-600"><input type="checkbox" disabled={busy} checked={followUpOnly} onChange={e => setFollowUpOnly(e.target.checked)} />Chỉ hồ sơ doanh nghiệp quá hạn phản hồi ({semesterStudents.filter(s => s.needsFollowUp).length})</label>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-orange-50/50 px-5 py-3">
         <p className="text-sm text-slate-600" aria-live="polite">Đã chọn <strong className="text-orange-700">{selected.length}</strong> sinh viên <span className="text-slate-500">· {selectable.length} hồ sơ có thể điều phối trong danh sách</span></p>
@@ -224,14 +233,16 @@ export default function QhdnOjtCoordination() {
         </div>
       </div>
       {loading ? <p className="p-8 text-center text-slate-500">Đang tải danh sách…</p> : !students.length ?
-        <p className="p-8 text-center text-slate-500">Không có sinh viên đủ điều kiện phù hợp.</p> :
+        <p className="p-8 text-center text-slate-500">{!data ? 'Chưa tải được danh sách hồ sơ.' : semesterStudents.length
+          ? 'Không có hồ sơ sinh viên phù hợp với bộ lọc.'
+          : 'Chưa có hồ sơ điều phối trong các kỳ đã chọn.'}</p> :
         <div className="overflow-x-auto">
           <table className="w-full min-w-[1000px] table-fixed text-left text-sm">
             <colgroup><col className="w-12" /><col className="w-16" /><col className="w-[26%]" /><col /><col className="w-[220px]" /><col className="w-[192px]" /></colgroup>
             <thead className="bg-slate-50 text-xs text-slate-500"><tr>
               <th scope="col" className="px-4 py-4 text-center"><input type="checkbox" className="size-4 accent-orange-600" aria-label="Chọn tất cả sinh viên có thể điều phối trên trang này" disabled={!pageSelectable.length || busy} checked={allSelected}
                 ref={element => { if (element) element.indeterminate = pageSelectedCount > 0 && !allSelected; }}
-                onChange={e => { const checked = e.target.checked; setSelectedIds(previous => selectPage(previous, pageSelectable.map(student => student.id), checked)); }} /></th>
+                onChange={e => { const checked = e.target.checked; setSelectedIds(previous => selectPage(previous, pageSelectable.map(coordinationStudentKey), checked)); }} /></th>
               {['STT', 'Sinh viên', 'Doanh nghiệp / Vị trí', 'Trạng thái', 'Thao tác'].map((label, index) =>
                 <th scope="col" key={label} className={'px-4 py-4 font-semibold ' + (index === 0 ? 'text-center' : index === 4 ? 'text-right' : '')}>{label}</th>)}
             </tr></thead>
@@ -239,10 +250,10 @@ export default function QhdnOjtCoordination() {
               {paged.items.map((student, index) => {
                 const status = placementStatus(student);
                 const canCoordinate = canSelectForCoordination(student);
-                return <tr key={student.id} className={selectedIds.has(student.id) ? 'bg-orange-50/60 hover:bg-orange-50' : 'hover:bg-slate-50/60'}>
+                return <tr key={coordinationStudentKey(student)} className={selectedIds.has(coordinationStudentKey(student)) ? 'bg-orange-50/60 hover:bg-orange-50' : 'hover:bg-slate-50/60'}>
                   <td className="px-4 py-4 text-center"><input type="checkbox" className="size-4 accent-orange-600" aria-label={'Chọn điều phối ' + student.fullName + ' ' + student.studentCode}
-                    title={canCoordinate ? 'Chọn sinh viên để điều phối' : student.coordinationBlockedReason || 'Sinh viên chưa thể điều phối'} disabled={!canCoordinate || busy || (selectedSemesterId !== null && student.ojtSemesterId !== selectedSemesterId)} checked={selectedIds.has(student.id)}
-                    onChange={e => { const checked = e.target.checked; setSelectedIds(previous => { const next = new Set(previous); if (checked) { for (const id of [...next]) { const existing = data?.items.find(item => item.id === id); if (existing?.ojtSemesterId !== student.ojtSemesterId) next.delete(id); } next.add(student.id); } else next.delete(student.id); return next; }); }} /></td>
+                    title={canCoordinate ? 'Chọn sinh viên để điều phối' : student.coordinationBlockedReason || 'Sinh viên chưa thể điều phối'} disabled={!canCoordinate || busy || (selectedSemesterId !== null && student.ojtSemesterId !== selectedSemesterId)} checked={selectedIds.has(coordinationStudentKey(student))}
+                    onChange={e => { const checked = e.target.checked; setSelectedIds(previous => { const next = new Set(previous); if (checked) { for (const id of [...next]) { const existing = data?.items.find(item => coordinationStudentKey(item) === id); if (existing?.ojtSemesterId !== student.ojtSemesterId) next.delete(id); } next.add(coordinationStudentKey(student)); } else next.delete(coordinationStudentKey(student)); return next; }); }} /></td>
                   <td className={cell + ' text-center tabular-nums text-slate-500'}>{paged.offset + index + 1}</td>
                   <td className={cell}><p className="font-semibold text-slate-800">{student.fullName}</p><p className="mt-1 text-xs text-slate-500">{student.studentCode}</p><p className="mt-1 text-xs text-orange-700">{student.semesterName ?? 'Chưa xác định kỳ OJT'}</p></td>
                   <td className={cell}><p className="break-words text-slate-700">{student.companyName || 'Chưa có doanh nghiệp'}</p><p className="mt-1 break-words text-xs text-slate-500">{student.positionTitle}</p></td>
