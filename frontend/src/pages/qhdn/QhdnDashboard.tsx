@@ -23,12 +23,11 @@ import {
   UserCheck,
 } from "lucide-react";
 import { PageBanner } from "@/components/common/PageBanner";
-import { AcademicPeriodFilter } from "@/components/qhdn/StudentWorkflowUi";
+import { linkedOjtSemesterId } from "@/utils/qhdn/qhdnAcademicPeriods";
 import { useQhdnAcademicPeriods } from "@/hooks/qhdn/useQhdnAcademicPeriods";
 import { useNearViewport } from "@/hooks/shared/useNearViewport";
 import { missingRecruitmentRounds } from "@/utils/shared/recruitmentSchedule";
 import {
-  listCompanies,
   listCoordinations,
   getDashboardPlacementSummary,
   getQhdnDashboardSummary,
@@ -37,19 +36,18 @@ import type { QhdnDashboardSummary, DashboardPlacementSummary } from '@/utils/qh
 import { OjtPipelineChart, EnterpriseQuotaChart } from "@/components/qhdn/QhdnDashboardCharts";
 import type {
   CoordinationItem,
-  CompanyListItem,
 } from "@/types/qhdn/qhdnTypes";
 import { useQhdnCacheRefresh } from '@/hooks/qhdn/useQhdnCacheRefresh';
 
 export const QhdnDashboard: React.FC = () => {
   const navigate = useNavigate();
-  const [loadError, setLoadError] = useState("");
   const [cacheRevision,setCacheRevision]=useState(0);
   useQhdnCacheRefresh(['/qhdn/placements/summary:','/qhdn/dashboard/summary:','/companies:','/ojt-coordinations:'],()=>setCacheRevision(value=>value+1),300);
 
   const catalog = useQhdnAcademicPeriods("", false, true);
-  const selectedSemesterId = catalog.ojtSemesterId;
-  const selectedSemesterName = catalog.selectedPeriod?.name || "—";
+  const currentPeriod = catalog.periods.find(period => period.status === "ACTIVE");
+  const selectedSemesterId = linkedOjtSemesterId(currentPeriod);
+  const selectedSemesterName = currentPeriod?.name || "—";
   const [placementStats, setPlacementStats] = useState<{ semesterId: number; stats: DashboardPlacementSummary['stats']; companies: DashboardPlacementSummary['companies'] } | null>(null);
   const [internshipStats, setInternshipStats] = useState<{ semesterId: number; data: QhdnDashboardSummary } | null>(null);
   const [internshipError, setInternshipError] = useState('');
@@ -57,13 +55,11 @@ export const QhdnDashboard: React.FC = () => {
   const [eligibleLoading, setEligibleLoading] = useState(false);
   const dashboardRequest = useRef<AbortController | null>(null);
 
-  // Enterprise Quota calculation data
-  const [companies, setCompanies] = useState<CompanyListItem[]>([]);
-  const [companiesLoading, setCompaniesLoading] = useState(true);
   const quotas = internshipStats?.semesterId === selectedSemesterId ? internshipStats.data.quotas : undefined;
   const hasRecruitmentRounds = internshipStats?.semesterId === selectedSemesterId ? internshipStats.data.hasRecruitmentRounds : undefined;
-  const periodNotice = !catalog.loading && !catalog.error && catalog.selectedPeriod && (
-    !selectedSemesterId || hasRecruitmentRounds === false ? missingRecruitmentRounds : ''
+  const periodNotice = !catalog.loading && !catalog.error && (
+    !currentPeriod ? 'Chưa có học kỳ đang diễn ra.' :
+    !selectedSemesterId ? 'Học kỳ này chưa liên kết với kỳ OJT.' : hasRecruitmentRounds === false ? missingRecruitmentRounds : ''
   );
   const isLoading = !!selectedSemesterId && !quotas && !internshipError;
 
@@ -133,20 +129,6 @@ export const QhdnDashboard: React.FC = () => {
     };
   }, [selectedSemesterId,cacheRevision]);
 
-  // The company catalog is independent of the selected OJT semester.
-  useEffect(() => {
-    const controller = new AbortController();
-    setCompaniesLoading(true);
-    queueMicrotask(() => {
-      if (controller.signal.aborted) return;
-      loadAllPages(page => listCompanies({page, limit: 100}, controller.signal).then(r => r.data), controller.signal)
-        .then(items => { if (!controller.signal.aborted) setCompanies(items); })
-        .catch(err => { if (!controller.signal.aborted) setLoadError(errorMessage(err)); })
-        .finally(() => { if (!controller.signal.aborted) setCompaniesLoading(false); });
-    });
-    return () => controller.abort();
-  }, [cacheRevision]);
-
   useEffect(() => {
     setRejectedCoordinations([]);
     setAcceptedCoordinations([]);
@@ -178,18 +160,20 @@ export const QhdnDashboard: React.FC = () => {
   // Tính toán Quota của từng doanh nghiệp từ vị trí tuyển dụng
   const enterpriseQuotaList = useMemo(() => {
     if (!selectedSemesterId || !quotas) return [];
-    const byCompany = new Map(quotas?.map(row => [row.companyId, row]));
-    const confirmedCounts = new Map(placementStats?.semesterId === selectedSemesterId
-      ? placementStats.companies?.map(row => [row.id, row.actualCount]) : []);
-    return companies
-      .map((company) => {
-        const quota = byCompany.get(company.id);
+    const byCompany = new Map(quotas.map(row => [row.companyId, row]));
+    const confirmed = new Map(placementStats?.semesterId === selectedSemesterId
+      ? placementStats.companies.map(row => [row.id, row]) : []);
+    const ids = new Set([...byCompany.keys(), ...confirmed.keys()]);
+    return Array.from(ids, id => {
+        const quota = byCompany.get(id);
+        const received = confirmed.get(id);
+        const company = (quota ?? received)!;
         const totalQuota = quota?.capacity ?? 0;
         const remainingSlots = quota?.remainingSlots ?? 0;
-        const acceptedCount = confirmedCounts.get(company.id) ?? Math.max(0, totalQuota - remainingSlots);
+        const acceptedCount = received?.actualCount ?? Math.max(0, totalQuota - remainingSlots);
 
         return {
-          id: company.id,
+          id,
           name: company.name,
           code: company.code,
           industry: company.industry || "Chưa cập nhật",
@@ -199,7 +183,7 @@ export const QhdnDashboard: React.FC = () => {
         };
       })
       .sort((a, b) => b.totalQuota - a.totalQuota);
-  }, [companies, quotas, selectedSemesterId, placementStats]);
+  }, [quotas, selectedSemesterId, placementStats]);
 
   // Top 8 DN có chỉ tiêu lớn nhất
   const top8Partners = useMemo(() => {
@@ -229,12 +213,12 @@ export const QhdnDashboard: React.FC = () => {
       assigned: roster?.assigned ?? null,
       rejected: roster?.rejected ?? null,
       waiting: roster?.waiting ?? null,
-      partnerCount: companiesLoading ? null : companies.length,
+      partnerCount: roster && summary ? enterpriseQuotaList.length : null,
       acceptanceRate: roster?.acceptanceRate ?? null,
       inProgress: summary?.progress?.inProgress ?? null,
       completed: summary?.progress?.completed ?? null,
     };
-  }, [placementStats, internshipStats, companies.length, companiesLoading, selectedSemesterId]);
+  }, [placementStats, internshipStats, enterpriseQuotaList, selectedSemesterId]);
 
   return (
     <div className="qhdn-dashboard space-y-6 pb-12 font-sans" onPointerMove={event => {
@@ -341,7 +325,7 @@ export const QhdnDashboard: React.FC = () => {
         >
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-slate-500">
-              Doanh nghiệp đối tác
+              Doanh nghiệp liên kết ({selectedSemesterName})
             </span>
             <div className="w-9 h-9 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center group-hover:bg-purple-100 group-hover:text-purple-700 transition-colors">
               <Building2 size={18} />
@@ -393,7 +377,7 @@ export const QhdnDashboard: React.FC = () => {
           </div>
           <div>
             <h3 className="text-sm font-bold text-slate-900">
-              Chọn học kỳ theo dõi
+              Học kỳ đang diễn ra
             </h3>
             <p className="text-xs text-slate-500">
               Danh sách sinh viên đủ điều kiện, điều phối DN và kết quả OJT theo kỳ
@@ -409,10 +393,7 @@ export const QhdnDashboard: React.FC = () => {
             </span>
           )}
 
-          <AcademicPeriodFilter
-            selection={catalog}
-            controlClassName="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-orange-400/20 shadow-xs cursor-pointer"
-          />
+          <span className="text-sm font-bold text-slate-700">{selectedSemesterName}</span>
         </div>
       </div>
 
@@ -525,12 +506,6 @@ export const QhdnDashboard: React.FC = () => {
                       ent.totalQuota > 0
                         ? Math.round((ent.acceptedCount / ent.totalQuota) * 100)
                         : 0;
-                    if (loadError)
-                      return (
-                        <div className="space-y-4">
-                          <Notice>{loadError}</Notice>
-                        </div>
-                      );
                     return (
                       <div
                         key={ent.id}

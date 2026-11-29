@@ -137,15 +137,19 @@ export async function dashboardSummary(semesterId:number,actor:Actor) {
   staff(actor);
   return readTransaction(async c=>{
     const {rows:[summary]}=await c.query(`WITH quotas AS (
-      SELECT p."EnterpriseID" AS "companyId",sum(coalesce(p."Capacity",0))::int AS capacity,
+      SELECT e."EnterpriseID" AS "companyId",e."Name" AS name,e."EnterpriseCode" AS code,e."Industry" AS industry,
+        sum(coalesce(p."Capacity",0))::int AS capacity,
         sum(greatest(0,coalesce(p."Capacity",0)-public."RecruitmentOccupiedSlots"(p."PositionID")))::int AS "remainingSlots"
-      FROM "InternshipPositions" p WHERE p."OJTSemesterID"=$1 AND p."DeletedAt" IS NULL
-      GROUP BY p."EnterpriseID"
+      FROM "InternshipPositions" p JOIN "Enterprises" e USING ("EnterpriseID")
+      WHERE p."OJTSemesterID"=$1 AND p."DeletedAt" IS NULL AND e."DeletedAt" IS NULL
+      GROUP BY e."EnterpriseID"
     )
     SELECT (SELECT row_to_json(progress) FROM (${progressSql}) progress) AS progress,
       coalesce((SELECT json_agg(quotas ORDER BY "companyId") FROM quotas),'[]') AS quotas,
-      EXISTS (SELECT 1 FROM "RecruitmentWindows" w WHERE w."OJTSemesterID"=term."OJTSemesterID"
-        AND w."AcademicPeriodID"=term."AcademicPeriodID") AS "hasRecruitmentRounds"
+      EXISTS (SELECT 1 FROM "RecruitmentWindows" w
+        JOIN "AcademicPeriods" opening ON opening."AcademicPeriodID"=term."AcademicPeriodID"
+        WHERE opening."Kind"='SEMESTER' AND (w."StartsAt" AT TIME ZONE 'Asia/Ho_Chi_Minh')::date
+          BETWEEN opening."StartDate" AND opening."EndDate") AS "hasRecruitmentRounds"
     FROM "OJTSemesters" term WHERE term."OJTSemesterID"=$1`,[semesterId,null]);
     if(!summary)throw invalid('OJT semester not found.',404,'OJT_SEMESTER_NOT_FOUND');
     return summary;

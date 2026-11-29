@@ -47,6 +47,13 @@ export async function publishResults(body: unknown, actor: PublishActor) {
     if (!(await client.query('SELECT 1 FROM "OJTSemesters" WHERE "OJTSemesterID"=$1', [semesterId])).rowCount) {
       throw invalid('OJT semester not found.', 404);
     }
+    if (actor.roleCode === 'OJT_COORD') {
+      const active = await client.query(`SELECT 1 FROM "OJTSemesters" term
+        JOIN "AcademicPeriods" period USING ("AcademicPeriodID")
+        WHERE term."OJTSemesterID"=$1 AND period."Kind"='SEMESTER' AND period."Status"='ACTIVE'
+        FOR SHARE OF term, period`, [semesterId]);
+      if (!active.rowCount) throw invalid('Chỉ có thể công bố điểm cho học kỳ đang diễn ra.', 409);
+    }
     const values: unknown[] = [semesterId];
     const selectedFilter = evaluationIds
       ? `AND ev."EvaluationID"=ANY($2::int[])`
