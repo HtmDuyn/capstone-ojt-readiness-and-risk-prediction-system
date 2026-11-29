@@ -61,6 +61,10 @@ export async function assignTasks(body: unknown, actor: Actor) {
       RETURNING "TaskID" AS id,"AssignmentID" AS "assignmentId",to_char("AssignedAt",'YYYY-MM-DD"T"HH24:MI:SS.US') AS "assignedAt","AssignedByName" AS "assignedByName"`,
       [ids,tasks.map(task=>task.name),tasks.map(task=>task.description),deadlines,assignedAt,tasks.map(task=>task.assignedByName)])).rows;
     const result={created:created.length,tasks:created};
+    await c.query(`INSERT INTO "Notifications" ("UserID","Title","Content","Channel","RelatedEntityType","RelatedEntityID","SentAt")
+      SELECT s."UserID",'Nhiệm vụ OJT mới',t."TaskName",'IN_APP','InternshipTask',t."TaskID",now()
+      FROM "InternshipTasks" t JOIN "InternshipAssignments" a USING ("AssignmentID")
+      JOIN "Students" s ON s."StudentID"=a."StudentID" WHERE t."TaskID"=ANY($1::int[])`,[created.map(task=>task.id)]);
     await audit(c,actor.userId,'InternshipTaskBatch',created[0].id,'ASSIGN_TASKS',null,{key,hash,result});
     return {...result,replayed:false};
   });
@@ -147,6 +151,7 @@ export async function listTasks(params:Record<string,unknown>, actor:Actor,exist
       LEFT JOIN "AcademicPeriods" period ON period."AcademicPeriodID"=term."AcademicPeriodID"
       WHERE ($1::int IS NULL OR a."AssignmentID"=$1) AND ($2::int IS NULL OR a."EnterpriseID"=$2) AND ($3::int IS NULL OR a."StudentID"=$3) AND ($4::int IS NULL OR a."PositionID"=$4) AND ($7::int IS NULL OR co."OJTSemesterID"=$7)
       ${actor.roleCode==='ENTERPRISE' ? `AND ${visibleEnterpriseSemester('co."OJTSemesterID"')}` : ''}
+      ${actor.roleCode==='STUDENT' && !id ? `AND coalesce(upper(a."Status"),'') NOT IN ('CANCELLED','CANCELED')` : ''}
       ), paged AS (SELECT * FROM filtered ORDER BY id DESC LIMIT $5 OFFSET $6)
       SELECT (SELECT count(*)::int FROM filtered) AS total,COALESCE(jsonb_agg(to_jsonb(paged) ORDER BY id DESC) FILTER (WHERE id IS NOT NULL),'[]'::jsonb) AS items FROM paged`,[id,company,studentId,positionId,p.limit,p.offset,semesterId]);
     return {...rows.rows[0],items:await enrichListRows(c,rows.rows[0].items),page:p.page,limit:p.limit};
