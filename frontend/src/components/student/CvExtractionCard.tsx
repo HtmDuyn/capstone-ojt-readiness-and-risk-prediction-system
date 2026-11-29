@@ -13,24 +13,43 @@ const sections:{key:Section;label:string;fields:{key:string;label:string;kind?:'
  {key:'languages',label:'Ngoại ngữ',fields:[{key:'language',label:'Ngôn ngữ'},{key:'level',label:'Trình độ'},{key:'certificate',label:'Chứng chỉ'},{key:'score',label:'Điểm/chỉ số ghi trong CV'}]},
  {key:'education',label:'Học vấn',fields:[{key:'institution',label:'Cơ sở đào tạo'},{key:'degree',label:'Bằng cấp'},{key:'major',label:'Ngành'},{key:'gpa',label:'GPA',kind:'number'},{key:'gpaScale',label:'Thang GPA',kind:'number'}]},
 ];
-export function CvExtractionCard({cvFileId}:{cvFileId:number}) {
+export function CvExtractionCard({cvFileId,onBusyChange,onProfileUpdated}:{cvFileId:number;onBusyChange?:(busy:boolean)=>void;onProfileUpdated?:()=>void}) {
  const {token,user}=useAuth();
  const [result,setResult]=useState<MatchingProfile|null>(null),[analysis,setAnalysis]=useState<CvAnalysis|null>(null),[draft,setDraft]=useState<CvProfile|null>(null);
  const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const [consent,setConsent]=useState(false),[confirm,setConfirm]=useState(false),[reload,setReload]=useState(0);
  const [editing,setEditing]=useState(false);
  const pending=useRef<AbortController|null>(null);
+ const reader=useRef<AbortController|null>(null);
+ const editingRef=useRef(editing);
+ editingRef.current=editing;
  useEffect(()=>{
-  const controller=new AbortController();pending.current?.abort();pending.current=null;
+  pending.current?.abort();pending.current=null;
   setEditing(false);setResult(null);setAnalysis(null);setDraft(null);setConsent(false);setConfirm(false);setError('');setNotice('');setLoading(true);setBusy(false);
-  cvAnalysisApi.get(controller.signal).then(r=>{if(!controller.signal.aborted){if(r.cv?.id!==cvFileId){setError('CV đã thay đổi. Hãy tải lại hồ sơ.');return;}setResult(r);setAnalysis(r.analysis);setDraft(r.analysis?.profile??null);}})
+  return ()=>{pending.current?.abort();reader.current?.abort();};
+ },[cvFileId,token,user?.id]);
+ useEffect(()=>{
+  if(pending.current)return;
+  const controller=new AbortController();reader.current?.abort();reader.current=controller;
+  setLoading(true);
+  cvAnalysisApi.get(controller.signal).then(r=>{if(!controller.signal.aborted){if(r.cv?.id!==cvFileId){setError('CV đã thay đổi. Hãy tải lại hồ sơ.');return;}setResult(r);setAnalysis(r.analysis);if(!editingRef.current)setDraft(r.analysis?.profile??null);setError('');}})
    .catch(e=>{if(!controller.signal.aborted)setError(e instanceof Error?e.message:'Không tải được hồ sơ đọc CV.');})
-   .finally(()=>{if(!controller.signal.aborted)setLoading(false);});
-  return ()=>{controller.abort();pending.current?.abort();};
+   .finally(()=>{if(!controller.signal.aborted)setLoading(false);if(reader.current===controller)reader.current=null;});
+  return ()=>controller.abort();
  },[cvFileId,reload,token,user?.id]);
- useEffect(()=>{const onUpdate=(event:Event)=>{const key=(event as CustomEvent<{key?:string}>).detail?.key;if(key?.startsWith('/students/me/matching-profile'))setReload(value=>value+1);};window.addEventListener('student:read-cache-updated',onUpdate);return()=>window.removeEventListener('student:read-cache-updated',onUpdate);},[]);
+ useEffect(()=>{const onUpdate=(event:Event)=>{const key=(event as CustomEvent<{key?:string}>).detail?.key;if(key?.startsWith('/students/me/matching-profile')&&!pending.current&&!editingRef.current)setReload(value=>value+1);};window.addEventListener('student:read-cache-updated',onUpdate);return()=>window.removeEventListener('student:read-cache-updated',onUpdate);},[]);
+ useEffect(()=>{
+  onBusyChange?.(busy);
+  return ()=>onBusyChange?.(false);
+ },[busy,onBusyChange]);
+ useEffect(()=>{
+  if(analysis?.status!=='PROCESSING'||analysis.canRetry||busy||loading||editing||error)return;
+  // Only one status read at a time, and none while the AI POST is in flight.
+  const timer=window.setInterval(()=>{if(!document.hidden)setReload(value=>value+1);},5000);
+  return ()=>window.clearInterval(timer);
+ },[analysis?.status,analysis?.canRetry,busy,loading,editing,error]);
  const run=async(work:(signal:AbortSignal)=>Promise<void>)=>{
-  if(pending.current)return;const controller=new AbortController();pending.current=controller;setBusy(true);setError('');setNotice('');
+  if(pending.current)return;reader.current?.abort();reader.current=null;setLoading(false);const controller=new AbortController();pending.current=controller;setBusy(true);setError('');setNotice('');
   try{await work(controller.signal);}catch(e){if(!controller.signal.aborted)setError(e instanceof Error?e.message:'Không xử lý được hồ sơ CV.');}
   finally{if(pending.current===controller){pending.current=null;setBusy(false);}}
  };
@@ -48,7 +67,7 @@ export function CvExtractionCard({cvFileId}:{cvFileId:number}) {
     <div className="flex min-w-0 flex-1 items-start gap-3"><span className="rounded-xl bg-orange-50 p-2.5 text-orange-600"><Sparkles size={22}/></span><div><h2 className="text-lg font-semibold text-slate-800">Hoàn thiện hồ sơ từ CV</h2><p className="mt-1 max-w-3xl text-sm leading-relaxed text-slate-500">Phân tích thông tin từ CV để hoàn thiện hồ sơ kỹ năng, kinh nghiệm và học vấn trước khi ứng tuyển.</p></div></div>
     <button type="button" disabled={busy||loading} onClick={()=>setReload(v=>v+1)} className={secondary+' w-full shrink-0 sm:w-auto'}><RefreshCw size={15} className={loading?'animate-spin':''}/><span>Cập nhật trạng thái</span></button>
    </header>
-   {loading?<div role="status" aria-label="Đang tải kết quả đọc CV" className="mt-5 animate-pulse space-y-3"><div className="h-6 w-40 rounded-full bg-slate-100"/><div className="h-16 rounded-xl bg-slate-100"/></div>:<div className="mt-5 space-y-4">
+   {loading&&!result?<div role="status" aria-label="Đang tải kết quả đọc CV" className="mt-5 animate-pulse space-y-3"><div className="h-6 w-40 rounded-full bg-slate-100"/><div className="h-16 rounded-xl bg-slate-100"/></div>:<div className="mt-5 space-y-4">
     <span role="status" className={'inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold '+(analysis?.status==='FAILED'?'bg-red-50 text-red-700':analysis?.status==='CONFIRMED'||analysis?.status==='NEEDS_REVIEW'?'bg-emerald-50 text-emerald-700':'bg-orange-50 text-orange-700')}>{analysis?.status==='PROCESSING'&&<LoaderCircle size={14} className="animate-spin"/>}{analysis?stateLabel[analysis.status]:'Chưa phân tích'}</span>
     {analysis?.status==='CONFIRMED'&&<div className="flex items-start gap-3 rounded-xl border border-emerald-100 bg-emerald-50 p-4 text-sm leading-relaxed text-emerald-800"><CheckCircle2 size={20} className="mt-0.5 shrink-0"/><p>Hồ sơ của bạn đã được xác nhận và sẵn sàng sử dụng cho việc gợi ý vị trí thực tập.</p></div>}
     {(!analysis||analysis.status==='FAILED'||analysis.canRetry)&&<>
@@ -84,7 +103,7 @@ export function CvExtractionCard({cvFileId}:{cvFileId:number}) {
    </div>
    <footer className="mt-5 space-y-4 border-t border-slate-200 pt-5">
     <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-slate-50 p-4 text-sm leading-relaxed text-slate-600"><input className="mt-1 h-4 w-4 shrink-0 accent-orange-500" type="checkbox" checked={confirm} disabled={busy} onChange={e=>setConfirm(e.target.checked)}/><span>Tôi đã kiểm tra và xác nhận các thông tin được trích xuất từ CV là chính xác.</span></label>
-    <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">{[false,true].map(confirmed=><button key={String(confirmed)} type="button" className={confirmed?buttonClass+' inline-flex items-center justify-center gap-2 py-3':secondary} disabled={busy||!analysis||(confirmed&&!confirm)} onClick={()=>run(async signal=>{const r=await cvAnalysisApi.save(analysis!.id,analysis!.revision,draft,confirmed,signal);if(signal.aborted)return;setAnalysis(r.analysis);setDraft(r.analysis.profile);setConfirm(false);setEditing(false);setNotice(confirmed?'Đã xác nhận hồ sơ CV.':'Đã lưu bản chỉnh sửa, chưa xác nhận.');})}>{busy?<LoaderCircle size={17} className="animate-spin"/>:confirmed?<CheckCircle2 size={17}/>:<Save size={17}/ >}{confirmed?'Xác nhận hồ sơ':'Lưu bản nháp'}</button>)}</div>
+    <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">{[false,true].map(confirmed=><button key={String(confirmed)} type="button" className={confirmed?buttonClass+' inline-flex items-center justify-center gap-2 py-3':secondary} disabled={busy||!analysis||(confirmed&&!confirm)} onClick={()=>run(async signal=>{const r=await cvAnalysisApi.save(analysis!.id,analysis!.revision,draft,confirmed,signal);if(signal.aborted)return;setAnalysis(r.analysis);setDraft(r.analysis.profile);setConfirm(false);setEditing(false);setNotice(confirmed?'Đã xác nhận hồ sơ CV.':'Đã lưu bản chỉnh sửa, chưa xác nhận.');onProfileUpdated?.();})}>{busy?<LoaderCircle size={17} className="animate-spin"/>:confirmed?<CheckCircle2 size={17}/>:<Save size={17}/ >}{confirmed?'Xác nhận hồ sơ':'Lưu bản nháp'}</button>)}</div>
    </footer>
   </section>}
  </div>;

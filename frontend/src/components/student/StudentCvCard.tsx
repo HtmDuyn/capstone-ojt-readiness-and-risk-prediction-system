@@ -1,4 +1,4 @@
-import { useState, useRef, type FormEvent } from 'react';
+import { useEffect, useState, useRef, type FormEvent } from 'react';
 import { useStudentPortal } from '@/contexts/StudentPortalContext';
 import { uploadStudentCv, downloadStudentCv } from '@/services/studentService';
 import { buttonClass, dateText } from './PortalUI';
@@ -7,16 +7,22 @@ import type { CV } from '@/types/student/portal';
 import { CvExtractionCard } from './CvExtractionCard';
 import { StudentCvPreview } from './StudentCvPreview';
 
-export function StudentCvCard({ cv: providedCv, onUploaded, embedded = false }: { cv?: CV | null; onUploaded?: (cv: CV) => void; embedded?: boolean } = {}) {
+export function StudentCvCard({ cv: providedCv, onUploaded, onBusyChange, onProfileUpdated, embedded = false }: { cv?: CV | null; onUploaded?: (cv: CV) => void; onBusyChange?: (busy: boolean) => void; onProfileUpdated?: () => void; embedded?: boolean } = {}) {
   const { profile, refresh } = useStudentPortal();
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
+  const [analysisBusy, setAnalysisBusy] = useState(false);
+  const working = busy || analysisBusy;
+  useEffect(() => {
+    onBusyChange?.(working);
+    return () => onBusyChange?.(false);
+  }, [working, onBusyChange]);
   const [error, setError] = useState('');
   const lock = useRef(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const cv = providedCv === undefined ? profile?.cv : providedCv;
   const run = async (work: () => Promise<unknown>) => {
-    if (lock.current) return;
+    if (lock.current || analysisBusy) return;
     lock.current = true;
     setBusy(true);
     setError('');
@@ -42,7 +48,7 @@ export function StudentCvCard({ cv: providedCv, onUploaded, embedded = false }: 
             {dateText(cv.uploadedAt)}
           </p></div>
           <button
-            disabled={busy}
+            disabled={working}
             type="button"
             className="mt-auto inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-100 disabled:opacity-50"
             onClick={() =>
@@ -73,7 +79,7 @@ export function StudentCvCard({ cv: providedCv, onUploaded, embedded = false }: 
           <span className="relative flex min-w-0 flex-col items-start gap-3">
           <input
             ref={fileInput}
-            disabled={busy}
+            disabled={working}
             className="peer absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
             type="file"
             accept="application/pdf,.pdf"
@@ -83,7 +89,7 @@ export function StudentCvCard({ cv: providedCv, onUploaded, embedded = false }: 
           <span title={file?.name} className="block w-full min-w-0 truncate text-slate-500">{file?.name ?? 'Chưa chọn tệp'}</span>
           </span>
         </label>
-        <button type="submit" className={buttonClass+' mt-auto inline-flex w-full items-center justify-center gap-2'} disabled={busy || !file}>
+        <button type="submit" className={buttonClass+' mt-auto inline-flex w-full items-center justify-center gap-2'} disabled={working || !file}>
           {busy && <LoaderCircle size={16} className="animate-spin"/>}{busy ? 'Đang xử lý...' : 'Lưu CV'}
         </button>
       </form>
@@ -96,5 +102,5 @@ export function StudentCvCard({ cv: providedCv, onUploaded, embedded = false }: 
       )}
     </section>
   );
-  return <div className="min-w-0 space-y-5" data-embedded={embedded}>{cvContent}{cv&&<CvExtractionCard key={cv.id} cvFileId={cv.id}/>}</div>;
+  return <div className="min-w-0 space-y-5" data-embedded={embedded}>{cvContent}{cv&&<CvExtractionCard key={cv.id} cvFileId={cv.id} onBusyChange={setAnalysisBusy} onProfileUpdated={onProfileUpdated}/>}</div>;
 }

@@ -5,13 +5,18 @@ import { buttonClass, dateText } from './PortalUI';
 import { explainOjtBlockers, workModeText, type Opportunity } from './ojt';
 import { friendlyErrorMessage } from '@/utils/shared/friendlyError';
 
-export function StudentJobMatches({windowId,cvFileId,opportunities,onApply}:{
+export function StudentJobMatches({windowId,cvFileId,opportunities,onApply,onBusyChange}:{
   windowId:number;cvFileId:number|null;opportunities:Opportunity[];onApply:(opportunity:Opportunity)=>void;
+  onBusyChange?:(busy:boolean)=>void;
 }) {
   const [consent,setConsent] = useState(false);
   const [result,setResult] = useState<JobMatchingResult|null>(null);
   const [busy,setBusy] = useState(false), [error,setError] = useState('');
   const pending = useRef<AbortController|null>(null);
+  useEffect(() => {
+    onBusyChange?.(busy);
+    return () => onBusyChange?.(false);
+  }, [busy, onBusyChange]);
   useEffect(()=>()=>pending.current?.abort(),[]);
   async function run() {
     if(!consent||!cvFileId||pending.current)return;

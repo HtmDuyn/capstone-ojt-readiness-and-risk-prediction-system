@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/hooks/shared/useAuth';
 import { studentSnapshots } from '@/utils/student/studentSnapshots';
 
@@ -30,7 +30,9 @@ export function useStudentResource<T>(
     }
     const requestTicket = studentSnapshots.scope(token);
     const previous = snapshot ? studentSnapshots.read<T>(requestTicket, key) : undefined;
-    setState({ key, token, data: previous ? previous.data : null, loading: true, error: '' });
+    setState(current => ({ key, token,
+      data: current.key === key && current.token === token ? current.data ?? previous?.data ?? null : previous?.data ?? null,
+      loading: true, error: '' }));
     // StrictMode replays setup/cleanup in development. Skip a read whose
     // effect was already disposed before dispatching the network request.
     Promise.resolve()
@@ -67,7 +69,7 @@ export function useStudentResource<T>(
       : key.startsWith('dashboard-notifications:')||key.startsWith('student-notifications:')||key.startsWith('student-notification-total:')
         ? ['/students/me/notifications']
         : key.startsWith('curriculum:') ? [`/students/${key.split(':')[1]}?`]
-          : key.startsWith('ojt-windows:') ? ['/ojt-registration-windows']
+          : key.startsWith('ojt-windows:') || key.startsWith('ojt-started-qhdn-rounds:') ? ['/ojt-registration-windows']
             : key.startsWith('ojt-applications:') ? ['/job-applications']
               : key.startsWith('ojt-opportunities:') ? ['/students/me/opportunities']
                 : key.startsWith('assigned-tasks:') ? ['/students/me/tasks']
@@ -82,12 +84,13 @@ export function useStudentResource<T>(
   const current = state.key === key && state.token === token
     ? { ...state, data: state.data === null && state.loading && cached ? cached.data : state.data }
     : { data: cached ? cached.data : null, loading: key !== null, error: '' };
+  const reload = useCallback(() => setRetry(v => v + 1), []);
   return {
     ...current,
     // Cached and progressively loaded rows remain usable during the next read.
     loading: current.loading && current.data === null,
     refreshing: current.loading && current.data !== null,
     pending: current.loading,
-    reload: () => setRetry((v) => v + 1),
+    reload,
   };
 }

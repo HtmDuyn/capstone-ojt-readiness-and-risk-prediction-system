@@ -63,18 +63,23 @@ function RegistrationContent() {
   const [applying, setApplying] = useState(false);
   const [initialPosition, setInitialPosition] = useState<Opportunity>();
   const [savedCv, setSavedCv] = useState<CV | null>(null);
+  const [cvBusy, setCvBusy] = useState(false);
+  const [matchingBusy, setMatchingBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [activeTab, setActiveTab] = useState<'apply' | 'records'>('apply');
   const [recordsRequested, setRecordsRequested] = useState(false);
   const [submissionRefresh, setSubmissionRefresh] = useState(false);
   const submissionRefreshStarted = useRef(false);
-  const scope = `${profile?.id}:${semesterId}:${profile?.recruitmentAssignment?.roundId ?? 'none'}:${revision}`;
+  const scope = String(profile?.id ?? 'none');
   const windows = useStudentResource(profile ? 'ojt-started-qhdn-rounds:' + scope : null,
     (signal) => allStudentPages<RegistrationWindow>('/ojt-registration-windows?view=rounds', signal), { snapshot: true });
   const applications = useStudentResource(recordsRequested && profile ? 'ojt-applications:' + scope + ':' + applicationPage : null,
     (signal) => studentGet<Page<Application>>('/job-applications' + studentQuery({ page: applicationPage, limit: 20 }), signal), { snapshot: true });
   const rounds = windows.data ?? [];
   const chosenWindow = rounds.find(item => String(item.id) === windowChoice) ?? rounds[0];
+  useEffect(() => {
+    if (windowChoice === 'auto' && chosenWindow) setWindowChoice(String(chosenWindow.id));
+  }, [windowChoice, chosenWindow?.id]);
   const applicationSemesterId = chosenWindow?.ojtSemesterId ?? semesterId;
   // Đọc hồ sơ mới nhất ngay trên tab ứng tuyển để giải thích rõ vì sao bị khóa nộp thêm.
   const latestApplication = useStudentResource(profile && chosenWindow && !windows.loading && !windows.error ? 'ojt-applications:' + scope + ':latest:' + (applicationSemesterId ?? 'all') : null,
@@ -119,7 +124,13 @@ function RegistrationContent() {
   const refreshRef = useRef(refreshRecruitment);
   const pauseRefresh = useRef(false);
   refreshRef.current = refreshRecruitment;
-  pauseRefresh.current = applying || windows.pending || opportunities.pending || applications.pending || latestApplication.pending;
+  pauseRefresh.current = applying || cvBusy || matchingBusy || windows.pending || opportunities.pending || applications.pending || latestApplication.pending;
+  const previousRevision = useRef(revision);
+  useEffect(() => {
+    if (previousRevision.current === revision) return;
+    previousRevision.current = revision;
+    refreshRef.current();
+  }, [revision]);
   useEffect(() => subscribeVisibleRefresh(() => refreshRef.current(), {
     interval: 60_000, canRefresh: () => !pauseRefresh.current,
   }), [scope]);
@@ -167,7 +178,7 @@ function RegistrationContent() {
         {canApply && <p role="status" className="text-sm font-medium text-emerald-700">Bạn đủ điều kiện nộp đơn ứng tuyển trong {chosenWindow?.name || 'các đợt đang nhận hồ sơ'}.</p>}
         {!chosenWindow && <p role="status" className="rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-sm text-blue-900">Chưa có đợt tuyển dụng đã mở phù hợp.</p>}
         {!opportunities.pending && !opportunities.error && <p className="text-sm leading-relaxed text-slate-500">Mỗi lần chỉ được nộp một hồ sơ. Khi doanh nghiệp từ chối, bạn được chọn vị trí khác, kể cả trong cùng tin và cùng doanh nghiệp nếu còn hạn. Không được nộp lại đúng vị trí đã ứng tuyển trong tin đó. Sinh viên đã có điểm hoặc đã pass OJT không được nộp mới.</p>}
-        {chosenWindow && <StudentJobMatches key={`${scope}:${chosenWindow.id}:${cv?.id??'no-cv'}`} windowId={chosenWindow.id} cvFileId={cv?.id??null} opportunities={opportunities.data?.items??[]} onApply={openApplication}/>}
+        {chosenWindow && <StudentJobMatches key={`${scope}:${chosenWindow.id}:${cv?.id??'no-cv'}`} windowId={chosenWindow.id} cvFileId={cv?.id??null} opportunities={opportunities.data?.items??[]} onApply={openApplication} onBusyChange={setMatchingBusy}/>}
       <div className="border-t border-slate-200 pt-6">
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
           <div><p className="text-xs font-bold uppercase tracking-[.12em] text-orange-600">Cơ hội thực tập</p><h3 className="mt-1 text-xl font-bold tracking-tight text-slate-900">Doanh nghiệp liên kết</h3>
@@ -210,7 +221,7 @@ function RegistrationContent() {
           {applications.refreshing && <p role="status" className="text-xs text-slate-500">Đang cập nhật hồ sơ ứng tuyển…</p>}
           {(applications.data?.total ?? 0) > 20 && <Pagination page={applicationPage} total={applications.data!.total} onChange={setApplicationPage} disabled={applications.pending} />}
         </section>
-        {recordsRequested && <StudentCvCard embedded cv={cv} onUploaded={(uploaded) => { setSavedCv(uploaded); setMessage('Đã lưu CV vào hồ sơ của bạn.'); }} />}
+        {recordsRequested && <StudentCvCard embedded cv={cv} onBusyChange={setCvBusy} onProfileUpdated={refreshRecruitment} onUploaded={(uploaded) => { setSavedCv(uploaded); setMessage('Đã lưu CV vào hồ sơ của bạn.'); refreshRecruitment(); }} />}
         </div>
         </div>
       </section>
@@ -246,8 +257,8 @@ function RegistrationContent() {
 }
 
 export default function StudentOjtRegistration() {
-  const { profile, semesterId } = useStudentPortal();
+  const { profile } = useStudentPortal();
   return <StudentPage title="OJT & hồ sơ ứng tuyển" description="Khám phá doanh nghiệp liên kết, quản lý CV và theo dõi đơn đăng ký thực tập." needsSemester={false} showSemesterInBanner={false} compactTopSpacing>
-    <RegistrationContent key={`${profile?.id}:${semesterId}`} />
+    <RegistrationContent key={profile?.id} />
   </StudentPage>;
 }

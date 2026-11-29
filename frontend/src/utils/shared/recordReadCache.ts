@@ -11,6 +11,7 @@ const readOnlyPosts = new Set([
   '/admin/audit-logs/list',
   '/enterprise/candidates/acceptance-preview',
   '/ojt-condition-policy/preview',
+  '/students/me/job-matches',
 ]);
 
 export function isRecordWrite(method = 'GET', url = '') {

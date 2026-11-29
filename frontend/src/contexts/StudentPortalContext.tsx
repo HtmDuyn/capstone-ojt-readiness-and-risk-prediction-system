@@ -57,6 +57,8 @@ export function StudentPortalProvider({ children }: { children: ReactNode }) {
   // Hide the previous account immediately, before the new session's effects run.
   const profile = ownedProfile && ownedProfile.token === token && String(ownedProfile.profile.userId) === user?.id
     ? ownedProfile.profile : null;
+  const profileRef = useRef(profile);
+  profileRef.current = profile;
   const [windows, setWindows] = useState<Window[]>([]);
   const [windowsLoading, setWindowsLoading] = useState(true);
   const [registrations, setRegistrations] = useState<Registration[]>([]);
@@ -79,7 +81,7 @@ export function StudentPortalProvider({ children }: { children: ReactNode }) {
     return()=>{if(timer)clearTimeout(timer);window.removeEventListener('student:read-cache-updated',onUpdate);};
   },[profile?.id,refresh]);
   const assignedRecruitment = useStudentResource<StudentIdentityProfile['recruitmentAssignment']>(
-    profile ? `student-recruitment-assignment:${profile.id}:${revision}` : null,
+    profile ? `student-recruitment-assignment:${profile.id}` : null,
     signal => studentGet('/students/me/recruitment-assignment', signal), { snapshot: true },
   );
   const recruitmentAssignment = profile && !assignedRecruitment.pending && !assignedRecruitment.error
@@ -94,9 +96,16 @@ export function StudentPortalProvider({ children }: { children: ReactNode }) {
     interval: 60_000, canRefresh: () => canRefreshAssignment.current,
   }), [profile?.id]);
   const studyCatalog = useStudentResource(
-    profile && !loading ? `study-periods:${profile.id}:${revision}` : null,
+    profile && !loading ? `study-periods:${profile.id}` : null,
     signal => getStudyPeriods(signal), { snapshot: true },
   );
+  const previousRevision = useRef(revision);
+  useEffect(() => {
+    if (previousRevision.current === revision) return;
+    previousRevision.current = revision;
+    assignedRecruitment.reload();
+    studyCatalog.reload();
+  }, [revision, assignedRecruitment.reload, studyCatalog.reload]);
   const academicPeriods = studyCatalog.data?.items ?? [];
   const studyOwner = profile ? `${token}:${profile.id}` : '';
   const academicPeriodId = studyChoice?.owner === studyOwner
@@ -112,21 +121,24 @@ export function StudentPortalProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const controller = new AbortController();
     const ticket = studentSnapshots.scope(token);
-    setLoading(true);
-    setRefreshing(false);
+    const revalidating = !!profileRef.current;
+    setLoading(!revalidating);
+    setRefreshing(revalidating);
     setError('');
     setWarnings([]);
-    setOwnedProfile(null);
-    setWindows([]);
+    if (!revalidating) {
+      setOwnedProfile(null);
+      setWindows([]);
+      setRegistrations([]);
+      setUnreadCount(null);
+    }
     setWindowsLoading(true);
-    setRegistrations([]);
-    setUnreadCount(null);
     setMustChangePassword(false);
     Promise.resolve()
       .then(() => {
         controller.signal.throwIfAborted();
         return getOwnStudentIdentity(controller.signal, user ?? undefined, cached => {
-          if (controller.signal.aborted) return;
+          if (controller.signal.aborted || revalidating) return;
           setOwnedProfile({ token, profile: cached });
           setLoading(false);
           setRefreshing(true);
@@ -186,12 +198,11 @@ export function StudentPortalProvider({ children }: { children: ReactNode }) {
           logout();
           return;
         }
-        if (!controller.signal.aborted)
-          setError(
-            err instanceof Error
-              ? err.message
-              : 'Không tải được hồ sơ sinh viên.',
-          );
+        if (!controller.signal.aborted) {
+          const message = err instanceof Error ? err.message : 'Không tải được hồ sơ sinh viên.';
+          if (revalidating) setWarnings(current => [...current, 'Cập nhật hồ sơ: ' + message]);
+          else setError(message);
+        }
       })
       .finally(() => {
         if (!controller.signal.aborted) { setLoading(false); setRefreshing(false); }
