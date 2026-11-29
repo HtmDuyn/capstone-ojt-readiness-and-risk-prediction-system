@@ -17,15 +17,20 @@ async function registration(c:PoolClient,id:number){
   if(!r)throw invalid('Registration not found.',404);
   if (['SUBMITTED','APPROVED','HANDED_OFF','REJECTED'].includes(r.Status)) {
     const admission = await studentAdmission(c,r.StudentID,r.OJTSemesterID);
-    if (admission?.source === 'SAVED_ELIGIBILITY') {
+    // A valid calculated result remains usable after applications close or for
+    // direct QHDN coordination. Those cases have no open round/handoff record.
+    if (admission && ['SAVED_ELIGIBILITY','CALCULATED_ELIGIBILITY'].includes(admission.source)) {
       if (r.ProgramID!==r.CurrentProgramID) throw invalid('Chương trình của sinh viên đã thay đổi.',409,'REGISTRATION_PROGRAM_CHANGED');
+      if (admission.isStale || admission.status!=='ELIGIBLE')
+        throw invalid('Sinh viên cần có kết quả đủ điều kiện OJT còn hiệu lực.',409,
+          admission.isStale?'ELIGIBILITY_RESULT_STALE':'CONFIRMED_ELIGIBILITY_REQUIRED');
       return r;
     }
   }
   const handoff=(await c.query(`SELECT "RegistrationID","CheckID","CalculatedBatchID" FROM ojt_history."StudentEligibilityItems"
     WHERE "StudentID"=$1 AND "OJTSemesterID"=$2 AND ("RegistrationID" IS NULL OR "RegistrationID"=$3)
     ORDER BY ("RegistrationID"=$3) DESC LIMIT 1`,[r.StudentID,r.OJTSemesterID,r.RegistrationID])).rows[0];
-  if(!['SUBMITTED','APPROVED','HANDED_OFF','REJECTED'].includes(r.Status)||!handoff)throw invalid('A valid handed-off registration is required.',409,'REGISTRATION_NOT_HANDED_OFF');
+  if(!['SUBMITTED','APPROVED','HANDED_OFF','REJECTED'].includes(r.Status)||!handoff)throw invalid('Hồ sơ chưa có kết quả đủ điều kiện hoặc bàn giao hợp lệ. Vui lòng liên hệ QHDN kiểm tra.',409,'REGISTRATION_NOT_HANDED_OFF');
   if(handoff.CalculatedBatchID!==null){
     if(r.ProgramID!==r.CurrentProgramID)throw invalid(`Registration ${r.RegistrationID}: curriculum changed; reject and resubmit the application.`,409,'REGISTRATION_PROGRAM_CHANGED');
     const eligibility=(await c.query(`SELECT ${calculatedEligibilitySql()} AS result FROM "Students" s WHERE s."StudentID"=$1`,[r.StudentID])).rows[0]?.result;

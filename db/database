@@ -9684,7 +9684,7 @@ WHERE student."StudentCode"='IS211621' AND co."OJTSemesterID"=16
 
 INSERT INTO public."InternshipEvaluations"
   ("AssignmentID","EvaluatedBy","EvaluatedAt","CompletionScore","AttitudeScore","SkillScore","OverallScore","Comments","Status","TemplateID","ScoreDetails")
-SELECT assignment."AssignmentID",enterprise_user."UserID",TIMESTAMP '2027-01-25 15:00:00',
+SELECT assignment."AssignmentID",enterprise_user."UserID",clock_timestamp() AT TIME ZONE 'Asia/Ho_Chi_Minh',
   8.50,8.50,8.50,8.50,'Doanh nghiệp đã chấm điểm: hoàn thành nhiệm vụ, đáp ứng yêu cầu chuyên môn và có thái độ hợp tác tốt.',
   'SUBMITTED',criteria."TemplateID",
   jsonb_build_object('completionScore',8.50,'skillScore',8.50,'attitudeScore',8.50)
@@ -9699,12 +9699,12 @@ CROSS JOIN LATERAL (
   FROM public."AssessmentTemplates" template
   LEFT JOIN public."OJTSemesters" source_term ON source_term."OJTSemesterID"=template."OJTSemesterID"
   WHERE template."Status"='PUBLISHED'
-    AND ((template."OJTSemesterID" IS NULL AND template."PublishedAt"<=TIMESTAMP '2027-01-25 15:00:00')
+    AND ((template."OJTSemesterID" IS NULL AND template."PublishedAt"<=statement_timestamp())
       OR (template."OJTSemesterID" IS NOT NULL
         AND COALESCE(template."EffectiveFrom",source_term."StartDate")<=term."StartDate"
         AND NOT EXISTS (SELECT 1 FROM public."AssessmentTemplates" global_template
           WHERE global_template."OJTSemesterID" IS NULL AND global_template."Status"='PUBLISHED'
-            AND global_template."PublishedAt"<=TIMESTAMP '2027-01-25 15:00:00')))
+            AND global_template."PublishedAt"<=statement_timestamp()))
   ORDER BY (template."OJTSemesterID" IS NULL) DESC,
     COALESCE(template."EffectiveFrom",source_term."StartDate",template."PublishedAt"::date) DESC,
     template."Version" DESC,template."TemplateID" DESC

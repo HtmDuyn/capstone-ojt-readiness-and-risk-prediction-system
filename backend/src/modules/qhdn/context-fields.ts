@@ -1,7 +1,7 @@
 import { officialEvaluationRelation } from '../ojt-results/official-evaluation';
 // Explicit projections prevent account credentials and unrelated records entering FE responses.
 export const staffContextFields=`
-  s."StudentCode" AS "studentCode",u."FullName" AS "fullName",r."StudentID" AS "studentId",r."OJTSemesterID" AS "ojtSemesterId",
+  s."StudentCode" AS "studentCode",u."FullName" AS "fullName",r."StudentID" AS "studentId",
   e."EnterpriseID" AS "companyId",e."Name" AS "companyName",pos."PositionID" AS "positionId",pos."Title" AS "positionTitle",
   jsonb_build_object('id',s."StudentID",'studentCode',s."StudentCode",'fullName',u."FullName",'email',u."Email",'phone',u."Phone") AS student,
   jsonb_build_object('id',e."EnterpriseID",'code',e."EnterpriseCode",'name',e."Name",'contactEmail',e."ContactEmail",'contactPhone',e."ContactPhone") AS company,

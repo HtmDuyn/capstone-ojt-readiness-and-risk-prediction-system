@@ -4,6 +4,7 @@ import { api, record, assertScope, persist, log } from '../qhdn/catalog.service'
 import { invalid, inputObject, positiveId, requiredText, optionalText, enumValue, score } from '../students/student.validation';
 import type { Actor, Row } from '../ojt-registration/window.service';
 import { assignmentGradingCriteria, validateCriteriaPayload } from '../academic/grading-criteria.service';
+import { scoringInstant } from '../ojt-results/scoring-semester';
 
 type EvaluationStatus = 'DRAFT' | 'SUBMITTED';
 const scoreKeys = ['completionScore', 'skillScore', 'attitudeScore'] as const;
@@ -59,7 +60,7 @@ async function save(c: PoolClient, id: number, values: Row, status: EvaluationSt
   for (const key of scoreKeys) values[key[0].toUpperCase() + key.slice(1)] = Object.hasOwn(details, key) ? details[key] : null;
   const after = await persist(c, 'evaluations', {
     ...values, AssignmentID: id, EvaluatedBy: actor.userId,
-    EvaluatedAt: status === 'SUBMITTED' ? new Date() : null, Status: status,
+    EvaluatedAt: status === 'SUBMITTED' ? await scoringInstant(c) : null, Status: status,
   }, before?.EvaluationID);
   await log(c, 'evaluations', before, after, actor,
     status === 'DRAFT' ? 'SAVE_EVALUATION_DRAFT' : 'SUBMIT_EVALUATION', reason);

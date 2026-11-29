@@ -14,6 +14,8 @@
     "check:coordination:db": "node scripts/check-coordination.cjs --db",
     "check:task-assigner": "npm run build && node --test scripts/check-task-assigner.cjs",
     "check:round-grading": "npm run build && node --test scripts/check-round-grading.cjs",
+    "check:enterprise-acceptance": "npm run build && node --test scripts/check-enterprise-acceptance.cjs",
+    "check:scoring-semester:db": "npm run build && node scripts/check-scoring-semester.cjs --db",
     "db:task-assigner": "node scripts/ensure-task-assigner.cjs",
     "db:backend:reset": "node scripts/run-db-backend.cjs",
     "ojt:assess-due": "node dist/jobs/run-due-ojt-assessments.js",

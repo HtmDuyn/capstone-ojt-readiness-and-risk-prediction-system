@@ -1,6 +1,8 @@
 import { encryptEmail } from '../imports/email.crypto';
 import { academicTransaction, audit } from '../academic/academic.repository';
 import { inputObject, invalid, positiveId, requiredText } from '../students/student.validation';
+import { scoringSemesterJoin } from './scoring-semester';
+import { academicPeriodStatusSql } from '../academic/period-status';
 
 type PublishActor = { userId: number; roleCode: string };
 type ResultRow = {
@@ -50,7 +52,7 @@ export async function publishResults(body: unknown, actor: PublishActor) {
     if (actor.roleCode === 'OJT_COORD') {
       const active = await client.query(`SELECT 1 FROM "OJTSemesters" term
         JOIN "AcademicPeriods" period USING ("AcademicPeriodID")
-        WHERE term."OJTSemesterID"=$1 AND period."Kind"='SEMESTER' AND period."Status"='ACTIVE'
+        WHERE term."OJTSemesterID"=$1 AND period."Kind"='SEMESTER' AND (${academicPeriodStatusSql('period')})='ACTIVE'
         FOR SHARE OF term, period`, [semesterId]);
       if (!active.rowCount) throw invalid('Chỉ có thể công bố điểm cho học kỳ đang diễn ra.', 409);
     }
@@ -68,10 +70,11 @@ export async function publishResults(body: unknown, actor: PublishActor) {
       FROM "InternshipEvaluations" ev
       JOIN "InternshipAssignments" a ON a."AssignmentID"=ev."AssignmentID"
       JOIN "StudentEnterpriseCoordination" co ON co."CoordinationID"=a."CoordinationID"
+      ${scoringSemesterJoin()}
       JOIN "Students" s ON s."StudentID"=a."StudentID"
       JOIN "Users" u ON u."UserID"=s."UserID"
       JOIN "Enterprises" e ON e."EnterpriseID"=a."EnterpriseID"
-      WHERE co."OJTSemesterID"=$1 AND ev."Status"='SUBMITTED' AND ev."EvaluatedAt" IS NOT NULL
+      WHERE scoring_term."OJTSemesterID"=$1 AND ev."Status"='SUBMITTED' AND ev."EvaluatedAt" IS NOT NULL
         AND ev."OverallScore" IS NOT NULL AND UPPER(a."Status") NOT IN ('CANCELLED','CANCELED')
         ${selectedFilter}
       ORDER BY ev."EvaluationID"

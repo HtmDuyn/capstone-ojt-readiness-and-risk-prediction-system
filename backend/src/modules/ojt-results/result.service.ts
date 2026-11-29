@@ -2,12 +2,13 @@ import type { PoolClient } from 'pg';
 import { readTransaction } from '../qhdn/read.repository';
 import { enrichListRows } from '../../shared/list-context';
 import { invalid, positiveId, requiredText, enumValue, pagination } from '../students/student.validation';
+import { scoringSemesterJoin } from './scoring-semester';
 
 type Row = Record<string, any>;
 // QHDN publishes enterprise evaluations directly. Student reads require the publication record.
 const resultSelect = `SELECT ev.*,a."AssignmentID",a."StudentID",a."EnterpriseID",a."PositionID",
-  co."OJTSemesterID",s."ProgramID",s."StudentCode",u."FullName",e."Name" AS "EnterpriseName",t."SemesterCode",
-  ap."PeriodCode" AS "AcademicPeriodCode",ap."Name" AS "AcademicPeriodName",ay."YearCode" AS "AcademicYearCode",
+  scoring_term."OJTSemesterID",s."ProgramID",s."StudentCode",u."FullName",e."Name" AS "EnterpriseName",scoring_term."SemesterCode",
+  scoring_period."PeriodCode" AS "AcademicPeriodCode",scoring_period."Name" AS "AcademicPeriodName",scoring_year."YearCode" AS "AcademicYearCode",
   publication."SentAt" AS "PublishedAt",publication."NotificationID" IS NOT NULL AS "PublishedToStudent",
   CASE WHEN publication."NotificationID" IS NOT NULL THEN 'PUBLISHED' ELSE 'SUBMITTED' END AS "Status",
   CASE WHEN template."TemplateID" IS NULL THEN NULL ELSE jsonb_build_object('id',template."TemplateID",'code',template."Code",'name',template."Name",'version',template."Version",'criteria',template."Criteria") END AS "EvaluationTemplate"
@@ -15,8 +16,9 @@ const resultSelect = `SELECT ev.*,a."AssignmentID",a."StudentID",a."EnterpriseID
   JOIN "StudentEnterpriseCoordination" co ON co."CoordinationID"=a."CoordinationID"
   JOIN "Students" s ON s."StudentID"=a."StudentID" JOIN "Users" u ON u."UserID"=s."UserID"
   JOIN "Enterprises" e ON e."EnterpriseID"=a."EnterpriseID" JOIN "OJTSemesters" t ON t."OJTSemesterID"=co."OJTSemesterID"
-  LEFT JOIN "AcademicPeriods" ap ON ap."AcademicPeriodID"=t."AcademicPeriodID"
-  LEFT JOIN "AcademicYears" ay ON ay."AcademicYearID"=ap."AcademicYearID"
+  ${scoringSemesterJoin()}
+  LEFT JOIN "AcademicPeriods" scoring_period ON scoring_period."AcademicPeriodID"=scoring_term."AcademicPeriodID"
+  LEFT JOIN "AcademicYears" scoring_year ON scoring_year."AcademicYearID"=scoring_period."AcademicYearID"
   LEFT JOIN LATERAL (SELECT n."NotificationID",n."SentAt" FROM "Notifications" n
     WHERE n."UserID"=u."UserID" AND n."RelatedEntityType"='OJT_RESULT_PUBLISHED'
       AND n."RelatedEntityID"=ev."EvaluationID" ORDER BY n."NotificationID" LIMIT 1) publication ON true
@@ -50,7 +52,7 @@ export async function list(params:Row,semesterId?:number,exportAll=false,student
   if(params.studentId!==undefined)add('a."StudentID"',positiveId(params.studentId,'studentId'));
   if(studentUserId!==undefined)add('s."UserID"',studentUserId);
   if(params.ojtSemesterId!==undefined){const term=positiveId(params.ojtSemesterId,'ojtSemesterId');if(semesterId&&semesterId!==term)throw invalid('Conflicting OJT semester.');semesterId=term;}
-  if(semesterId)add('co."OJTSemesterID"',semesterId);
+  if(semesterId)add('scoring_term."OJTSemesterID"',semesterId);
   if(params.search!==undefined){args.push('%'+requiredText(params.search,'search',100)+'%');filters.push(`(s."StudentCode" ILIKE $${args.length} OR u."FullName" ILIKE $${args.length})`);}
   if(p.offset>2147483647)throw invalid('Pagination exceeds allowed range.');
   if(exportAll&&(params.page!==undefined||params.limit!==undefined))throw invalid('Export does not support pagination.');
