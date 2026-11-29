@@ -27,7 +27,8 @@ export function TaskSubmissionsDialog({ taskId, name, initialContent = '', load,
       await submit(content.trim(), attachment);
       setContent(''); setAttachment(undefined);
       if (fileInput.current) fileInput.current.value = '';
-      if (onSubmitted) onSubmitted(); else setHistoryRevision(value => value + 1);
+      setHistoryRevision(value => value + 1);
+      onSubmitted?.();
     }
     catch (err) { setError(err instanceof Error ? err.message : 'Không nộp được nhiệm vụ. Vui lòng thử lại.'); }
     finally { lock.current = false; setBusy(false); }

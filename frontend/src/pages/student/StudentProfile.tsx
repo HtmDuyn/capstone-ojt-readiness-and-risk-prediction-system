@@ -66,6 +66,8 @@ export const StudentAcademicProfile = () => {
               </div>
               <div className="min-w-0 rounded-xl bg-slate-50 p-3.5"><div className="flex items-start gap-3"><Mail size={18} className="mt-0.5 shrink-0 text-violet-600" aria-hidden="true" /><div className="min-w-0"><dt className="text-xs font-medium text-slate-500">Email</dt><dd className="mt-1 break-all font-semibold text-slate-800">{profile.email}</dd></div></div>
               </div>
+              <div className="min-w-0 rounded-xl bg-slate-50 p-3.5"><dt className="text-xs font-medium text-slate-500">Kỳ chương trình hiện tại</dt><dd className="mt-1 font-semibold text-slate-800">{profile.currentSemester == null ? "Chưa xác định" : `Kỳ ${profile.currentSemester}`}</dd></div>
+              <div className="min-w-0 rounded-xl bg-slate-50 p-3.5"><dt className="text-xs font-medium text-slate-500">Kỳ thực tế</dt><dd className="mt-1 font-semibold text-slate-800">{profile.actualSemester == null ? "Chưa xác định" : `Kỳ ${profile.actualSemester}`}</dd></div>
             </dl>
             <p className="mt-4 text-xs leading-6 text-slate-500">Chỉ số tích lũy tính theo dữ liệu học vụ mới nhất. Bảng điểm bên dưới hiển thị lịch sử tất cả học kỳ; chương trình đào tạo là phiên bản hiện hành.</p>
             {study.data?.historical && <p className="mt-3 rounded-xl bg-blue-50 px-3 py-2 text-xs leading-6 text-blue-900">{study.data.note}</p>}

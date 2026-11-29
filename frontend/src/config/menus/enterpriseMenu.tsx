@@ -18,6 +18,17 @@ export const ENTERPRISE_NAV_ITEMS: NavItem[] = [
     },
   },
   {
+    id: 'enterprise-jobs',
+    label: 'Thông tin Tuyển dụng',
+    path: '/enterprise/jobs',
+    icon: <Briefcase size={20} />,
+    banner: {
+      title: 'Thông tin Vị trí Tuyển dụng',
+      description: 'Tạo tin nháp, công bố và quản lý tin tuyển dụng theo lịch của QHDN.',
+      badge: 'Tuyển dụng thực tập',
+    },
+  },
+  {
     id: 'enterprise-candidates',
     label: 'Duyệt Hồ sơ Sinh viên',
     path: '/enterprise/candidates',
@@ -27,17 +38,6 @@ export const ENTERPRISE_NAV_ITEMS: NavItem[] = [
       description: 'Xem CV, điểm khớp nối AI Matching, phỏng vấn và xác nhận hoặc từ chối tiếp nhận sinh viên.',
       badge: 'Xét duyệt OJT',
       primaryActionLabel: 'Duyệt nhanh danh sách',
-    },
-  },
-  {
-    id: 'enterprise-jobs',
-    label: 'Thông tin Tuyển dụng',
-    path: '/enterprise/jobs',
-    icon: <Briefcase size={20} />,
-    banner: {
-      title: 'Thông tin Vị trí Tuyển dụng',
-      description: 'Tạo tin nháp, công bố và quản lý tin tuyển dụng theo lịch của QHDN.',
-      badge: 'Tuyển dụng thực tập',
     },
   },
   {

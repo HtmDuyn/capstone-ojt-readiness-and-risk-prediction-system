@@ -14,6 +14,12 @@ export function RiskOverview({data}:{data:RiskAssessment;refreshing:boolean;onRe
     </div>
     <div className="mt-5"><Badge className={theme.badge}><span className="size-1.5 rounded-full bg-current"/>{theme.label}</Badge><p className="mt-3 max-w-2xl text-sm leading-relaxed text-slate-600">{theme.description}</p>{dateText(data.risk.computedAt)&&<p className="mt-3 flex items-center gap-2 text-xs text-slate-500"><Clock3 size={13} aria-hidden="true"/>Cập nhật: {dateText(data.risk.computedAt)}</p>}</div>
     </div>
+    <div className="grid gap-3 border-t border-slate-100 px-5 py-4 text-sm sm:grid-cols-3 sm:px-6">
+      <p>Kỳ thực tế: <strong>{data.risk.evidence.actualSemester??'Chưa cập nhật'}</strong><span className="block text-xs text-slate-500">Kỳ nhập học là mốc 0</span></p>
+      <p>Tiến độ: <strong>{data.risk.evidence.progressStatus==='DELAYED'?`Chậm ${data.risk.evidence.delayedSemesters} kỳ`:data.risk.evidence.progressStatus==='AHEAD'?'Vượt tiến độ':data.risk.evidence.progressStatus==='ON_TRACK'?'Đúng tiến độ':'Cần đối soát'}</strong></p>
+      <p>Kỳ tiếp theo trước hạn: <strong>{data.risk.evidence.remainingByDeadline??'Chưa xác định'}</strong><span className="block text-xs text-slate-500">Hạn xét: {dateText(data.risk.evidence.assessmentDeadline)??'Chưa cấu hình'}</span></p>
+      {data.risk.evidence.horizon?.available&&<p className="text-slate-600 sm:col-span-3">Dự kiến theo lộ trình: <strong>{data.risk.evidence.horizon.scheduled.earnedCredits} tín chỉ</strong>, {data.risk.evidence.horizon.scheduled.failedCourseCount} môn nợ. Kịch bản đạt môn đang học: {data.risk.evidence.horizon.enrolled.earnedCredits} tín chỉ. Các số dự kiến chưa được cộng vào kết quả thực tế.</p>}
+    </div>
     <div className={`border-t border-slate-200 px-4 py-3 sm:px-6 sm:py-4 ${meetsCurrentRequirements?'bg-emerald-50/70':'bg-slate-50/60'}`}>
       <div className="min-w-0 space-y-2">{data.risk.reasons.slice(0,2).map(r=><p key={r.code} className={`flex items-start gap-2 text-sm leading-relaxed ${r.code==='CURRENT_REQUIREMENTS_MET'?'font-medium text-emerald-800':'text-slate-600'}`}>{data.risk.level==='LOW'?<Check size={16} className="mt-0.5 shrink-0 text-emerald-700" aria-hidden="true"/>:<AlertTriangle size={16} className="mt-0.5 shrink-0 text-amber-600" aria-hidden="true"/>}{r.code==='CURRENT_REQUIREMENTS_MET'?'Hiện đáp ứng đủ tiêu chí để tham gia OJT.':r.message}</p>)}</div>
     </div>

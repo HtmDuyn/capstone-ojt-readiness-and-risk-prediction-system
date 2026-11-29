@@ -44,6 +44,19 @@ export const EnterpriseCandidates: React.FC = () => {
   const [acceptanceBusy,setAcceptanceBusy]=useState(false);
   const [acceptanceError,setAcceptanceError]=useState('');
   const eligible=(candidate:EnterpriseCandidateItem)=>candidate.decision==='PENDING'&&candidate.isLatestCoordination&&candidate.canRespond!==false;
+  const applyCompletedDecision=(ids:number[],decision:'ACCEPTED'|'REJECTED')=>{
+    const completedIds=new Set(ids);
+    const removeFromList=filterStatus!=='ALL'&&filterStatus!==decision;
+    if(removeFromList)setCandidateTotal(total=>Math.max(0,total-candidates.filter(candidate=>completedIds.has(candidate.id)).length));
+    setCandidates(previous=>removeFromList
+      ?previous.filter(candidate=>!completedIds.has(candidate.id))
+      :previous.map(candidate=>completedIds.has(candidate.id)?{
+        ...candidate,decision,canRespond:false,
+        jobApplication:candidate.jobApplication?{...candidate.jobApplication,status:decision}:candidate.jobApplication,
+      }:candidate));
+    setSelectedIds(previous=>new Set([...previous].filter(id=>!completedIds.has(id))));
+    setSelectedCandidate(previous=>previous&&completedIds.has(previous.id)?null:previous);
+  };
   useEffect(()=>{setSelectedIds(new Set());setPage(1);},[selectedYearId,selectedPeriodStatus,selectedRoundId,filterStatus]);
   useEffect(()=>{const timer=window.setTimeout(()=>{setDebouncedSearchTerm(searchTerm);setPage(1);},250);return()=>window.clearTimeout(timer);},[searchTerm]);
   const previewAcceptance=async(ids:number[],mode:'single'|'bulk'='bulk')=>{
@@ -62,7 +75,9 @@ export const EnterpriseCandidates: React.FC = () => {
     try{
       await enterpriseService.acceptCandidates(acceptance,allowOverCapacity,'Doanh nghiệp đồng ý tiếp nhận sinh viên thực tập.');
       setToastMessage(`Đã tiếp nhận ${acceptance.totalSelected} sinh viên. Số thực nhận và chênh lệch chỉ tiêu đã được cập nhật.`);
-      setSelectedIds(new Set());setAcceptance(null);await fetchCandidates();
+      applyCompletedDecision(acceptance.candidateIds,'ACCEPTED');
+      setAcceptance(null);
+      void fetchCandidates(true);
     }catch(err:any){
       setAcceptanceError(friendlyErrorMessage(err, 'Chưa thể xác nhận tiếp nhận sinh viên. Vui lòng thử lại.'));
       if(err?.response?.data?.errorCode==='BULK_ACCEPTANCE_CHANGED'){
@@ -118,13 +133,13 @@ export const EnterpriseCandidates: React.FC = () => {
   }, [cacheRevision]);
 
   const candidatesRequest = useRef<AbortController | null>(null);
-  const fetchCandidates = useCallback(async () => {
+  const fetchCandidates = useCallback(async (background = false) => {
     if(periodsLoading)return;
     candidatesRequest.current?.abort();
     if(!availablePeriods.length){setCandidates([]);setCandidateTotal(0);setCandidateRounds([]);setLoading(false);return;}
     const controller = new AbortController();
     candidatesRequest.current = controller;
-    setLoading(true);
+    setLoading(!background);
     setError(null);
     try {
       const res = await enterpriseService.listCandidates({
@@ -184,17 +199,12 @@ export const EnterpriseCandidates: React.FC = () => {
         decision,
         'Từ chối sinh viên'
       );
-      setCandidates(previous => previous.map(candidate => candidate.id === candidateId
-        ? { ...candidate, decision: 'REJECTED' }
-        : candidate));
+      applyCompletedDecision([candidateId],'REJECTED');
       const statusText = 'từ chối';
       setToastMessage(`Đã ${statusText} ứng viên thành công!`);
       setTimeout(() => setToastMessage(null), 4000);
-      if (selectedCandidate?.id === candidateId) {
-        setSelectedCandidate(null);
-      }
       // Refresh in the background; the completed decision is already visible locally.
-      void fetchCandidates();
+      void fetchCandidates(true);
     } catch (err: any) {
       const errorCode = err?.response?.data?.errorCode;
       let displayMessage = friendlyErrorMessage(err, 'Không thể cập nhật quyết định. Vui lòng thử lại.');
@@ -399,7 +409,7 @@ export const EnterpriseCandidates: React.FC = () => {
           <p className="text-sm text-rose-700 font-medium">{error}</p>
           {candidates.length > 0 && <p className="mt-1 text-xs text-rose-700">Đang giữ danh sách đã tải trước đó để bạn tiếp tục xem.</p>}
           <button
-            onClick={fetchCandidates}
+            onClick={()=>void fetchCandidates()}
             disabled={loading}
             className="mt-3 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-xl transition-colors"
           >

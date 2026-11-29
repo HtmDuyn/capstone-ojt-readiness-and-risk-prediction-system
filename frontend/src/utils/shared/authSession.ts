@@ -1,4 +1,4 @@
-import { clearSharedReads } from './sharedRead';
+import { invalidateRecordReads } from './recordReadCache';
 
 export const SESSION_EXPIRED_EVENT = 'ojt:session-expired';
 export function tokenExpiry(token: string): number {
@@ -11,9 +11,9 @@ export function tokenExpiry(token: string): number {
 export function expireSession(rejectedToken: string | null) {
   // An old request must never sign out a newly authenticated account.
   if (!rejectedToken || localStorage.getItem('ojt_auth_token') !== rejectedToken) return;
+  invalidateRecordReads();
   localStorage.removeItem('ojt_auth_token');
   localStorage.removeItem('ojt_auth_user');
-  clearSharedReads();
   window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
 }
 export function expireBearerSession(authorization: unknown) {

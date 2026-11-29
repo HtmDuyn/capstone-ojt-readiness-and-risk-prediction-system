@@ -13,7 +13,7 @@ export function AcademicMetrics({data,academicProgress,embedded=false,profileSty
   const e=data.risk.evidence;
   const earned=e.earnedCredits,missing=e.missingCredits;
   // Display a proportion of backend-provided credit figures, never recompute eligibility.
-  const total=earned!=null&&missing!=null?earned+missing:null;
+  const total=e.rule?.minCredits??(earned!=null&&missing!=null?earned+missing:null);
   const percentage=total!=null&&total>0&&earned!=null?Math.max(0,Math.min(100,Math.round(earned/total*100))):null;
   const metrics:{label:string;value:string;secondary?:string;description:string;icon:LucideIcon;iconClass:string;valueClass?:string;tip:string;progress?:number|null}[]=[
     {label:'Tín chỉ tích lũy',value:numberText(earned),secondary:missing!=null&&missing>0&&total!=null?`/ ${numberText(total)}`:undefined,description:missing===0?'Không còn thiếu tín chỉ so với ngưỡng xét':'Tiến độ tín chỉ so với ngưỡng xét OJT',icon:ChartNoAxesCombined,iconClass:'bg-emerald-50 text-emerald-600',tip:'Tín chỉ tích lũy được tính cho các môn đã đạt hoặc được công nhận và đáp ứng yêu cầu của chương trình đào tạo. Môn đang học hoặc chưa có kết quả chưa được tính.',progress:percentage},

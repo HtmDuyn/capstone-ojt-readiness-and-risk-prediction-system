@@ -9,17 +9,23 @@ import { assertPostPhase } from '../recruitment/round-policy';
 import type { Actor } from '../ojt-registration/window.service';
 
 async function preview(c:PoolClient,candidateIds:number[],companyId:number,actor:Actor){
- const candidates=(await c.query(`SELECT co.*,r."StudentID" FROM "StudentEnterpriseCoordination" co JOIN "OJTRegistrations" r USING("RegistrationID")
+ const candidates=(await c.query(`SELECT co.*,r."StudentID",application."PostID" AS "ApplicationPostID",
+  EXISTS(SELECT 1 FROM "StudentEnterpriseCoordination" newer WHERE newer."RegistrationID"=co."RegistrationID" AND newer."CoordinationID">co."CoordinationID") AS "IsSuperseded"
+  FROM "StudentEnterpriseCoordination" co JOIN "OJTRegistrations" r USING("RegistrationID")
+  LEFT JOIN "JobApplications" application ON application."ApplicationID"=co."ApplicationID"
   WHERE co."CoordinationID"=ANY($1::int[]) AND co."EnterpriseID"=$2 ORDER BY co."CoordinationID" FOR UPDATE OF co`,[candidateIds,companyId])).rows;
  if(candidates.length!==candidateIds.length)throw invalid('Hồ sơ không tồn tại hoặc không thuộc doanh nghiệp.',404,'CANDIDATE_NOT_FOUND');
- const seen=new Set<string>();
+ const seen=new Set<string>(),checkedPosts=new Set<number>();
  for(const candidate of candidates){
-  if(candidate.Decision!=='PENDING'||(await c.query('SELECT 1 FROM "StudentEnterpriseCoordination" WHERE "RegistrationID"=$1 AND "CoordinationID">$2',[candidate.RegistrationID,candidate.CoordinationID])).rowCount)
+  if(candidate.Decision!=='PENDING'||candidate.IsSuperseded)
    throw invalid('Chỉ nhận hồ sơ mới nhất đang chờ duyệt. Vui lòng tải lại danh sách.',409,'CANDIDATE_NOT_PENDING');
   const key=candidate.OJTSemesterID+':'+candidate.StudentID;
   if(seen.has(key))throw invalid('Một sinh viên chỉ được nhận một lần trong cùng kỳ.',409);
   seen.add(key);
-  if(candidate.ApplicationID){const application=(await c.query('SELECT "PostID" FROM "JobApplications" WHERE "ApplicationID"=$1',[candidate.ApplicationID])).rows[0];if(application)await assertPostPhase(c,application.PostID,'RESULTS');}
+  if(candidate.ApplicationPostID&&!checkedPosts.has(candidate.ApplicationPostID)){
+   await assertPostPhase(c,candidate.ApplicationPostID,'RESULTS');
+   checkedPosts.add(candidate.ApplicationPostID);
+  }
  }
  const semesterIds=[...new Set(candidates.map(candidate=>candidate.OJTSemesterID))].sort((a,b)=>a-b);
  const capacityRows=semesterIds.length?(await c.query(`SELECT term."OJTSemesterID" AS "semesterId",term."Name" AS name,

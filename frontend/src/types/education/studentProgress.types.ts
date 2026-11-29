@@ -44,6 +44,7 @@ export interface StudentProgress {
   gpaScale?: number | null;
   gpaLoaded?: boolean;
   gpaLoading?: boolean;
+  gpaLoadFailed?: boolean;
   completedCredits: number | null;
   totalCredits: number | null;
   plannedOjtTerm: string;

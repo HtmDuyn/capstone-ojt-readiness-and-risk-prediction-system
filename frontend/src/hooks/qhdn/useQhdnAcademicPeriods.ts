@@ -2,10 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { getAcademicPeriods } from "@/services/qhdnService";
 import { errorMessage } from "@/components/qhdn/QhdnUi";
 import { loadAllPages } from "@/utils/shared/loadAllPages";
-import { sharedRead } from "@/utils/shared/sharedRead";
 import { academicYears, linkedOjtSemesterId, preferredAcademicPeriod } from "@/utils/qhdn/qhdnAcademicPeriods";
 import type { AcademicPeriodItem } from "@/types/qhdn/qhdnTypes";
-import { clearSharedReads } from '@/utils/shared/sharedRead';
 import { useQhdnCacheRefresh } from './useQhdnCacheRefresh';
 
 export function useQhdnAcademicPeriods(initialOjtId = "", allowAll = false, semestersOnly = false, includePlanned = false) {
@@ -15,13 +13,13 @@ export function useQhdnAcademicPeriods(initialOjtId = "", allowAll = false, seme
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [revision, setRevision] = useState(0);
-  useQhdnCacheRefresh(['/academic-periods:'],()=>{clearSharedReads();setRevision(value=>value+1);});
+  useQhdnCacheRefresh(['/academic-periods:'], () => setRevision(value => value + 1));
 
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
     setError("");
-    sharedRead('catalog:qhdn-periods', () => loadAllPages(page => getAcademicPeriods({ page, limit: 100 },controller.signal)), controller.signal, 5 * 60_000)
+    loadAllPages(page => getAcademicPeriods({ page, limit: 100 }, controller.signal))
       .then((items) => { if (!controller.signal.aborted) setCatalog(items); })
       .catch((e) => { if (!controller.signal.aborted) setError(errorMessage(e)); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
