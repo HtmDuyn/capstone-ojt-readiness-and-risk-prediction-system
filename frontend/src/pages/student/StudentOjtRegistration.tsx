@@ -3,11 +3,13 @@ import { Building2, ChevronRight, FileText, MapPin, Search, Send, BriefcaseBusin
 import { useStudentPortal } from '@/contexts/StudentPortalContext';
 import { useStudentResource } from '@/hooks/student/useStudentResource';
 import { ApiError, allStudentPages, studentGet, studentQuery, type StudentCertificate } from '@/services/studentService';
-import { buttonClass, dateText, Empty, inputClass, Pagination, ResourceState, statusText, StudentPage } from '@/components/student/PortalUI';
+import { buttonClass, dateText, Empty, inputClass, Pagination, ResourceState, StudentPage } from '@/components/student/PortalUI';
 import { StudentCvCard } from '@/components/student/StudentCvCard';
 import { StudentJobMatches } from '@/components/student/StudentJobMatches';
 import { StudentDialog } from '@/components/student/StudentDialog';
 import { OjtApplicationDialog } from '@/components/student/OjtApplicationDialog';
+import { ApplicationStatusNotice } from '@/components/student/ApplicationStatusNotice';
+import { studentApplicationState } from '@/utils/student/applicationStatus';
 import { explainOjtBlockers, workModeText, type Opportunity, type PartnerCompany } from '@/components/student/ojt';
 import type { CV, Page } from '@/types/student/portal';
 import { subscribeVisibleRefresh } from '@/utils/shared/visibleRefresh';
@@ -25,6 +27,7 @@ type Application = {
   id: number; status: string; appliedAt: string; company: { name: string };
   position: { title: string }; cv?: CV | null;
   certificates?: StudentCertificate[];
+  reviewNote?: string | null;
   coordination?: { decision: string; rejectReason?: string | null } | null;
 };
 type OpportunityResults = Page<Opportunity> & { blockers: string[] };
@@ -74,6 +77,13 @@ function RegistrationContent() {
     ?? windows.data?.find(item => item.isApplicationOpen)
     ?? windows.data?.find(item => item.applicationStatus === 'UPCOMING');
   const chosenWindow = windowChoice === 'auto' ? automaticWindow : windows.data?.find(item => String(item.id) === windowChoice);
+  const applicationSemesterId = chosenWindow?.ojtSemesterId ?? semesterId;
+  // Đọc hồ sơ mới nhất ngay trên tab ứng tuyển để giải thích rõ vì sao bị khóa nộp thêm.
+  const latestApplication = useStudentResource(profile && !windows.loading && !windows.error ? 'ojt-applications:' + scope + ':latest:' + (applicationSemesterId ?? 'all') : null,
+    signal => studentGet<Page<Application>>('/job-applications' + studentQuery({ page: 1, limit: 1, ojtSemesterId: applicationSemesterId }), signal));
+  const latest = latestApplication.data?.items[0];
+  const latestState = latest ? studentApplicationState(latest) : null;
+  const applicationLocked = !!chosenWindow && (latestState === 'pending' || latestState === 'accepted');
   const windowAccessKey = (windows.data ?? []).map(item => `${item.id}:${item.applicationStatus}:${item.canSubmit}:${item.blockingReasons?.join(',')}`).join(';');
   const opportunities = useStudentResource<OpportunityResults>(profile && !windows.loading && !windows.error ? 'ojt-opportunities:' + scope + ':' + (chosenWindow?.id ?? 'all') + ':' + windowAccessKey : null,
     async (signal, publish) => {
@@ -115,7 +125,7 @@ function RegistrationContent() {
   const currentCompanyPage = Math.min(companyPage, Math.max(1, Math.ceil(filteredCompanies.length / 20)));
   const applicationItems = applications.data?.items ?? [];
   const cv = savedCv ?? profile?.cv ?? null;
-  const canApply = !profileRefreshing && !submissionRefresh && !windows.loading && !windows.error && !opportunities.loading && !opportunities.error && !!opportunities.data?.items.some((item) => item.canApply);
+  const canApply = !applicationLocked && !latestApplication.loading && !latestApplication.error && !profileRefreshing && !submissionRefresh && !windows.loading && !windows.error && !opportunities.loading && !opportunities.error && !!opportunities.data?.items.some((item) => item.canApply);
   const publicSchedule = !chosenWindow ? registrationWindows.find(window => window.status === 'OPEN'
     && (!semesterId || window.ojtSemesterId === semesterId)) : null;
   const displayedSchedule = chosenWindow ?? publicSchedule;
@@ -124,18 +134,18 @@ function RegistrationContent() {
     || semesters.find(item => item.id === chosenWindow?.ojtSemesterId)?.name;
   useEffect(() => {
     if (!submissionRefresh) return;
-    if (windows.pending || opportunities.pending) submissionRefreshStarted.current = true;
+    if (windows.pending || opportunities.pending || latestApplication.pending) submissionRefreshStarted.current = true;
     else if (submissionRefreshStarted.current) {
       submissionRefreshStarted.current = false;
       setSubmissionRefresh(false);
     }
-  }, [submissionRefresh, windows.pending, opportunities.pending]);
+  }, [submissionRefresh, windows.pending, opportunities.pending, latestApplication.pending]);
   const applicationBlockers = [...new Set((opportunities.data?.items ?? []).flatMap(item => item.blockers))];
-  const refreshRecruitment = () => { windows.reload(); opportunities.reload(); applications.reload(); };
+  const refreshRecruitment = () => { windows.reload(); opportunities.reload(); applications.reload(); latestApplication.reload(); };
   const refreshRef = useRef(refreshRecruitment);
   const pauseRefresh = useRef(false);
   refreshRef.current = refreshRecruitment;
-  pauseRefresh.current = applying || windows.pending || opportunities.pending || applications.pending;
+  pauseRefresh.current = applying || windows.pending || opportunities.pending || applications.pending || latestApplication.pending;
   useEffect(() => subscribeVisibleRefresh(() => refreshRef.current(), {
     interval: 60_000, canRefresh: () => !pauseRefresh.current,
   }), [scope]);
@@ -143,9 +153,17 @@ function RegistrationContent() {
     if (!canApply) return;
     setInitialPosition(position); setDetailCompany(null); setMessage(''); setApplying(true);
   };
+  useEffect(() => { if (applicationLocked) setApplying(false); }, [applicationLocked]);
+  const viewApplications = () => { setActiveTab('records'); setRecordsRequested(true); };
+  const reapply = () => {
+    setActiveTab('apply');
+    requestAnimationFrame(() => document.getElementById('apply-panel')?.scrollIntoView({ block: 'start' }));
+  };
   return (
     <div className="space-y-4">
       {message && <div role="status" className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">{message}</div>}
+      <ResourceState loading={latestApplication.loading} refreshing={false} error={latestApplication.error} retry={latestApplication.reload} />
+      {latest && <div aria-live="polite"><ApplicationStatusNotice application={latest} onView={viewApplications} onReapply={reapply} canReapply={canApply} /></div>}
       <section className="min-w-0 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm shadow-slate-200/40 sm:p-6">
         <div role="tablist" aria-label="OJT và hồ sơ ứng tuyển" className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-2xl bg-slate-100 p-1.5">
           <button type="button" role="tab" id="apply-tab" aria-controls="apply-panel" aria-selected={activeTab === 'apply'} onClick={() => setActiveTab('apply')} className={`shrink-0 rounded-xl px-4 py-2.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 ${activeTab === 'apply' ? 'bg-white font-semibold text-orange-700 shadow-sm' : 'font-medium text-slate-600 hover:bg-white/70 hover:text-slate-900'}`}>Ứng tuyển thực tập</button>
@@ -167,7 +185,7 @@ function RegistrationContent() {
             <p className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-bold ${chosenWindow?.isApplicationOpen || publicSchedule ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}><span className="size-2 rounded-full bg-current"/>{publicSchedule ? 'Lịch đăng ký OJT đang mở' : chosenWindow?.isApplicationOpen ? 'Đang nhận hồ sơ' : chosenWindow?.applicationStatus === 'UPCOMING' ? 'Chưa đến hạn nhận hồ sơ' : 'Đã hết hạn nhận hồ sơ'}</p>
             <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs sm:text-sm"><p>Bắt đầu <strong className="text-slate-800">{dateText(displayedSchedule.startsAt)}</strong></p><p>Hạn nộp <strong className="text-orange-700">{dateText(displayedSchedule.endsAt)}</strong></p></div>
           </div>}
-          <button type="button" onClick={() => openApplication()} disabled={!canApply} title={!canApply ? 'Chỉ vị trí thuộc đợt OJT đủ điều kiện mới nhận đơn' : undefined} className={buttonClass + ' inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl px-5 py-3 shadow-md shadow-orange-500/20 transition hover:-translate-y-0.5 disabled:translate-y-0 sm:ml-auto'}><Send size={17} />Nộp đơn đăng ký OJT</button>
+          <button type="button" onClick={() => openApplication()} disabled={!canApply} title={latestState === 'pending' ? 'Hồ sơ đang đợi duyệt, chưa thể đăng ký thêm' : latestState === 'accepted' ? `Đã được ${latest?.company.name} tiếp nhận` : !canApply ? 'Chỉ vị trí thuộc đợt OJT đủ điều kiện mới nhận đơn' : undefined} className={buttonClass + ' inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl px-5 py-3 shadow-md shadow-orange-500/20 transition hover:-translate-y-0.5 disabled:translate-y-0 sm:ml-auto'}><Send size={17} />Nộp đơn đăng ký OJT</button>
         </div>
         {canApply && <p role="status" className="text-sm font-medium text-emerald-700">Bạn đủ điều kiện nộp đơn ứng tuyển trong {chosenWindow?.name || 'các đợt đang nhận hồ sơ'}.</p>}
         {!windows.pending && !windows.error && !opportunities.pending && !opportunities.error && !canApply && applicationBlockers.length > 0 &&
@@ -200,7 +218,6 @@ function RegistrationContent() {
 
         <div role="tabpanel" id="records-panel" aria-labelledby="records-tab" hidden={activeTab !== 'records'} className="pt-5">
         <div className="min-w-0 space-y-5 rounded-2xl bg-slate-50/70 p-0 sm:p-4">
-        {recordsRequested && <StudentCvCard embedded cv={cv} onUploaded={(uploaded) => { setSavedCv(uploaded); setMessage('Đã lưu CV vào hồ sơ của bạn.'); }} />}
         <section aria-label="Hồ sơ đã nộp" className="min-w-0 space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
           <header className="flex items-start gap-3"><span className="rounded-xl bg-orange-50 p-2.5 text-orange-600"><BriefcaseBusiness size={22}/></span><div><h2 className="text-lg font-semibold text-slate-800">Hồ sơ đã nộp</h2><p className="mt-1 text-sm text-slate-500">Theo dõi các vị trí thực tập mà bạn đã ứng tuyển.</p></div></header>
           {applications.loading&&<div role="status" aria-label="Đang tải hồ sơ đã nộp" className="animate-pulse space-y-3">{[0,1,2].map(i=><div key={i} className="h-20 rounded-xl bg-slate-100"/>)}</div>}
@@ -208,16 +225,17 @@ function RegistrationContent() {
           {!applications.loading && !applications.error && !applicationItems.length && <div className="flex flex-col items-center rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center"><span className="rounded-full bg-white p-3 text-slate-400"><Inbox size={28}/></span><h3 className="mt-3 text-sm font-semibold text-slate-700">Bạn chưa có hồ sơ ứng tuyển nào</h3><p className="mt-1 text-sm text-slate-500">Các vị trí bạn đã ứng tuyển sẽ được hiển thị tại đây.</p></div>}
           <div className="space-y-3">
             {applicationItems.map((application) => <article key={application.id} className="min-w-0 space-y-2 rounded-xl border border-slate-200 p-4 transition hover:border-orange-200 sm:p-5">
-              <div className="flex flex-wrap items-start justify-between gap-2"><h3 className="font-semibold">{application.position.title}</h3><span className="rounded-full bg-orange-50 px-3 py-1 text-xs font-semibold text-orange-800">{statusText(application.coordination?.decision || application.status)}</span></div>
+              <h3 className="font-semibold">{application.position.title}</h3>
+              <ApplicationStatusNotice application={application} onReapply={studentApplicationState(application) === 'rejected' ? reapply : undefined} canReapply={canApply} />
               <p className="text-sm text-slate-500">{application.company.name} · {dateText(application.appliedAt)}</p>
               {application.cv && <p className="flex items-center gap-2 break-all text-xs text-slate-500"><FileText size={14} />CV đã gửi: {application.cv.fileName}</p>}
               {!!application.certificates?.length&&<div className="space-y-1 text-xs text-slate-600"><p>Chứng chỉ đã đính kèm:</p>{application.certificates.map((item,index)=><a key={index} href={item.url} target="_blank" rel="noopener noreferrer" className="block break-all text-left text-blue-600 underline">{item.name}</a>)}</div>}
-              {application.coordination?.rejectReason && <p className="text-sm text-red-700">Lý do từ chối: {application.coordination.rejectReason}</p>}
             </article>)}
           </div>
           {applications.refreshing && <p role="status" className="text-xs text-slate-500">Đang cập nhật hồ sơ ứng tuyển…</p>}
           {(applications.data?.total ?? 0) > 20 && <Pagination page={applicationPage} total={applications.data!.total} onChange={setApplicationPage} disabled={applications.pending} />}
         </section>
+        {recordsRequested && <StudentCvCard embedded cv={cv} onUploaded={(uploaded) => { setSavedCv(uploaded); setMessage('Đã lưu CV vào hồ sơ của bạn.'); }} />}
         </div>
         </div>
       </section>
@@ -247,7 +265,7 @@ function RegistrationContent() {
           </div>
         </div>
       </StudentDialog>}
-      {applying && profile && <OjtApplicationDialog profile={profile} companies={companies} opportunities={opportunities.data?.items ?? []} initialPosition={initialPosition} cv={cv} onUploaded={setSavedCv} onClose={() => setApplying(false)} onSubmitted={() => { setSubmissionRefresh(true); setApplying(false); setMessage('Đã gửi đơn đăng ký OJT. Bạn có thể theo dõi phản hồi tại mục Hồ sơ đã nộp.'); refreshRecruitment(); }} />}
+      {applying && profile && <OjtApplicationDialog profile={profile} companies={companies} opportunities={opportunities.data?.items ?? []} initialPosition={initialPosition} cv={cv} onUploaded={setSavedCv} onClose={() => setApplying(false)} onSubmitted={() => { setSubmissionRefresh(true); setApplying(false); setApplicationPage(1); viewApplications(); setMessage('Đã gửi hồ sơ đến doanh nghiệp. Bạn có thể theo dõi kết quả xét duyệt tại mục Hồ sơ đã nộp.'); refreshRecruitment(); }} />}
     </div>
   );
 }

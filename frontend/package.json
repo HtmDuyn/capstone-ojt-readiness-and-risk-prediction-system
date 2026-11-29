@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "check:application-status": "node --test scripts/check-application-status.mjs",
     "preview": "vite preview"
   },
   "keywords": [],
