@@ -25,7 +25,8 @@ export const studentOpportunitySql = `SELECT
     AND p."Status"='OPEN' AND p."DeletedAt" IS NULL AND p."ArchivedAt" IS NULL
     AND e."Status"='ACTIVE' AND e."DeletedAt" IS NULL
     AND post."Status"='PUBLISHED' AND post."ArchivedAt" IS NULL
-    AND (post."DeadlineAt" IS NULL OR post."DeadlineAt">clock_timestamp())
+    AND ($3::int IS NOT NULL OR post."DeadlineAt" IS NULL OR post."DeadlineAt">clock_timestamp())
     AND NOT EXISTS(SELECT 1 FROM "RecruitmentWindows" rw
       WHERE rw."WindowID"=post."WindowID" AND rw."CampaignID" IS NOT NULL
+      AND $3::int IS NULL
       AND (rw."Status"<>'OPEN' OR clock_timestamp()<rw."StartsAt" OR clock_timestamp()>=rw."EndsAt"))`;

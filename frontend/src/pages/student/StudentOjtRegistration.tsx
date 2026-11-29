@@ -19,9 +19,9 @@ type RegistrationWindow = {
   ojtSemesterId: number; recruitmentRoundId?: number | null;
   semester?: { id: number; name: string; code?: string };
   period?: { id: number; name: string };
-  isApplicationOpen: boolean;
-  applicationStatus: 'OPEN' | 'UPCOMING' | 'CLOSED';
-  canSubmit: boolean; blockingReasons: string[]; blockingMessages: string[];
+  isApplicationOpen?: boolean;
+  applicationStatus?: 'OPEN' | 'UPCOMING' | 'CLOSED';
+  canSubmit?: boolean; blockingReasons?: string[]; blockingMessages?: string[];
 };
 type Application = {
   id: number; status: string; appliedAt: string; company: { name: string };
@@ -53,7 +53,7 @@ function indexCompanies(items: Opportunity[]) {
 }
 
 function RegistrationContent() {
-  const { profile, semesterId, semesters, registrationWindows, revision, refreshing: profileRefreshing } = useStudentPortal();
+  const { profile, semesterId, registrationWindows, revision, refreshing: profileRefreshing } = useStudentPortal();
   const [windowChoice, setWindowChoice] = useState('auto');
   const [search, setSearch] = useState('');
   const [companyPage, setCompanyPage] = useState(1);
@@ -69,13 +69,10 @@ function RegistrationContent() {
   const submissionRefreshStarted = useRef(false);
   const scope = `${profile?.id}:${semesterId}:${profile?.recruitmentAssignment?.roundId ?? 'none'}:${revision}`;
   const windows = useStudentResource(profile ? 'ojt-windows:' + scope : null,
-    (signal) => allStudentPages<RegistrationWindow>('/ojt-registration-windows?status=OPEN', signal), { snapshot: true });
+    (signal) => allStudentPages<RegistrationWindow>('/ojt-registration-windows?view=catalog', signal), { snapshot: true });
   const applications = useStudentResource(recordsRequested && profile ? 'ojt-applications:' + scope + ':' + applicationPage : null,
     (signal) => studentGet<Page<Application>>('/job-applications' + studentQuery({ page: applicationPage, limit: 20 }), signal), { snapshot: true });
-  const assignedWindow = windows.data?.find(item => item.id === profile?.recruitmentAssignment?.registrationWindowId);
-  const automaticWindow = assignedWindow ?? windows.data?.find(item => item.canSubmit)
-    ?? windows.data?.find(item => item.isApplicationOpen)
-    ?? windows.data?.find(item => item.applicationStatus === 'UPCOMING');
+  const automaticWindow = windows.data?.find(item => item.status === 'OPEN');
   const chosenWindow = windowChoice === 'auto' ? automaticWindow : windows.data?.find(item => String(item.id) === windowChoice);
   const applicationSemesterId = chosenWindow?.ojtSemesterId ?? semesterId;
   // Đọc hồ sơ mới nhất ngay trên tab ứng tuyển để giải thích rõ vì sao bị khóa nộp thêm.
@@ -100,38 +97,19 @@ function RegistrationContent() {
         const selected = await loadAll(chosenWindow.id);
         return {...selected, items:selected.items.map(item=>({...item,applicationWindowId:chosenWindow.id}))};
       }
-      const catalog = await loadAll();
-      const candidates = (windows.data ?? []).filter(item => item.status === 'OPEN' || item.canSubmit);
-      const qualified = await Promise.all(candidates.map(async window => ({window, data: await loadAll(window.id)})));
-      const qualifiedByPosition = new Map<string, Opportunity>();
-      for (const {window, data} of qualified) for (const item of data.items) {
-        const key = `${item.postId}:${item.id}`;
-        if (!qualifiedByPosition.get(key)?.canApply)
-          qualifiedByPosition.set(key, {...item, applicationWindowId: item.canApply ? window.id : null});
-      }
-      return {...catalog, items: catalog.items.map(item => {
-        const checked = qualifiedByPosition.get(`${item.postId}:${item.id}`);
-        if (checked) return {...item, applicationWindowId: checked.applicationWindowId, canApply: checked.canApply, blockers: checked.blockers};
-        const related = (windows.data ?? []).find(window => window.ojtSemesterId === item.ojtSemesterId
-          && (!window.recruitmentRoundId || window.recruitmentRoundId === item.post.windowId));
-        return {...item, applicationWindowId: null, canApply: false,
-          blockers: [...(related?.blockingReasons?.length ? related.blockingReasons : ['OJT_REGISTRATION_WINDOW_REQUIRED']),
-            ...(item.remainingSlots <= 0 ? ['POSITION_FULL'] : [])]};
-      })};
+      return loadAll();
     }, { snapshot: true });
-  const {byId, groups, companies} = useMemo(() => indexCompanies(opportunities.data?.items ?? []), [opportunities.data?.items]);
+  const {groups, companies} = useMemo(() => indexCompanies(opportunities.data?.items ?? []), [opportunities.data?.items]);
   const query = search.trim().toLocaleLowerCase();
   const filteredCompanies = useMemo(() => groups.filter(group => group.searchText.includes(query)), [groups, query]);
   const currentCompanyPage = Math.min(companyPage, Math.max(1, Math.ceil(filteredCompanies.length / 20)));
   const applicationItems = applications.data?.items ?? [];
   const cv = savedCv ?? profile?.cv ?? null;
   const canApply = !applicationLocked && !latestApplication.loading && !latestApplication.error && !profileRefreshing && !submissionRefresh && !windows.loading && !windows.error && !opportunities.loading && !opportunities.error && !!opportunities.data?.items.some((item) => item.canApply);
-  const publicSchedule = !chosenWindow ? registrationWindows.find(window => window.status === 'OPEN'
-    && (!semesterId || window.ojtSemesterId === semesterId)) : null;
+  const publicSchedule = !chosenWindow ? registrationWindows.find(window => window.status === 'OPEN') : null;
   const displayedSchedule = chosenWindow ?? publicSchedule;
-  const displayedSemester = chosenWindow?.semester?.name || chosenWindow?.period?.name
-    || publicSchedule?.semester?.name
-    || semesters.find(item => item.id === chosenWindow?.ojtSemesterId)?.name;
+  const chosenWindowIsOpen = !!chosenWindow && chosenWindow.status === 'OPEN'
+    && Date.now() >= new Date(chosenWindow.startsAt).getTime() && Date.now() < new Date(chosenWindow.endsAt).getTime();
   useEffect(() => {
     if (!submissionRefresh) return;
     if (windows.pending || opportunities.pending || latestApplication.pending) submissionRefreshStarted.current = true;
@@ -169,19 +147,23 @@ function RegistrationContent() {
           <button type="button" role="tab" id="records-tab" aria-controls="records-panel" aria-selected={activeTab === 'records'} onClick={() => { setActiveTab('records'); setRecordsRequested(true); }} className={`shrink-0 rounded-xl px-4 py-2.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 ${activeTab === 'records' ? 'bg-white font-semibold text-orange-700 shadow-sm' : 'font-medium text-slate-600 hover:bg-white/70 hover:text-slate-900'}`}>Hồ sơ ứng tuyển của tôi</button>
         </div>
         <div role="tabpanel" id="apply-panel" aria-labelledby="apply-tab" hidden={activeTab !== 'apply'} className="space-y-5 pt-5">
-        <div className="grid gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-3 sm:grid-cols-2 sm:p-4">
-          <div className="min-w-0 space-y-2 text-sm"><p className="text-xs font-bold uppercase tracking-wide text-slate-500">Kỳ OJT</p><p className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-semibold text-slate-800">{windows.loading ? 'Đang kiểm tra kỳ OJT…' : displayedSemester || (chosenWindow ? 'Chưa có thông tin học kỳ' : windowChoice === 'all' ? 'Tất cả kỳ OJT đang tuyển' : 'Chưa có đợt đang nhận hồ sơ')}</p></div>
+        <div className="grid gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-3 sm:grid-cols-1 sm:p-4">
           <label className="block min-w-0 space-y-2 text-sm font-medium text-slate-600">Đợt đăng ký
           <select aria-label="Chọn đợt đăng ký" className={inputClass + ' bg-white'} value={chosenWindow?.id ?? 'all'} disabled={windows.loading} onChange={(event) => { setWindowChoice(event.target.value); setCompanyPage(1); setSearch(''); }}>
               <option value="all">Tất cả tin tuyển dụng đang công bố</option>
-              {windows.data?.map((item) => <option key={item.id} value={item.id}>{item.name} · {item.isApplicationOpen ? 'Đang nhận hồ sơ' : item.applicationStatus === 'UPCOMING' ? 'Chưa đến hạn' : 'Đã hết hạn'}</option>)}
+              {windows.data?.map((item) => {
+                const now = Date.now();
+                const currentlyOpen = item.status === 'OPEN' && now >= new Date(item.startsAt).getTime() && now < new Date(item.endsAt).getTime();
+                const label = item.status === 'CLOSED' ? 'Đã đóng' : currentlyOpen ? 'Đang diễn ra' : now < new Date(item.startsAt).getTime() ? 'Sắp diễn ra' : 'Đã hết hạn';
+                return <option key={item.id} value={item.id}>{item.name} · {label}</option>;
+              })}
             </select>
           </label>
         </div>
         <ResourceState loading={windows.loading} refreshing={windows.refreshing} error={windows.error} retry={windows.reload} />
         <div className="flex flex-col gap-4 rounded-2xl border border-blue-100 bg-gradient-to-r from-blue-50/80 via-white to-orange-50/70 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
           {displayedSchedule && <div className="space-y-2 text-sm text-slate-600">
-            <p className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-bold ${chosenWindow?.isApplicationOpen || publicSchedule ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}><span className="size-2 rounded-full bg-current"/>{publicSchedule ? 'Lịch đăng ký OJT đang mở' : chosenWindow?.isApplicationOpen ? 'Đang nhận hồ sơ' : chosenWindow?.applicationStatus === 'UPCOMING' ? 'Chưa đến hạn nhận hồ sơ' : 'Đã hết hạn nhận hồ sơ'}</p>
+            <p className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-bold ${chosenWindowIsOpen || publicSchedule ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}><span className="size-2 rounded-full bg-current"/>{publicSchedule ? 'Lịch đăng ký OJT đang mở' : chosenWindowIsOpen ? 'Đang nhận hồ sơ' : chosenWindow && chosenWindow.status === 'CLOSED' ? 'Đợt đăng ký đã đóng' : 'Đợt đăng ký chưa mở'}</p>
             <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs sm:text-sm"><p>Bắt đầu <strong className="text-slate-800">{dateText(displayedSchedule.startsAt)}</strong></p><p>Hạn nộp <strong className="text-orange-700">{dateText(displayedSchedule.endsAt)}</strong></p></div>
           </div>}
           <button type="button" onClick={() => openApplication()} disabled={!canApply} title={latestState === 'pending' ? 'Hồ sơ đang đợi duyệt, chưa thể đăng ký thêm' : latestState === 'accepted' ? `Đã được ${latest?.company.name} tiếp nhận` : !canApply ? 'Chỉ vị trí thuộc đợt OJT đủ điều kiện mới nhận đơn' : undefined} className={buttonClass + ' inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl px-5 py-3 shadow-md shadow-orange-500/20 transition hover:-translate-y-0.5 disabled:translate-y-0 sm:ml-auto'}><Send size={17} />Nộp đơn đăng ký OJT</button>
@@ -198,7 +180,7 @@ function RegistrationContent() {
           <label className="relative block sm:w-80"><Search size={17} className="absolute left-3 top-3 text-slate-400" /><input className={inputClass + ' rounded-xl py-2.5 pl-10'} aria-label="Tìm doanh nghiệp hoặc vị trí" placeholder="Tìm doanh nghiệp, vị trí, địa điểm..." value={search} onChange={(event) => { setSearch(event.target.value); setCompanyPage(1); }} /></label>
         </div>
         <ResourceState loading={opportunities.loading} refreshing={opportunities.refreshing} error={opportunities.error} retry={opportunities.reload} />
-        {!opportunities.pending && !opportunities.error && !filteredCompanies.length && <Empty>{search ? 'Không tìm thấy doanh nghiệp phù hợp.' : chosenWindow ? 'Chưa có tin đã công bố còn hạn trong đợt này.' : 'Hiện chưa có tin tuyển dụng đã công bố và còn hạn.'}</Empty>}
+        {!opportunities.pending && !opportunities.error && !filteredCompanies.length && <Empty>{search ? 'Không tìm thấy doanh nghiệp phù hợp.' : chosenWindow ? 'Đợt này chưa có tin tuyển dụng phù hợp.' : 'Hiện chưa có tin tuyển dụng đã công bố và còn hạn.'}</Empty>}
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {filteredCompanies.slice((currentCompanyPage - 1) * 20, currentCompanyPage * 20).map(({company, positions, remaining}) => {
             return <article key={company.id} className="group flex min-h-full w-full flex-col rounded-2xl border border-slate-200 bg-white p-4 transition duration-200 hover:-translate-y-0.5 hover:border-orange-200 hover:shadow-lg hover:shadow-orange-100/60 sm:p-5">
