@@ -9069,11 +9069,11 @@ WHERE academic."Username"='academic01'
 -- Complete the historical OJT record with student task submissions and enterprise evaluations.
 -- These six students were accepted into the TechViet positions above; retain that same assignment mapping.
 INSERT INTO public."InternshipTasks"
-  ("AssignmentID","TaskName","Description","AssignedDate","DueDate","Status","AssignedAt","DueAt")
+  ("AssignmentID","TaskName","Description","AssignedDate","DueDate","Status","AssignedAt","DueAt","AssignedByName")
 SELECT assignment."AssignmentID",task."TaskName",task."Description",assignment."StartDate"+1,
   assignment."StartDate"+task."DueOffset",'DONE',
   (assignment."StartDate"+1)+TIME '09:00',
-  (assignment."StartDate"+task."DueOffset")+TIME '17:00'
+  (assignment."StartDate"+task."DueOffset")+TIME '17:00',assignment."EnterpriseSupervisorName"
 FROM qhdn_student_ojt_success success
 JOIN public."StudentEnterpriseCoordination" coordination ON coordination."RegistrationID"=success."RegistrationID" AND coordination."Decision"='ACCEPTED'
 JOIN public."InternshipAssignments" assignment ON assignment."CoordinationID"=coordination."CoordinationID"
@@ -9644,14 +9644,15 @@ WHERE student."StudentCode" IN ('IS211621','IS211703') AND academic."Username"='
   AND NOT EXISTS (SELECT 1 FROM public."InternshipAssignments" existing WHERE existing."CoordinationID"=co."CoordinationID");
 
 INSERT INTO public."InternshipTasks"
-  ("AssignmentID","TaskName","Description","AssignedDate","DueDate","Status","AssignedAt","DueAt")
+  ("AssignmentID","TaskName","Description","AssignedDate","DueDate","Status","AssignedAt","DueAt","AssignedByName")
 SELECT assignment."AssignmentID",'Hoàn thiện chức năng và báo cáo OJT',
   'Hoàn thiện phần việc được giao, kiểm tra kết quả và nộp báo cáo tổng kết cho doanh nghiệp.',
   CASE WHEN student."StudentCode"='IS211703' THEN DATE '2027-01-28' ELSE DATE '2027-01-01' END,
   CASE WHEN student."StudentCode"='IS211703' THEN DATE '2027-02-15' ELSE DATE '2027-01-20' END,
   CASE WHEN student."StudentCode"='IS211703' THEN 'TODO' ELSE 'DONE' END,
   CASE WHEN student."StudentCode"='IS211703' THEN TIMESTAMP '2027-01-28 09:00:00' ELSE TIMESTAMP '2027-01-01 09:00:00' END,
-  CASE WHEN student."StudentCode"='IS211703' THEN TIMESTAMP '2027-02-15 17:00:00' ELSE TIMESTAMP '2027-01-20 17:00:00' END
+  CASE WHEN student."StudentCode"='IS211703' THEN TIMESTAMP '2027-02-15 17:00:00' ELSE TIMESTAMP '2027-01-20 17:00:00' END,
+  assignment."EnterpriseSupervisorName"
 FROM public."InternshipAssignments" assignment
 JOIN public."Students" student ON student."StudentID"=assignment."StudentID"
 JOIN public."StudentEnterpriseCoordination" co ON co."CoordinationID"=assignment."CoordinationID"
