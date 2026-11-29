@@ -33,6 +33,7 @@ export function validateCampaignSchedule(body:Row) {
 }
 export async function listWindows(params: Row) {
  const period=params.academicPeriodId===undefined?null:positiveId(params.academicPeriodId,'academicPeriodId');
+ const openingPeriod=params.openingAcademicPeriodId===undefined?null:positiveId(params.openingAcademicPeriodId,'openingAcademicPeriodId');
  return readTransaction(async c=>{
   await requireRecruitmentSchema(c);
   const rows=(await c.query(`SELECT w.*,p."PeriodCode",p."Name" AS "PeriodName",p."Status" AS "PeriodStatus",
@@ -44,10 +45,19 @@ export async function listWindows(params: Row) {
    FROM "RecruitmentWindows" w JOIN "AcademicPeriods" p USING("AcademicPeriodID")
    JOIN "OJTSemesters" o ON o."OJTSemesterID"=w."OJTSemesterID"
    LEFT JOIN "RecruitmentCampaigns" campaign USING("CampaignID")
-   WHERE ($1::int IS NULL OR w."AcademicPeriodID"=$1) ORDER BY w."StartsAt",w."WindowID"`,[period])).rows;
+   WHERE ($1::int IS NULL OR w."AcademicPeriodID"=$1)
+     AND ($2::int IS NULL OR EXISTS (SELECT 1 FROM "AcademicPeriods" opening
+       WHERE opening."AcademicPeriodID"=$2 AND opening."Kind"='SEMESTER'
+         AND (w."StartsAt" AT TIME ZONE 'Asia/Ho_Chi_Minh')::date BETWEEN opening."StartDate" AND opening."EndDate"))
+   ORDER BY w."StartsAt",w."WindowID"`,[period,openingPeriod])).rows;
     const campaigns=(await c.query(`SELECT c."CampaignID" AS id,c."Name" AS name,c."StartsAt" AS "startsAt",c."EndsAt" AS "endsAt"
    FROM "RecruitmentCampaigns" c JOIN "OJTSemesters" o USING("OJTSemesterID")
-   WHERE ($1::int IS NULL OR o."AcademicPeriodID"=$1) ORDER BY c."CampaignID"`,[period])).rows;
+   WHERE ($1::int IS NULL OR o."AcademicPeriodID"=$1)
+     AND ($2::int IS NULL OR EXISTS (SELECT 1 FROM "RecruitmentWindows" round_row
+       JOIN "AcademicPeriods" opening ON opening."AcademicPeriodID"=$2
+       WHERE round_row."CampaignID"=c."CampaignID" AND opening."Kind"='SEMESTER'
+         AND (round_row."StartsAt" AT TIME ZONE 'Asia/Ho_Chi_Minh')::date BETWEEN opening."StartDate" AND opening."EndDate"))
+   ORDER BY c."CampaignID"`,[period,openingPeriod])).rows;
   return {campaigns,items:rows.map(w=>({...windowApi(w),...schedulePermissions(w),serverNow:w.DatabaseNow,campaignName:w.CampaignName,pendingCount:w.PendingCount})),total:rows.length};
  });
 }

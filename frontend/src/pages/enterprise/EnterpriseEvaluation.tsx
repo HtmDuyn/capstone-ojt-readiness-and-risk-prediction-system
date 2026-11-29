@@ -54,8 +54,8 @@ function makeRow(item: EnterpriseInternshipItem, tasks: EnterpriseInternshipTask
     position: item.position?.title || '',
     semester: item.semester?.name || item.semester?.code || tasks[0]?.semesterCode || 'Chưa cập nhật kỳ OJT',
     roundId: item.recruitmentRound?.id ?? null,
-    roundName: item.recruitmentRound?.name || 'Chưa liên kết đợt OJT',
-    roundStatus: item.recruitmentRound?.periodStatus ?? null,
+    roundName: item.recruitmentRound?.name || 'Không qua đợt tuyển dụng',
+    roundStatus: item.recruitmentRound?.periodStatus ?? item.periodStatus ?? null,
     comments: ev?.comments || '', status: ev?.status === 'SUBMITTED' ? 'SUBMITTED' : ev ? 'DRAFT' : 'NEW',
     locked: item.evaluationLocked === true || submitted || !templateId || !criteria.length
       || !['ASSIGNED','ACTIVE', 'IN_PROGRESS', 'COMPLETED'].includes(item.status?.toUpperCase()),
@@ -106,6 +106,7 @@ export function EnterpriseEvaluation() {
   const requestRef = useRef<AbortController | null>(null);
   const savingRef = useRef(false);
   const selectAllRef = useRef<HTMLInputElement>(null);
+  const selectedPageContext = useRef('');
   const limit = 20;
   const [cacheRevision,setCacheRevision]=useState(0);
   useEnterpriseCacheRefresh(['/enterprise/internships:', '/internship-tasks:'],()=>setCacheRevision(value=>value+1),300);
@@ -139,7 +140,6 @@ export function EnterpriseEvaluation() {
       }
       const roster = rosterResult.value.map(item => makeRow(item, byAssignment.get(item.id) || [], taskResult.status === 'fulfilled'));
       setRows(roster);
-      if (!background) setSelected(new Set());
     } catch (e) { if (!controller.signal.aborted) setError(errorText(e)); }
     finally {
       if (requestRef.current === controller) requestRef.current = null;
@@ -176,7 +176,14 @@ export function EnterpriseEvaluation() {
   const editingRow = rows.find(row => row.id === editor?.id);
   const rounds = Array.from(new Map(rows.filter(row => roundStatus === 'all' || row.roundStatus === roundStatus)
     .map(row => [row.roundId === null ? 'unlinked' : String(row.roundId), row.roundName])).entries());
-  useEffect(() => { setPage(1); setSelected(new Set()); }, [search, status, round, roundStatus]);
+  useEffect(() => { setPage(1); }, [search, status, round, roundStatus]);
+  useEffect(() => {
+    if (loading) return;
+    const context = [companyId, page, search, status, round, roundStatus].join('|');
+    if (selectedPageContext.current === context) return;
+    selectedPageContext.current = context;
+    setSelected(new Set(editableVisible.map(row => row.id)));
+  }, [companyId, page, search, status, round, roundStatus, loading, editableVisible]);
   useEffect(() => { if (page > totalPages) setPage(totalPages); }, [page, totalPages]);
   useEffect(() => { if (column && !bulkColumns.some(field => field.key === column)) setColumn(''); }, [column, bulkColumns]);
   useEffect(() => {
@@ -288,7 +295,7 @@ export function EnterpriseEvaluation() {
       <div className="space-y-4 border-b border-slate-100 bg-slate-50/60 p-5">
         <div className="flex flex-wrap items-end gap-3">
           <label className="min-w-52 flex-1 text-xs font-semibold text-slate-600">Tìm sinh viên<div className="relative mt-1.5"><Search size={16} className="absolute left-3 top-3 text-slate-400" /><input className={inputClass + ' w-full pl-9'} placeholder="Họ tên, mã sinh viên, vị trí…" value={search} disabled={busy || loading} onChange={e => setSearch(e.target.value)} /></div></label>
-          <label className="text-xs font-semibold text-slate-600">Trạng thái đợt<select aria-label="Lọc trạng thái đợt OJT" className={inputClass + ' mt-1.5 block max-w-full'} value={roundStatus} disabled={busy || loading} onChange={e => { const value = e.target.value; setRoundStatus(value === 'ACTIVE' || value === 'CLOSED' ? value : 'all'); setRound('all'); }}><option value="all">Tất cả trạng thái đợt</option><option value="ACTIVE">Đang diễn ra</option><option value="CLOSED">Đã đóng</option></select></label>
+          <label className="text-xs font-semibold text-slate-600">Trạng thái đợt<select aria-label="Lọc trạng thái đợt OJT" className={inputClass + ' mt-1.5 block max-w-full'} value={roundStatus} disabled={busy || loading} onChange={e => { const value = e.target.value; setRoundStatus(value === 'ACTIVE' || value === 'CLOSED' ? value : 'all'); setRound('all'); }}><option value="all">Tất cả trạng thái đợt</option><option value="ACTIVE">Đang tuyển / diễn ra</option><option value="CLOSED">Đã đóng</option></select></label>
           <label className="min-w-0 max-w-full text-xs font-semibold text-slate-600">Đợt OJT<select aria-label="Lọc đợt OJT" className={inputClass + ' mt-1.5 block max-w-full'} value={round} disabled={busy || loading} onChange={e => setRound(e.target.value)}><option value="all">Tất cả đợt OJT</option>{rounds.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
           <label className="text-xs font-semibold text-slate-600">Trạng thái điểm<select aria-label="Lọc trạng thái điểm" className={inputClass + ' mt-1.5 block max-w-full'} value={status} disabled={busy || loading} onChange={e => setStatus(e.target.value)}><option value="all">Tất cả trạng thái điểm</option><option value="saved">Đã lưu</option><option value="submitted">Đã chốt điểm</option><option value="missing">Thiếu điểm</option></select></label>
         </div>

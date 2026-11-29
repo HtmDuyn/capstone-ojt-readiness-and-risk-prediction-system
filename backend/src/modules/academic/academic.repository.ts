@@ -56,7 +56,18 @@ export async function listRecords(resource: Resource, params: Record<string, unk
   const conditions: string[] = [];
   const coordinatorPeriods = resource === 'academic-periods' && forCoordinator;
   const status = coordinatorPeriods ? academicPeriodStatusSql('t') : 't."Status"';
-  if (coordinatorPeriods) conditions.push(`(${status}) IN ('ACTIVE','CLOSED')`);
+  if (coordinatorPeriods) conditions.push(`((${status}) IN ('ACTIVE','CLOSED')
+    OR (t."Kind"='SEMESTER' AND t."AcademicPeriodID"=(SELECT upcoming."AcademicPeriodID"
+      FROM "AcademicPeriods" upcoming WHERE upcoming."Kind"='SEMESTER'
+        AND upcoming."StartDate">(statement_timestamp() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date
+      ORDER BY upcoming."StartDate",upcoming."AcademicPeriodID" LIMIT 1))
+    OR EXISTS (
+    SELECT 1 FROM "OJTSemesters" term
+    JOIN "StudentEnterpriseCoordination" co ON co."OJTSemesterID"=term."OJTSemesterID"
+    JOIN "InternshipAssignments" assignment ON assignment."CoordinationID"=co."CoordinationID"
+    JOIN "InternshipEvaluations" evaluation ON evaluation."AssignmentID"=assignment."AssignmentID"
+    WHERE term."AcademicPeriodID"=t."AcademicPeriodID"
+      AND evaluation."Status"='SUBMITTED' AND evaluation."OverallScore" IS NOT NULL))`);
   if (p.search) { args.push(`%${p.search}%`); conditions.push(`(t."${c.code}" ILIKE $${args.length}${resource === 'academic-years' ? '' : ` OR t."Name" ILIKE $${args.length}`})`); }
   if (p.status) { args.push(statusInput(p.status)); conditions.push(`(${status})=$${args.length}`); }
   if (params.academicYearId !== undefined) { args.push(positiveId(params.academicYearId, 'academicYearId')); conditions.push(`t."AcademicYearID"=$${args.length}`); }

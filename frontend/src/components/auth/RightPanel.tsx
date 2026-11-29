@@ -24,6 +24,9 @@ const quickAccounts = [
   { role: "Doanh nghiệp", email: "hr@techviet.vn", password: "Enterprise@123" },
   { role: "Sinh viên - Chưa ứng tuyển", email: "linhdtis211644@fpt.edu.vn", password: "Student@123" },
   { role: "Sinh viên - DN đã nhận", email: "baopgis211621@fpt.edu.vn", password: "Student@123" },
+  { role: "Sinh viên - DN từ chối", email: "is211701@fpt.edu.vn", password: "Student@123" },
+  { role: "Sinh viên - Đã ứng tuyển", email: "se211708@fpt.edu.vn", password: "Student@123" },
+  { role: "Sinh viên - Chờ phản hồi DN", email: "is211704@fpt.edu.vn", password: "Student@123" },
   { role: "Sinh viên - 69 tín chỉ, đang học 1 môn", email: "phatntse211643@fpt.edu.vn", password: "Student@123" },
   { role: "Sinh viên - Kỳ 2", email: "is221621@fpt.edu.vn", password: "Student@123" },
 ];
@@ -126,7 +129,7 @@ const RightPanel: React.FC<RightPanelProps> = ({
             <ChevronDown className={`h-3.5 w-3.5 transition-transform ${quickLoginOpen ? "rotate-180" : ""}`} aria-hidden="true" />
           </button>
           {quickLoginOpen && (
-            <div role="menu" aria-labelledby="quick-login-toggle" className="absolute right-0 top-full mt-2 w-72 overflow-hidden rounded-2xl border border-gray-200 bg-white p-1.5 shadow-xl">
+            <div role="menu" aria-labelledby="quick-login-toggle" className="absolute right-0 top-full mt-2 max-h-[70vh] w-72 overflow-y-auto rounded-2xl border border-gray-200 bg-white p-1.5 shadow-xl">
               <p className="px-3 pb-1 pt-2 text-[10px] font-bold uppercase tracking-wider text-gray-400">Chọn tài khoản để đăng nhập</p>
               {quickAccounts.map(({ role, email, password }) => (
                 <button

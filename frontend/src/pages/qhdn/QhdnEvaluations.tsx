@@ -28,8 +28,8 @@ export default function QhdnEnterpriseEvaluations(){
  const [certificateTarget,setCertificateTarget]=useState<{id:number;name:string}|null>(null);
  const [publishTarget,setPublishTarget]=useState<{evaluationIds?:number[];studentName?:string}|null>(null);
  const [tab,setTab]=useState<'results'|'reports'>('results');
- const catalog=useQhdnAcademicPeriods('',false,true);
- const [periodStatusFilter,setPeriodStatusFilter]=useState<'ALL'|'ACTIVE'|'CLOSED'>('ALL');
+ const catalog=useQhdnAcademicPeriods('',false,true,true);
+ const [periodStatusFilter,setPeriodStatusFilter]=useState<'ALL'|'PLANNED'|'ACTIVE'|'CLOSED'>('ALL');
  const filteredPeriods=catalog.filteredPeriods.filter(period=>periodStatusFilter==='ALL'||period.status===periodStatusFilter);
  const selectedPeriod=filteredPeriods.find(period=>String(period.id)===catalog.periodId)||preferredAcademicPeriod(filteredPeriods);
  const linkedSemesterId=linkedOjtSemesterId(selectedPeriod);
@@ -73,9 +73,10 @@ export default function QhdnEnterpriseEvaluations(){
    <div className="flex flex-wrap items-end gap-3 border-b border-slate-100 bg-slate-50/60 px-5 py-4">
     <AcademicPeriodFilter selection={periodSelection} showPeriodStatus={false} disabled={busy||publishBusy||!!publishTarget}/>
     <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-500">Trạng thái kỳ OJT
-     <select aria-label="Lọc trạng thái kỳ OJT" className={workflowInput+' w-auto min-w-44'} value={periodStatusFilter} disabled={busy||publishBusy||catalog.loading||!!publishTarget} onChange={event=>setPeriodStatusFilter(event.target.value as 'ALL'|'ACTIVE'|'CLOSED')}>
+     <select aria-label="Lọc trạng thái kỳ OJT" className={workflowInput+' w-auto min-w-44'} value={periodStatusFilter} disabled={busy||publishBusy||catalog.loading||!!publishTarget} onChange={event=>setPeriodStatusFilter(event.target.value as 'ALL'|'PLANNED'|'ACTIVE'|'CLOSED')}>
       <option value="ALL">Tất cả trạng thái</option>
       <option value="ACTIVE">Đang diễn ra</option>
+      <option value="PLANNED">Sắp diễn ra</option>
       <option value="CLOSED">Đã đóng</option>
      </select>
     </label>

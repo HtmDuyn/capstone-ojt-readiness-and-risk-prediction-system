@@ -50,7 +50,7 @@ function indexCompanies(items: Opportunity[]) {
 }
 
 function RegistrationContent() {
-  const { profile, semesterId, semesters, revision, refreshing: profileRefreshing } = useStudentPortal();
+  const { profile, semesterId, semesters, registrationWindows, revision, refreshing: profileRefreshing } = useStudentPortal();
   const [windowChoice, setWindowChoice] = useState('auto');
   const [search, setSearch] = useState('');
   const [companyPage, setCompanyPage] = useState(1);
@@ -116,7 +116,11 @@ function RegistrationContent() {
   const applicationItems = applications.data?.items ?? [];
   const cv = savedCv ?? profile?.cv ?? null;
   const canApply = !profileRefreshing && !submissionRefresh && !windows.loading && !windows.error && !opportunities.loading && !opportunities.error && !!opportunities.data?.items.some((item) => item.canApply);
+  const publicSchedule = !chosenWindow ? registrationWindows.find(window => window.status === 'OPEN'
+    && (!semesterId || window.ojtSemesterId === semesterId)) : null;
+  const displayedSchedule = chosenWindow ?? publicSchedule;
   const displayedSemester = chosenWindow?.semester?.name || chosenWindow?.period?.name
+    || publicSchedule?.semester?.name
     || semesters.find(item => item.id === chosenWindow?.ojtSemesterId)?.name;
   useEffect(() => {
     if (!submissionRefresh) return;
@@ -159,9 +163,9 @@ function RegistrationContent() {
         </div>
         <ResourceState loading={windows.loading} refreshing={windows.refreshing} error={windows.error} retry={windows.reload} />
         <div className="flex flex-col gap-4 rounded-2xl border border-blue-100 bg-gradient-to-r from-blue-50/80 via-white to-orange-50/70 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
-          {chosenWindow && <div className="space-y-2 text-sm text-slate-600">
-            <p className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-bold ${chosenWindow.isApplicationOpen ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}><span className="size-2 rounded-full bg-current"/>{chosenWindow.isApplicationOpen ? 'Đang nhận hồ sơ' : chosenWindow.applicationStatus === 'UPCOMING' ? 'Chưa đến hạn nhận hồ sơ' : 'Đã hết hạn nhận hồ sơ'}</p>
-            <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs sm:text-sm"><p>Bắt đầu <strong className="text-slate-800">{dateText(chosenWindow.startsAt)}</strong></p><p>Hạn nộp <strong className="text-orange-700">{dateText(chosenWindow.endsAt)}</strong></p></div>
+          {displayedSchedule && <div className="space-y-2 text-sm text-slate-600">
+            <p className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-bold ${chosenWindow?.isApplicationOpen || publicSchedule ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}><span className="size-2 rounded-full bg-current"/>{publicSchedule ? 'Lịch đăng ký OJT đang mở' : chosenWindow?.isApplicationOpen ? 'Đang nhận hồ sơ' : chosenWindow?.applicationStatus === 'UPCOMING' ? 'Chưa đến hạn nhận hồ sơ' : 'Đã hết hạn nhận hồ sơ'}</p>
+            <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs sm:text-sm"><p>Bắt đầu <strong className="text-slate-800">{dateText(displayedSchedule.startsAt)}</strong></p><p>Hạn nộp <strong className="text-orange-700">{dateText(displayedSchedule.endsAt)}</strong></p></div>
           </div>}
           <button type="button" onClick={() => openApplication()} disabled={!canApply} title={!canApply ? 'Chỉ vị trí thuộc đợt OJT đủ điều kiện mới nhận đơn' : undefined} className={buttonClass + ' inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl px-5 py-3 shadow-md shadow-orange-500/20 transition hover:-translate-y-0.5 disabled:translate-y-0 sm:ml-auto'}><Send size={17} />Nộp đơn đăng ký OJT</button>
         </div>

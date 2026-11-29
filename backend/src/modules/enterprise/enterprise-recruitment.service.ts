@@ -45,7 +45,9 @@ export async function enterpriseWindows(params: Row, actor: Actor) {
     await company(c, actor);
     const args = [params.academicPeriodId === undefined ? null : positiveId(params.academicPeriodId, 'academicPeriodId')];
     const sql = `${enterpriseWindowSelect} WHERE ($1::int IS NULL OR w."AcademicPeriodID"=$1)
-      AND (${academicPeriodStatusSql('ap')}) IN ('ACTIVE','CLOSED')`;
+      AND ((${academicPeriodStatusSql('ap')}) IN ('ACTIVE','CLOSED')
+        OR (w."Status"='OPEN' AND w."StartsAt"<=statement_timestamp()
+          AND w."EndsAt">statement_timestamp()))`;
     const total = (await c.query(`SELECT count(*)::int AS n FROM (${sql}) windows`, args)).rows[0].n;
     const rows = (await c.query(`${sql} ORDER BY w."WindowID" DESC LIMIT $2 OFFSET $3`, [...args,p.limit,p.offset])).rows;
     return {items:rows.map(enterpriseWindowApi),total,page:p.page,limit:p.limit};
