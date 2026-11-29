@@ -78,8 +78,8 @@ function RegistrationContent() {
   const rounds = windows.data ?? [];
   const chosenWindow = rounds.find(item => String(item.id) === windowChoice) ?? rounds[0];
   useEffect(() => {
-    if (windowChoice === 'auto' && chosenWindow) setWindowChoice(String(chosenWindow.id));
-  }, [windowChoice, chosenWindow?.id]);
+    if (windowChoice === 'auto' && chosenWindow && !windows.pending) setWindowChoice(String(chosenWindow.id));
+  }, [windowChoice, chosenWindow?.id, windows.pending]);
   const applicationSemesterId = chosenWindow?.ojtSemesterId ?? semesterId;
   // Đọc hồ sơ mới nhất ngay trên tab ứng tuyển để giải thích rõ vì sao bị khóa nộp thêm.
   const latestApplication = useStudentResource(profile && chosenWindow && !windows.loading && !windows.error ? 'ojt-applications:' + scope + ':latest:' + (applicationSemesterId ?? 'all') : null,
