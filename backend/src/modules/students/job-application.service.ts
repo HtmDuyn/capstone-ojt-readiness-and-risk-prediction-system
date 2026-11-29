@@ -13,7 +13,7 @@ import { invalid, inputObject, positiveId, optionalText, pagination, enumValue }
 import type { Actor, Row } from '../ojt-registration/window.service';
 import { assertPostPhase } from '../recruitment/round-policy';
 import { requireLifecycleSchema } from '../recruitment/lifecycle.service';
-import { studentOpportunitySql } from './student-opportunity.repository';
+import { opportunityListSql, studentOpportunitySql } from './student-opportunity.repository';
 import { applicationAcademicEligibility, applicationProgressBlockers, applicationRoundBlockers, throwApplicationBlocker } from './ojt-application-policy';
 
 export async function ownStudent(c:PoolClient,actor:Actor) {
@@ -190,7 +190,12 @@ export async function studentOpportunities(params:Row,actor:Actor,existingClient
       return {items:await enrichListRows(c,items),total,page:p.page,limit:p.limit,registrationId:null,windowId:null,ojtSemesterId:null,
         officialEligibility:null,admissionEligibility:null,canApply:false,blockers};
     }
-    const w=(await c.query(`SELECT w.*,clock_timestamp() AS "Now" FROM "OJTRegistrationWindows" w WHERE w."WindowID"=$1`,[windowId])).rows[0];
+    const w=(await c.query(`SELECT w.*,clock_timestamp() AS "Now",
+      (rw."Status" IN ('OPEN','CLOSED') AND rw."StartsAt"<=statement_timestamp()
+       AND (rw."Status"='CLOSED' OR rw."EndsAt"<=statement_timestamp())
+       AND w."Status" IN ('OPEN','CLOSED') AND w."StartsAt"<=statement_timestamp()) AS "HistoricalRound"
+      FROM "OJTRegistrationWindows" w LEFT JOIN "RecruitmentWindows" rw ON rw."WindowID"=w."RecruitmentRoundID"
+        AND rw."OJTSemesterID"=w."OJTSemesterID" WHERE w."WindowID"=$1`,[windowId])).rows[0];
     if(!w)throw invalid('Registration window not found.',404,'REGISTRATION_WINDOW_NOT_FOUND');
     const semesterId=w.OJTSemesterID;
     const official=await officialEligibilityWithClient(c,s.StudentID,semesterId,{lockSource:false});
@@ -203,13 +208,13 @@ export async function studentOpportunities(params:Row,actor:Actor,existingClient
       WHERE s."StudentID"=$1`,[s.StudentID])).rows[0];
     const blockers:string[]=[...academic.blockers];
     if(r&&r.ProgramID!==s.ProgramID)blockers.push('REGISTRATION_PROGRAM_CHANGED');
-    if(w.Status!=='OPEN'||w.Now<new Date(w.StartsAt)||w.Now>=new Date(w.EndsAt))blockers.push('OJT_REGISTRATION_WINDOW_UNAVAILABLE');
+    if(w.HistoricalRound||w.Status!=='OPEN'||w.Now<new Date(w.StartsAt)||w.Now>=new Date(w.EndsAt))blockers.push('OJT_REGISTRATION_WINDOW_UNAVAILABLE');
     for(const [key,value] of [['programIds',s.ProgramID],['majorIds',studentScope.SpecializationID],['cohortIds',studentScope.CohortID],['groupCodes',studentScope.GroupCode],['studentIds',s.StudentID]] as const){
       if(w.Scope?.[key]&&!w.Scope[key].includes(value))blockers.push('REGISTRATION_OUT_OF_SCOPE');
     }
     blockers.push(...await applicationProgressBlockers(c,s.StudentID,semesterId));
     blockers.push(...await applicationRoundBlockers(c,w.RecruitmentRoundID));
-    const sql=studentOpportunitySql;
+    const sql=opportunityListSql(w.HistoricalRound && !blockers.includes('REGISTRATION_OUT_OF_SCOPE'));
     const total=(await c.query(`SELECT count(*)::int AS n FROM (${sql}) x`,[semesterId,s.StudentID,w.RecruitmentRoundID??null])).rows[0].n;
     const rows=(await c.query(sql+' ORDER BY p."PositionID",post."PostID" LIMIT $4 OFFSET $5',[semesterId,s.StudentID,w.RecruitmentRoundID??null,p.limit,p.offset])).rows;
     const items=rows.map(pos=>{const reasons=[...blockers,...(pos.applicationId!=null?['APPLICATION_POSITION_ALREADY_SUBMITTED']:[]),...(Number(pos.remainingSlots)<=0?['POSITION_FULL']:[])];return {...pos,remainingSlots:Number(pos.remainingSlots),canApply:!reasons.length,blockers:reasons};});

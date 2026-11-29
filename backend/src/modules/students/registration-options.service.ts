@@ -37,7 +37,9 @@ const periodFields=`jsonb_build_object('id',p."AcademicPeriodID",'code',p."Perio
 export async function studentWindows(kind:'ojt'|'combo',params:Row,actor:Actor,existingClient?:PoolClient) {
   if(actor.roleCode!=='STUDENT')throw invalid('Student role required.',403,'FORBIDDEN');
   const page=pagination(params,kind==='combo'?['phase','status','academicPeriodId']:['status','ojtSemesterId','view']);
-  const catalog=kind==='ojt'&&enumValue(params.view??'full',['full','catalog'],'view')==='catalog';
+  const view=kind==='ojt'?enumValue(params.view??'full',['full','catalog','rounds'],'view'):'full';
+  const rounds=view==='rounds';
+  const catalog=view==='catalog'||rounds;
   if(page.offset>2147483647)throw invalid('Pagination exceeds allowed range.');
   const status=params.status===undefined?null:enumValue(params.status,kind==='combo'?['DRAFT','OPEN','CLOSED','FINALIZED']:['DRAFT','OPEN','CLOSED'],'status');
   return readTransaction(async c=>{
@@ -52,8 +54,12 @@ export async function studentWindows(kind:'ojt'|'combo',params:Row,actor:Actor,e
       if(params.academicPeriodId!==undefined)add('w."AcademicPeriodID"=?',positiveId(params.academicPeriodId,'academicPeriodId'));
     }else{
       from='FROM "OJTRegistrationWindows" w';
+      if(rounds){
+        from+=' JOIN "RecruitmentWindows" rw ON rw."WindowID"=w."RecruitmentRoundID" AND rw."OJTSemesterID"=w."OJTSemesterID"';
+        where.push(`rw."Status" IN ('OPEN','CLOSED') AND rw."StartsAt"<=statement_timestamp() AND w."StartsAt"<=statement_timestamp()`);
+      }
       // Bind the authenticated student, never a studentId supplied by the caller.
-      where.push(`(EXISTS (SELECT 1 FROM (${recruitmentRosterSql}) roster WHERE roster."StudentID"=$1 AND roster."OJTSemesterID"=w."OJTSemesterID" AND roster."RoundID" IS NOT NULL AND (w."RecruitmentRoundID" IS NULL OR roster."RoundID"=w."RecruitmentRoundID"))
+      where.push(`(${rounds?'rw."Status"=\'CLOSED\' OR rw."EndsAt"<=statement_timestamp() OR ':''}EXISTS (SELECT 1 FROM (${recruitmentRosterSql}) roster WHERE roster."StudentID"=$1 AND roster."OJTSemesterID"=w."OJTSemesterID" AND roster."RoundID" IS NOT NULL AND (w."RecruitmentRoundID" IS NULL OR roster."RoundID"=w."RecruitmentRoundID"))
         OR EXISTS (SELECT 1 FROM ojt_history."StudentEligibilityItems" h WHERE h."StudentID"=$1 AND h."OJTSemesterID"=w."OJTSemesterID")
         OR EXISTS (SELECT 1 FROM "Students" eligible_student
           JOIN "Users" eligible_user ON eligible_user."UserID"=eligible_student."UserID"
@@ -76,9 +82,13 @@ export async function studentWindows(kind:'ojt'|'combo',params:Row,actor:Actor,e
       catalog?'':`,(SELECT jsonb_build_object('id',r."RegistrationID",'status',r."Status",'application',r."Application",'registeredAt',r."RegisteredAt",
         'latestDecision',(SELECT co."Decision" FROM "StudentEnterpriseCoordination" co WHERE co."RegistrationID"=r."RegistrationID" ORDER BY co."CoordinationID" DESC LIMIT 1))
         FROM "OJTRegistrations" r WHERE r."StudentID"=$1 AND r."OJTSemesterID"=w."OJTSemesterID") AS registration`;
-    const rows=(await c.query(`SELECT count(*) OVER()::int AS "totalRows",clock_timestamp() AS "checkedAt",w.*,${periodFields}${extra} ${from}${filter} ORDER BY w."WindowID" DESC LIMIT $${args.length+1} OFFSET $${args.length+2}`,[...args,page.limit,page.offset])).rows;
+    const ongoing=`rw."Status"='OPEN' AND rw."EndsAt">statement_timestamp()`;
+    const roundFields=rounds?`,rw."Name" AS "RoundName",(${ongoing}) AS "RoundOngoing"`:'';
+    const ordering=rounds?`(${ongoing}) DESC,rw."StartsAt" DESC,`:'';
+    const rows=(await c.query(`SELECT count(*) OVER()::int AS "totalRows",clock_timestamp() AS "checkedAt",w.*,${periodFields}${extra}${roundFields} ${from}${filter} ORDER BY ${ordering}w."WindowID" DESC LIMIT $${args.length+1} OFFSET $${args.length+2}`,[...args,page.limit,page.offset])).rows;
     const total=rows[0]?.totalRows ?? (page.offset ? (await c.query('SELECT count(*)::int AS n '+from+filter,args)).rows[0].n : 0);
-    if(catalog)return {studentId:s.StudentID,items:rows.map(w=>({id:w.WindowID,name:w.Name,
+    if(catalog)return {studentId:s.StudentID,items:rows.map(w=>({id:w.WindowID,name:rounds?w.RoundName:w.Name,
+      ...(rounds?{roundOngoing:w.RoundOngoing,recruitmentRoundId:w.RecruitmentRoundID}:{}),
       academicPeriodId:w.AcademicPeriodID,ojtSemesterId:w.OJTSemesterID,period:w.period,semester:w.semester,
       startsAt:w.StartsAt,endsAt:w.EndsAt,status:w.Status})),total,page:page.page,limit:page.limit};
     const now=rows[0]?.checkedAt;

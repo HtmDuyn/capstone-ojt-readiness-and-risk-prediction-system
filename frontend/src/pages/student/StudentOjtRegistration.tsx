@@ -19,6 +19,7 @@ type RegistrationWindow = {
   ojtSemesterId: number; recruitmentRoundId?: number | null;
   semester?: { id: number; name: string; code?: string };
   period?: { id: number; name: string };
+  roundOngoing: boolean;
   isApplicationOpen?: boolean;
   applicationStatus?: 'OPEN' | 'UPCOMING' | 'CLOSED';
   canSubmit?: boolean; blockingReasons?: string[]; blockingMessages?: string[];
@@ -53,7 +54,7 @@ function indexCompanies(items: Opportunity[]) {
 }
 
 function RegistrationContent() {
-  const { profile, semesterId, registrationWindows, revision, refreshing: profileRefreshing } = useStudentPortal();
+  const { profile, semesterId, revision, refreshing: profileRefreshing } = useStudentPortal();
   const [windowChoice, setWindowChoice] = useState('auto');
   const [search, setSearch] = useState('');
   const [companyPage, setCompanyPage] = useState(1);
@@ -68,22 +69,22 @@ function RegistrationContent() {
   const [submissionRefresh, setSubmissionRefresh] = useState(false);
   const submissionRefreshStarted = useRef(false);
   const scope = `${profile?.id}:${semesterId}:${profile?.recruitmentAssignment?.roundId ?? 'none'}:${revision}`;
-  const windows = useStudentResource(profile ? 'ojt-windows:' + scope : null,
-    (signal) => allStudentPages<RegistrationWindow>('/ojt-registration-windows?view=catalog', signal), { snapshot: true });
+  const windows = useStudentResource(profile ? 'ojt-started-qhdn-rounds:' + scope : null,
+    (signal) => allStudentPages<RegistrationWindow>('/ojt-registration-windows?view=rounds', signal), { snapshot: true });
   const applications = useStudentResource(recordsRequested && profile ? 'ojt-applications:' + scope + ':' + applicationPage : null,
     (signal) => studentGet<Page<Application>>('/job-applications' + studentQuery({ page: applicationPage, limit: 20 }), signal), { snapshot: true });
-  const automaticWindow = windows.data?.find(item => item.status === 'OPEN');
-  const chosenWindow = windowChoice === 'auto' ? automaticWindow : windows.data?.find(item => String(item.id) === windowChoice);
+  const rounds = windows.data ?? [];
+  const chosenWindow = rounds.find(item => String(item.id) === windowChoice) ?? rounds[0];
   const applicationSemesterId = chosenWindow?.ojtSemesterId ?? semesterId;
   // Đọc hồ sơ mới nhất ngay trên tab ứng tuyển để giải thích rõ vì sao bị khóa nộp thêm.
-  const latestApplication = useStudentResource(profile && !windows.loading && !windows.error ? 'ojt-applications:' + scope + ':latest:' + (applicationSemesterId ?? 'all') : null,
+  const latestApplication = useStudentResource(profile && chosenWindow && !windows.loading && !windows.error ? 'ojt-applications:' + scope + ':latest:' + (applicationSemesterId ?? 'all') : null,
     signal => studentGet<Page<Application>>('/job-applications' + studentQuery({ page: 1, limit: 1, ojtSemesterId: applicationSemesterId }), signal));
   const latest = latestApplication.data?.items[0];
   const latestState = latest ? studentApplicationState(latest) : null;
   const applicationLocked = !!chosenWindow && (latestState === 'pending' || latestState === 'accepted');
   const windowAccessKey = (windows.data ?? []).map(item => `${item.id}:${item.applicationStatus}:${item.canSubmit}:${item.blockingReasons?.join(',')}`).join(';');
-  const opportunities = useStudentResource<OpportunityResults>(profile && !windows.loading && !windows.error ? 'ojt-opportunities:' + scope + ':' + (chosenWindow?.id ?? 'all') + ':' + windowAccessKey : null,
-    async (signal, publish) => {
+  const opportunities = useStudentResource<OpportunityResults>(profile && chosenWindow && !windows.loading && !windows.error ? 'ojt-opportunities:' + scope + ':' + (chosenWindow?.id ?? 'all') + ':' + windowAccessKey : null,
+    async signal => {
       const loadAll = async (windowId?: number) => {
         const items: Opportunity[] = []; let result: OpportunityResults;
         for (let page = 1; ; page++) {
@@ -93,11 +94,8 @@ function RegistrationContent() {
           if (!result.items.length) throw new ApiError('Chưa tải đủ danh sách vị trí tuyển dụng. Vui lòng thử lại.', 502, 'STUDENT_API_CONTRACT_MISMATCH');
         }
       };
-      if (chosenWindow) {
-        const selected = await loadAll(chosenWindow.id);
-        return {...selected, items:selected.items.map(item=>({...item,applicationWindowId:chosenWindow.id}))};
-      }
-      return loadAll();
+      const selected = await loadAll(chosenWindow.id);
+      return {...selected, items:selected.items.map(item=>({...item,applicationWindowId:chosenWindow.id}))};
     }, { snapshot: true });
   const {byId, groups, companies} = useMemo(() => indexCompanies(opportunities.data?.items ?? []), [opportunities.data?.items]);
   const query = search.trim().toLocaleLowerCase();
@@ -105,11 +103,10 @@ function RegistrationContent() {
   const currentCompanyPage = Math.min(companyPage, Math.max(1, Math.ceil(filteredCompanies.length / 20)));
   const applicationItems = applications.data?.items ?? [];
   const cv = savedCv ?? profile?.cv ?? null;
-  const canApply = !applicationLocked && !latestApplication.loading && !latestApplication.error && !profileRefreshing && !submissionRefresh && !windows.loading && !windows.error && !opportunities.loading && !opportunities.error && !!opportunities.data?.items.some((item) => item.canApply);
-  const publicSchedule = !chosenWindow ? registrationWindows.find(window => window.status === 'OPEN') : null;
-  const displayedSchedule = chosenWindow ?? publicSchedule;
-  const chosenWindowIsOpen = !!chosenWindow && chosenWindow.status === 'OPEN'
-    && Date.now() >= new Date(chosenWindow.startsAt).getTime() && Date.now() < new Date(chosenWindow.endsAt).getTime();
+  const displayedSchedule = chosenWindow;
+  const chosenWindowIsOpen = !!chosenWindow?.roundOngoing && chosenWindow.status === 'OPEN'
+    && Date.now() < new Date(chosenWindow.endsAt).getTime();
+  const canApply = chosenWindowIsOpen && !applicationLocked && !latestApplication.loading && !latestApplication.error && !profileRefreshing && !submissionRefresh && !windows.loading && !windows.error && !opportunities.loading && !opportunities.error && !!opportunities.data?.items.some((item) => item.canApply);
   useEffect(() => {
     if (!submissionRefresh) return;
     if (windows.pending || opportunities.pending || latestApplication.pending) submissionRefreshStarted.current = true;
@@ -147,29 +144,28 @@ function RegistrationContent() {
           <button type="button" role="tab" id="records-tab" aria-controls="records-panel" aria-selected={activeTab === 'records'} onClick={() => { setActiveTab('records'); setRecordsRequested(true); }} className={`shrink-0 rounded-xl px-4 py-2.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 ${activeTab === 'records' ? 'bg-white font-semibold text-orange-700 shadow-sm' : 'font-medium text-slate-600 hover:bg-white/70 hover:text-slate-900'}`}>Hồ sơ ứng tuyển của tôi</button>
         </div>
         <div role="tabpanel" id="apply-panel" aria-labelledby="apply-tab" hidden={activeTab !== 'apply'} className="space-y-5 pt-5">
-        <div className="grid gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-3 sm:grid-cols-1 sm:p-4">
+        <div className="grid gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-3 sm:grid-cols-2 sm:p-4">
+          <dl className="min-w-0 space-y-2 text-sm">
+            <dt className="font-medium text-slate-600">Học kỳ đang diễn ra</dt>
+            <dd className="font-semibold text-slate-900">{profile?.systemCurrentAcademicPeriod?.name ?? (profile ? 'Chưa có học kỳ đang diễn ra' : 'Đang tải…')}</dd>
+          </dl>
           <label className="block min-w-0 space-y-2 text-sm font-medium text-slate-600">Đợt đăng ký
           <select aria-label="Chọn đợt đăng ký" className={inputClass + ' bg-white'} value={chosenWindow?.id ?? 'all'} disabled={windows.loading} onChange={(event) => { setWindowChoice(event.target.value); setCompanyPage(1); setSearch(''); }}>
-              <option value="all">Tất cả tin tuyển dụng đang công bố</option>
-              {windows.data?.map((item) => {
-                const now = Date.now();
-                const currentlyOpen = item.status === 'OPEN' && now >= new Date(item.startsAt).getTime() && now < new Date(item.endsAt).getTime();
-                const label = item.status === 'CLOSED' ? 'Đã đóng' : currentlyOpen ? 'Đang diễn ra' : now < new Date(item.startsAt).getTime() ? 'Sắp diễn ra' : 'Đã hết hạn';
-                return <option key={item.id} value={item.id}>{item.name} · {label}</option>;
-              })}
+              {!rounds.length && <option value="all">Chưa có đợt đăng ký</option>}
+              {rounds.map(item => <option key={item.id} value={item.id}>{item.name} · {item.roundOngoing ? 'Đang diễn ra' : 'Đã đóng'}</option>)}
             </select>
           </label>
         </div>
         <ResourceState loading={windows.loading} refreshing={windows.refreshing} error={windows.error} retry={windows.reload} />
         <div className="flex flex-col gap-4 rounded-2xl border border-blue-100 bg-gradient-to-r from-blue-50/80 via-white to-orange-50/70 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
           {displayedSchedule && <div className="space-y-2 text-sm text-slate-600">
-            <p className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-bold ${chosenWindowIsOpen || publicSchedule ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}><span className="size-2 rounded-full bg-current"/>{publicSchedule ? 'Lịch đăng ký OJT đang mở' : chosenWindowIsOpen ? 'Đang nhận hồ sơ' : chosenWindow && chosenWindow.status === 'CLOSED' ? 'Đợt đăng ký đã đóng' : 'Đợt đăng ký chưa mở'}</p>
+            <p className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-bold ${chosenWindowIsOpen ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}><span className="size-2 rounded-full bg-current"/>{chosenWindowIsOpen ? 'Đang nhận hồ sơ' : 'Đã đóng nhận hồ sơ'}</p>
             <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs sm:text-sm"><p>Bắt đầu <strong className="text-slate-800">{dateText(displayedSchedule.startsAt)}</strong></p><p>Hạn nộp <strong className="text-orange-700">{dateText(displayedSchedule.endsAt)}</strong></p></div>
           </div>}
           <button type="button" onClick={() => openApplication()} disabled={!canApply} title={latestState === 'pending' ? 'Hồ sơ đang đợi duyệt, chưa thể đăng ký thêm' : latestState === 'accepted' ? `Đã được ${latest?.company.name} tiếp nhận` : !canApply ? 'Chỉ vị trí thuộc đợt OJT đủ điều kiện mới nhận đơn' : undefined} className={buttonClass + ' inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl px-5 py-3 shadow-md shadow-orange-500/20 transition hover:-translate-y-0.5 disabled:translate-y-0 sm:ml-auto'}><Send size={17} />Nộp đơn đăng ký OJT</button>
         </div>
         {canApply && <p role="status" className="text-sm font-medium text-emerald-700">Bạn đủ điều kiện nộp đơn ứng tuyển trong {chosenWindow?.name || 'các đợt đang nhận hồ sơ'}.</p>}
-        {!chosenWindow && <p role="status" className="rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-sm text-blue-900">Danh sách gồm tin tuyển dụng thuộc tất cả kỳ đang có. Bạn có thể nộp đơn cho vị trí có nút ứng tuyển được bật khi đủ điều kiện.</p>}
+        {!chosenWindow && <p role="status" className="rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-sm text-blue-900">Chưa có đợt tuyển dụng đã mở phù hợp.</p>}
         {!opportunities.pending && !opportunities.error && <p className="text-sm leading-relaxed text-slate-500">Mỗi lần chỉ được nộp một hồ sơ. Khi doanh nghiệp từ chối, bạn được chọn vị trí khác, kể cả trong cùng tin và cùng doanh nghiệp nếu còn hạn. Không được nộp lại đúng vị trí đã ứng tuyển trong tin đó. Sinh viên đã có điểm hoặc đã pass OJT không được nộp mới.</p>}
         {chosenWindow && <StudentJobMatches key={`${scope}:${chosenWindow.id}:${cv?.id??'no-cv'}`} windowId={chosenWindow.id} cvFileId={cv?.id??null} opportunities={opportunities.data?.items??[]} onApply={openApplication}/>}
       <div className="border-t border-slate-200 pt-6">
@@ -186,7 +182,7 @@ function RegistrationContent() {
             return <article key={company.id} className="group flex min-h-full w-full flex-col rounded-2xl border border-slate-200 bg-white p-4 transition duration-200 hover:-translate-y-0.5 hover:border-orange-200 hover:shadow-lg hover:shadow-orange-100/60 sm:p-5">
               <div className="mb-4 flex min-w-0 items-start gap-3"><div className="grid size-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-orange-100 to-amber-50 text-orange-700 ring-1 ring-orange-100"><Building2 size={22} /></div><div className="min-w-0"><h3 className="break-words font-bold leading-snug text-slate-900">{company.name}</h3><p className="mt-1 inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">{company.industry || 'Doanh nghiệp liên kết OJT'}</p></div></div>
               <p className="mb-3 flex items-start gap-2 text-sm leading-relaxed text-slate-500"><MapPin size={16} className="mt-0.5 shrink-0 text-slate-400" />{company.address || positions[0]?.location || 'Địa điểm chưa cập nhật'}</p>
-              <div className="mb-4 flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2.5"><span className="text-xs font-medium text-slate-600">{positions.length} vị trí</span><span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-800">{remaining} chỗ trống</span></div>
+              <div className="mb-4 flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2.5"><span className="text-xs font-medium text-slate-600">{positions.length} vị trí</span><span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-800">{chosenWindow?.roundOngoing ? `${remaining} chỗ trống` : 'Đã đóng'}</span></div>
               <button type="button" onClick={() => setDetailCompany(company)} className="mt-auto flex items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-700 transition-colors group-hover:border-orange-200 group-hover:bg-orange-50 group-hover:text-orange-800">Xem chi tiết &amp; vị trí tuyển dụng<ChevronRight size={17} /></button>
             </article>;
           })}
@@ -228,10 +224,10 @@ function RegistrationContent() {
               {[{label:'Người liên hệ',value:detailCompany.contactPersonName,icon:UserRound},{label:'Email',value:detailCompany.contactEmail,icon:Mail},{label:'Điện thoại',value:detailCompany.contactPhone,icon:Phone}].map(({label,value,icon:Icon})=><div key={label} className="flex min-w-0 items-start gap-2.5 rounded-xl border border-white/80 bg-white/80 p-3"><Icon size={16} className="mt-0.5 shrink-0 text-slate-400" aria-hidden="true"/><div className="min-w-0"><dt className="text-[11px] font-medium text-slate-500">{label}</dt><dd className="mt-1 break-words text-sm font-semibold text-slate-800">{value || 'Chưa cập nhật'}</dd></div></div>)}
             </dl>
           </section>
-          <div className="flex flex-wrap items-end justify-between gap-2"><div><p className="text-xs font-bold uppercase tracking-[.12em] text-orange-600">Cơ hội thực tập</p><h3 className="mt-1 text-xl font-bold tracking-tight text-slate-900">Vị trí đang tuyển</h3></div><span className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600">{byId.get(detailCompany.id)?.positions.length ?? 0} vị trí</span></div>
+          <div className="flex flex-wrap items-end justify-between gap-2"><div><p className="text-xs font-bold uppercase tracking-[.12em] text-orange-600">Cơ hội thực tập</p><h3 className="mt-1 text-xl font-bold tracking-tight text-slate-900">{chosenWindow?.roundOngoing ? 'Vị trí đang tuyển' : 'Vị trí đã tuyển'}</h3></div><span className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600">{byId.get(detailCompany.id)?.positions.length ?? 0} vị trí</span></div>
           <div className="grid gap-4 xl:grid-cols-2">
           {byId.get(detailCompany.id)?.positions.map((item) => <article key={`${item.postId}:${item.id}`} className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:border-blue-200 hover:shadow-md">
-            <div className="border-b border-slate-100 bg-slate-50/70 p-4 sm:p-5"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="text-[11px] font-bold uppercase tracking-wide text-blue-700">{item.post.title}</p><h4 className="mt-1 break-words text-lg font-bold leading-snug text-slate-900">{item.title}</h4></div><span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${item.remainingSlots>0?'bg-emerald-100 text-emerald-800':'bg-slate-200 text-slate-600'}`}>{item.remainingSlots} chỗ</span></div>
+            <div className="border-b border-slate-100 bg-slate-50/70 p-4 sm:p-5"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="text-[11px] font-bold uppercase tracking-wide text-blue-700">{item.post.title}</p><h4 className="mt-1 break-words text-lg font-bold leading-snug text-slate-900">{item.title}</h4></div><span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${item.remainingSlots>0?'bg-emerald-100 text-emerald-800':'bg-slate-200 text-slate-600'}`}>{chosenWindow?.roundOngoing ? `${item.remainingSlots} chỗ` : 'Đã đóng'}</span></div>
               <div className="mt-3 flex flex-wrap gap-2"><span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600"><MapPin size={13} aria-hidden="true"/>{item.location || detailCompany.address || 'Chưa cập nhật địa điểm'}</span><span className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600">{workModeText(item.workMode)}</span><span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600"><Clock3 size={13} aria-hidden="true"/>Hạn: {item.post.deadlineAt ? dateText(item.post.deadlineAt) : 'Theo đợt'}</span></div>
             </div>
             <div className="flex flex-1 flex-col gap-4 p-4 sm:p-5"><p className="whitespace-pre-line text-sm leading-relaxed text-slate-600">{item.description || item.post.content || 'Thông tin mô tả đang được cập nhật.'}</p>
