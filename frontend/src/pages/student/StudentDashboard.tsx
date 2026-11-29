@@ -17,17 +17,19 @@ const link = 'text-sm font-medium text-blue-600 hover:text-blue-700 hover:underl
 
 export const StudentDashboard = () => {
   const { profile, semesterId, revision, loading, registrationWindows, windowsLoading } = useStudentPortal();
+  const openWindow = registrationWindows.find(window => window.status === 'OPEN');
+  const dashboardSemesterId = semesterId ?? openWindow?.ojtSemesterId ?? null;
   const assessment = useStudentRisk();
   const resource = useStudentResource(
-    !loading && profile && semesterId ? 'dashboard-summary:' + profile.id + ':' + semesterId + ':' + revision : null,
-    (signal) => getStudentDashboardSummary(semesterId!, signal),
+    !loading && profile && dashboardSemesterId ? 'dashboard-summary:' + profile.id + ':' + dashboardSemesterId + ':' + revision : null,
+    (signal) => getStudentDashboardSummary(dashboardSemesterId!, signal),
   );
   const notifications = useStudentResource(
     !loading && profile ? 'dashboard-notifications:' + profile.id + ':' + revision : null,
     signal => getStudentNotifications(1, signal, undefined, 1),
     { snapshot: true },
   );
-  const windows = registrationWindows.filter(window => window.ojtSemesterId === semesterId).slice(0, 5);
+  const windows = registrationWindows.filter(window => window.ojtSemesterId === dashboardSemesterId).slice(0, 5);
   const data = assessment.currentAcademic ? {
     academic: { ...assessment.currentAcademic,
       officialEligibility: resource.data?.academic.officialEligibility ?? null,

@@ -8,7 +8,7 @@ import type { AcademicPeriodItem } from "@/types/qhdn/qhdnTypes";
 import { clearSharedReads } from '@/utils/shared/sharedRead';
 import { useQhdnCacheRefresh } from './useQhdnCacheRefresh';
 
-export function useQhdnAcademicPeriods(initialOjtId = "", allowAll = false, semestersOnly = false) {
+export function useQhdnAcademicPeriods(initialOjtId = "", allowAll = false, semestersOnly = false, includePlanned = false) {
   const [catalog, setCatalog] = useState<AcademicPeriodItem[]>([]);
   const [yearId, setYearId] = useState("");
   const [periodId, setPeriodId] = useState(allowAll ? "ALL" : "");
@@ -28,8 +28,8 @@ export function useQhdnAcademicPeriods(initialOjtId = "", allowAll = false, seme
     return () => controller.abort();
   }, [revision]);
 
-  const periods = useMemo(() => catalog.filter(period => (period.status === 'ACTIVE' || period.status === 'CLOSED')
-    && (!semestersOnly || period.kind === 'SEMESTER')), [catalog, semestersOnly]);
+  const periods = useMemo(() => catalog.filter(period => (period.status === 'ACTIVE' || period.status === 'CLOSED' || (includePlanned && period.status === 'PLANNED'))
+    && (!semestersOnly || period.kind === 'SEMESTER')), [catalog, semestersOnly, includePlanned]);
   const years = useMemo(() => academicYears(periods), [periods]);
   const selectedYearId = years.some(year => String(year.id) === yearId) ? yearId : "";
   const filteredPeriods = useMemo(() => periods.filter((p) =>
@@ -38,6 +38,8 @@ export function useQhdnAcademicPeriods(initialOjtId = "", allowAll = false, seme
   const allPeriods = allowAll && periodId === "ALL";
   const selectedPeriod = allPeriods ? undefined :
     filteredPeriods.find((p) => String(p.id) === periodId)
+      ?? (includePlanned ? filteredPeriods.filter(p => p.status === 'PLANNED' && p.kind === 'SEMESTER')
+        .sort((a, b) => a.startDate.localeCompare(b.startDate))[0] : undefined)
       ?? preferredAcademicPeriod(filteredPeriods, initialOjtId);
   const ojtSemesterId = linkedOjtSemesterId(selectedPeriod);
   const selectYear = useCallback((id: string) => {

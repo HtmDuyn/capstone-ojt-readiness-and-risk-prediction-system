@@ -20,12 +20,15 @@ export const enterpriseWindowSelect = `SELECT w.*,ap."PeriodCode",ap."Name" AS "
   JOIN "OJTSemesters" o ON o."OJTSemesterID"=w."OJTSemesterID"`;
 
 export function canCreateEnterprisePost(w: Row) {
-  return w.CalendarStatus === 'ACTIVE' && w.Kind === 'SEMESTER' && w.LinkedPeriodID === w.AcademicPeriodID;
+  const recruitmentActive = w.Status === 'OPEN' && new Date(w.StartsAt) <= new Date(w.DatabaseNow)
+    && new Date(w.EndsAt) > new Date(w.DatabaseNow);
+  return (w.CalendarStatus === 'ACTIVE' || recruitmentActive)
+    && w.Kind === 'SEMESTER' && w.LinkedPeriodID === w.AcademicPeriodID;
 }
 
 export function enterpriseWindowApi(w: Row) {
   const canCreate = canCreateEnterprisePost(w);
-  const window = {...windowApi(w), periodStatus:w.CalendarStatus, canCreate};
+  const window = {...windowApi(w), periodStatus:w.CalendarStatus === 'PLANNED' && canCreate ? 'ACTIVE' : w.CalendarStatus, canCreate};
   if(w.CampaignID){
     const posting=canCreate && (hasPhaseSchedule(w)?phaseIsOpen(w,'POSTING'):currentRoundPhase(w)==='OPEN');
     return {...window,accepting:posting,canEdit:posting,postingDeadlineAt:w.PostingEndsAt??w.EndsAt,

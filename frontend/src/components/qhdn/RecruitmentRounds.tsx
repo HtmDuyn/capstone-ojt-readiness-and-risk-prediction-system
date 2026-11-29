@@ -104,7 +104,7 @@ export function RecruitmentRounds({selection:catalog,createRequest=0,refreshKey=
   
   if(!catalog.selectedPeriod)return;
   let active=true;setLoading(true);setRoundsLoaded(false);setLoadError('');
-  qhdnRead(qhdnReadKey('/recruitment/windows',{academicPeriodId:catalog.selectedPeriod.id}),async requestSignal=>(await API.get('/recruitment/windows',{params:{academicPeriodId:catalog.selectedPeriod!.id},signal:requestSignal})).data)
+  qhdnRead(qhdnReadKey('/recruitment/windows',{openingAcademicPeriodId:catalog.selectedPeriod.id}),async requestSignal=>(await API.get('/recruitment/windows',{params:{openingAcademicPeriodId:catalog.selectedPeriod!.id},signal:requestSignal})).data)
    .then((response:any)=>{if(active){setItems(response.data.items.map((item:Round)=>({...item,...recruitmentScheduleAccess(item,!['CLOSED','ARCHIVED'].includes(catalog.selectedPeriod?.status??''))})));setCampaigns(response.data.campaigns??[]);setMigrationRequired(false);setRoundsLoaded(true);}})
    .catch(e=>{if(active){setLoadError(errorMessage(e));setMigrationRequired(e?.response?.status===503);}}).finally(()=>{if(active)setLoading(false);});
   return()=>{active=false;};

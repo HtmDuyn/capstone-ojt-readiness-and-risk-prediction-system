@@ -10,7 +10,7 @@ import { api } from '../qhdn/catalog.service';
 import { enterpriseScope } from '../qhdn/qhdn.repository';
 import { invalid, pagination, positiveId, requiredText, enumValue } from '../students/student.validation';
 import type { Actor, Row } from '../ojt-registration/window.service';
-import { enterpriseSemesterStatusSql, visibleEnterpriseSemester } from './enterprise-periods';
+import { activeRecruitmentWindowSql, enterpriseSemesterStatusSql, enterpriseWorkPeriodStatusSql, visibleEnterpriseSemester } from './enterprise-periods';
 
 const applicationCertificates='ja."CertificateLinks"';
 
@@ -228,7 +228,8 @@ export async function enterpriseCandidatePeriods(actor: Actor) {
   return readTransaction(async c => {
     const companyId = await enterpriseScope(c,actor);
     if(companyId===null)throw invalid('Enterprise role required.',403,'FORBIDDEN');
-    const periodStatus = enterpriseSemesterStatusSql('ap','o');
+    const periodStatus = `CASE WHEN ${activeRecruitmentWindowSql('o."OJTSemesterID"')}
+      THEN 'ACTIVE' ELSE ${enterpriseSemesterStatusSql('ap','o')} END`;
     const items=(await c.query(`SELECT DISTINCT
         ay."AcademicYearID" AS "academicYearId",ay."YearCode" AS "academicYearCode",
         o."OJTSemesterID" AS "ojtSemesterId",o."SemesterCode" AS "semesterCode",o."Name" AS "semesterName",
@@ -265,7 +266,7 @@ export async function enterpriseInternships(params: Row, actor: Actor) {
     const sql = `SELECT a."AssignmentID" AS id,a."EnterpriseID" AS "companyId",a."StudentID" AS "studentId",r."OJTSemesterID" AS "ojtSemesterId",a."PositionID" AS "positionId",co."ApplicationID" AS "applicationId",r."RegistrationID" AS "registrationId",${student} AS student,${position} AS position,
       a."CoordinationID" AS "coordinationId",a."EnterpriseSupervisorName" AS "enterpriseSupervisorName",
       a."StartDate" AS "startDate",a."EndDate" AS "endDate",a."Status" AS status,
-      (${enterpriseSemesterStatusSql('period','term')}) AS "periodStatus",
+      (${enterpriseWorkPeriodStatusSql('period','term')}) AS "periodStatus",
       CASE WHEN recruitment_round."WindowID" IS NULL THEN NULL ELSE jsonb_build_object(
         'id',recruitment_round."WindowID",'name',recruitment_round."Name",'status',recruitment_round."Status",
         'periodStatus',CASE

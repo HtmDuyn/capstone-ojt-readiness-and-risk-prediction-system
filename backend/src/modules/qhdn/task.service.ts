@@ -7,7 +7,7 @@ import { inputObject, requiredText, optionalText, positiveId, invalid, paginatio
 import { dateInput } from '../academic/academic.schema';
 import { fingerprint } from '../eligibility/eligibility.service';
 import type { Actor } from '../ojt-registration/window.service';
-import { enterpriseSemesterStatusSql, visibleEnterpriseSemester } from '../enterprise/enterprise-periods';
+import { enterpriseWorkPeriodStatusSql, visibleEnterpriseSemester } from '../enterprise/enterprise-periods';
 
 export async function assignTasks(body: unknown, actor: Actor) {
   if (actor.roleCode !== 'ENTERPRISE') throw invalid('Enterprise role required.',403);
@@ -136,7 +136,7 @@ export async function listTasks(params:Record<string,unknown>, actor:Actor,exist
       ${actor.roleCode==='ENTERPRISE' ? `${enterpriseTaskStatus} AS "enterpriseStatus",
         NOT ${hasTaskHistory} AS "canDelete",` : ''}
       a."StudentID" AS "studentId",a."EnterpriseID" AS "companyId",a."PositionID" AS "positionId",co."OJTSemesterID" AS "ojtSemesterId",
-      (${enterpriseSemesterStatusSql('period','term')}) AS "periodStatus",
+      (${enterpriseWorkPeriodStatusSql('period','term')}) AS "periodStatus",
       jsonb_build_object('id',a."AssignmentID",'status',a."Status",'startDate',a."StartDate",'endDate',a."EndDate") AS assignment
       FROM "InternshipTasks" t JOIN "InternshipAssignments" a ON a."AssignmentID"=t."AssignmentID" JOIN "Students" s ON s."StudentID"=a."StudentID"
       JOIN "StudentEnterpriseCoordination" co ON co."CoordinationID"=a."CoordinationID"

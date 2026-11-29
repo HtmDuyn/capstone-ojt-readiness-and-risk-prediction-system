@@ -188,6 +188,7 @@ export const EnterpriseInterns: React.FC = () => {
 
   // Table selection checkboxes (bulk action on main table)
   const [tableSelectedIds, setTableSelectedIds] = useState<string[]>([]);
+  const selectedPageContext = useRef('');
 
   // Modal State for task assignment
   const [showAddTaskModal, setShowAddTaskModal] = useState(false);
@@ -307,6 +308,14 @@ export const EnterpriseInterns: React.FC = () => {
     const start = (currentPage - 1) * pageSize;
     return filteredInterns.slice(start, start + pageSize);
   }, [filteredInterns, currentPage, pageSize]);
+
+  useEffect(() => {
+    if (!paginatedInterns.length) return;
+    const context = [companyId, currentPage, pageSize, searchTerm, selectedOjtSemesterId, selectedPeriodStatus, statusFilter].join('|');
+    if (selectedPageContext.current === context) return;
+    selectedPageContext.current = context;
+    setTableSelectedIds(paginatedInterns.map(intern => intern.id));
+  }, [companyId, currentPage, pageSize, searchTerm, selectedOjtSemesterId, selectedPeriodStatus, statusFilter, paginatedInterns]);
 
   // Main table select all toggle
   const isAllCurrentPageSelected =
@@ -687,7 +696,7 @@ export const EnterpriseInterns: React.FC = () => {
               className="h-10 w-full min-w-0 px-3 bg-white border border-slate-200 rounded-xl text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-orange-500"
             >
               <option value="">Tất cả trạng thái đợt</option>
-              <option value="ACTIVE">Đang diễn ra</option>
+              <option value="ACTIVE">Đang tuyển / diễn ra</option>
               <option value="CLOSED">Đã đóng</option>
             </select>
             </label>
