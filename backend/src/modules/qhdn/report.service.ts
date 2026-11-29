@@ -122,15 +122,31 @@ export async function report(type:ReportType,params:Row,actor:Actor,exportAll=fa
   return {type,filters:q.filters,items:await enrichListRows(c,rows),total,...(exportAll?{}:{page:q.page,limit:q.limit})};
  });
 }
-const progressSql=`${assignmentCte}, student_progress AS (
+const progressSql=`${assignmentCte}, accepted_placements AS (
+   SELECT r."StudentID",latest."CoordinationID"
+   FROM "OJTRegistrations" r
+   LEFT JOIN LATERAL (SELECT co."CoordinationID",co."Decision" FROM "StudentEnterpriseCoordination" co
+     WHERE co."RegistrationID"=r."RegistrationID" ORDER BY co."CoordinationID" DESC LIMIT 1) latest ON true
+   LEFT JOIN LATERAL (SELECT app."Status" FROM "JobApplications" app
+     WHERE app."RegistrationID"=r."RegistrationID" ORDER BY app."ApplicationID" DESC LIMIT 1) application ON latest."Decision" IS NULL
+   WHERE r."OJTSemesterID"=$1 AND upper(coalesce(latest."Decision",application."Status")) IN ('ACCEPTED','ACCEPT','APPROVED')
+   UNION
+   SELECT "StudentID","CoordinationID" FROM "OJTActualReceipts" WHERE "OJTSemesterID"=$1
+  ), student_progress AS (
    SELECT a."StudentID",a.semester_id,
     bool_or(a.assignment_status='COMPLETED' OR (ev."Status"='SUBMITTED' AND ev."EvaluatedAt" IS NOT NULL AND ev."OverallScore" IS NOT NULL)) AS finished,
     bool_or(a.assignment_status IN ('ASSIGNED','ACTIVE','IN_PROGRESS')) AS ongoing,
     bool_or(ev."Status"='SUBMITTED' AND ev."EvaluatedAt" IS NOT NULL AND ev."OverallScore" IS NOT NULL) AS evaluated
    FROM scoped_assignments a LEFT JOIN "InternshipEvaluations" ev ON ev."AssignmentID"=a."AssignmentID"
    WHERE a.assignment_status NOT IN ('CANCELLED','CANCELED') GROUP BY a."StudentID",a.semester_id
+  ), ongoing_students AS (
+   SELECT "StudentID" FROM student_progress WHERE ongoing
+   UNION
+   SELECT p."StudentID" FROM accepted_placements p
+   WHERE NOT EXISTS (SELECT 1 FROM scoped_assignments a WHERE a."CoordinationID"=p."CoordinationID")
   ) SELECT count(*) FILTER(WHERE finished)::int AS completed,
-   count(*) FILTER(WHERE ongoing AND NOT finished)::int AS "inProgress",
+   (SELECT count(*)::int FROM ongoing_students o WHERE NOT EXISTS (
+     SELECT 1 FROM student_progress p WHERE p."StudentID"=o."StudentID" AND p.finished)) AS "inProgress",
    count(*) FILTER(WHERE evaluated)::int AS evaluated FROM student_progress`;
 
 export async function dashboardSummary(semesterId:number,actor:Actor) {
