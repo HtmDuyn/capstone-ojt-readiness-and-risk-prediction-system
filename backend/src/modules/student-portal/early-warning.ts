@@ -14,7 +14,6 @@ export function earlyWarning(input: WarningInput) {
   const reasons: string[] = [];
   const semesterValid = Number.isInteger(input.currentSemester) && input.currentSemester! >= 0 && input.currentSemester! <= 9;
   if (!semesterValid) reasons.push('CURRENT_SEMESTER_UNAVAILABLE');
-  else if (input.currentSemester! < 2) reasons.push('BEFORE_SEMESTER_2');
   const creditsValid = typeof input.earnedCredits === 'number' && Number.isFinite(input.earnedCredits) && input.earnedCredits >= 0;
   if (!creditsValid) reasons.push('EARNED_CREDITS_UNAVAILABLE');
   if (!input.completeConfiguration || input.issues.length || !['ELIGIBLE', 'NOT_ELIGIBLE'].includes(input.eligibilityStatus)) {
@@ -25,7 +24,6 @@ export function earlyWarning(input: WarningInput) {
   if (!available) {
     const descriptions: Record<string,string> = {
       CURRENT_SEMESTER_UNAVAILABLE:'Chưa xác định được kỳ theo lộ trình từ hồ sơ và lịch học của sinh viên.',
-      BEFORE_SEMESTER_2:'Chưa hoàn thành kỳ 1 để có dữ liệu đánh giá; theo dõi sớm bắt đầu từ kỳ 2.',
       EARNED_CREDITS_UNAVAILABLE:'Dữ liệu tín chỉ tích lũy chưa hợp lệ.',
       ACADEMIC_DATA_INVALID:'Dữ liệu học vụ hoặc quy tắc xét OJT cần được kiểm tra, đối soát trước khi tư vấn.',
     };

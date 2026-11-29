@@ -20,6 +20,7 @@ export const statusText = (status?: string | null): string =>
     ELIGIBLE: 'Đủ điều kiện',
     NOT_ELIGIBLE: 'Chưa đủ điều kiện',
     REVIEW_REQUIRED: 'Chờ đối soát',
+    NOT_APPLICABLE: 'Không áp dụng',
     SUBMITTED: 'Đã nộp',
     APPROVED: 'Đã duyệt',
     REJECTED: 'Từ chối',

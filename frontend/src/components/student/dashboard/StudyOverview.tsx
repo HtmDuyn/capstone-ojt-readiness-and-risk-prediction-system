@@ -59,10 +59,10 @@ export function StudyOverview({ academic, risk, pending, summaryPending, summary
       <section className={card + ' md:col-span-2 xl:col-span-1'} aria-label="Điều kiện tham gia OJT">
         <h3 className={title}><ClipboardCheck size={18} className="text-blue-600" aria-hidden="true" />Điều kiện tham gia OJT</h3>
         <p className="mb-3 mt-3 text-xs text-slate-500">Đối chiếu từ dữ liệu học vụ hiện tại</p>
-        <div className="space-y-2">
+        {current?.status === 'NOT_APPLICABLE' ? <p className="rounded-xl border border-slate-100 bg-slate-50 p-3 text-sm text-slate-600">Từ kỳ chương trình 6, không áp dụng xét điều kiện OJT.</p> : <div className="space-y-2">
           <Criterion label={rule ? `Tín chỉ tích lũy ≥ ${rule.minCredits}` : 'Tín chỉ tích lũy · chưa có ngưỡng xét'} value={current?.earnedCredits ?? null} passed={current && rule ? current.earnedCredits >= rule.minCredits : null} />
           <Criterion label={rule?.maxUnpassedCourses != null ? `Số môn rớt hiện tại ≤ ${rule.maxUnpassedCourses}` : rule ? 'Số môn rớt hiện tại · không giới hạn' : 'Số môn rớt · chưa có ngưỡng xét'} value={academic?.failedCourseCount ?? null} passed={academic && rule?.maxUnpassedCourses != null ? academic.failedCourseCount <= rule.maxUnpassedCourses : null} noLimit={!!rule && rule.maxUnpassedCourses == null} />
-        </div>
+        </div>}
         <dl className="mt-4 space-y-3 border-t border-slate-100 pt-3 text-xs">
           {current && <div><dt className="text-slate-500">Kết quả đối chiếu học vụ</dt><dd className="mt-1 font-medium text-slate-800">{statusText(current.status)}</dd></div>}
           <div><dt className="text-slate-500">Bàn giao từ Phòng Đào tạo</dt><dd className="mt-1 font-medium text-slate-800">{admission ? admission.isStale ? 'Dữ liệu đã thay đổi, cần rà soát' : statusText(admission.status) : summaryState}</dd></div>
