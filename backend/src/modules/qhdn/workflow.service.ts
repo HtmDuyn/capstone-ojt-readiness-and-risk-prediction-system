@@ -88,21 +88,37 @@ export async function decision(id:number,body:unknown,actor:Actor,client?:PoolCl
   if(actor.roleCode!=='ENTERPRISE')throw invalid('Chỉ doanh nghiệp được xác nhận đồng ý hoặc từ chối sinh viên.',403,'FORBIDDEN');
   const b=inputObject(body,['decision','reason']),value=enumValue(b.decision,['ACCEPTED','REJECTED'],'decision'),reason=requiredText(b.reason,'reason',value==='REJECTED'?300:2000);
   return academicTransaction(async c=>{
-    const before=await record(c,'coordinations',id);await assertScope(c,actor,before.EnterpriseID);
-    const application=before.ApplicationID?(await c.query('SELECT "PostID" FROM "JobApplications" WHERE "ApplicationID"=$1',[before.ApplicationID])).rows[0]:null;
-    if(application)await assertPostPhase(c,application.PostID,'RESULTS');
-    const r=await registration(c,before.RegistrationID);await latest(c,r,id);
+    // These checks share the calendar write lock. Read them together instead of
+    // paying a database round trip for each check on a remote PostgreSQL server.
+    const before=(await c.query(`SELECT co.*,application."PostID" AS "ApplicationPostID",
+      NOT EXISTS(SELECT 1 FROM "StudentEnterpriseCoordination" newer WHERE newer."RegistrationID"=co."RegistrationID" AND newer."CoordinationID">co."CoordinationID") AS "IsLatest",
+      EXISTS(SELECT 1 FROM "InternshipAssignments" assignment WHERE assignment."CoordinationID"=co."CoordinationID") AS "HasAssignment"
+      FROM "StudentEnterpriseCoordination" co LEFT JOIN "JobApplications" application ON application."ApplicationID"=co."ApplicationID"
+      WHERE co."CoordinationID"=$1 FOR UPDATE OF co`,[id])).rows[0];
+    if(!before)throw invalid('coordinations record not found.',404,'QHDN_RECORD_NOT_FOUND');
+    await assertScope(c,actor,before.EnterpriseID);
+    if(before.ApplicationPostID)await assertPostPhase(c,before.ApplicationPostID,'RESULTS');
+    const r=await registration(c,before.RegistrationID);
+    if(!before.IsLatest)throw invalid('Only the latest coordination can change.',409,'COORDINATION_SUPERSEDED');
     if(before.Decision===value&&before.RejectReason===(value==='REJECTED'?reason:null)){
 
       return {...api('coordinations',before),replayed:true};
     }
     if(accepted(before.Decision)||rejected(before.Decision))throw invalid('The enterprise decision is already final.',409,'DECISION_FINAL');
-    if((await c.query('SELECT 1 FROM "InternshipAssignments" WHERE "CoordinationID"=$1',[id])).rowCount)throw invalid('Coordination already has an assignment.',409);
+    if(before.HasAssignment)throw invalid('Coordination already has an assignment.',409);
     if(value==='ACCEPTED'){
-      const position=await record(c,'positions',before.PositionID),company=await record(c,'companies',before.EnterpriseID);
-      if(company.Status!=='ACTIVE'||position.DeletedAt||position.ArchivedAt)throw invalid('Doanh nghiệp hoặc vị trí không còn hoạt động.',409);
-      await noAssignment(c,r);
-      if((await c.query(`SELECT 1 FROM "StudentEnterpriseCoordination" co JOIN "OJTRegistrations" reg USING("RegistrationID") WHERE reg."StudentID"=$1 AND co."OJTSemesterID"=$2 AND co."Decision"='ACCEPTED' AND co."CoordinationID"<>$3`,[r.StudentID,r.OJTSemesterID,id])).rowCount)
+      const position=(await c.query(`SELECT p.*,company."Status" AS "CompanyStatus",
+        EXISTS(SELECT 1 FROM "InternshipAssignments" a JOIN "StudentEnterpriseCoordination" co ON co."CoordinationID"=a."CoordinationID"
+          JOIN "OJTRegistrations" reg ON reg."RegistrationID"=co."RegistrationID"
+          WHERE a."StudentID"=$3 AND reg."OJTSemesterID"=$4 AND COALESCE(UPPER(a."Status"),'ASSIGNED') NOT IN ('CANCELLED','CANCELED')) AS "HasStudentAssignment",
+        EXISTS(SELECT 1 FROM "StudentEnterpriseCoordination" co JOIN "OJTRegistrations" reg USING("RegistrationID")
+          WHERE reg."StudentID"=$3 AND co."OJTSemesterID"=$4 AND co."Decision"='ACCEPTED' AND co."CoordinationID"<>$5) AS "HasAcceptedCoordination"
+        FROM "InternshipPositions" p JOIN "Enterprises" company ON company."EnterpriseID"=$2
+        WHERE p."PositionID"=$1 FOR UPDATE OF p,company`,[before.PositionID,before.EnterpriseID,r.StudentID,r.OJTSemesterID,id])).rows[0];
+      if(!position)throw invalid('positions record not found.',404,'QHDN_RECORD_NOT_FOUND');
+      if(position.CompanyStatus!=='ACTIVE'||position.DeletedAt||position.ArchivedAt)throw invalid('Doanh nghiệp hoặc vị trí không còn hoạt động.',409);
+      if(position.HasStudentAssignment)throw invalid('Student already has an assignment in this semester.',409,'ASSIGNMENT_EXISTS');
+      if(position.HasAcceptedCoordination)
         throw invalid('Sinh viên đã xác nhận nơi thực tập trong kỳ.',409,'STUDENT_ALREADY_CONFIRMED');
       if(!companyApproval&&!['QHDN_COORDINATION','QHDN_APPLICATION'].includes(before.Source)&&await occupied(c,before.PositionID)>=position.Capacity)throw invalid('Vị trí đã hết chỉ tiêu dùng chung trong kỳ.',409,'POSITION_FULL');
       if(position.EnterpriseID!==before.EnterpriseID)throw invalid('Coordination and position company do not match.',409,'POSITION_COMPANY_MISMATCH');
