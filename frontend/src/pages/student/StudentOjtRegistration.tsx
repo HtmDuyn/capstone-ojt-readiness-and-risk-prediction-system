@@ -99,7 +99,7 @@ function RegistrationContent() {
       }
       return loadAll();
     }, { snapshot: true });
-  const {groups, companies} = useMemo(() => indexCompanies(opportunities.data?.items ?? []), [opportunities.data?.items]);
+  const {byId, groups, companies} = useMemo(() => indexCompanies(opportunities.data?.items ?? []), [opportunities.data?.items]);
   const query = search.trim().toLocaleLowerCase();
   const filteredCompanies = useMemo(() => groups.filter(group => group.searchText.includes(query)), [groups, query]);
   const currentCompanyPage = Math.min(companyPage, Math.max(1, Math.ceil(filteredCompanies.length / 20)));
