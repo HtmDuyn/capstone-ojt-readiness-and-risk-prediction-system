@@ -1,4 +1,5 @@
 import { recruitmentAccessSql } from '../eligibility/recruitment-roster.repository';
+import { calculatedEligibilitySql } from '../eligibility/frontend-results.service';
 import { readTransaction } from './read.repository';
 import { staff } from './catalog.service';
 import { currentCVSql, cvMetadataSql } from '../students/cv.service';
@@ -43,8 +44,11 @@ export async function studentDossier(studentId: number, params: Row, actor: Acto
       LEFT JOIN "JobApplications" application ON application."ApplicationID"=coordination."ApplicationID" AND application."StudentID"=s."StudentID" AND application."OJTSemesterID"=$2
       LEFT JOIN "StudentCVFiles" submitted_cv ON submitted_cv."CVFileID"=application."CVFileID" AND submitted_cv."StudentID"=s."StudentID"
       WHERE s."StudentID"=$1 AND s."DeletedAt" IS NULL
-        AND EXISTS (SELECT 1 FROM (${recruitmentAccessSql}) handoff
-          WHERE handoff."StudentID"=s."StudentID" AND handoff."OJTSemesterID"=$2)`, [id, semesterId])).rows[0];
+        AND (registration."RegistrationID" IS NOT NULL OR
+          (term."Status" IN ('ACTIVE','OPEN') AND s."Status"='ACTIVE' AND u."Status"='ACTIVE'
+           AND ${calculatedEligibilitySql('s')} @> '{"status":"ELIGIBLE","isStale":false}'::jsonb)
+          OR EXISTS (SELECT 1 FROM (${recruitmentAccessSql}) handoff
+          WHERE handoff."StudentID"=s."StudentID" AND handoff."OJTSemesterID"=$2))`, [id, semesterId])).rows[0];
     if (!student) throw invalid('Không tìm thấy sinh viên trong danh sách OJT của học kỳ này.', 404, 'STUDENT_NOT_FOUND');
     return student;
   });

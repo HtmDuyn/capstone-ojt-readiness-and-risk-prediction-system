@@ -7,6 +7,7 @@ import { positiveId } from '../students/student.validation';
 import { list } from './catalog.service';
 import { coordinate, decision } from './workflow.service';
 import { eligibleStudents } from './eligible-students.service';
+import { coordinationStudents } from './coordination-students.service';
 import { studentDossier } from './student-profile.service';
 import { setCompanyAccess } from './company-access.service';
 const router=Router();
@@ -17,6 +18,7 @@ router.get('/qhdn/placements',...staff,handle(req=>placementBoard(req.query,req.
 router.get('/qhdn/placements/summary',...staff,handle(req=>placementDashboardSummary(req.query,req.user)));
 router.post('/qhdn/placements',...staff,handle(req=>supplementPlacement(req.body,req.user),201));
 router.get('/qhdn/eligible-students',...staff,handle(req=>eligibleStudents(req.query,req.user)));
+router.get('/qhdn/coordination-students',...staff,handle(req=>coordinationStudents(req.query,req.user)));
 router.get('/qhdn/students/:id',...staff,handle(req=>studentDossier(positiveId(req.params.id),req.query,req.user)));
 router.patch('/qhdn/companies/:id/access',...staff,handle(req=>setCompanyAccess(positiveId(req.params.id),req.body,req.user)));
 for(const [path,resource] of [['companies','companies'],['positions','positions'],['ojt-coordinations','coordinations'],['assignments','assignments'],['internship-evaluations','evaluations']] as const){

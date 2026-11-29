@@ -30,9 +30,10 @@ export async function placementBoard(params:Row,actor:Actor){
   const context=await placementContext(c,semesterId);
   const items=(await c.query(`SELECT s."StudentID" AS id,s."StudentCode" AS "studentCode",u."FullName" AS "fullName",r."RegistrationID" AS "registrationId",r."Status" AS "registrationStatus",
    latest."CoordinationID" AS "coordinationId",latest."Decision" AS decision,latest."RejectReason" AS "rejectReason",
+   application."ApplicationID" AS "applicationId",application."Status" AS "applicationStatus",
    (s."Status"='ACTIVE' AND u."Status"='ACTIVE') AS "isActive",
-   EXISTS(SELECT 1 FROM "StudentEnterpriseCoordination" co JOIN "OJTRegistrations" reg USING("RegistrationID") WHERE reg."StudentID"=s."StudentID" AND co."OJTSemesterID"=$1 AND co."Decision"='ACCEPTED') AS "hasConfirmedPlace",
-   (latest."Decision"='REJECTED' AND EXISTS(SELECT 1 FROM "ApplicationEvents" ev WHERE ev."ApplicationID"=latest."ApplicationID" AND ev."Action"='AUTO_REJECT_RESPONSE_DEADLINE')) AS "needsFollowUp",latest."Source" AS source,latest."PositionID" AS "positionId",
+   EXISTS(SELECT 1 FROM "StudentEnterpriseCoordination" co JOIN "OJTRegistrations" reg USING("RegistrationID") WHERE reg."StudentID"=s."StudentID" AND co."OJTSemesterID"=$1 AND UPPER(COALESCE(co."Decision",'')) IN ('ACCEPTED','ACCEPT','APPROVED')) AS "hasConfirmedPlace",
+   (UPPER(COALESCE(latest."Decision",'')) IN ('REJECTED','REJECT') AND EXISTS(SELECT 1 FROM "ApplicationEvents" ev WHERE ev."ApplicationID"=latest."ApplicationID" AND ev."Action"='AUTO_REJECT_RESPONSE_DEADLINE')) AS "needsFollowUp",latest."Source" AS source,latest."PositionID" AS "positionId",
    p."Title" AS "positionTitle",latest."EnterpriseID" AS "companyId",e."Name" AS "companyName",receipt."ReceivedAt" AS "receivedAt",receipt."Reason" AS "receiptReason",receipt."ExceededCapacity" AS "exceededCapacity",(SELECT "FullName" FROM "Users" WHERE "UserID"=receipt."ReceivedBy") AS "receivedByName",
    EXISTS(SELECT 1 FROM "InternshipAssignments" a JOIN "StudentEnterpriseCoordination" ac ON ac."CoordinationID"=a."CoordinationID"
     WHERE a."StudentID"=s."StudentID" AND ac."OJTSemesterID"=$1 AND COALESCE(upper(a."Status"),'ASSIGNED') NOT IN ('CANCELLED','CANCELED')) AS "hasAssignment",
@@ -41,9 +42,12 @@ export async function placementBoard(params:Row,actor:Actor){
    FROM "Students" s JOIN "Users" u USING("UserID")
    LEFT JOIN "OJTRegistrations" r ON r."StudentID"=s."StudentID" AND r."OJTSemesterID"=$1
    LEFT JOIN LATERAL(SELECT * FROM "StudentEnterpriseCoordination" co WHERE co."RegistrationID"=r."RegistrationID" ORDER BY co."CoordinationID" DESC LIMIT 1) latest ON true
+   LEFT JOIN LATERAL(SELECT app."ApplicationID",app."Status" FROM "JobApplications" app
+    WHERE app."StudentID"=s."StudentID" AND app."OJTSemesterID"=$1
+    ORDER BY CASE WHEN app."ApplicationID"=latest."ApplicationID" THEN 0 ELSE 1 END,app."ApplicationID" DESC LIMIT 1) application ON true
    LEFT JOIN "InternshipPositions" p ON p."PositionID"=latest."PositionID" LEFT JOIN "Enterprises" e ON e."EnterpriseID"=latest."EnterpriseID"
    LEFT JOIN "OJTActualReceipts" receipt ON receipt."StudentID"=s."StudentID" AND receipt."OJTSemesterID"=$1
-   WHERE s."DeletedAt" IS NULL AND EXISTS(SELECT 1 FROM (${recruitmentAccessSql}) hi WHERE hi."StudentID"=s."StudentID" AND hi."OJTSemesterID"=$1)
+   WHERE s."DeletedAt" IS NULL AND (r."RegistrationID" IS NOT NULL OR EXISTS(SELECT 1 FROM (${recruitmentAccessSql}) hi WHERE hi."StudentID"=s."StudentID" AND hi."OJTSemesterID"=$1))
    ORDER BY s."StudentCode"`,[semesterId])).rows;
   const positions=(await c.query(`SELECT p."PositionID" AS id,p."Title" AS title,p."EnterpriseID" AS "companyId",e."Name" AS "companyName",p."Capacity" AS capacity,
    CASE WHEN p."Status"='ARCHIVED' THEN 0 ELSE ${coordinationSlotsSql} END AS "coordinationSlots",
@@ -82,9 +86,9 @@ export async function placementDashboardSummary(params:Row,actor:Actor){
        WHERE co."RegistrationID"=roster."RegistrationID" ORDER BY co."CoordinationID" DESC LIMIT 1) latest ON true
    )
    SELECT count(*)::int AS "handedOff",
-     count(*) FILTER(WHERE decision='ACCEPTED' OR received OR assigned)::int AS assigned,
-     count(*) FILTER(WHERE NOT (decision='ACCEPTED' OR received OR assigned) AND decision='PENDING')::int AS waiting,
-     count(*) FILTER(WHERE NOT (decision='ACCEPTED' OR received OR assigned) AND decision='REJECTED')::int AS rejected
+     count(*) FILTER(WHERE UPPER(COALESCE(decision,'')) IN ('ACCEPTED','ACCEPT','APPROVED') OR received OR assigned)::int AS assigned,
+     count(*) FILTER(WHERE NOT (UPPER(COALESCE(decision,'')) IN ('ACCEPTED','ACCEPT','APPROVED') OR received OR assigned) AND UPPER(COALESCE(decision,'PENDING'))='PENDING')::int AS waiting,
+     count(*) FILTER(WHERE NOT (UPPER(COALESCE(decision,'')) IN ('ACCEPTED','ACCEPT','APPROVED') OR received OR assigned) AND UPPER(COALESCE(decision,'')) IN ('REJECTED','REJECT'))::int AS rejected
    FROM student_status`,[semesterId]),
    c.query(`SELECT confirmed."EnterpriseID" AS id,e."Name" AS name,count(DISTINCT confirmed."StudentID")::int AS "actualCount"
      FROM (
@@ -108,14 +112,20 @@ export async function supplementPlacement(body:unknown,actor:Actor){
  const source=enumValue(b.source,['QHDN_APPLICATION','QHDN_COORDINATION'],'source'),reason=requiredText(b.reason,'reason',2000);
  return academicTransaction(async c=>{
   await requirePlacementSchema(c);
+  const term=(await c.query('SELECT "Status" FROM "OJTSemesters" WHERE "OJTSemesterID"=$1 FOR SHARE',[semesterId])).rows[0];
+  if(!term)throw invalid('Không tìm thấy kỳ OJT.',404);
+  if(['CLOSED','ARCHIVED'].includes(term.Status))throw invalid('Kỳ OJT đã đóng; chỉ có thể xem hồ sơ.',409,'OJT_SEMESTER_CLOSED');
   const s=(await c.query(`SELECT s.* FROM "Students" s JOIN "Users" u USING("UserID") WHERE s."StudentID"=$1 AND s."Status"='ACTIVE' AND u."Status"='ACTIVE' AND s."DeletedAt" IS NULL FOR UPDATE OF s`,[studentId])).rows[0];
   if(!s)throw invalid('Sinh viên không còn hoạt động.',409);
-  const admission=await requireStudentAdmission(c,studentId,semesterId);await assertOjtPathway(c,studentId,semesterId);await recordOjt202InProgress(c,studentId,semesterId,actor.userId);
+  const admission=await requireStudentAdmission(c,studentId,semesterId);
+  const activeCoordination = source === 'QHDN_COORDINATION' && ['ACTIVE','OPEN'].includes(term.Status);
+  if (!activeCoordination) await assertOjtPathway(c,studentId,semesterId);
   if((await c.query(`SELECT 1 FROM "OJTActualReceipts" WHERE "StudentID"=$1 AND "OJTSemesterID"=$2 UNION ALL
     SELECT 1 FROM "InternshipAssignments" a JOIN "StudentEnterpriseCoordination" co USING("CoordinationID") WHERE a."StudentID"=$1 AND co."OJTSemesterID"=$2 AND COALESCE(upper(a."Status"),'ASSIGNED') NOT IN ('CANCELLED','CANCELED')
     UNION ALL SELECT 1 FROM "StudentEnterpriseCoordination" co JOIN "OJTRegistrations" reg USING("RegistrationID") WHERE reg."StudentID"=$1 AND co."OJTSemesterID"=$2 AND co."Decision"='ACCEPTED'`,[studentId,semesterId])).rowCount)throw invalid('Sinh viên đã có nơi thực tập trong kỳ này.',409,'ASSIGNMENT_EXISTS');
   let r=(await c.query('SELECT * FROM "OJTRegistrations" WHERE "StudentID"=$1 AND "OJTSemesterID"=$2 FOR UPDATE',[studentId,semesterId])).rows[0];
-  if(!r)r=(await c.query(`INSERT INTO "OJTRegistrations" ("StudentID","OJTSemesterID","ProgramID","Application","Status","SubmittedBy") VALUES ($1,$2,$3,'{}','SUBMITTED',$4) RETURNING *`,[studentId,semesterId,s.ProgramID,actor.userId])).rows[0];
+  if(!r)r=(await c.query(`INSERT INTO "OJTRegistrations" ("StudentID","OJTSemesterID","ProgramID","Application","Status","SubmittedBy","PathwaySnapshot") VALUES ($1,$2,$3,'{}','SUBMITTED',$4,$5) RETURNING *`,[studentId,semesterId,s.ProgramID,actor.userId,activeCoordination ? {activeQhdnCoordination:true} : null])).rows[0];
+  await recordOjt202InProgress(c,studentId,semesterId,actor.userId,activeCoordination);
   const previous=(await c.query('SELECT * FROM "StudentEnterpriseCoordination" WHERE "RegistrationID"=$1 ORDER BY "CoordinationID" DESC LIMIT 1 FOR UPDATE',[r.RegistrationID])).rows[0];
   if(previous?.Decision==='ACCEPTED')throw invalid('Doanh nghiệp đã đồng ý nhận sinh viên. Không điều phối trùng.',409,'STUDENT_ALREADY_ACCEPTED');
   if(previous?.Decision==='PENDING'&&previous.Source.startsWith('QHDN_')){
@@ -123,7 +133,7 @@ export async function supplementPlacement(body:unknown,actor:Actor){
    throw invalid('Sinh viên đang chờ doanh nghiệp phản hồi điều phối trước.',409,'COORDINATION_PENDING');
   }
   const availability=coordinationAvailability({decision:previous?.Decision,source:previous?.Source,
-   isFreshEligible:source==='QHDN_COORDINATION'&&admission.source==='SAVED_ELIGIBILITY'&&admission.status==='ELIGIBLE'&&!admission.isStale},await placementContext(c,semesterId));
+   isFreshEligible:source==='QHDN_COORDINATION'&&(activeCoordination||admission.source==='SAVED_ELIGIBILITY')&&admission.status==='ELIGIBLE'&&!admission.isStale},await placementContext(c,semesterId));
   if(!availability.canCoordinate)throw invalid(availability.coordinationBlockedReason!,409,'COORDINATION_NOT_READY');
   if(companyId!==null){
    const available=(await c.query(`SELECT p."PositionID" AS id FROM "InternshipPositions" p JOIN "Enterprises" e USING("EnterpriseID")

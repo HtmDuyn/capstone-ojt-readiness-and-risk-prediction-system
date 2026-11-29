@@ -2013,10 +2013,17 @@ ELSIF TG_TABLE_NAME='OJTRegistrationWindows' THEN
   RAISE EXCEPTION 'The registration window must target its selected calendar academic period; relative semester 6 is the minimum pathway.' USING ERRCODE='23514';
   END IF;
 ELSIF TG_TABLE_NAME='OJTRegistrations' THEN
-  PERFORM "AssertStudentOJTTerm6"(NEW."StudentID",NEW."OJTSemesterID");
+  IF NOT (COALESCE(NEW."PathwaySnapshot" @> '{"activeQhdnCoordination":true}',false)
+    AND EXISTS (SELECT 1 FROM "OJTSemesters" t WHERE t."OJTSemesterID"=NEW."OJTSemesterID" AND t."Status" IN ('ACTIVE','OPEN'))) THEN
+    PERFORM "AssertStudentOJTTerm6"(NEW."StudentID",NEW."OJTSemesterID");
+  END IF;
 ELSIF TG_TABLE_NAME='InternshipAssignments' THEN
   SELECT "OJTSemesterID" INTO term_id FROM "InternshipPositions" WHERE "PositionID"=NEW."PositionID";
-  PERFORM "AssertStudentOJTTerm6"(NEW."StudentID",term_id);
+  IF NOT EXISTS (SELECT 1 FROM "StudentEnterpriseCoordination" c JOIN "OJTRegistrations" r USING ("RegistrationID")
+    WHERE c."CoordinationID"=NEW."CoordinationID" AND c."Source"='QHDN_COORDINATION' AND r."StudentID"=NEW."StudentID"
+      AND r."OJTSemesterID"=term_id AND r."PathwaySnapshot" @> '{"activeQhdnCoordination":true}') THEN
+    PERFORM "AssertStudentOJTTerm6"(NEW."StudentID",term_id);
+  END IF;
 ELSIF TG_TABLE_NAME='ProgramOJTGradeMappings' THEN
   IF NOT EXISTS(SELECT 1 FROM "ProgramCourses" pc JOIN "Courses" c USING("CourseID") WHERE pc."ProgramID"=NEW."ProgramID" AND pc."CourseID"=NEW."CourseID" AND upper(c."CourseCode")='OJT202' AND pc."RecommendedSemester"=6 AND pc."EntryKind"='COURSE') THEN
   RAISE EXCEPTION 'OJT grade mapping must use the curriculum OJT202 course in semester 6.' USING ERRCODE='23514';
@@ -2032,7 +2039,10 @@ ELSIF TG_TABLE_NAME='StudentCourseResults' THEN
   SELECT entry."StartDate" INTO entry_start FROM "StudentAcademicPlacements" placement JOIN "AcademicPeriods" entry ON entry."AcademicPeriodID"=placement."EntryAcademicPeriodID" WHERE placement."StudentID"=NEW."StudentID";
   SELECT root."StartDate" INTO target_start FROM "AcademicPeriods" p JOIN "AcademicPeriods" root ON root."AcademicPeriodID"=CASE WHEN p."Kind"='BLOCK3' THEN p."ParentPeriodID" ELSE p."AcademicPeriodID" END WHERE p."AcademicPeriodID"=NEW."AcademicPeriodID" AND root."Kind"='SEMESTER';
   relative_term := "StudentCurriculumSemester"(NEW."StudentID",NEW."AcademicPeriodID");
-  IF relative_term IS NULL OR relative_term<6 OR entry_start IS NULL OR target_start IS NULL THEN
+  IF relative_term IS NULL OR (relative_term<6 AND NOT EXISTS (
+    SELECT 1 FROM "OJTRegistrations" r JOIN "OJTSemesters" t USING ("OJTSemesterID")
+    WHERE r."StudentID"=NEW."StudentID" AND t."AcademicPeriodID"=NEW."AcademicPeriodID"
+      AND r."PathwaySnapshot" @> '{"activeQhdnCoordination":true}')) OR entry_start IS NULL OR target_start IS NULL THEN
     RAISE EXCEPTION 'OJT202 may be taken only in relative semester 6 or later.' USING ERRCODE='23514';
   END IF;
   END IF;
@@ -10057,10 +10067,17 @@ ELSIF TG_TABLE_NAME='OJTRegistrationWindows' THEN
   RAISE EXCEPTION 'The registration window must target its selected calendar academic period; relative semester 6 is the minimum pathway.' USING ERRCODE='23514';
   END IF;
 ELSIF TG_TABLE_NAME='OJTRegistrations' THEN
-  PERFORM "AssertStudentOJTTerm6"(NEW."StudentID",NEW."OJTSemesterID");
+  IF NOT (COALESCE(NEW."PathwaySnapshot" @> '{"activeQhdnCoordination":true}',false)
+    AND EXISTS (SELECT 1 FROM "OJTSemesters" t WHERE t."OJTSemesterID"=NEW."OJTSemesterID" AND t."Status" IN ('ACTIVE','OPEN'))) THEN
+    PERFORM "AssertStudentOJTTerm6"(NEW."StudentID",NEW."OJTSemesterID");
+  END IF;
 ELSIF TG_TABLE_NAME='InternshipAssignments' THEN
   SELECT "OJTSemesterID" INTO term_id FROM "InternshipPositions" WHERE "PositionID"=NEW."PositionID";
-  PERFORM "AssertStudentOJTTerm6"(NEW."StudentID",term_id);
+  IF NOT EXISTS (SELECT 1 FROM "StudentEnterpriseCoordination" c JOIN "OJTRegistrations" r USING ("RegistrationID")
+    WHERE c."CoordinationID"=NEW."CoordinationID" AND c."Source"='QHDN_COORDINATION' AND r."StudentID"=NEW."StudentID"
+      AND r."OJTSemesterID"=term_id AND r."PathwaySnapshot" @> '{"activeQhdnCoordination":true}') THEN
+    PERFORM "AssertStudentOJTTerm6"(NEW."StudentID",term_id);
+  END IF;
 ELSIF TG_TABLE_NAME='ProgramOJTGradeMappings' THEN
   IF NOT EXISTS(SELECT 1 FROM "ProgramCourses" pc JOIN "Courses" c USING("CourseID") WHERE pc."ProgramID"=NEW."ProgramID" AND pc."CourseID"=NEW."CourseID" AND upper(c."CourseCode")='OJT202' AND pc."RecommendedSemester"=6 AND pc."EntryKind"='COURSE') THEN
   RAISE EXCEPTION 'OJT grade mapping must use the curriculum OJT202 course in semester 6.' USING ERRCODE='23514';
@@ -10076,7 +10093,10 @@ ELSIF TG_TABLE_NAME='StudentCourseResults' THEN
   SELECT entry."StartDate" INTO entry_start FROM "StudentAcademicPlacements" placement JOIN "AcademicPeriods" entry ON entry."AcademicPeriodID"=placement."EntryAcademicPeriodID" WHERE placement."StudentID"=NEW."StudentID";
   SELECT root."StartDate" INTO target_start FROM "AcademicPeriods" p JOIN "AcademicPeriods" root ON root."AcademicPeriodID"=CASE WHEN p."Kind"='BLOCK3' THEN p."ParentPeriodID" ELSE p."AcademicPeriodID" END WHERE p."AcademicPeriodID"=NEW."AcademicPeriodID" AND root."Kind"='SEMESTER';
   relative_term := "StudentCurriculumSemester"(NEW."StudentID",NEW."AcademicPeriodID");
-  IF relative_term IS NULL OR relative_term<6 OR entry_start IS NULL OR target_start IS NULL THEN
+  IF relative_term IS NULL OR (relative_term<6 AND NOT EXISTS (
+    SELECT 1 FROM "OJTRegistrations" r JOIN "OJTSemesters" t USING ("OJTSemesterID")
+    WHERE r."StudentID"=NEW."StudentID" AND t."AcademicPeriodID"=NEW."AcademicPeriodID"
+      AND r."PathwaySnapshot" @> '{"activeQhdnCoordination":true}')) OR entry_start IS NULL OR target_start IS NULL THEN
     RAISE EXCEPTION 'OJT202 may be taken only in relative semester 6 or later.' USING ERRCODE='23514';
   END IF;
   END IF;
@@ -10937,6 +10957,48 @@ INSERT INTO public."AuditLogs" ("LogID","UserID","Action","EntityType","EntityID
 SELECT setval(pg_get_serial_sequence('public."AuditLogs"','LogID'),GREATEST(COALESCE((SELECT max("LogID") FROM public."AuditLogs"),1),1),true);
 
 -- END QHDN SEED OJT ELIGIBILITY RESULTS FOR THE 30 DEMO STUDENTS
+
+-- BEGIN FALL2026 COORDINATION DEMO
+DO $fall_coordination$
+DECLARE
+  term record; company_id int; coordinator int; position_id int; post_id int;
+  candidate record; registration_id int; application_id int; scenario record;
+BEGIN
+  SELECT t.* INTO STRICT term FROM public."OJTSemesters" t JOIN public."AcademicPeriods" p USING ("AcademicPeriodID") WHERE p."PeriodCode"='FALL2026';
+  IF EXISTS (SELECT 1 FROM public."RecruitmentPosts" WHERE "SubmissionKey"='SEED-FALL2026-COORDINATION') THEN RETURN; END IF;
+  SELECT "EnterpriseID" INTO STRICT company_id FROM public."Enterprises" WHERE "EnterpriseCode"='TECHVIET' AND "Status"='ACTIVE';
+  SELECT u."UserID" INTO STRICT coordinator FROM public."Users" u JOIN public."Roles" r USING ("RoleID")
+    WHERE r."RoleCode"='OJT_COORD' AND u."Status"='ACTIVE' ORDER BY u."UserID" LIMIT 1;
+  INSERT INTO public."InternshipPositions" ("EnterpriseID","OJTSemesterID","Title","RecruitmentCode","Capacity","RemainingSlots","Status")
+    VALUES (company_id,term."OJTSemesterID",'Thực tập công nghệ thông tin','SEED-FALL2026-COORDINATION',15,14,'OPEN') RETURNING "PositionID" INTO position_id;
+  INSERT INTO public."RecruitmentPosts" ("EnterpriseID","OJTSemesterID","Title","Content","Status","CreatedBy","PublishedAt","DeadlineAt","SubmissionKey","WindowID")
+    VALUES (company_id,term."OJTSemesterID",'Thực tập công nghệ thông tin · Fall 2026','TechViet tiếp nhận sinh viên OJT kỳ Fall 2026.',
+      'PUBLISHED',coordinator,'2026-11-01 09:00+07','2026-12-01 17:00+07','SEED-FALL2026-COORDINATION',
+      (SELECT "WindowID" FROM public."RecruitmentWindows" WHERE "OJTSemesterID"=term."OJTSemesterID" ORDER BY "WindowID" LIMIT 1))
+    RETURNING "PostID" INTO post_id;
+  INSERT INTO public."RecruitmentPostPositions" ("PostID","PositionID","EnterpriseID","OJTSemesterID") VALUES (post_id,position_id,company_id,term."OJTSemesterID");
+  FOR scenario IN SELECT * FROM (VALUES
+    ('IS211621','ACCEPTED','ACCEPTED'), ('SE211622','REVIEWING','PENDING'),
+    ('IS211641','SUBMITTED',NULL), ('SE211642','REJECTED','REJECTED')
+  ) AS scenarios(code,application_status,decision) LOOP
+    SELECT s.* INTO STRICT candidate FROM public."Students" s JOIN public."StudentOJTCalculatedResults" saved USING ("StudentID")
+      WHERE s."StudentCode"=scenario.code AND saved."Status"='ELIGIBLE';
+    INSERT INTO public."OJTRegistrations" ("StudentID","OJTSemesterID","ProgramID","Application","Status","SubmittedBy","PathwaySnapshot","RegisteredAt")
+      VALUES (candidate."StudentID",term."OJTSemesterID",candidate."ProgramID",'{}','SUBMITTED',coordinator,'{"activeQhdnCoordination":true}','2026-11-15 09:00+07')
+      RETURNING "RegistrationID" INTO registration_id;
+    INSERT INTO public."JobApplications" ("StudentID","OJTSemesterID","RegistrationID","EnterpriseID","PositionID","PostID","Status","AppliedAt","UpdatedAt")
+      VALUES (candidate."StudentID",term."OJTSemesterID",registration_id,company_id,position_id,post_id,scenario.application_status,'2026-11-16 09:00+07','2026-11-20 09:00+07')
+      RETURNING "ApplicationID" INTO application_id;
+    IF scenario.decision IS NOT NULL THEN
+      INSERT INTO public."StudentEnterpriseCoordination" ("RegistrationID","EnterpriseID","PositionID","CoordinatedBy","CoordinatedAt","Decision","DecisionAt","RejectReason","ApplicationID","OJTSemesterID","Source","CoordinationReason")
+        VALUES (registration_id,company_id,position_id,coordinator,'2026-11-17 09:00',scenario.decision,
+          CASE WHEN scenario.decision<>'PENDING' THEN timestamp '2026-11-20 09:00' END,
+          CASE WHEN scenario.decision='REJECTED' THEN 'Hồ sơ chưa phù hợp với vị trí.' END,
+          application_id,term."OJTSemesterID",'QHDN_COORDINATION','Điều phối theo vị trí thực tập Fall 2026.');
+    END IF;
+  END LOOP;
+END $fall_coordination$;
+-- END FALL2026 COORDINATION DEMO
 
 COMMIT;
 -- END OJT202 ELIGIBILITY GATE V1

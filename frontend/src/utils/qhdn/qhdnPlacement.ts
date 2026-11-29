@@ -17,10 +17,15 @@ export const placementStatusColors: Record<PlacementStatus, string> = {
   NOT_APPLIED: "border-slate-200 bg-slate-100 text-slate-600",
 };
 
-export function placementStatus(student: { receivedAt?: string | null; hasAssignment?:boolean;decision?: string | null; registrationId?: number | null; registrationStatus?: string | null }): PlacementStatus {
-  if (student.receivedAt || student.hasAssignment || student.decision === "ACCEPTED") return "ACCEPTED";
-  if (student.decision === "REJECTED") return "REJECTED";
-  if (student.decision === "PENDING") return "WAITING_RESPONSE";
-  if (!student.decision && student.registrationId && ['SUBMITTED', 'APPROVED'].includes(student.registrationStatus ?? '')) return "APPLIED";
+export function placementStatus(student: { receivedAt?: string | null; hasAssignment?:boolean;decision?: string | null; applicationId?: number | null; applicationStatus?: string | null }): PlacementStatus {
+  const decision = String(student.decision || "").trim().toUpperCase();
+  if (["REJECTED", "REJECT"].includes(decision)) return "REJECTED";
+  if (student.receivedAt || student.hasAssignment || ["ACCEPTED", "ACCEPT", "APPROVED"].includes(decision)) return "ACCEPTED";
+  if (["PENDING", "WAITING", "WAITING_RESPONSE"].includes(decision)) return "WAITING_RESPONSE";
+  if (!decision && student.applicationId) {
+    if (student.applicationStatus === 'REJECTED') return "REJECTED";
+    if (student.applicationStatus === 'ACCEPTED') return "ACCEPTED";
+    if (['SUBMITTED', 'REVIEWING', 'INTERVIEW', 'OFFERED'].includes(student.applicationStatus ?? '')) return "APPLIED";
+  }
   return "NOT_APPLIED";
 }

@@ -8,6 +8,7 @@ export async function recordOjt202InProgress(
   studentId: number,
   ojtSemesterId: number,
   actorId: number,
+  activeCoordination = false,
 ) {
   const target = (await client.query(`
     SELECT period."AcademicPeriodID",period."AcademicYearID",period."Kind",
@@ -21,7 +22,7 @@ export async function recordOjt202InProgress(
   const relativeSemester = (await client.query(
     'SELECT "StudentCurriculumSemester"($1,$2) AS relative',[studentId,target.AcademicPeriodID],
   )).rows[0]?.relative;
-  if (!Number.isInteger(relativeSemester) || relativeSemester < 6)
+  if (!Number.isInteger(relativeSemester) || (!activeCoordination && relativeSemester < 6))
     throw invalid('OJT có thể bắt đầu từ học kỳ tương đối thứ 6 trở đi.',409,'OJT_MINIMUM_SEMESTER_REQUIRED');
 
   const { rows: [student] } = await client.query(`
