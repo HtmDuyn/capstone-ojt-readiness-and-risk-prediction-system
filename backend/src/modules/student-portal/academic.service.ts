@@ -20,7 +20,7 @@ export async function summaryWithClient(c:PoolClient,studentId:number,semesterId
   const source=loaded??await loadAcademicProgress(c,studentId);
   const progress=progressFromData(source,false,false);
   const decision=eligibilityData??await eligibility(studentId,{ojtSemesterId:semesterId},c,progress,source);
-  // Risk uses the target term rule, independently of legacy dashboard condition overrides.
+  // Before curriculum semester 6, use the currently effective OJT condition.
   const referenceDate=assessmentReads?.studyPeriod?.referenceDate??new Date();
   const riskContext:RiskContext=assessmentReads?.historical?{
     referenceDate:referenceDate.toISOString(),ojtSemesterId:semesterId,rule:_warningRule??null,
@@ -29,7 +29,9 @@ export async function summaryWithClient(c:PoolClient,studentId:number,semesterId
     periods:[],issues:['HISTORICAL_VIEW_NOT_ASSESSED'],
   }:await loadRiskContext(c,studentId,semesterId,referenceDate);
   if(assessmentReads)assessmentReads.riskContext=riskContext;
-  const current=riskContext.rule?evaluateEligibility({student:{StudentID:studentId,Status:'ACTIVE',AccountStatus:'ACTIVE'},
+  const current=riskContext.curriculumSemester!==null&&riskContext.curriculumSemester>=6
+    ? {...decision.current,status:'NOT_APPLICABLE',rule:null,missingCredits:null}
+    :riskContext.rule?evaluateEligibility({student:{StudentID:studentId,Status:'ACTIVE',AccountStatus:'ACTIVE'},
     semester:{OJTSemesterID:semesterId},rule:riskContext.rule,progress,attempts:source.attempts,aliases:source.aliases}):decision.current;
   const official=decision.official;
   const warningIssues=progress.issues.filter(issue=>!issue.startsWith('GPA_'));

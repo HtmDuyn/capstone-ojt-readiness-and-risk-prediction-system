@@ -1,5 +1,5 @@
 ﻿import type { PoolClient } from 'pg';
-import { activeRule } from '../eligibility/eligibility.service';
+import { ojtAssessmentCondition } from '../eligibility/ojt-policy.service';
 import { OJT_ROADMAP_TARGET_SEMESTER } from './course-plan';
 import type { Row } from './shared';
 
@@ -40,12 +40,12 @@ export async function loadRiskContext(c:PoolClient,studentId:number,target:numbe
   const rawDeadline=window?.deadline?new Date(window.deadline):null;
   const deadline=window?.status!=='DRAFT'&&rawDeadline&&Number.isFinite(rawDeadline.getTime())?rawDeadline.toISOString():null;
   if(target===null)issues.push('OJT_TARGET_UNAVAILABLE');
-  if(!deadline||!Number.isFinite(Date.parse(deadline)))issues.push('ASSESSMENT_DEADLINE_UNAVAILABLE');
-  const rule=target===null?null:await activeRule(c,row?.program,target);
-  if(!rule||rule.Status!=='PUBLISHED'||rule.ProgramID!==row?.program
-    ||(rule.OJTSemesterID!==null&&rule.OJTSemesterID!==target)
-    ||rule.MinCredits===null||!Number.isFinite(Number(rule.MinCredits))||Number(rule.MinCredits)<0
-    ||(rule.MaxUnpassedCourses!==null&&(!Number.isInteger(rule.MaxUnpassedCourses)||rule.MaxUnpassedCourses<0)))issues.push('OJT_RULE_INVALID');
+  const condition=stage!==null&&stage<6?await ojtAssessmentCondition(c):null;
+  const rule=condition?{
+    RuleSetID:condition.ConditionID,ProgramID:row?.program,OJTSemesterID:null,
+    Version:condition.Version,Name:'Điều kiện OJT đang áp dụng',
+    MinCredits:condition.MinCredits,MaxUnpassedCourses:null,DebtBasis:'FAILED_ATTEMPTS',Status:'PUBLISHED',
+  }:null;
   const eligiblePeriods=periods.filter(p=>p.semester<=OJT_ROADMAP_TARGET_SEMESTER
     && Date.parse(p.endDate+'T23:59:59+07:00')>=now.getTime()
     && (!deadline||Date.parse(p.startDate+'T00:00:00+07:00')<Date.parse(deadline))

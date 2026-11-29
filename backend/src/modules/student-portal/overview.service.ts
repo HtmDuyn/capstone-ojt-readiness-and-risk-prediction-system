@@ -7,16 +7,24 @@ import { list as listResults } from '../ojt-results/result.service';
 import { currentAssignment, notifications, summaryWithClient, supplementaryWithClient } from './academic.service';
 import { ownStudent, publicEligibility, type Actor, type Row } from './shared';
 import { loadAcademicProgress, progressFromData } from '../students/academic-progress';
-import { eligibility, evaluateEligibility, activeRule } from '../eligibility/eligibility.service';
+import { eligibility, evaluateEligibility } from '../eligibility/eligibility.service';
+import { ojtAssessmentCondition } from '../eligibility/ojt-policy.service';
 import { pagination, positiveId, invalid, enumValue } from '../students/student.validation';
 import { enrichStudentTasks, studentTaskProgress } from './task.service';
 import { studentAdmission } from './admission.service';
 
 async function currentConditionDecision(c:PoolClient,s:Row,term:number,source:Awaited<ReturnType<typeof loadAcademicProgress>>) {
-  const candidate=await activeRule(c,s.ProgramID,term);
-  const rule=candidate?.Status==='PUBLISHED'&&candidate.ProgramID===s.ProgramID&&(candidate.OJTSemesterID===null||candidate.OJTSemesterID===term)?candidate:null;
-  const current=evaluateEligibility({student:{StudentID:s.StudentID,Status:s.Status,AccountStatus:s.AccountStatus},
+  const stage=(await c.query(`SELECT "StudentCurriculumSemester"($1,p."CurrentAcademicPeriodID") AS stage
+    FROM "StudentAcademicPlacements" p WHERE p."StudentID"=$1`,[s.StudentID])).rows[0]?.stage??null;
+  const condition=stage!==null&&stage<6?await ojtAssessmentCondition(c):null;
+  const rule=condition?{
+    RuleSetID:condition.ConditionID,ProgramID:s.ProgramID,OJTSemesterID:null,
+    Version:condition.Version,Name:'Điều kiện OJT đang áp dụng',
+    MinCredits:condition.MinCredits,MaxUnpassedCourses:null,DebtBasis:'FAILED_ATTEMPTS',Status:'PUBLISHED',
+  }:null;
+  const evaluated=evaluateEligibility({student:{StudentID:s.StudentID,Status:s.Status,AccountStatus:s.AccountStatus},
     semester:{OJTSemesterID:term},rule,progress:progressFromData(source,false,false),attempts:source.attempts,aliases:source.aliases});
+  const current=stage!==null&&stage>=6?{...evaluated,status:'NOT_APPLICABLE',rule:null,missingCredits:null}:evaluated;
   return {current,rule};
 }
 
@@ -97,7 +105,7 @@ export async function dashboard(params:Row,actor:Actor) {
     const decision=await eligibility(s.StudentID,{ojtSemesterId:term},c,progressFromData(source,false,false),source);
     const conditionDecision=await currentConditionDecision(c,s,term,source);
     const academic=await summaryWithClient(c,s.StudentID,term,source,
-      {...decision,current:conditionDecision.current},undefined,conditionDecision.rule);
+      {...decision,current:conditionDecision.current},undefined,conditionDecision.rule??undefined);
     if(view==='overview')return {
       academic:{...academic,admissionEligibility:await studentAdmission(c,s.StudentID,term,{official:academic.officialEligibility})},
       registrationWindows:await studentWindows('ojt',{ojtSemesterId:term,limit:5},actor,c),
