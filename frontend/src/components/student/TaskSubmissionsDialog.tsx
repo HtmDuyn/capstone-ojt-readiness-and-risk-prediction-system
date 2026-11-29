@@ -6,8 +6,9 @@ import type { Page, TaskSubmission } from '@/types/student/portal';
 import { taskAttachmentAccept, validateTaskAttachment } from '@/services/taskSubmissionService';
 import { TaskSubmissionHistory } from '@/components/shared/TaskSubmissionHistory';
 
-export function TaskSubmissionsDialog({ taskId, name, initialContent = '', load, submit, onClose, onSubmitted }: {
+export function TaskSubmissionsDialog({ taskId, name, assignedByName, initialContent = '', load, submit, onClose, onSubmitted }: {
   taskId: number; name: string; initialContent?: string;
+  assignedByName?: string | null;
   load: (page: number, signal: AbortSignal) => Promise<Page<TaskSubmission>>;
   submit?: (content: string, attachment?: File) => Promise<unknown>; onClose: () => void; onSubmitted?: () => void;
 }) {
@@ -38,7 +39,7 @@ export function TaskSubmissionsDialog({ taskId, name, initialContent = '', load,
       <div className="rounded-2xl border border-orange-100 bg-gradient-to-r from-orange-50 via-amber-50/70 to-white p-4 sm:p-5">
         <div className="flex items-start gap-3">
           <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-white text-orange-600 shadow-sm ring-1 ring-orange-100"><FileUp size={22} /></span>
-          <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-wide text-orange-700">{submit ? 'Bài tập thực tập' : 'Lịch sử bài nộp'}</p><p className="mt-1 break-words text-base font-bold leading-snug text-slate-900 sm:text-lg">{name}</p><p className="mt-1 text-sm text-slate-600">{submit ? 'Gửi nội dung và tài liệu để doanh nghiệp xem xét.' : 'Xem lại các lần bạn đã gửi bài.'}</p></div>
+          <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-wide text-orange-700">{submit ? 'Bài tập thực tập' : 'Lịch sử bài nộp'}</p><p className="mt-1 break-words text-base font-bold leading-snug text-slate-900 sm:text-lg">{name}</p><p className="mt-2 break-words text-sm text-slate-700">Giao bởi: <span className="font-semibold">{assignedByName?.trim() || 'Chưa cập nhật người giao nhiệm vụ'}</span></p><p className="mt-1 text-sm text-slate-600">{submit ? 'Gửi nội dung và tài liệu để doanh nghiệp xem xét.' : 'Xem lại các lần bạn đã gửi bài.'}</p></div>
         </div>
       </div>
       {submit && <form className="space-y-4" onSubmit={handleSubmit}>

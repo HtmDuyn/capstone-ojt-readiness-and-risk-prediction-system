@@ -12,6 +12,7 @@ import {
   Search,
   Send,
   Upload,
+  UserRound,
 } from 'lucide-react';
 import { useStudentPortal } from '@/contexts/StudentPortalContext';
 import { useStudentResource } from '@/hooks/student/useStudentResource';
@@ -75,7 +76,7 @@ function ProgressContent() {
   const visibleTasks = useMemo(() => {
     const query = search.trim().toLocaleLowerCase();
     return taskPage.items.filter(task => {
-      const matchesSearch = (task.name + ' ' + (task.description ?? '')).toLocaleLowerCase().includes(query);
+      const matchesSearch = `${task.name} ${task.description ?? ''} ${task.assignedByName ?? ''}`.toLocaleLowerCase().includes(query);
       return matchesSearch && (filter === 'ALL' || taskStatus(task) === filter);
     });
   }, [taskPage.items, search, filter]);
@@ -189,6 +190,10 @@ function ProgressContent() {
                             <CalendarDays size={14} aria-hidden="true" />
                             Hạn nộp: {displayTaskTime(due)}
                           </span>
+                          <span className="mt-1.5 flex items-start gap-1.5 text-xs leading-5 text-slate-500">
+                            <UserRound size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
+                            <span className="min-w-0 break-words">Giao bởi: {task.assignedByName?.trim() || 'Chưa cập nhật người giao nhiệm vụ'}</span>
+                          </span>
                         </span>
                       </span>
                     </button>
@@ -229,6 +234,10 @@ function ProgressContent() {
                       <AlertTriangle size={15} /> {dueNotice.label}
                     </span>
                   )}
+                </div>
+                <div className="mt-4 flex items-start gap-3 rounded-xl border border-orange-100 bg-orange-50/60 px-3.5 py-3">
+                  <UserRound size={18} className="mt-0.5 shrink-0 text-orange-600" aria-hidden="true" />
+                  <div className="min-w-0"><p className="text-xs font-medium text-slate-500">Mentor / Leader giao nhiệm vụ</p><p className="mt-1 break-words text-sm font-semibold text-slate-800">{activeTask.assignedByName?.trim() || 'Chưa cập nhật người giao nhiệm vụ'}</p></div>
                 </div>
                 <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-slate-600">
                   <span className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold ${statusStyle(taskStatus(activeTask))}`}>
@@ -309,6 +318,7 @@ function ProgressContent() {
         <TaskSubmissionsDialog
           taskId={selectedTask.id}
           name={selectedTask.name}
+          assignedByName={selectedTask.assignedByName}
           initialContent={selectedTask.latestSubmission?.content}
           load={(historyPage, signal) => getTaskSubmissions(selectedTask.id, historyPage, signal)}
           submit={selectedTask.canSubmit ? (content, attachment) => submitAssignedTask(selectedTask.id, content, attachment) : undefined}

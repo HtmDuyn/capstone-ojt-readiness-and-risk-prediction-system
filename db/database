@@ -683,6 +683,7 @@ CREATE TABLE public."InternshipTasks" (
   "Status" character varying(20),
   "AssignedAt" timestamp,
   "DueAt" timestamp,
+  "AssignedByName" character varying(150),
   CONSTRAINT "InternshipTasks_pkey" PRIMARY KEY ("TaskID")
 );
 CREATE TABLE public."JobApplications" (

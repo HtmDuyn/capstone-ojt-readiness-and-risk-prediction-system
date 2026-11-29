@@ -67,7 +67,7 @@ const mapApiToTask = (item: EnterpriseInternshipTask): InternTask => {
     deadline: item.dueAt || item.dueDate?.slice(0, 10) || '',
     status: item.enterpriseStatus,
     canDelete: item.canDelete,
-    assignedBy: 'Mentor Doanh Nghiệp',
+    assignedBy: item.assignedByName?.trim() || 'Chưa cập nhật người giao nhiệm vụ',
     createdAt: item.assignedAt || item.assignedDate?.slice(0, 10),
   };
 };
@@ -209,7 +209,7 @@ export const EnterpriseInterns: React.FC = () => {
     title: 'Xây dựng API quản lý lịch thực tập',
     description: 'Thiết kế và triển khai các API tạo, cập nhật, xem lịch thực tập. Kiểm tra dữ liệu đầu vào, xử lý lỗi phù hợp và viết unit test cho các luồng chính. Hoàn tất bằng cách gửi pull request kèm hướng dẫn chạy và kết quả kiểm thử.',
     deadline: '',
-    assignedBy: 'Nguyễn Anh Tuấn (Tech Lead)',
+    assignedBy: '',
   });
 
   // Filter & Search states for the main table (Using dropdowns instead of tabs)
@@ -504,6 +504,7 @@ export const EnterpriseInterns: React.FC = () => {
         name: newTask.title.trim(),
         description: newTask.description.trim() || undefined,
         dueDate: newTask.deadline,
+        assignedByName: newTask.assignedBy.trim() || null,
       }];
       const signature = JSON.stringify({ assignmentIds, tasks: tasksPayload });
       if (taskRequestRef.current?.signature !== signature) {
@@ -540,7 +541,7 @@ export const EnterpriseInterns: React.FC = () => {
           deadline: newTask.deadline,
           status: 'TODO',
           canDelete: true,
-          assignedBy: newTask.assignedBy || 'Mentor Doanh Nghiệp',
+          assignedBy: task.assignedByName?.trim() || 'Chưa cập nhật người giao nhiệm vụ',
           createdAt: task.assignedAt ?? vietnamTaskMinute(),
         };
       });
@@ -572,7 +573,7 @@ export const EnterpriseInterns: React.FC = () => {
       title: 'Xây dựng API quản lý lịch thực tập',
       description: 'Thiết kế và triển khai các API tạo, cập nhật, xem lịch thực tập. Kiểm tra dữ liệu đầu vào, xử lý lỗi phù hợp và viết unit test cho các luồng chính. Hoàn tất bằng cách gửi pull request kèm hướng dẫn chạy và kết quả kiểm thử.',
       deadline: '',
-      assignedBy: 'Nguyễn Anh Tuấn (Tech Lead)',
+      assignedBy: '',
     });
   };
 
@@ -1078,16 +1079,19 @@ export const EnterpriseInterns: React.FC = () => {
 
                   {/* Người giao nhiệm vụ */}
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    <label htmlFor="enterprise-task-mentor" className="block text-xs font-semibold text-slate-700 mb-1">
                       Mentor / Người giao nhiệm vụ
                     </label>
                     <input
+                      id="enterprise-task-mentor"
                       type="text"
+                      maxLength={150}
                       value={newTask.assignedBy}
                       onChange={(e) => setNewTask({ ...newTask, assignedBy: e.target.value })}
-                      placeholder="Nguyễn Anh Tuấn (Tech Lead)"
+                      placeholder="Nhập họ tên mentor hoặc leader giao nhiệm vụ"
                       className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-medium focus:ring-2 focus:ring-orange-500 focus:outline-none transition-all placeholder:text-slate-400"
                     />
+                    <p className="mt-1.5 text-xs text-slate-500">Sinh viên sẽ nhìn thấy tên này trong nhiệm vụ được giao.</p>
                   </div>
                 </div>
               </div>
