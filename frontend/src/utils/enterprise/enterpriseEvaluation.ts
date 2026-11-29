@@ -4,6 +4,52 @@ export interface EvaluationScores {
   scoreDetails: Record<string, string>;
 }
 
+interface EvaluationTemplateCriteria {
+  templateId: number | null;
+  criteria: EvaluationCriterion[];
+  status?: 'NEW' | 'DRAFT' | 'SUBMITTED';
+}
+
+export interface EvaluationTableColumn {
+  key: string;
+  label: string;
+  weight: number | null;
+  criteriaByTemplate: Map<number, EvaluationCriterion>;
+}
+
+export function evaluationTableColumns(
+  rows: readonly EvaluationTemplateCriteria[],
+  { includeSubmittedCriteria = false }: { includeSubmittedCriteria?: boolean } = {},
+): EvaluationTableColumn[] {
+  const pendingRows = rows.filter(row => row.status !== 'SUBMITTED');
+  // Lọc một đợt phải hiện đủ các cột điểm, kể cả hồ sơ đã gửi QHDN.
+  // Khi xem tất cả đợt, bộ cũ khác các cột đang chấm được xem trong chi tiết.
+  const applicableKeys = !includeSubmittedCriteria && pendingRows.length
+    ? new Set(pendingRows.flatMap(row => row.criteria.map(criterion => criterion.key))) : null;
+  const columns = new Map<string, { label: string; latestTemplateId: number; criteriaByTemplate: Map<number, EvaluationCriterion> }>();
+  for (const row of rows) {
+    if (row.templateId === null) continue;
+    for (const criterion of row.criteria) {
+      if (applicableKeys && !applicableKeys.has(criterion.key)) continue;
+      let column = columns.get(criterion.key);
+      if (!column) {
+        column = { label: criterion.label, latestTemplateId: row.templateId, criteriaByTemplate: new Map() };
+        columns.set(criterion.key, column);
+      }
+      if (row.templateId > column.latestTemplateId) {
+        column.label = criterion.label;
+        column.latestTemplateId = row.templateId;
+      }
+      column.criteriaByTemplate.set(row.templateId, criterion);
+    }
+  }
+  // Một mã tiêu chí chỉ có một cột. Trọng số vẫn thuộc phiên bản của từng hồ sơ, kể cả bản đã chốt.
+  return [...columns].map(([key, column]) => {
+    const weights = new Set([...column.criteriaByTemplate.values()].map(criterion => criterion.weight));
+    return { key, label: column.label, weight: weights.size === 1 ? weights.values().next().value! : null, criteriaByTemplate: column.criteriaByTemplate };
+  });
+}
+
 export function parseEvaluationScore(value: string): number | null {
   if (!value.trim()) return null;
   const score = Number(value);

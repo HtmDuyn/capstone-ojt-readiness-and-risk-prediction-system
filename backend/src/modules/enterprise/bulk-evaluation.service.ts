@@ -3,7 +3,7 @@ import { academicTransaction } from '../academic/academic.repository';
 import { api, record, assertScope, persist, log } from '../qhdn/catalog.service';
 import { invalid, inputObject, positiveId, requiredText, optionalText, enumValue, score } from '../students/student.validation';
 import type { Actor, Row } from '../ojt-registration/window.service';
-import { activeCriteria, validateCriteriaPayload } from '../academic/grading-criteria.service';
+import { assignmentGradingCriteria, validateCriteriaPayload } from '../academic/grading-criteria.service';
 
 type EvaluationStatus = 'DRAFT' | 'SUBMITTED';
 const scoreKeys = ['completionScore', 'skillScore', 'attitudeScore'] as const;
@@ -40,7 +40,7 @@ async function save(c: PoolClient, id: number, values: Row, status: EvaluationSt
     if (same) return { ...api('evaluations', before), replayed: true };
     throw invalid('Điểm đã gửi QHDN không thể chỉnh sửa trực tiếp.', 409, 'OJT_SCORE_FINALIZED');
   }
-  const grading = await activeCriteria(c, (await c.query(`SELECT "OJTSemesterID" FROM "StudentEnterpriseCoordination" WHERE "CoordinationID"=$1`, [assignment.CoordinationID])).rows[0].OJTSemesterID);
+  const grading = await assignmentGradingCriteria(c, id);
   if (!grading.id || !grading.criteria.length)
     throw invalid('Phòng Đào tạo chưa ban hành quy ước chấm điểm áp dụng cho kỳ OJT này.', 409, 'GRADING_CRITERIA_NOT_PUBLISHED');
   if (values.TemplateID !== grading.id)
