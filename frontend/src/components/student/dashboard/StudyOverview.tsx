@@ -9,12 +9,12 @@ import { riskTheme } from '../ojt-risk/risk-ui';
 const card = 'flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm shadow-slate-200/30';
 const title = 'flex items-center gap-2 text-sm font-semibold text-slate-900';
 
-function Criterion({ label, value, passed }: { label: string; value: number | null; passed: boolean | null }) {
+function Criterion({ label, value, passed, noLimit = false }: { label: string; value: number | null; passed: boolean | null; noLimit?: boolean }) {
   const Icon = passed === null ? CircleDashed : passed ? CheckCircle2 : XCircle;
   return <div className="flex items-start gap-2.5 rounded-xl border border-slate-100 bg-slate-50/60 p-3">
     <Icon size={18} aria-hidden="true" className={'mt-0.5 shrink-0 ' + (passed === null ? 'text-slate-400' : passed ? 'text-emerald-600' : 'text-rose-500')} />
     <div className="min-w-0 flex-1"><p className="text-xs leading-5 text-slate-600">{label}</p><p className="mt-0.5 text-sm font-semibold tabular-nums text-slate-900">{value ?? '—'}</p></div>
-    <span className={'shrink-0 pt-0.5 text-xs font-medium ' + (passed === null ? 'text-slate-500' : passed ? 'text-emerald-700' : 'text-rose-700')}>{passed === null ? 'Chưa có dữ liệu' : passed ? 'Đạt' : 'Chưa đạt'}</span>
+    <span className={'shrink-0 pt-0.5 text-xs font-medium ' + (passed === null ? 'text-slate-500' : passed ? 'text-emerald-700' : 'text-rose-700')}>{noLimit ? 'Không áp dụng' : passed === null ? 'Chưa có dữ liệu' : passed ? 'Đạt' : 'Chưa đạt'}</span>
   </div>;
 }
 
@@ -61,7 +61,7 @@ export function StudyOverview({ academic, risk, pending, summaryPending, summary
         <p className="mb-3 mt-3 text-xs text-slate-500">Đối chiếu từ dữ liệu học vụ hiện tại</p>
         <div className="space-y-2">
           <Criterion label={rule ? `Tín chỉ tích lũy ≥ ${rule.minCredits}` : 'Tín chỉ tích lũy · chưa có ngưỡng xét'} value={current?.earnedCredits ?? null} passed={current && rule ? current.earnedCredits >= rule.minCredits : null} />
-          <Criterion label={rule?.maxUnpassedCourses != null ? `Số môn rớt hiện tại ≤ ${rule.maxUnpassedCourses}` : 'Số môn rớt · chưa có ngưỡng xét'} value={academic?.failedCourseCount ?? null} passed={academic && rule?.maxUnpassedCourses != null ? academic.failedCourseCount <= rule.maxUnpassedCourses : null} />
+          <Criterion label={rule?.maxUnpassedCourses != null ? `Số môn rớt hiện tại ≤ ${rule.maxUnpassedCourses}` : rule ? 'Số môn rớt hiện tại · không giới hạn' : 'Số môn rớt · chưa có ngưỡng xét'} value={academic?.failedCourseCount ?? null} passed={academic && rule?.maxUnpassedCourses != null ? academic.failedCourseCount <= rule.maxUnpassedCourses : null} noLimit={!!rule && rule.maxUnpassedCourses == null} />
         </div>
         <dl className="mt-4 space-y-3 border-t border-slate-100 pt-3 text-xs">
           {current && <div><dt className="text-slate-500">Kết quả đối chiếu học vụ</dt><dd className="mt-1 font-medium text-slate-800">{statusText(current.status)}</dd></div>}
