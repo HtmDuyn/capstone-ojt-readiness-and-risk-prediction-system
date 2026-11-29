@@ -121,7 +121,7 @@ export async function studentGet<T>(
   path: string,
   signal?: AbortSignal,
 ): Promise<T> {
-  const live = /^\/(ojt-registration-windows|students\/me\/(opportunities|recruitment-assignment|matching-profile|ojt-risk-assessment))(\?|$)/.test(path);
+  const live = /^\/(ojt-registration-windows|students\/me\/(tasks|opportunities|recruitment-assignment|matching-profile|ojt-risk-assessment))(\?|$)/.test(path);
   return studentRead(path, async sharedSignal => {
     const response = await apiRequest<{ data: T }>(path, { signal: sharedSignal });
     if (!Object.prototype.hasOwnProperty.call(response, 'data'))
@@ -351,7 +351,7 @@ export const getAssignment = (semester: number, signal?: AbortSignal) =>
     signal,
   ).then((result) => result.assignment);
 export const getTasks = (
-  semester: number,
+  semester: number | undefined,
   page: number,
   signal?: AbortSignal,
 ) =>
@@ -359,7 +359,7 @@ export const getTasks = (
     '/students/me/tasks' + studentQuery({ ojtSemesterId: semester, page, limit: 20 }),
     signal,
   );
-export const getAssignedTasks = (semester: number, page: number, signal?: AbortSignal) =>
+export const getAssignedTasks = (semester: number | undefined, page: number, signal?: AbortSignal) =>
   getTasks(semester, page, signal);
 export const getTaskSubmissions = (taskId: number, page: number, signal?: AbortSignal) =>
   studentGet<Page<TaskSubmission>>(`/students/me/tasks/${taskId}/submissions` + studentQuery({ page, limit: 20 }), signal);

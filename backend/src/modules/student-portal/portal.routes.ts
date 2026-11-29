@@ -60,7 +60,7 @@ router.get('/students/me/internships', ...read, handle(r => internships(r.query,
 router.get('/students/me/tasks', ...read, handle(async r => {
   const query = r.query;
   for (const key of Object.keys(query)) if (!['ojtSemesterId','page','limit'].includes(key)) throw invalid('Unknown task parameter: ' + key);
-  return (await internships({ ojtSemesterId: positiveId(query.ojtSemesterId, 'ojtSemesterId'),
+  return (await internships({ ojtSemesterId: query.ojtSemesterId,
     tasksPage: query.page, tasksLimit: query.limit, include: 'tasks' }, r.user)).tasks;
 }));
 router.get('/students/me/tasks/:id/submissions', ...read, handle(r => taskSubmissions(positiveId(r.params.id, 'taskId'), r.query, r.user)));

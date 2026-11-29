@@ -18,7 +18,7 @@ export function addStudentTaskOperations(spec: Spec) {
       404: { description: 'Task does not exist or belongs to another student.' }, 409: { description: 'Task no longer accepts submissions.' } },
   });
   spec.paths['/api/students/me/tasks'] = { get: operation('Nhiệm vụ của mình theo kỳ OJT', [
-    { in: 'query', name: 'ojtSemesterId', required: true, schema: id }, ...query,
+    { in: 'query', name: 'ojtSemesterId', required: false, schema: id }, ...query,
   ], page(ref('StudentTask'))) };
   spec.paths['/api/students/me/tasks/{id}/submissions'] = {
     get: operation('Lịch sử nộp bài của mình', [taskId, ...query], page(ref('StudentTaskSubmission'))),

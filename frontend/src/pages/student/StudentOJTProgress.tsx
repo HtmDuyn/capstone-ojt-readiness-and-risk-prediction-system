@@ -60,8 +60,8 @@ function deadlineNotice(task: Task) {
   return null;
 }
 
-function ProgressContent() {
-  const { profile, semesterId, revision } = useStudentPortal();
+function ProgressContent({ semesterId }: { semesterId?: number }) {
+  const { profile, revision } = useStudentPortal();
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<TaskFilter>('ALL');
@@ -69,8 +69,8 @@ function ProgressContent() {
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const [message, setMessage] = useState('');
   const tasks = useStudentResource(
-    semesterId ? `assigned-tasks:${profile!.id}:${semesterId}:${revision}:${page}` : null,
-    signal => getAssignedTasks(semesterId!, page, signal),
+    `assigned-tasks:${profile!.id}:${semesterId ?? 'all'}:${revision}:${page}`,
+    signal => getAssignedTasks(semesterId, page, signal),
   );
   const taskPage = tasks.data ?? { items: [], total: 0 };
   const visibleTasks = useMemo(() => {
@@ -152,11 +152,9 @@ function ProgressContent() {
           ) : tasks.error ? null : !visibleTasks.length ? (
             <div className="flex flex-1 items-center justify-center px-3 text-center">
               <Empty>
-                {!semesterId
-                    ? 'Nhiệm vụ sẽ hiển thị sau khi đợt OJT của bạn được liên kết.'
-                  : search || filter !== 'ALL'
+                {search || filter !== 'ALL'
                     ? 'Không có nhiệm vụ phù hợp với bộ lọc.'
-                    : 'Bạn chưa được doanh nghiệp giao nhiệm vụ trong đợt này.'}
+                    : 'Chưa có nhiệm vụ được giao.'}
               </Empty>
             </div>
           ) : (
@@ -205,11 +203,10 @@ function ProgressContent() {
 
           <div className="mt-auto border-t border-slate-100 px-4 py-3">
             <div className="flex items-center justify-between gap-3">
-              <Pagination page={page} total={taskPage.total} onChange={setPage} disabled={tasks.loading || !semesterId} />
+              <Pagination page={page} total={taskPage.total} onChange={setPage} disabled={tasks.loading} />
               <button
                 type="button"
-                disabled={tasks.loading || !semesterId}
-                title={!semesterId ? 'Cần có đợt OJT để cập nhật nhiệm vụ' : undefined}
+                disabled={tasks.loading}
                 onClick={tasks.reload}
                 className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
               >
@@ -332,10 +329,8 @@ function ProgressContent() {
 
 export default function StudentOJTProgress() {
   const portal = useStudentPortal();
-  const currentRegistration = portal.profile?.ojtRegistrations.items.find(item => item.ojtSemesterId === portal.semesterId);
-  const semesterName = currentRegistration?.semester?.name
-    ?? currentRegistration?.semester?.code
-    ?? (portal.semesterId ? `Đợt OJT #${portal.semesterId}` : 'Chưa có đợt OJT');
+  const [semesterId,setSemesterId]=useState<number>();
+  const semesters=new Map(portal.profile?.ojtRegistrations.items.map(r=>[r.ojtSemesterId,r.semester?.name??r.semester?.code??`Kỳ OJT #${r.ojtSemesterId}`]));
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-5 pb-12 font-outfit">
@@ -346,10 +341,10 @@ export default function StudentOJTProgress() {
         extra={
           <div className="flex items-center gap-3">
             <span className="shrink-0 text-sm font-medium text-slate-600">Đợt OJT</span>
-            <div className="inline-flex min-w-48 items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-sm">
-              <span className="truncate">{semesterName}</span>
-              <CalendarDays size={17} className="shrink-0 text-orange-600" />
-            </div>
+            <select aria-label="Đợt OJT" value={semesterId??''} onChange={event=>setSemesterId(Number(event.target.value)||undefined)} className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800">
+              <option value="">Tất cả kỳ OJT</option>
+              {Array.from(semesters,([id,name])=><option key={id} value={id}>{name}</option>)}
+            </select>
           </div>
         }
       />
@@ -362,7 +357,7 @@ export default function StudentOJTProgress() {
         </div>
       ))}
       {!portal.loading && !portal.error && portal.profile && (
-        <ProgressContent />
+        <ProgressContent key={semesterId??'all'} semesterId={semesterId} />
       )}
     </div>
   );

@@ -67,13 +67,20 @@ export async function internships(params:Row,actor:Actor,existingClient?:PoolCli
       if(include==='all'||!resultId)output.results=await listResults({ojtSemesterId:selectedTerm,page:resultsPage.page,limit:resultsPage.limit},undefined,false,actor.userId,c);
     }
     if(include==='results')return output;
+    if(include==='tasks'&&!assignmentId){
+      const tasks=await listTasks({studentId:student.StudentID,ojtSemesterId:selectedTerm,page:tasksPage.page,limit:tasksPage.limit},actor,c);
+      output.tasks={...tasks,items:await enrichStudentTasks(c,tasks.items,student.StudentID),
+        progress:await studentTaskProgress(c,null,student.StudentID,selectedTerm)};
+      output.assignment=await currentAssignment({ojtSemesterId:selectedTerm},actor,c);
+      return output;
+    }
     const assignment=await currentAssignment({ojtSemesterId:selectedTerm,assignmentId:assignmentId??result?.assignmentId},actor,c);
     output.assignment=assignment;
     if(include==='assignment')return output;
     const tasks=assignment?await listTasks({studentId:student.StudentID,assignmentId:assignment.id,page:tasksPage.page,limit:tasksPage.limit},actor,c)
       :{items:[],total:0,page:tasksPage.page,limit:tasksPage.limit};
     output.tasks={...tasks,items:await enrichStudentTasks(c,tasks.items,student.StudentID),
-      progress:await studentTaskProgress(c,assignment?.id??null,student.StudentID)};
+      progress:await studentTaskProgress(c,assignment?.id??null,student.StudentID,selectedTerm)};
     return output;
   },existingClient);
 }

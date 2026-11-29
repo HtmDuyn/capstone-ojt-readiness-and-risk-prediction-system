@@ -50,7 +50,7 @@ export async function enrichStudentTasks(client: PoolClient, items: Row[], stude
   });
 }
 
-export async function studentTaskProgress(client: PoolClient, assignmentId: number | null, studentId: number) {
+export async function studentTaskProgress(client: PoolClient, assignmentId: number | null, studentId: number, semesterId?: number) {
   return (await client.query(`SELECT
     count(*) FILTER (WHERE COALESCE(UPPER(t."Status"),'') NOT IN ('CANCELLED','CANCELED'))::int AS "totalTasks",
     count(*) FILTER (WHERE UPPER(t."Status") IN ('DONE','COMPLETED'))::int AS "completedTasks",
@@ -58,7 +58,10 @@ export async function studentTaskProgress(client: PoolClient, assignmentId: numb
     COALESCE(round(100.0 * count(*) FILTER (WHERE UPPER(t."Status") IN ('DONE','COMPLETED')) /
       NULLIF(count(*) FILTER (WHERE COALESCE(UPPER(t."Status"),'') NOT IN ('CANCELLED','CANCELED')),0),2),0)::float8 AS "percentComplete"
     FROM "InternshipTasks" t JOIN "InternshipAssignments" a ON a."AssignmentID"=t."AssignmentID"
-    WHERE a."AssignmentID"=$1 AND a."StudentID"=$2`, [assignmentId, studentId])).rows[0];
+    JOIN "StudentEnterpriseCoordination" co USING ("CoordinationID")
+    WHERE a."StudentID"=$2 AND ($1::int IS NULL OR a."AssignmentID"=$1)
+      AND ($1::int IS NOT NULL OR coalesce(upper(a."Status"),'') NOT IN ('CANCELLED','CANCELED'))
+      AND ($3::int IS NULL OR co."OJTSemesterID"=$3)`, [assignmentId, studentId, semesterId??null])).rows[0];
 }
 
 export async function taskSubmissions(taskId: number, params: Row, actor: Actor) {
