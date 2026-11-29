@@ -140,7 +140,6 @@ function RegistrationContent() {
       setSubmissionRefresh(false);
     }
   }, [submissionRefresh, windows.pending, opportunities.pending, latestApplication.pending]);
-  const applicationBlockers = [...new Set((opportunities.data?.items ?? []).flatMap(item => item.blockers))];
   const refreshRecruitment = () => { windows.reload(); opportunities.reload(); applications.reload(); latestApplication.reload(); };
   const refreshRef = useRef(refreshRecruitment);
   const pauseRefresh = useRef(false);
@@ -163,7 +162,7 @@ function RegistrationContent() {
     <div className="space-y-4">
       {message && <div role="status" className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">{message}</div>}
       <ResourceState loading={latestApplication.loading} refreshing={false} error={latestApplication.error} retry={latestApplication.reload} />
-      {latest && <div aria-live="polite"><ApplicationStatusNotice application={latest} onView={viewApplications} onReapply={reapply} canReapply={canApply} /></div>}
+      {latest && <div aria-live="polite"><ApplicationStatusNotice application={latest} /></div>}
       <section className="min-w-0 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm shadow-slate-200/40 sm:p-6">
         <div role="tablist" aria-label="OJT và hồ sơ ứng tuyển" className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-2xl bg-slate-100 p-1.5">
           <button type="button" role="tab" id="apply-tab" aria-controls="apply-panel" aria-selected={activeTab === 'apply'} onClick={() => setActiveTab('apply')} className={`shrink-0 rounded-xl px-4 py-2.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 ${activeTab === 'apply' ? 'bg-white font-semibold text-orange-700 shadow-sm' : 'font-medium text-slate-600 hover:bg-white/70 hover:text-slate-900'}`}>Ứng tuyển thực tập</button>
@@ -188,8 +187,6 @@ function RegistrationContent() {
           <button type="button" onClick={() => openApplication()} disabled={!canApply} title={latestState === 'pending' ? 'Hồ sơ đang đợi duyệt, chưa thể đăng ký thêm' : latestState === 'accepted' ? `Đã được ${latest?.company.name} tiếp nhận` : !canApply ? 'Chỉ vị trí thuộc đợt OJT đủ điều kiện mới nhận đơn' : undefined} className={buttonClass + ' inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl px-5 py-3 shadow-md shadow-orange-500/20 transition hover:-translate-y-0.5 disabled:translate-y-0 sm:ml-auto'}><Send size={17} />Nộp đơn đăng ký OJT</button>
         </div>
         {canApply && <p role="status" className="text-sm font-medium text-emerald-700">Bạn đủ điều kiện nộp đơn ứng tuyển trong {chosenWindow?.name || 'các đợt đang nhận hồ sơ'}.</p>}
-        {!windows.pending && !windows.error && !opportunities.pending && !opportunities.error && !canApply && applicationBlockers.length > 0 &&
-          <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-relaxed text-amber-900">{explainOjtBlockers(applicationBlockers)}</p>}
         {!chosenWindow && <p role="status" className="rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-sm text-blue-900">Danh sách gồm tin tuyển dụng thuộc tất cả kỳ đang có. Bạn có thể nộp đơn cho vị trí có nút ứng tuyển được bật khi đủ điều kiện.</p>}
         {!opportunities.pending && !opportunities.error && <p className="text-sm leading-relaxed text-slate-500">Mỗi lần chỉ được nộp một hồ sơ. Khi doanh nghiệp từ chối, bạn được chọn vị trí khác, kể cả trong cùng tin và cùng doanh nghiệp nếu còn hạn. Không được nộp lại đúng vị trí đã ứng tuyển trong tin đó. Sinh viên đã có điểm hoặc đã pass OJT không được nộp mới.</p>}
         {chosenWindow && <StudentJobMatches key={`${scope}:${chosenWindow.id}:${cv?.id??'no-cv'}`} windowId={chosenWindow.id} cvFileId={cv?.id??null} opportunities={opportunities.data?.items??[]} onApply={openApplication}/>}
