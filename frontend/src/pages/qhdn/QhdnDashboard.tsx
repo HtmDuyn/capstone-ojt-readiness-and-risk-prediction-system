@@ -23,7 +23,7 @@ import {
   UserCheck,
 } from "lucide-react";
 import { PageBanner } from "@/components/common/PageBanner";
-import { linkedOjtSemesterId } from "@/utils/qhdn/qhdnAcademicPeriods";
+import { AcademicPeriodFilter } from "@/components/qhdn/StudentWorkflowUi";
 import { useQhdnAcademicPeriods } from "@/hooks/qhdn/useQhdnAcademicPeriods";
 import { useNearViewport } from "@/hooks/shared/useNearViewport";
 import { missingRecruitmentRounds } from "@/utils/shared/recruitmentSchedule";
@@ -45,9 +45,8 @@ export const QhdnDashboard: React.FC = () => {
   useQhdnCacheRefresh(['/qhdn/placements/summary:','/qhdn/dashboard/summary:','/companies:','/ojt-coordinations:'],()=>setCacheRevision(value=>value+1),300);
 
   const catalog = useQhdnAcademicPeriods("", false, true);
-  const currentPeriod = catalog.periods.find(period => period.status === "ACTIVE");
-  const selectedSemesterId = linkedOjtSemesterId(currentPeriod);
-  const selectedSemesterName = currentPeriod?.name || "—";
+  const selectedSemesterId = catalog.ojtSemesterId;
+  const selectedSemesterName = catalog.selectedPeriod?.name || "—";
   const [placementStats, setPlacementStats] = useState<{ semesterId: number; stats: DashboardPlacementSummary['stats']; companies: DashboardPlacementSummary['companies'] } | null>(null);
   const [internshipStats, setInternshipStats] = useState<{ semesterId: number; data: QhdnDashboardSummary } | null>(null);
   const [internshipError, setInternshipError] = useState('');
@@ -58,7 +57,7 @@ export const QhdnDashboard: React.FC = () => {
   const quotas = internshipStats?.semesterId === selectedSemesterId ? internshipStats.data.quotas : undefined;
   const hasRecruitmentRounds = internshipStats?.semesterId === selectedSemesterId ? internshipStats.data.hasRecruitmentRounds : undefined;
   const periodNotice = !catalog.loading && !catalog.error && (
-    !currentPeriod ? 'Chưa có học kỳ đang diễn ra.' :
+    !catalog.selectedPeriod ? 'Chưa có học kỳ phù hợp.' :
     !selectedSemesterId ? 'Học kỳ này chưa liên kết với kỳ OJT.' : hasRecruitmentRounds === false ? missingRecruitmentRounds : ''
   );
   const isLoading = !!selectedSemesterId && !quotas && !internshipError;
@@ -377,7 +376,7 @@ export const QhdnDashboard: React.FC = () => {
           </div>
           <div>
             <h3 className="text-sm font-bold text-slate-900">
-              Học kỳ đang diễn ra
+              Chọn học kỳ theo dõi
             </h3>
             <p className="text-xs text-slate-500">
               Danh sách sinh viên đủ điều kiện, điều phối DN và kết quả OJT theo kỳ
@@ -393,7 +392,7 @@ export const QhdnDashboard: React.FC = () => {
             </span>
           )}
 
-          <span className="text-sm font-bold text-slate-700">{selectedSemesterName}</span>
+          <AcademicPeriodFilter selection={catalog} />
         </div>
       </div>
 

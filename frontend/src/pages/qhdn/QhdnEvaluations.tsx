@@ -29,14 +29,13 @@ export default function QhdnEnterpriseEvaluations(){
  const [publishTarget,setPublishTarget]=useState<{semesterId:string;evaluationIds?:number[];studentName?:string}|null>(null);
  const [tab,setTab]=useState<'results'|'reports'>('results');
  const catalog=useQhdnAcademicPeriods('',false,true);
- const [periodStatusFilter,setPeriodStatusFilter]=useState<'ALL'|'ACTIVE'|'CLOSED'>('ACTIVE');
+ const [periodStatusFilter,setPeriodStatusFilter]=useState<'ALL'|'ACTIVE'|'CLOSED'>('ALL');
  const filteredPeriods=catalog.filteredPeriods.filter(period=>periodStatusFilter==='ALL'||period.status===periodStatusFilter);
  const selectedPeriod=filteredPeriods.find(period=>String(period.id)===catalog.periodId)||preferredAcademicPeriod(filteredPeriods);
  const linkedSemesterId=linkedOjtSemesterId(selectedPeriod);
  const periodSelection={...catalog,filteredPeriods,selectedPeriod,periodId:selectedPeriod?String(selectedPeriod.id):'',semesterId:linkedSemesterId===null?'':String(linkedSemesterId)};
- const currentPeriod=catalog.periods.find(period=>period.status==='ACTIVE');
- const currentSemesterId=linkedOjtSemesterId(currentPeriod);
- const semesterId=tab==='results'?String(currentSemesterId??''):periodSelection.semesterId;
+ const {semesterId}=periodSelection;
+ const canPublish=!!semesterId&&selectedPeriod?.status==='ACTIVE';
  const [type,setType]=useState<ReportType>('acceptance');
  const [busy,setBusy]=useState(false),[message,setMessage]=useState(''),[error,setError]=useState('');
  const [publishBusy,setPublishBusy]=useState(false);
@@ -51,11 +50,11 @@ export default function QhdnEnterpriseEvaluations(){
  };
  const exportResults=(format:'csv'|'pdf')=>run(()=>downloadFile(()=>exportOjtResults(Number(semesterId),format),`ojt-results-${semesterId}.${format}`),'Đã tải kết quả OJT.');
  const exportReport=()=>run(()=>downloadFile(()=>exportQhdnReport(type,{ojtSemesterId:Number(semesterId)}),`qhdn-${type}-${semesterId}.csv`),'Đã tải báo cáo CSV.');
- useEffect(()=>{setPublishTarget(null);setCertificateTarget(null);},[currentSemesterId]);
+ useEffect(()=>{setPublishTarget(null);setCertificateTarget(null);},[semesterId,canPublish]);
  const openPublishAll=()=>{setMessage('');setError('');setPublishTarget({semesterId});};
  const openPublishOne=(evaluationId:number,studentName:string)=>{setMessage('');setError('');setPublishTarget({semesterId,evaluationIds:[evaluationId],studentName});};
  const confirmPublish=async()=>{
-  if(!publishTarget||!semesterId||publishTarget.semesterId!==semesterId||publishBusy)return;
+  if(!publishTarget||!canPublish||publishTarget.semesterId!==semesterId||publishBusy)return;
   setPublishBusy(true);setMessage('');setError('');
   try{
    const response=await publishOjtResults({ojtSemesterId:Number(semesterId),reason:'QHDN công bố kết quả đánh giá OJT.',...(publishTarget.evaluationIds?{evaluationIds:publishTarget.evaluationIds}:{})});
@@ -74,22 +73,21 @@ export default function QhdnEnterpriseEvaluations(){
     {([['results','Kết quả đánh giá'],['reports','Xuất báo cáo']] as const).map(([id,label])=><button key={id} id={`report-tab-${id}`} role="tab" aria-selected={tab===id} aria-controls={`report-panel-${id}`} type="button" disabled={busy||publishBusy} onClick={()=>setTab(id)} className={'border-b-2 px-0.5 py-4 text-sm font-semibold transition focus-visible:outline-orange-500 '+(tab===id?'border-orange-600 text-orange-700':'border-transparent text-slate-500 hover:text-slate-800')}>{label}</button>)}
    </div>
    <div className="flex flex-wrap items-end gap-3 border-b border-slate-100 bg-slate-50/60 px-5 py-4">
-    {tab==='results'?<div><p className="text-xs font-semibold text-slate-500">Học kỳ đang diễn ra</p><p className="mt-1 text-sm font-semibold text-slate-900">{currentPeriod?.name||(catalog.loading?'Đang tải…':'—')}</p></div>:<>
-    <AcademicPeriodFilter selection={periodSelection} showPeriodStatus={false} disabled={busy||publishBusy||!!publishTarget}/>
+    <AcademicPeriodFilter selection={periodSelection} disabled={busy||publishBusy||!!publishTarget}/>
     <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-500">Trạng thái kỳ OJT
      <select aria-label="Lọc trạng thái kỳ OJT" className={workflowInput+' w-auto min-w-44'} value={periodStatusFilter} disabled={busy||publishBusy||catalog.loading||!!publishTarget} onChange={event=>setPeriodStatusFilter(event.target.value as 'ALL'|'ACTIVE'|'CLOSED')}>
       <option value="ALL">Tất cả trạng thái</option>
       <option value="ACTIVE">Đang diễn ra</option>
       <option value="CLOSED">Đã đóng</option>
      </select>
-    </label></>}
+    </label>
    </div>
    <div className="space-y-3 px-5 empty:hidden">{(catalog.error||error)&&<div className="pt-4"><Notice>{catalog.error||error}</Notice></div>}{message&&<p role="status" className="pt-4 text-sm font-medium text-emerald-700">{message}</p>}</div>
    <div id={`report-panel-${tab}`} role="tabpanel" aria-labelledby={`report-tab-${tab}`}>
     {tab==='results'?<>
-     <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4"><div><h2 className="font-semibold text-slate-900">Kết quả OJT</h2><p className="mt-1 text-xs text-slate-500">{results.busy?'Đang tải dữ liệu…':`${results.data.total} kết quả trong học kỳ đang diễn ra`}</p></div><div className="flex flex-wrap gap-2"><button type="button" className={workflowPrimary+' !py-2'} disabled={busy||publishBusy||results.busy||!semesterId||!results.data.total} onClick={openPublishAll}><Send size={14}/>{publishBusy?'Đang công bố…':'Công bố hàng loạt'}</button>{(['csv','pdf'] as const).map(format=><button key={format} type="button" className={workflowSecondary+' !py-2'} disabled={busy||publishBusy||results.busy||!semesterId} onClick={()=>exportResults(format)}><Download size={14}/>{format.toUpperCase()}</button>)}</div></div>
+     <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4"><div><h2 className="font-semibold text-slate-900">Kết quả OJT</h2><p className="mt-1 text-xs text-slate-500">{results.busy?'Đang tải dữ liệu…':`${results.data.total} kết quả trong học kỳ đã chọn`}</p></div><div className="flex flex-wrap gap-2"><button type="button" className={workflowPrimary+' !py-2'} disabled={busy||publishBusy||results.busy||!canPublish||!results.data.total} onClick={openPublishAll}><Send size={14}/>{publishBusy?'Đang công bố…':'Công bố hàng loạt'}</button>{(['csv','pdf'] as const).map(format=><button key={format} type="button" className={workflowSecondary+' !py-2'} disabled={busy||publishBusy||results.busy||!semesterId} onClick={()=>exportResults(format)}><Download size={14}/>{format.toUpperCase()}</button>)}</div></div>
      {results.error?<div className="px-5 pb-5"><Notice>{results.error}</Notice></div>:<Table headers={['STT','Sinh viên','Doanh nghiệp',...scoreColumns.map(column=>column.label),'Nhận xét','Trạng thái','Chứng chỉ','Thao tác']}>
-      {results.busy?<tr><td colSpan={11} className="h-40 text-center text-slate-500" role="status">Đang tải kết quả…</td></tr>:!results.data.items.length?<tr><td colSpan={11}><div className="flex min-h-48 flex-col items-center justify-center gap-2 text-slate-400"><Inbox size={30} strokeWidth={1.5}/><p className="text-sm text-slate-500">{!semesterId?'Chưa có kỳ OJT đang diễn ra để xem kết quả.':'Chưa có điểm đánh giá doanh nghiệp trong học kỳ này.'}</p></div></td></tr>:results.data.items.map((result,index)=><tr key={result.evaluationId??result.id} className="hover:bg-slate-50/70"><td className="text-center tabular-nums text-slate-400">{(results.page-1)*results.data.limit+index+1}</td><td><p className="font-medium text-slate-800">{result.fullName||'—'}</p><p className="mt-0.5 text-xs text-slate-500">{result.studentCode}</p></td><td className="text-slate-600">{result.enterpriseName||result.company?.name||'—'}</td>{scoreColumns.map(column=><td key={column.key} className={'tabular-nums '+(column.key==='overallScore'?'font-bold text-orange-600':'font-semibold')}>{result[column.key]==null?'—':Number(result[column.key])}</td>)}<td>{result.comments?.trim()?<details className="max-w-64 text-sm text-slate-600"><summary className="cursor-pointer font-medium text-blue-600">Xem nhận xét</summary><p className="mt-2 whitespace-pre-wrap break-words">{result.comments}</p></details>:<span className="text-slate-400">—</span>}</td><td><span className="whitespace-nowrap rounded-md bg-slate-100 px-2 py-1 text-xs font-medium text-slate-600">{statusLabels[result.status]||result.status}</span></td><td><button type="button" className="whitespace-nowrap rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-orange-50 disabled:opacity-50" disabled={busy||publishBusy||!result.assignmentId} onClick={()=>setCertificateTarget({id:result.assignmentId,name:result.fullName})}>Chứng chỉ</button></td><td>{result.publishedToStudent?<span className="whitespace-nowrap rounded-md bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700">Đã công bố</span>:result.evaluationId?<button type="button" className="whitespace-nowrap rounded-lg border border-orange-200 px-2.5 py-1.5 text-xs font-semibold text-orange-700 transition hover:bg-orange-50 disabled:opacity-50" disabled={busy||publishBusy||results.busy} onClick={()=>{const evaluationId=result.evaluationId;if(evaluationId)openPublishOne(evaluationId,result.fullName);}}>Công bố</button>:<span className="text-xs text-slate-400">—</span>}</td></tr>)}
+      {results.busy?<tr><td colSpan={11} className="h-40 text-center text-slate-500" role="status">Đang tải kết quả…</td></tr>:!results.data.items.length?<tr><td colSpan={11}><div className="flex min-h-48 flex-col items-center justify-center gap-2 text-slate-400"><Inbox size={30} strokeWidth={1.5}/><p className="text-sm text-slate-500">{!semesterId?'Chưa có kỳ OJT phù hợp với bộ lọc.':'Chưa có điểm đánh giá doanh nghiệp trong học kỳ này.'}</p></div></td></tr>:results.data.items.map((result,index)=><tr key={result.evaluationId??result.id} className="hover:bg-slate-50/70"><td className="text-center tabular-nums text-slate-400">{(results.page-1)*results.data.limit+index+1}</td><td><p className="font-medium text-slate-800">{result.fullName||'—'}</p><p className="mt-0.5 text-xs text-slate-500">{result.studentCode}</p></td><td className="text-slate-600">{result.enterpriseName||result.company?.name||'—'}</td>{scoreColumns.map(column=><td key={column.key} className={'tabular-nums '+(column.key==='overallScore'?'font-bold text-orange-600':'font-semibold')}>{result[column.key]==null?'—':Number(result[column.key])}</td>)}<td>{result.comments?.trim()?<details className="max-w-64 text-sm text-slate-600"><summary className="cursor-pointer font-medium text-blue-600">Xem nhận xét</summary><p className="mt-2 whitespace-pre-wrap break-words">{result.comments}</p></details>:<span className="text-slate-400">—</span>}</td><td><span className="whitespace-nowrap rounded-md bg-slate-100 px-2 py-1 text-xs font-medium text-slate-600">{statusLabels[result.status]||result.status}</span></td><td><button type="button" className="whitespace-nowrap rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-orange-50 disabled:opacity-50" disabled={busy||publishBusy||!result.assignmentId} onClick={()=>setCertificateTarget({id:result.assignmentId,name:result.fullName})}>Chứng chỉ</button></td><td>{result.publishedToStudent?<span className="whitespace-nowrap rounded-md bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700">Đã công bố</span>:canPublish&&result.evaluationId?<button type="button" className="whitespace-nowrap rounded-lg border border-orange-200 px-2.5 py-1.5 text-xs font-semibold text-orange-700 transition hover:bg-orange-50 disabled:opacity-50" disabled={busy||publishBusy||results.busy} onClick={()=>{const evaluationId=result.evaluationId;if(evaluationId)openPublishOne(evaluationId,result.fullName);}}>Công bố</button>:<span className="text-xs text-slate-400">—</span>}</td></tr>)}
      </Table>}
      <div className="border-t border-slate-100 px-5 py-4"><Pager page={results.page} total={results.data.total} limit={limit} busy={busy||results.busy} onChange={results.setPage} onLimitChange={size=>{results.setPage(1);setLimit(size);}}/></div>
     </>:<div className="space-y-5 p-5 sm:p-6">
@@ -111,7 +109,7 @@ export default function QhdnEnterpriseEvaluations(){
      </div>
     </div>
     <dl className="divide-y divide-slate-100 border-y border-slate-200 text-sm">
-     <div className="grid gap-1 py-3 sm:grid-cols-[100px_1fr] sm:gap-4"><dt className="text-slate-500">Học kỳ</dt><dd className="break-words font-medium text-slate-900">{currentPeriod?.name}</dd></div>
+     <div className="grid gap-1 py-3 sm:grid-cols-[100px_1fr] sm:gap-4"><dt className="text-slate-500">Học kỳ</dt><dd className="break-words font-medium text-slate-900">{selectedPeriod?.name}</dd></div>
      <div className="grid gap-1 py-3 sm:grid-cols-[100px_1fr] sm:gap-4"><dt className="text-slate-500">Phạm vi</dt><dd className="break-words font-medium text-slate-900">{publishTarget.evaluationIds?publishTarget.studentName||'Sinh viên đã chọn':'Toàn bộ kết quả đủ điều kiện trong kỳ OJT'}</dd></div>
     </dl>
     <div>
@@ -125,7 +123,7 @@ export default function QhdnEnterpriseEvaluations(){
     {!publishTarget.evaluationIds&&<p className="border-l-2 border-orange-300 pl-3 text-xs leading-relaxed text-slate-500">Chỉ công bố kết quả đủ điều kiện chưa được công bố trước đó.</p>}
     <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end sm:gap-3">
      <button type="button" className={workflowSecondary} disabled={publishBusy} onClick={()=>setPublishTarget(null)}>Hủy</button>
-     <button type="button" className={workflowPrimary} disabled={publishBusy||!semesterId} onClick={confirmPublish}>{publishBusy?<Loader2 size={16} className="animate-spin" aria-hidden="true"/>:<Send size={16} aria-hidden="true"/>}{publishBusy?'Đang công bố…':'Xác nhận công bố'}</button>
+     <button type="button" className={workflowPrimary} disabled={publishBusy||!canPublish} onClick={confirmPublish}>{publishBusy?<Loader2 size={16} className="animate-spin" aria-hidden="true"/>:<Send size={16} aria-hidden="true"/>}{publishBusy?'Đang công bố…':'Xác nhận công bố'}</button>
     </div>
    </div>
   </WorkflowModal>}
