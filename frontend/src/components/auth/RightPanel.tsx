@@ -23,8 +23,7 @@ const quickAccounts = [
   { role: "Phòng QHDN", email: "ojt.coord@ojtrpa.edu.vn", password: "Ojt@123" },
   { role: "Doanh nghiệp", email: "hr@techviet.vn", password: "Enterprise@123" },
   { role: "Sinh viên - Chưa ứng tuyển", email: "linhdtis211644@fpt.edu.vn", password: "Student@123" },
-  { role: "Sinh viên - DN đã nhận", email: "baopgis211621@fpt.edu.vn", password: "Student@123" },
-  { role: "Sinh viên - Được giao task", email: "is211703@fpt.edu.vn", password: "Student@123" },
+  { role: "Sinh viên - Được giao task", email: "baopgis211621@fpt.edu.vn", password: "Student@123" },
   { role: "Sinh viên - 69 tín chỉ, đang học 1 môn", email: "phatntse211643@fpt.edu.vn", password: "Student@123" },
   { role: "Sinh viên - Kỳ 2", email: "is221621@fpt.edu.vn", password: "Student@123" },
 ];

@@ -513,7 +513,7 @@ export const enterpriseService = {
 
   // GET tự giới hạn theo doanh nghiệp trong token; bỏ page/limit để lấy toàn bộ danh sách.
   listCandidatePeriods: async (signal?: AbortSignal): Promise<{ success: boolean; data: { items: EnterpriseCandidatePeriod[] } }> => {
-    return enterpriseRead(enterpriseReadKey('/enterprise/candidate-periods'),async requestSignal=>(await API.get<{ success: boolean; data: { items: EnterpriseCandidatePeriod[] } }>('/enterprise/candidate-periods',{signal:requestSignal})).data,signal,5*60_000);
+    return enterpriseRead(enterpriseReadKey('/enterprise/candidate-periods'),async requestSignal=>(await API.get<{ success: boolean; data: { items: EnterpriseCandidatePeriod[] } }>('/enterprise/candidate-periods',{signal:requestSignal})).data,signal,0);
   },
 
   dashboardTasks: async (signal: AbortSignal) => {
@@ -525,13 +525,13 @@ export const enterpriseService = {
   },
 
   listCandidates: async (params: PaginatedRequest = {}, signal?: AbortSignal): Promise<PaginatedResponse<EnterpriseCandidateItem>> => {
-    return enterpriseRead(enterpriseReadKey('/enterprise/candidates',params),async requestSignal=>(await API.get<PaginatedResponse<EnterpriseCandidateItem>>('/enterprise/candidates',{params,signal:requestSignal})).data,signal);
+    return enterpriseRead(enterpriseReadKey('/enterprise/candidates',params),async requestSignal=>(await API.get<PaginatedResponse<EnterpriseCandidateItem>>('/enterprise/candidates',{params,signal:requestSignal})).data,signal,0);
   },
 
   // ── Enterprise Internships ────────────────────────────────────────────────
   // GET tự giới hạn theo doanh nghiệp trong token; bỏ page/limit để lấy toàn bộ danh sách.
   listInternships: async (params: PaginatedRequest = {}, signal?: AbortSignal): Promise<PaginatedResponse<EnterpriseInternshipItem>> => {
-    return enterpriseRead(enterpriseReadKey('/enterprise/internships',params),async requestSignal=>(await API.get<PaginatedResponse<EnterpriseInternshipItem>>('/enterprise/internships',{params,signal:requestSignal})).data,signal);
+    return enterpriseRead(enterpriseReadKey('/enterprise/internships',params),async requestSignal=>(await API.get<PaginatedResponse<EnterpriseInternshipItem>>('/enterprise/internships',{params,signal:requestSignal})).data,signal,0);
   },
   getOjtGradingCriteria: async (assignmentId:number, signal?:AbortSignal) => {
     return enterpriseRead(enterpriseReadKey('/enterprise/internships/grading-criteria',{assignmentId}),async requestSignal=>(await API.get<{success:boolean;data:{id:number|null;criteria:Array<{key:string;label:string;weight:number}>;name:string;version?:number}}>('/enterprise/internships/grading-criteria',{params:{assignmentId},signal:requestSignal})).data.data,signal,5*60_000);

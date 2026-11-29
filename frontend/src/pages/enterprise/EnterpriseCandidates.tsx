@@ -9,6 +9,7 @@ import { WorkflowModal,workflowPrimary,workflowSecondary } from '@/components/qh
 import { enterprisePeriodLabels, formatRecruitmentDateTime } from '@/utils/enterprise/recruitment';
 import { friendlyErrorMessage } from '@/utils/shared/friendlyError';
 import { useEnterpriseCacheRefresh } from '@/hooks/enterprise/useEnterpriseCacheRefresh';
+import { subscribeVisibleRefresh } from '@/utils/shared/visibleRefresh';
 
 const candidateFilterInput = 'h-10 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 outline-none transition focus:border-orange-400 focus:ring-2 focus:ring-orange-100 disabled:bg-slate-50 disabled:text-slate-400';
 const candidateFilterLabel = 'mb-1.5 block text-xs font-semibold text-slate-600';
@@ -43,6 +44,12 @@ export const EnterpriseCandidates: React.FC = () => {
   useEnterpriseCacheRefresh(['/enterprise/candidate-periods:', '/enterprise/candidates:'],()=>setCacheRevision(value=>value+1),300);
   const [acceptanceBusy,setAcceptanceBusy]=useState(false);
   const [acceptanceError,setAcceptanceError]=useState('');
+  const pauseAutoRefresh = useRef(false);
+  pauseAutoRefresh.current = periodsLoading || loading || bulkLoading || singleLoadingId !== null
+    || acceptanceBusy || actionLoading !== null || acceptance !== null;
+  useEffect(() => subscribeVisibleRefresh(() => setCacheRevision(value => value + 1), {
+    interval: 60_000, canRefresh: () => !pauseAutoRefresh.current,
+  }), []);
   const eligible=(candidate:EnterpriseCandidateItem)=>candidate.decision==='PENDING'&&candidate.isLatestCoordination&&candidate.canRespond!==false;
   const applyCompletedDecision=(ids:number[],decision:'ACCEPTED'|'REJECTED')=>{
     const completedIds=new Set(ids);
@@ -95,6 +102,14 @@ export const EnterpriseCandidates: React.FC = () => {
     }
     return [...uniqueYears].map(([id, code]) => ({ id, code })).sort((first, second) => second.code.localeCompare(first.code));
   }, [candidatePeriods, selectedPeriodStatus]);
+
+  useEffect(() => {
+    if (periodsLoading || periodsError || !selectedYearId) return;
+    if (!years.some(year => String(year.id) === selectedYearId)) {
+      setSelectedYearId('');
+      setSelectedRoundId('');
+    }
+  }, [periodsLoading, periodsError, selectedYearId, years]);
 
   const availablePeriods = useMemo(
     () => candidatePeriods.filter((period) =>
