@@ -4,7 +4,9 @@ const score = {type:'number',minimum:0,maximum:10};
 const text = {type:'string'};
 const item = {type:'object',properties:{
   id,resultId:{...id,nullable:true},evaluationId:id,assignmentId:id,studentId:id,companyId:id,positionId:id,programId:id,
-  studentCode:text,fullName:text,enterpriseName:text,ojtSemesterId:id,semesterCode:text,
+  studentCode:text,fullName:text,enterpriseName:text,
+  ojtSemesterId:{...id,nullable:true,description:'Kỳ chứa ngày doanh nghiệp gửi điểm chính thức (giờ Việt Nam), không dùng kỳ tuyển dụng/phân công. null nếu dữ liệu cũ không có lịch kỳ tương ứng.'},
+  semesterCode:{...text,nullable:true},
   status:{type:'string',enum:['SUBMITTED','PUBLISHED','CONFIRMED']},officialScore:{...score,nullable:true},overallScore:{...score,nullable:true},
   completionScore:{...score,nullable:true},attitudeScore:{...score,nullable:true},skillScore:{...score,nullable:true},
   publishedToStudent:{type:'boolean',description:'true after QHDN has published this evaluation to the student.'},

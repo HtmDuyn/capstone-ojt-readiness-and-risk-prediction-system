@@ -10,6 +10,7 @@ import { enterprisePeriodLabels, formatRecruitmentDateTime } from '@/utils/enter
 import { friendlyErrorMessage } from '@/utils/shared/friendlyError';
 import { useEnterpriseCacheRefresh } from '@/hooks/enterprise/useEnterpriseCacheRefresh';
 import { subscribeVisibleRefresh } from '@/utils/shared/visibleRefresh';
+import { candidateFilterMetadata } from '@/utils/enterprise/candidateFilterMetadata';
 
 const candidateFilterInput = 'h-10 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 outline-none transition focus:border-orange-400 focus:ring-2 focus:ring-orange-100 disabled:bg-slate-50 disabled:text-slate-400';
 const candidateFilterLabel = 'mb-1.5 block text-xs font-semibold text-slate-600';
@@ -20,13 +21,15 @@ export const EnterpriseCandidates: React.FC = () => {
   const [candidateTotal,setCandidateTotal]=useState(0);
   const [candidateRounds,setCandidateRounds]=useState<Array<[string,string]>>([]);
   const [candidatePeriods, setCandidatePeriods] = useState<EnterpriseCandidatePeriod[]>([]);
+  const [years, setYears] = useState<Array<{ id: number; code: string }>>([]);
   const [periodsLoading, setPeriodsLoading] = useState(true);
   const [periodsError, setPeriodsError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedCandidate, setSelectedCandidate] = useState<EnterpriseCandidateItem | null>(null);
   const [selectedYearId, setSelectedYearId] = useState('');
-  const [selectedPeriodStatus, setSelectedPeriodStatus] = useState<'' | 'ACTIVE' | 'CLOSED'>('ACTIVE');
+  const defaultYearApplied = useRef(false);
+  const [selectedPeriodStatus, setSelectedPeriodStatus] = useState<'' | 'ACTIVE' | 'CLOSED'>('');
   const [selectedRoundId, setSelectedRoundId] = useState('');
   const [filterStatus, setFilterStatus] = useState<string>('ALL');
   const [searchTerm, setSearchTerm] = useState('');
@@ -94,15 +97,6 @@ export const EnterpriseCandidates: React.FC = () => {
     }finally{if(acceptanceMode==='bulk')setBulkLoading(false);else setAcceptanceBusy(false);}
   };
 
-  const years = useMemo(() => {
-    const uniqueYears = new Map<number, string>();
-    for (const period of candidatePeriods) {
-      if (selectedPeriodStatus && period.periodStatus !== selectedPeriodStatus) continue;
-      uniqueYears.set(period.academicYearId, period.academicYearCode);
-    }
-    return [...uniqueYears].map(([id, code]) => ({ id, code })).sort((first, second) => second.code.localeCompare(first.code));
-  }, [candidatePeriods, selectedPeriodStatus]);
-
   useEffect(() => {
     if (periodsLoading || periodsError || !selectedYearId) return;
     if (!years.some(year => String(year.id) === selectedYearId)) {
@@ -133,7 +127,15 @@ export const EnterpriseCandidates: React.FC = () => {
       return enterpriseService.listCandidatePeriods(controller.signal);
     })
       .then((response) => {
-        if (!controller.signal.aborted) setCandidatePeriods(response.data.items);
+        if (!controller.signal.aborted) {
+          const metadata = candidateFilterMetadata(response?.data);
+          setCandidatePeriods(metadata.periods);
+          setYears(metadata.years);
+          if (!defaultYearApplied.current) {
+            setSelectedYearId(metadata.currentYearId === null ? '' : String(metadata.currentYearId));
+            defaultYearApplied.current = true;
+          }
+        }
       })
       .catch((err: unknown) => {
         if (controller.signal.aborted) return;
@@ -336,10 +338,6 @@ export const EnterpriseCandidates: React.FC = () => {
               const value = e.target.value;
               const nextStatus = value === 'ACTIVE' || value === 'CLOSED' ? value : '';
               setSelectedPeriodStatus(nextStatus);
-              if (selectedYearId && !candidatePeriods.some(period =>
-                String(period.academicYearId) === selectedYearId && (!nextStatus || period.periodStatus === nextStatus))) {
-                setSelectedYearId('');
-              }
               setSelectedRoundId('');
               setPage(1);
             }}

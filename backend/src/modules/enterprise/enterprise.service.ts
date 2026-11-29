@@ -10,7 +10,7 @@ import { api } from '../qhdn/catalog.service';
 import { enterpriseScope } from '../qhdn/qhdn.repository';
 import { invalid, pagination, positiveId, requiredText, enumValue } from '../students/student.validation';
 import type { Actor, Row } from '../ojt-registration/window.service';
-import { activeRecruitmentWindowSql, enterpriseSemesterStatusSql, enterpriseWorkPeriodStatusSql, visibleEnterpriseSemester } from './enterprise-periods';
+import { activeRecruitmentWindowSql, enterpriseSemesterStatusSql, enterpriseWorkPeriodStatusSql, visibleEnterpriseSemester, visibleEnterpriseRecruitmentRoundSql } from './enterprise-periods';
 
 const applicationCertificates='ja."CertificateLinks"';
 
@@ -176,20 +176,30 @@ export async function enterpriseCandidates(params: Row, actor: Actor) {
     const args: unknown[] = [companyId];
     const where = ['co."EnterpriseID"=$1', visibleEnterpriseSemester('r."OJTSemesterID"')];
     const add = (sql: string, value: unknown) => { args.push(value); where.push(sql.replace('?', '$'+args.length)); };
+    // Round options are calendar metadata, not an aggregation of candidates.
+    // Empty historical rounds must remain selectable regardless of search/decision.
+    const roundArgs: unknown[] = [];
+    const roundWhere = [visibleEnterpriseRecruitmentRoundSql('round')];
+    const addRound = (sql: string, value: unknown) => { roundArgs.push(value); roundWhere.push(sql.replace('?', '$'+roundArgs.length)); };
     if (id) add('co."CoordinationID"=?', id);
     if(params.studentId!==undefined)add('r."StudentID"=?',positiveId(params.studentId,'studentId'));
     if(!id)where.push(`NOT EXISTS(SELECT 1 FROM "StudentEnterpriseCoordination" newer WHERE newer."RegistrationID"=co."RegistrationID" AND newer."EnterpriseID"=co."EnterpriseID" AND newer."CoordinationID">co."CoordinationID")`);
-    if(params.academicYearId!==undefined)add('EXISTS(SELECT 1 FROM "OJTSemesters" o WHERE o."OJTSemesterID"=r."OJTSemesterID" AND o."AcademicYearID"=?)',positiveId(params.academicYearId,'academicYearId'));
+    if(params.academicYearId!==undefined){
+      const yearId=positiveId(params.academicYearId,'academicYearId');
+      add('EXISTS(SELECT 1 FROM "OJTSemesters" o WHERE o."OJTSemesterID"=r."OJTSemesterID" AND o."AcademicYearID"=?)',yearId);
+      addRound('term."AcademicYearID"=?',yearId);
+    }
     if(params.ojtSemesterIds!==undefined){
       if(typeof params.ojtSemesterIds!=='string')throw invalid('ojtSemesterIds must be a comma-separated list.');
       const semesterIds=params.ojtSemesterIds.split(',').map((value:string)=>positiveId(value,'ojtSemesterIds'));
       if(!semesterIds.length||semesterIds.length>100)throw invalid('ojtSemesterIds must contain 1–100 IDs.');
       add('r."OJTSemesterID"=ANY(?::int[])',semesterIds);
+      addRound('round."OJTSemesterID"=ANY(?::int[])',semesterIds);
     }
+    if(params.ojtSemesterId!==undefined)addRound('round."OJTSemesterID"=?',positiveId(params.ojtSemesterId,'ojtSemesterId'));
     for (const [key,col] of [['ojtSemesterId','r."OJTSemesterID"'],['positionId','co."PositionID"']]) if (params[key]!==undefined) add(col+'=?',positiveId(params[key],key));
       if (params.decision!==undefined) add(`COALESCE(co."Decision",'PENDING')=?`,enumValue(params.decision,['PENDING','ACCEPTED','REJECTED'],'decision'));
       if (params.search!==undefined) { args.push('%'+requiredText(params.search,'search',100)+'%'); where.push(`(s."StudentCode" ILIKE $${args.length} OR u."FullName" ILIKE $${args.length})`); }
-    const baseWhere=[...where],baseArgs=[...args];
     if(params.roundId!==undefined){
       if(params.roundId==='unlinked')where.push('review_round."WindowID" IS NULL');
       else add('review_round."WindowID"=?',positiveId(params.roundId,'roundId'));
@@ -201,8 +211,10 @@ export async function enterpriseCandidates(params: Row, actor: Actor) {
     // Count from the filtered candidate relation only. Running the projection query
     // for COUNT also evaluates CV/application/skill JSON subqueries for every row.
     const total = (await c.query(`SELECT count(*)::int AS n ${candidateFrom} WHERE ${where.join(' AND ')}`,args)).rows[0].n;
-    const roundOptions=(await c.query(`SELECT DISTINCT review_round."WindowID" AS id,review_round."Name" AS name
-      ${candidateFrom} WHERE ${baseWhere.join(' AND ')} ORDER BY review_round."Name" NULLS LAST`,baseArgs)).rows;
+    const roundOptions=(await c.query(`SELECT round."WindowID" AS id,round."Name" AS name
+      FROM "RecruitmentWindows" round JOIN "OJTSemesters" term USING("OJTSemesterID")
+      WHERE ${roundWhere.join(' AND ')}
+      ORDER BY round."StartsAt" DESC,round."WindowID" DESC`,roundArgs)).rows;
     const items = (await c.query(
       hasPagination
         ? `${sql} ORDER BY co."CoordinationID" DESC LIMIT $${args.length+1} OFFSET $${args.length+2}`
@@ -219,7 +231,7 @@ export async function enterpriseCandidates(params: Row, actor: Actor) {
       total,
       page:hasPagination?page.page:1,
       limit:hasPagination?page.limit:Math.max(total,1),
-      rounds:roundOptions.map(round=>({id:round.id===null?'unlinked':String(round.id),name:round.name??'Chưa liên kết đợt OJT'})),
+      rounds:roundOptions.map(round=>({id:String(round.id),name:round.name})),
     };
   });
 }
@@ -235,18 +247,25 @@ export async function enterpriseCandidatePeriods(actor: Actor) {
         o."OJTSemesterID" AS "ojtSemesterId",o."SemesterCode" AS "semesterCode",o."Name" AS "semesterName",
         o."AcademicPeriodID" AS "academicPeriodId",ap."Name" AS "academicPeriodName",(${periodStatus}) AS "periodStatus",
         o."StartDate" AS "startDate",o."EndDate" AS "endDate"
-      FROM "StudentEnterpriseCoordination" co
-      JOIN "OJTRegistrations" r ON r."RegistrationID"=co."RegistrationID"
-      JOIN "OJTSemesters" o ON o."OJTSemesterID"=r."OJTSemesterID"
+      FROM "OJTSemesters" o
       JOIN "AcademicYears" ay ON ay."AcademicYearID"=o."AcademicYearID"
       LEFT JOIN "AcademicPeriods" ap ON ap."AcademicPeriodID"=o."AcademicPeriodID"
-      WHERE co."EnterpriseID"=$1 AND (${periodStatus}) IN ('ACTIVE','CLOSED')
-        AND NOT EXISTS(SELECT 1 FROM "StudentEnterpriseCoordination" newer
-          WHERE newer."RegistrationID"=co."RegistrationID"
-            AND newer."EnterpriseID"=co."EnterpriseID"
-            AND newer."CoordinationID">co."CoordinationID")
+      WHERE (${periodStatus}) IN ('ACTIVE','CLOSED') AND (
+        EXISTS(SELECT 1 FROM "RecruitmentWindows" round
+          WHERE round."OJTSemesterID"=o."OJTSemesterID" AND ${visibleEnterpriseRecruitmentRoundSql('round')})
+        OR EXISTS(SELECT 1 FROM "StudentEnterpriseCoordination" co
+          JOIN "OJTRegistrations" r ON r."RegistrationID"=co."RegistrationID"
+          WHERE co."EnterpriseID"=$1 AND r."OJTSemesterID"=o."OJTSemesterID"
+            AND NOT EXISTS(SELECT 1 FROM "StudentEnterpriseCoordination" newer
+              WHERE newer."RegistrationID"=co."RegistrationID"
+                AND newer."EnterpriseID"=co."EnterpriseID"
+                AND newer."CoordinationID">co."CoordinationID")))
       ORDER BY ay."YearCode" DESC,o."StartDate" DESC,o."OJTSemesterID" DESC`,[companyId])).rows;
-    return {items};
+    const academicYears=(await c.query(`SELECT "AcademicYearID" AS id,"YearCode" AS code
+      FROM "AcademicYears"
+      WHERE EXTRACT(YEAR FROM "StartDate")<=EXTRACT(YEAR FROM statement_timestamp() AT TIME ZONE 'Asia/Ho_Chi_Minh')
+      ORDER BY "StartDate" DESC,"AcademicYearID" DESC`)).rows;
+    return {items,academicYears};
   });
 }
 

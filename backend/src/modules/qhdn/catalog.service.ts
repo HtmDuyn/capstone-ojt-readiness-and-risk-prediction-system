@@ -1,4 +1,5 @@
 import { officialEvaluationRelation } from '../ojt-results/official-evaluation';
+import { scoringSemesterJoin } from '../ojt-results/scoring-semester';
 import { enrichListRows } from '../../shared/list-context';
 import { readTransaction } from './read.repository';
 import type { PoolClient } from 'pg';
@@ -73,7 +74,9 @@ export async function list(resource:Resource,params:Row,actor:Actor){
       else {if(resource==='evaluations')from+=' JOIN "InternshipAssignments" a ON a."AssignmentID"=t."AssignmentID"';from+=` JOIN "StudentEnterpriseCoordination" co ON co."CoordinationID"=${resource==='assignments'?'t':'a'}."CoordinationID" JOIN "OJTRegistrations" r ON r."RegistrationID"=co."RegistrationID"`;}
       companyColumn=resource==='evaluations'?'a."EnterpriseID"':'t."EnterpriseID"';
       from+=` JOIN "Students" s ON s."StudentID"=r."StudentID" JOIN "Users" u ON u."UserID"=s."UserID" JOIN "Enterprises" e ON e."EnterpriseID"=${companyColumn}`;
-      extras=',s."StudentCode" AS "studentCode",u."FullName" AS "fullName",r."OJTSemesterID" AS "ojtSemesterId",r."StudentID" AS "studentId",e."Name" AS "companyName"';
+      const semesterColumn=resource==='evaluations'?'scoring_term."OJTSemesterID"':'r."OJTSemesterID"';
+      if(resource==='evaluations')from+=' '+scoringSemesterJoin('t');
+      extras=`,s."StudentCode" AS "studentCode",u."FullName" AS "fullName",${semesterColumn} AS "ojtSemesterId",r."StudentID" AS "studentId",e."Name" AS "companyName"`;
       if(resource==='assignments'){
         from+=` JOIN "InternshipPositions" pos ON pos."PositionID"=t."PositionID" LEFT JOIN "Users" supervisor ON supervisor."UserID"=t."AcademicSupervisorID" LEFT JOIN "InternshipEvaluations" ev ON ev."AssignmentID"=t."AssignmentID" AND ev."Status"='SUBMITTED' LEFT JOIN ${officialEvaluationRelation} outcome ON outcome."AssignmentID"=t."AssignmentID"`;
         extras+=`,pos."Title" AS "positionTitle",
@@ -89,7 +92,7 @@ export async function list(resource:Resource,params:Row,actor:Actor){
         extras+=','+staffContextFields+','+registrationField;
         if(resource==='evaluations'){from+=' LEFT JOIN "AssessmentTemplates" tmpl ON tmpl."TemplateID"=t."TemplateID"';extras+=','+templateField+','+assignmentField;}
       }
-      for(const [key,col] of Object.entries({ojtSemesterId:'r."OJTSemesterID"',studentId:'r."StudentID"',registrationId:'t."RegistrationID"',assignmentId:'t."AssignmentID"',positionId:resource==='evaluations'?'a."PositionID"':'t."PositionID"'}))if(params[key]!==undefined&&key!==exactKey)add(col,positiveId(params[key],key));
+      for(const [key,col] of Object.entries({ojtSemesterId:semesterColumn,studentId:'r."StudentID"',registrationId:'t."RegistrationID"',assignmentId:'t."AssignmentID"',positionId:resource==='evaluations'?'a."PositionID"':'t."PositionID"'}))if(params[key]!==undefined&&key!==exactKey)add(col,positiveId(params[key],key));
       if(params.search!==undefined){args.push('%'+requiredText(params.search,'search',100)+'%');filters.push(`(s."StudentCode" ILIKE $${args.length} OR u."FullName" ILIKE $${args.length})`);}
     }else if(params.search!==undefined){args.push('%'+requiredText(params.search,'search',100)+'%');filters.push(resource==='companies'?`(t."Name" ILIKE $${args.length} OR t."EnterpriseCode" ILIKE $${args.length})`:`(t."Title" ILIKE $${args.length} OR t."RecruitmentCode" ILIKE $${args.length})`);}
     if(resource!=='companies'&&params.companyId!==undefined)add(companyColumn,positiveId(params.companyId,'companyId'));

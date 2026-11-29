@@ -14,6 +14,13 @@ export function activeRecruitmentWindowSql(semesterId: string) {
       AND recruitment."EndsAt">statement_timestamp())`;
 }
 
+// The candidate round filter includes ongoing and historical rounds. An OPEN
+// round whose deadline passed is historical too, even before a job closes it.
+export function visibleEnterpriseRecruitmentRoundSql(round: string) {
+  return `(${round}."Status"='CLOSED'
+    OR (${round}."Status"='OPEN' AND ${round}."StartsAt"<=statement_timestamp()))`;
+}
+
 // Enterprise work can start when recruitment opens, before the OJT academic period starts.
 export function enterpriseWorkPeriodStatusSql(period: string, semester: string) {
   const academicStatus = enterpriseSemesterStatusSql(period, semester);

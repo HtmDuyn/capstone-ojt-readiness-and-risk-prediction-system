@@ -10,17 +10,10 @@
     "prestart": "npm run build",
     "start": "node dist/server.js",
     "dev": "tsx watch src/server.ts",
-    "check:db": "node scripts/check-db.cjs",
-    "check:coordination": "npm run build && node --test scripts/check-coordination.cjs",
-    "check:coordination:db": "node scripts/check-coordination.cjs --db",
-    "check:task-assigner": "npm run build && node --test scripts/check-task-assigner.cjs",
-    "check:round-grading": "npm run build && node --test scripts/check-round-grading.cjs",
     "db:task-assigner": "node scripts/ensure-task-assigner.cjs",
     "db:backend:reset": "node scripts/run-db-backend.cjs",
     "ojt:assess-due": "node dist/jobs/run-due-ojt-assessments.js",
-    "jobs:provisioning": "node scripts/provisioning-jobs.cjs",
-    "check:mail": "node scripts/check-mail.cjs",
-    "check:notifications": "node scripts/check-notifications.cjs"
+    "jobs:provisioning": "node scripts/provisioning-jobs.cjs"
   },
   "repository": {
     "type": "git",

@@ -8807,12 +8807,12 @@ INSERT INTO public."RecruitmentCampaigns" ("CampaignID","OJTSemesterID","Name","
   (16,15,'Tuyển dụng OJT - Fall 2026',3,'2026-10-31 09:00+07'::timestamptz,'2026-11-01 00:00+07'::timestamptz,'2026-12-28 23:59:59+07'::timestamptz,3);
 SELECT setval(pg_get_serial_sequence('public."RecruitmentCampaigns"','CampaignID'),GREATEST(COALESCE((SELECT max("CampaignID") FROM public."RecruitmentCampaigns"),1),1),true);
 
--- Materialized 1 rows for public.RecruitmentWindows.
+-- Materialized 1 active row for public.RecruitmentWindows.
 INSERT INTO public."RecruitmentWindows" ("WindowID","AcademicPeriodID","OJTSemesterID","Name","StartsAt","EndsAt","Status","CreatedBy","CreatedAt","UpdatedAt","UpdatedBy","CampaignID","RoundNumber","PostingStartsAt","PostingEndsAt","ApplicationStartsAt","ApplicationEndsAt","ResultsStartsAt","ResultsEndsAt","ResultsFinalizedAt","ResultsFinalizedBy","ResultsSummary","OpenedAt") OVERRIDING SYSTEM VALUE VALUES
   (16,15,15,'Đợt 1 - Fall 2026','2026-11-01 00:00+07'::timestamptz,'2026-12-28 23:59:59+07'::timestamptz,'OPEN',3,'2026-10-31 09:00+07'::timestamptz,'2026-10-31 09:00+07'::timestamptz,NULL,16,1,'2026-11-01 00:00+07'::timestamptz,'2026-12-16 23:59+07'::timestamptz,'2026-11-01 09:00+07'::timestamptz,'2026-12-20 23:59+07'::timestamptz,'2026-11-01 09:00+07'::timestamptz,'2026-12-28 23:59:59+07'::timestamptz,NULL,NULL,NULL,'2026-11-01 00:00+07'::timestamptz);
 SELECT setval(pg_get_serial_sequence('public."RecruitmentWindows"','WindowID'),GREATEST(COALESCE((SELECT max("WindowID") FROM public."RecruitmentWindows"),1),1),true);
 
--- Materialized 1 rows for public.OJTRegistrationWindows.
+-- Materialized 1 active row for public.OJTRegistrationWindows.
 INSERT INTO public."OJTRegistrationWindows" ("WindowID","OJTSemesterID","Name","Scope","StartsAt","EndsAt","Status","CreatedBy","CreatedAt","UpdatedAt","OpenedBy","OpenedAt","ClosedBy","ClosedAt","AcademicPeriodID","RequiredRelativeSemester","RecruitmentRoundID") OVERRIDING SYSTEM VALUE VALUES
   (30,15,'Đợt 1 - Fall 2026','{}'::jsonb,'2026-11-01 09:00+07'::timestamptz,'2026-12-20 23:59+07'::timestamptz,'OPEN',3,'2026-10-31 09:00+07'::timestamptz,'2026-10-31 09:00+07'::timestamptz,3,'2026-11-01 09:00+07'::timestamptz,NULL,NULL,15,6,16);
 SELECT setval(pg_get_serial_sequence('public."OJTRegistrationWindows"','WindowID'),GREATEST(COALESCE((SELECT max("WindowID") FROM public."OJTRegistrationWindows"),1),1),true);

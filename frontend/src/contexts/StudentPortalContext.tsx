@@ -81,7 +81,7 @@ export function StudentPortalProvider({ children }: { children: ReactNode }) {
     return()=>{if(timer)clearTimeout(timer);window.removeEventListener('student:read-cache-updated',onUpdate);};
   },[profile?.id,refresh]);
   const assignedRecruitment = useStudentResource<StudentIdentityProfile['recruitmentAssignment']>(
-    profile ? `student-recruitment-assignment:${profile.id}:${revision}` : null,
+    profile ? `student-recruitment-assignment:${profile.id}` : null,
     signal => studentGet('/students/me/recruitment-assignment', signal), { snapshot: true },
   );
   const recruitmentAssignment = profile && !assignedRecruitment.pending && !assignedRecruitment.error
@@ -96,9 +96,16 @@ export function StudentPortalProvider({ children }: { children: ReactNode }) {
     interval: 60_000, canRefresh: () => canRefreshAssignment.current,
   }), [profile?.id]);
   const studyCatalog = useStudentResource(
-    profile && !loading ? `study-periods:${profile.id}:${revision}` : null,
+    profile && !loading ? `study-periods:${profile.id}` : null,
     signal => getStudyPeriods(signal), { snapshot: true },
   );
+  const previousRevision = useRef(revision);
+  useEffect(() => {
+    if (previousRevision.current === revision) return;
+    previousRevision.current = revision;
+    assignedRecruitment.reload();
+    studyCatalog.reload();
+  }, [revision, assignedRecruitment.reload, studyCatalog.reload]);
   const academicPeriods = studyCatalog.data?.items ?? [];
   const studyOwner = profile ? `${token}:${profile.id}` : '';
   const academicPeriodId = studyChoice?.owner === studyOwner
@@ -114,26 +121,24 @@ export function StudentPortalProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const controller = new AbortController();
     const ticket = studentSnapshots.scope(token);
-    const previousProfile = profileRef.current;
-    setLoading(!previousProfile);
-    setRefreshing(!!previousProfile);
+    const revalidating = !!profileRef.current;
+    setLoading(!revalidating);
+    setRefreshing(revalidating);
     setError('');
     setWarnings([]);
-    setWindowsLoading(true);
-    // Keep the same account mounted while revalidating. Clearing its profile
-    // resets open tabs and aborts pending CV analysis in the page below.
-    if (!previousProfile) {
+    if (!revalidating) {
       setOwnedProfile(null);
       setWindows([]);
       setRegistrations([]);
       setUnreadCount(null);
-      setMustChangePassword(false);
     }
+    setWindowsLoading(true);
+    setMustChangePassword(false);
     Promise.resolve()
       .then(() => {
         controller.signal.throwIfAborted();
         return getOwnStudentIdentity(controller.signal, user ?? undefined, cached => {
-          if (controller.signal.aborted) return;
+          if (controller.signal.aborted || revalidating) return;
           setOwnedProfile({ token, profile: cached });
           setLoading(false);
           setRefreshing(true);
@@ -195,7 +200,7 @@ export function StudentPortalProvider({ children }: { children: ReactNode }) {
         }
         if (!controller.signal.aborted) {
           const message = err instanceof Error ? err.message : 'Không tải được hồ sơ sinh viên.';
-          if (previousProfile) setWarnings(current => [...current, 'Cập nhật hồ sơ: ' + message]);
+          if (revalidating) setWarnings(current => [...current, 'Cập nhật hồ sơ: ' + message]);
           else setError(message);
         }
       })
