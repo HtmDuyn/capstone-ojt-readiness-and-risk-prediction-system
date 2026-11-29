@@ -11000,5 +11000,59 @@ BEGIN
 END $fall_coordination$;
 -- END FALL2026 COORDINATION DEMO
 
+-- Additional Fall 2026 coordination decisions for six demo students.
+WITH scenarios(code, decision) AS (VALUES
+  ('IS211701','REJECTED'), ('IS211702','REJECTED'), ('IS211704','REJECTED'),
+  ('IS211705','ACCEPTED'), ('SE211706','ACCEPTED'), ('SE211707','PENDING')
+), candidates AS (
+  SELECT s."StudentID",s."ProgramID",post."OJTSemesterID",post."EnterpriseID",
+    post."CreatedBy",post."PostID",link."PositionID",scenarios.decision
+  FROM scenarios
+  JOIN public."Students" s ON s."StudentCode"=scenarios.code
+  JOIN public."Users" u USING ("UserID")
+  JOIN public."RecruitmentPosts" post ON post."SubmissionKey"='SEED-FALL2026-COORDINATION'
+  JOIN public."RecruitmentPostPositions" link USING ("PostID","EnterpriseID","OJTSemesterID")
+  JOIN public."OJTSemesters" term USING ("OJTSemesterID")
+  JOIN public."AcademicPeriods" period ON period."AcademicPeriodID"=term."AcademicPeriodID"
+  WHERE period."PeriodCode"='FALL2026' AND s."DeletedAt" IS NULL
+    AND lower(u."Email") NOT IN ('linhdtis211644@fpt.edu.vn','baopgis211621@fpt.edu.vn',
+      'is211703@fpt.edu.vn','phatntse211643@fpt.edu.vn','is221621@fpt.edu.vn')
+), registrations AS (
+  INSERT INTO public."OJTRegistrations" ("StudentID","OJTSemesterID","ProgramID","Application","Status","SubmittedBy","PathwaySnapshot","RegisteredAt")
+  SELECT c."StudentID",c."OJTSemesterID",c."ProgramID",'{}','SUBMITTED',c."CreatedBy",'{"activeQhdnCoordination":true}','2026-11-15 09:00+07'
+  FROM candidates c WHERE NOT EXISTS (SELECT 1 FROM public."OJTRegistrations" r
+    WHERE r."StudentID"=c."StudentID" AND r."OJTSemesterID"=c."OJTSemesterID")
+  RETURNING "StudentID","RegistrationID"
+), applications AS (
+  INSERT INTO public."JobApplications" ("StudentID","OJTSemesterID","RegistrationID","EnterpriseID","PositionID","PostID","Status","AppliedAt","UpdatedAt")
+  SELECT c."StudentID",c."OJTSemesterID",r."RegistrationID",c."EnterpriseID",c."PositionID",c."PostID",
+    CASE WHEN c.decision='PENDING' THEN 'REVIEWING' ELSE c.decision END,'2026-11-16 09:00+07','2026-11-20 09:00+07'
+  FROM candidates c JOIN registrations r USING ("StudentID")
+  RETURNING "StudentID","RegistrationID","ApplicationID"
+)
+INSERT INTO public."StudentEnterpriseCoordination" ("RegistrationID","EnterpriseID","PositionID","CoordinatedBy","CoordinatedAt","Decision","DecisionAt","RejectReason","ApplicationID","OJTSemesterID","Source","CoordinationReason")
+SELECT a."RegistrationID",c."EnterpriseID",c."PositionID",c."CreatedBy",'2026-11-17 09:00',c.decision,
+  CASE WHEN c.decision<>'PENDING' THEN timestamp '2026-11-20 09:00' END,
+  CASE WHEN c.decision='REJECTED' THEN 'Hồ sơ chưa phù hợp với vị trí.' END,
+  a."ApplicationID",c."OJTSemesterID",'QHDN_COORDINATION','Điều phối theo vị trí thực tập Fall 2026.'
+FROM candidates c JOIN applications a USING ("StudentID");
+
+-- Fall 2026 partner companies. These positions establish the semester link with no recruiting quota.
+INSERT INTO public."InternshipPositions"
+  ("EnterpriseID","OJTSemesterID","Title","JobRoleID","Location","WorkMode","RecruitmentCode","Status","Capacity","RemainingSlots")
+SELECT e."EnterpriseID",fall."OJTSemesterID",p."Title",p."JobRoleID",p."Location",p."WorkMode",
+  replace(p."RecruitmentCode",'SPRING2027','FALL2026'),'CLOSED',0,0
+FROM public."Enterprises" e
+JOIN public."InternshipPositions" p ON p."EnterpriseID"=e."EnterpriseID"
+  AND p."RecruitmentCode"='SEED-JOB-SPRING2027-'||e."EnterpriseCode"
+JOIN public."OJTSemesters" spring ON spring."OJTSemesterID"=p."OJTSemesterID"
+JOIN public."AcademicPeriods" sp ON sp."AcademicPeriodID"=spring."AcademicPeriodID" AND sp."PeriodCode"='SPRING2027'
+JOIN public."AcademicPeriods" fp ON fp."PeriodCode"='FALL2026'
+JOIN public."OJTSemesters" fall ON fall."AcademicPeriodID"=fp."AcademicPeriodID"
+WHERE e."EnterpriseCode" IN ('DATAVIT','SAIGONSOFT','FINNEXT','NEXUSLAB','BLUEOCEAN','GREENBYTE','CLOUDNOVA','FINBRIDGE','MEDTECHVN')
+  AND e."DeletedAt" IS NULL AND p."DeletedAt" IS NULL
+  AND NOT EXISTS (SELECT 1 FROM public."InternshipPositions" existing
+    WHERE existing."OJTSemesterID"=fall."OJTSemesterID" AND existing."EnterpriseID"=e."EnterpriseID" AND existing."DeletedAt" IS NULL);
+
 COMMIT;
 -- END OJT202 ELIGIBILITY GATE V1

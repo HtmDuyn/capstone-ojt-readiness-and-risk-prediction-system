@@ -122,30 +122,50 @@ export async function report(type:ReportType,params:Row,actor:Actor,exportAll=fa
   return {type,filters:q.filters,items:await enrichListRows(c,rows),total,...(exportAll?{}:{page:q.page,limit:q.limit})};
  });
 }
-const progressSql=`${assignmentCte}, student_progress AS (
+const progressSql=`${assignmentCte}, accepted_placements AS (
+   SELECT r."StudentID",latest."CoordinationID"
+   FROM "OJTRegistrations" r
+   LEFT JOIN LATERAL (SELECT co."CoordinationID",co."Decision" FROM "StudentEnterpriseCoordination" co
+     WHERE co."RegistrationID"=r."RegistrationID" ORDER BY co."CoordinationID" DESC LIMIT 1) latest ON true
+   LEFT JOIN LATERAL (SELECT app."Status" FROM "JobApplications" app
+     WHERE app."RegistrationID"=r."RegistrationID" ORDER BY app."ApplicationID" DESC LIMIT 1) application ON latest."Decision" IS NULL
+   WHERE r."OJTSemesterID"=$1 AND upper(coalesce(latest."Decision",application."Status")) IN ('ACCEPTED','ACCEPT','APPROVED')
+   UNION
+   SELECT "StudentID","CoordinationID" FROM "OJTActualReceipts" WHERE "OJTSemesterID"=$1
+  ), student_progress AS (
    SELECT a."StudentID",a.semester_id,
     bool_or(a.assignment_status='COMPLETED' OR (ev."Status"='SUBMITTED' AND ev."EvaluatedAt" IS NOT NULL AND ev."OverallScore" IS NOT NULL)) AS finished,
     bool_or(a.assignment_status IN ('ASSIGNED','ACTIVE','IN_PROGRESS')) AS ongoing,
     bool_or(ev."Status"='SUBMITTED' AND ev."EvaluatedAt" IS NOT NULL AND ev."OverallScore" IS NOT NULL) AS evaluated
    FROM scoped_assignments a LEFT JOIN "InternshipEvaluations" ev ON ev."AssignmentID"=a."AssignmentID"
    WHERE a.assignment_status NOT IN ('CANCELLED','CANCELED') GROUP BY a."StudentID",a.semester_id
+  ), ongoing_students AS (
+   SELECT "StudentID" FROM student_progress WHERE ongoing
+   UNION
+   SELECT p."StudentID" FROM accepted_placements p
+   WHERE NOT EXISTS (SELECT 1 FROM scoped_assignments a WHERE a."CoordinationID"=p."CoordinationID")
   ) SELECT count(*) FILTER(WHERE finished)::int AS completed,
-   count(*) FILTER(WHERE ongoing AND NOT finished)::int AS "inProgress",
+   (SELECT count(*)::int FROM ongoing_students o WHERE NOT EXISTS (
+     SELECT 1 FROM student_progress p WHERE p."StudentID"=o."StudentID" AND p.finished)) AS "inProgress",
    count(*) FILTER(WHERE evaluated)::int AS evaluated FROM student_progress`;
 
 export async function dashboardSummary(semesterId:number,actor:Actor) {
   staff(actor);
   return readTransaction(async c=>{
     const {rows:[summary]}=await c.query(`WITH quotas AS (
-      SELECT p."EnterpriseID" AS "companyId",sum(coalesce(p."Capacity",0))::int AS capacity,
+      SELECT e."EnterpriseID" AS "companyId",e."Name" AS name,e."EnterpriseCode" AS code,e."Industry" AS industry,
+        sum(coalesce(p."Capacity",0))::int AS capacity,
         sum(greatest(0,coalesce(p."Capacity",0)-public."RecruitmentOccupiedSlots"(p."PositionID")))::int AS "remainingSlots"
-      FROM "InternshipPositions" p WHERE p."OJTSemesterID"=$1 AND p."DeletedAt" IS NULL
-      GROUP BY p."EnterpriseID"
+      FROM "InternshipPositions" p JOIN "Enterprises" e USING ("EnterpriseID")
+      WHERE p."OJTSemesterID"=$1 AND p."DeletedAt" IS NULL AND e."DeletedAt" IS NULL
+      GROUP BY e."EnterpriseID"
     )
     SELECT (SELECT row_to_json(progress) FROM (${progressSql}) progress) AS progress,
       coalesce((SELECT json_agg(quotas ORDER BY "companyId") FROM quotas),'[]') AS quotas,
-      EXISTS (SELECT 1 FROM "RecruitmentWindows" w WHERE w."OJTSemesterID"=term."OJTSemesterID"
-        AND w."AcademicPeriodID"=term."AcademicPeriodID") AS "hasRecruitmentRounds"
+      EXISTS (SELECT 1 FROM "RecruitmentWindows" w
+        JOIN "AcademicPeriods" opening ON opening."AcademicPeriodID"=term."AcademicPeriodID"
+        WHERE opening."Kind"='SEMESTER' AND (w."StartsAt" AT TIME ZONE 'Asia/Ho_Chi_Minh')::date
+          BETWEEN opening."StartDate" AND opening."EndDate") AS "hasRecruitmentRounds"
     FROM "OJTSemesters" term WHERE term."OJTSemesterID"=$1`,[semesterId,null]);
     if(!summary)throw invalid('OJT semester not found.',404,'OJT_SEMESTER_NOT_FOUND');
     return summary;

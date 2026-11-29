@@ -73,7 +73,8 @@ export async function placementDashboardSummary(params:Row,actor:Actor){
      SELECT DISTINCT ON (s."StudentID") s."StudentID" AS id,r."RegistrationID"
      FROM "Students" s JOIN "Users" u USING("UserID")
      LEFT JOIN "OJTRegistrations" r ON r."StudentID"=s."StudentID" AND r."OJTSemesterID"=$1
-     WHERE s."DeletedAt" IS NULL AND EXISTS(SELECT 1 FROM (${recruitmentAccessSql}) access WHERE access."StudentID"=s."StudentID" AND access."OJTSemesterID"=$1)
+     WHERE s."DeletedAt" IS NULL AND (r."RegistrationID" IS NOT NULL OR EXISTS(
+       SELECT 1 FROM (${recruitmentAccessSql}) access WHERE access."StudentID"=s."StudentID" AND access."OJTSemesterID"=$1))
      ORDER BY s."StudentID",r."RegistrationID" DESC NULLS LAST
    ), student_status AS (
      SELECT roster.id,
@@ -90,12 +91,13 @@ export async function placementDashboardSummary(params:Row,actor:Actor){
      count(*) FILTER(WHERE NOT (UPPER(COALESCE(decision,'')) IN ('ACCEPTED','ACCEPT','APPROVED') OR received OR assigned) AND UPPER(COALESCE(decision,'PENDING'))='PENDING')::int AS waiting,
      count(*) FILTER(WHERE NOT (UPPER(COALESCE(decision,'')) IN ('ACCEPTED','ACCEPT','APPROVED') OR received OR assigned) AND UPPER(COALESCE(decision,'')) IN ('REJECTED','REJECT'))::int AS rejected
    FROM student_status`,[semesterId]),
-   c.query(`SELECT confirmed."EnterpriseID" AS id,e."Name" AS name,count(DISTINCT confirmed."StudentID")::int AS "actualCount"
+   c.query(`SELECT e."EnterpriseID" AS id,e."Name" AS name,e."EnterpriseCode" AS code,e."Industry" AS industry,
+     count(DISTINCT confirmed."StudentID")::int AS "actualCount"
      FROM (
        SELECT co."EnterpriseID",r."StudentID" FROM "StudentEnterpriseCoordination" co JOIN "OJTRegistrations" r USING("RegistrationID") WHERE co."OJTSemesterID"=$1 AND co."Decision"='ACCEPTED'
        UNION SELECT a."EnterpriseID",a."StudentID" FROM "InternshipAssignments" a JOIN "StudentEnterpriseCoordination" co USING("CoordinationID") WHERE co."OJTSemesterID"=$1 AND COALESCE(upper(a."Status"),'ASSIGNED') NOT IN ('CANCELLED','CANCELED')
        UNION SELECT co."EnterpriseID",receipt."StudentID" FROM "OJTActualReceipts" receipt JOIN "StudentEnterpriseCoordination" co USING("CoordinationID") WHERE receipt."OJTSemesterID"=$1
-     ) confirmed JOIN "Enterprises" e USING("EnterpriseID") WHERE e."DeletedAt" IS NULL GROUP BY confirmed."EnterpriseID",e."Name"`,[semesterId]),
+     ) confirmed JOIN "Enterprises" e USING("EnterpriseID") WHERE e."DeletedAt" IS NULL GROUP BY e."EnterpriseID"`,[semesterId]),
   ]);
   const counts=roster.rows[0]??{handedOff:0,assigned:0,waiting:0,rejected:0};
   const handedOff=Number(counts.handedOff),assigned=Number(counts.assigned),waiting=Number(counts.waiting),rejected=Number(counts.rejected);
