@@ -57,6 +57,8 @@ export function StudentPortalProvider({ children }: { children: ReactNode }) {
   // Hide the previous account immediately, before the new session's effects run.
   const profile = ownedProfile && ownedProfile.token === token && String(ownedProfile.profile.userId) === user?.id
     ? ownedProfile.profile : null;
+  const profileRef = useRef(profile);
+  profileRef.current = profile;
   const [windows, setWindows] = useState<Window[]>([]);
   const [windowsLoading, setWindowsLoading] = useState(true);
   const [registrations, setRegistrations] = useState<Registration[]>([]);
@@ -112,16 +114,21 @@ export function StudentPortalProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const controller = new AbortController();
     const ticket = studentSnapshots.scope(token);
-    setLoading(true);
-    setRefreshing(false);
+    const previousProfile = profileRef.current;
+    setLoading(!previousProfile);
+    setRefreshing(!!previousProfile);
     setError('');
     setWarnings([]);
-    setOwnedProfile(null);
-    setWindows([]);
     setWindowsLoading(true);
-    setRegistrations([]);
-    setUnreadCount(null);
-    setMustChangePassword(false);
+    // Keep the same account mounted while revalidating. Clearing its profile
+    // resets open tabs and aborts pending CV analysis in the page below.
+    if (!previousProfile) {
+      setOwnedProfile(null);
+      setWindows([]);
+      setRegistrations([]);
+      setUnreadCount(null);
+      setMustChangePassword(false);
+    }
     Promise.resolve()
       .then(() => {
         controller.signal.throwIfAborted();
@@ -186,12 +193,11 @@ export function StudentPortalProvider({ children }: { children: ReactNode }) {
           logout();
           return;
         }
-        if (!controller.signal.aborted)
-          setError(
-            err instanceof Error
-              ? err.message
-              : 'Không tải được hồ sơ sinh viên.',
-          );
+        if (!controller.signal.aborted) {
+          const message = err instanceof Error ? err.message : 'Không tải được hồ sơ sinh viên.';
+          if (previousProfile) setWarnings(current => [...current, 'Cập nhật hồ sơ: ' + message]);
+          else setError(message);
+        }
       })
       .finally(() => {
         if (!controller.signal.aborted) { setLoading(false); setRefreshing(false); }

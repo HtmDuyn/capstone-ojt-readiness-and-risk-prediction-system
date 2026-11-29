@@ -246,8 +246,8 @@ function RegistrationContent() {
 }
 
 export default function StudentOjtRegistration() {
-  const { profile, semesterId } = useStudentPortal();
+  const { profile } = useStudentPortal();
   return <StudentPage title="OJT & hồ sơ ứng tuyển" description="Khám phá doanh nghiệp liên kết, quản lý CV và theo dõi đơn đăng ký thực tập." needsSemester={false} showSemesterInBanner={false} compactTopSpacing>
-    <RegistrationContent key={`${profile?.id}:${semesterId}`} />
+    <RegistrationContent key={profile?.id} />
   </StudentPage>;
 }
