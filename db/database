@@ -8801,20 +8801,23 @@ WHERE coordinator."Username"='ojt.coord01'
   AND NOT EXISTS (SELECT 1 FROM public."OJTRegistrationWindows" existing
     WHERE existing."RecruitmentRoundID"=round_row."WindowID");
 
--- Open Spring 2027 OJT registration for the first recruitment round (Nov 1-Dec 20).
--- Materialized 1 rows for public.RecruitmentCampaigns.
+-- Open Fall 2026 and Spring 2027 recruitment and their student registration windows.
+-- Materialized 2 rows for public.RecruitmentCampaigns.
 INSERT INTO public."RecruitmentCampaigns" ("CampaignID","OJTSemesterID","Name","CreatedBy","CreatedAt","StartsAt","EndsAt","ScheduleVersion") OVERRIDING SYSTEM VALUE VALUES
-  (15,16,'Tuyển dụng OJT - Spring 2027',3,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-10-31T17:00:00.000Z'::timestamptz,'2026-12-28T16:59:59.000Z'::timestamptz,3);
+  (15,16,'Tuyển dụng OJT - Spring 2027',3,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-10-31T17:00:00.000Z'::timestamptz,'2026-12-28T16:59:59.000Z'::timestamptz,3),
+  (16,15,'Tuyển dụng OJT - Fall 2026',3,'2026-10-31 09:00+07'::timestamptz,'2026-11-01 00:00+07'::timestamptz,'2026-12-28 23:59:59+07'::timestamptz,3);
 SELECT setval(pg_get_serial_sequence('public."RecruitmentCampaigns"','CampaignID'),GREATEST(COALESCE((SELECT max("CampaignID") FROM public."RecruitmentCampaigns"),1),1),true);
 
--- Materialized 1 rows for public.RecruitmentWindows.
+-- Materialized 2 rows for public.RecruitmentWindows.
 INSERT INTO public."RecruitmentWindows" ("WindowID","AcademicPeriodID","OJTSemesterID","Name","StartsAt","EndsAt","Status","CreatedBy","CreatedAt","UpdatedAt","UpdatedBy","CampaignID","RoundNumber","PostingStartsAt","PostingEndsAt","ApplicationStartsAt","ApplicationEndsAt","ResultsStartsAt","ResultsEndsAt","ResultsFinalizedAt","ResultsFinalizedBy","ResultsSummary","OpenedAt") OVERRIDING SYSTEM VALUE VALUES
-  (15,16,16,'Đợt 1 - Spring 2027','2026-10-31T17:00:00.000Z'::timestamptz,'2026-12-28T16:59:59.000Z'::timestamptz,'OPEN',3,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:51.455Z'::timestamptz,NULL,15,1,'2026-10-31T17:00:00.000Z'::timestamptz,'2026-12-16T16:59:00.000Z'::timestamptz,'2026-11-27T02:00:00.000Z'::timestamptz,'2026-12-20T16:59:00.000Z'::timestamptz,'2026-11-27T02:00:00.000Z'::timestamptz,'2026-12-28T16:59:59.000Z'::timestamptz,NULL,NULL,NULL,'2026-11-28T09:31:56.476Z'::timestamptz);
+  (15,16,16,'Đợt 1 - Spring 2027','2026-10-31T17:00:00.000Z'::timestamptz,'2026-12-28T16:59:59.000Z'::timestamptz,'OPEN',3,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:51.455Z'::timestamptz,NULL,15,1,'2026-10-31T17:00:00.000Z'::timestamptz,'2026-12-16T16:59:00.000Z'::timestamptz,'2026-11-27T02:00:00.000Z'::timestamptz,'2026-12-20T16:59:00.000Z'::timestamptz,'2026-11-27T02:00:00.000Z'::timestamptz,'2026-12-28T16:59:59.000Z'::timestamptz,NULL,NULL,NULL,'2026-11-28T09:31:56.476Z'::timestamptz),
+  (16,15,15,'Đợt 1 - Fall 2026','2026-11-01 00:00+07'::timestamptz,'2026-12-28 23:59:59+07'::timestamptz,'OPEN',3,'2026-10-31 09:00+07'::timestamptz,'2026-10-31 09:00+07'::timestamptz,NULL,16,1,'2026-11-01 00:00+07'::timestamptz,'2026-12-16 23:59+07'::timestamptz,'2026-11-01 09:00+07'::timestamptz,'2026-12-20 23:59+07'::timestamptz,'2026-11-01 09:00+07'::timestamptz,'2026-12-28 23:59:59+07'::timestamptz,NULL,NULL,NULL,'2026-11-01 00:00+07'::timestamptz);
 SELECT setval(pg_get_serial_sequence('public."RecruitmentWindows"','WindowID'),GREATEST(COALESCE((SELECT max("WindowID") FROM public."RecruitmentWindows"),1),1),true);
 
--- Materialized 1 rows for public.OJTRegistrationWindows.
+-- Materialized 2 rows for public.OJTRegistrationWindows.
 INSERT INTO public."OJTRegistrationWindows" ("WindowID","OJTSemesterID","Name","Scope","StartsAt","EndsAt","Status","CreatedBy","CreatedAt","UpdatedAt","OpenedBy","OpenedAt","ClosedBy","ClosedAt","AcademicPeriodID","RequiredRelativeSemester","RecruitmentRoundID") OVERRIDING SYSTEM VALUE VALUES
-  (29,16,'Đợt 1 - Spring 2027','{}'::jsonb,'2026-11-27T02:00:00.000Z'::timestamptz,'2026-12-20T16:59:00.000Z'::timestamptz,'OPEN',3,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:51.455Z'::timestamptz,3,'2026-11-28T09:31:56.477Z'::timestamptz,NULL,NULL,16,6,15);
+  (29,16,'Đợt 1 - Spring 2027','{}'::jsonb,'2026-11-27T02:00:00.000Z'::timestamptz,'2026-12-20T16:59:00.000Z'::timestamptz,'OPEN',3,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:51.455Z'::timestamptz,3,'2026-11-28T09:31:56.477Z'::timestamptz,NULL,NULL,16,6,15),
+  (30,15,'Đợt 1 - Fall 2026','{}'::jsonb,'2026-11-01 09:00+07'::timestamptz,'2026-12-20 23:59+07'::timestamptz,'OPEN',3,'2026-10-31 09:00+07'::timestamptz,'2026-10-31 09:00+07'::timestamptz,3,'2026-11-01 09:00+07'::timestamptz,NULL,NULL,15,6,16);
 SELECT setval(pg_get_serial_sequence('public."OJTRegistrationWindows"','WindowID'),GREATEST(COALESCE((SELECT max("WindowID") FROM public."OJTRegistrationWindows"),1),1),true);
 
 -- Link the completed students' registrations to the registration window for the actual recruitment round.
@@ -9704,7 +9707,7 @@ CROSS JOIN LATERAL (
         AND COALESCE(template."EffectiveFrom",source_term."StartDate")<=term."StartDate"
         AND NOT EXISTS (SELECT 1 FROM public."AssessmentTemplates" global_template
           WHERE global_template."OJTSemesterID" IS NULL AND global_template."Status"='PUBLISHED'
-            AND global_template."PublishedAt"<=statement_timestamp()))
+            AND global_template."PublishedAt"<=statement_timestamp())))
   ORDER BY (template."OJTSemesterID" IS NULL) DESC,
     COALESCE(template."EffectiveFrom",source_term."StartDate",template."PublishedAt"::date) DESC,
     template."Version" DESC,template."TemplateID" DESC

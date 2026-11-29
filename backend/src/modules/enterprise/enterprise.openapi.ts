@@ -34,12 +34,12 @@ export function addEnterpriseOperations(spec: Spec) {
   profileUpdate.description='Chỉ sửa hồ sơ doanh nghiệp đã có từ import. companyId bắt buộc cùng ít nhất một trường cần sửa. Trường bỏ qua giữ nguyên; null hoặc chuỗi rỗng xóa trường tùy chọn. name không được rỗng. Không sửa mã, trạng thái, tài khoản đăng nhập và không tạo/sửa tin hay vị trí tuyển dụng. positionTitle thuộc tài khoản hiện tại; fullName/phone cá nhân sửa qua /api/accounts/me/profile.';
   profileUpdate.responses['200']={description:'Hồ sơ doanh nghiệp sau cập nhật, không kèm tin tuyển dụng.',content:{'application/json':{schema:{type:'object',properties:{success:{type:'boolean'},data:{type:'object',properties:{id,code:{type:'string'},name:{type:'string'},address:optionalText(300),industry:optionalText(100),contactPersonName:optionalText(100),contactPhone:optionalText(20),contactEmail:optionalText(100),status:{type:'string'},createdAt:{type:'string',format:'date-time',nullable:true},representative:{type:'object',properties:{id,userId:id,username:{type:'string'},fullName:{type:'string'},email:{type:'string'},phone:optionalText(20),positionTitle:optionalText(100)}}}}}}}}};
 
-  add('get','/api/enterprise/candidate-periods','Danh sách năm học và kỳ OJT có hồ sơ được giới thiệu cho doanh nghiệp đang đăng nhập',[]);
+  add('get','/api/enterprise/candidate-periods','Danh sách năm học và kỳ OJT có đợt đang diễn ra/đã đóng hoặc hồ sơ của doanh nghiệp',[]);
   spec.paths['/api/enterprise/candidate-periods'].get.responses['200']={
-    description:'Năm học và kỳ OJT có hồ sơ mới nhất được giới thiệu cho doanh nghiệp đang đăng nhập.',
+    description:'Năm học và kỳ OJT có đợt đang diễn ra/đã đóng, kể cả chưa có ứng viên, hoặc có hồ sơ mới nhất của doanh nghiệp đang đăng nhập.',
     content:{'application/json':{schema:{type:'object',properties:{
       success:{type:'boolean'},
-      data:{type:'object',properties:{items:{type:'array',items:{type:'object',properties:{
+      data:{type:'object',properties:{academicYears:{type:'array',description:'Năm học đã khai báo trong hệ thống có năm bắt đầu không vượt quá năm hiện tại theo giờ Việt Nam, kể cả chưa có kỳ/đợt OJT hoặc ứng viên.',items:{type:'object',properties:{id,code:{type:'string'}}}},items:{type:'array',items:{type:'object',properties:{
         academicYearId:id,academicYearCode:{type:'string'},ojtSemesterId:id,semesterCode:{type:'string'},
         semesterName:{type:'string'},academicPeriodId:{...id,nullable:true},
         academicPeriodName:{type:'string',nullable:true},startDate:{type:'string',format:'date',nullable:true},
@@ -49,6 +49,7 @@ export function addEnterpriseOperations(spec: Spec) {
   };
   add('get','/api/enterprise/candidates','Danh sách sinh viên được giới thiệu cho doanh nghiệp đang đăng nhập, kèm vị trí và trạng thái tiếp nhận',parameters({...page,academicYearId:{...id,description:'Lọc theo năm học của kỳ OJT, tùy chọn.'},candidateId:{...id,description:'Lọc theo ID lần giới thiệu, tùy chọn.'},decision:{type:'string',enum:['PENDING','ACCEPTED','REJECTED'],description:'Lọc theo trạng thái tiếp nhận, tùy chọn.'}}));
   spec.paths['/api/enterprise/candidates'].get.description += ' application chứa email/số điện thoại/ghi chú đã điền trong đơn; jobApplication chứa thư ứng tuyển, chứng chỉ, thời gian nộp, CV đã gửi và skills từ đúng CV đó đã được sinh viên xác nhận. skills ở cấp ứng viên là kỹ năng trong hồ sơ sinh viên.';
+  spec.paths['/api/enterprise/candidates'].get.description += ' rounds lấy trực tiếp từ danh mục đợt đang diễn ra và đã đóng, kể cả đợt chưa có ứng viên. Chỉ giới hạn theo năm học/kỳ OJT được chọn, không phụ thuộc tìm kiếm, trạng thái hồ sơ hoặc phân trang; không gồm đợt nháp, chưa bắt đầu.';
   add('get','/api/enterprise/candidates/{id}/cv','Xem hoặc tải CV đã gửi trong đơn ứng tuyển',candidateId);
   spec.paths['/api/enterprise/candidates/{id}/cv'].get.description='Chỉ ENTERPRISE thuộc doanh nghiệp nhận hồ sơ. id là CoordinationID. Trả đúng CV đính kèm đơn, hỗ trợ cả StudentCVFiles và StudentCVVersions; không lấy CV mới nhất và không nhận studentId/cvFileId từ client. Không có CV hoặc hồ sơ ngoài doanh nghiệp trả 404.';
   spec.paths['/api/enterprise/candidates/{id}/cv'].get.responses['200']={description:'Nội dung PDF; Cache-Control: private, no-store.',content:{'application/pdf':{schema:{type:'string',format:'binary'}}}};
