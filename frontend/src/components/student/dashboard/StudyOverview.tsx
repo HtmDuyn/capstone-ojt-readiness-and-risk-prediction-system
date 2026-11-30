@@ -69,7 +69,7 @@ export function StudyOverview({ academic, risk, pending, summaryPending, summary
           <div><dt className="text-slate-500">Kết quả xét duyệt chính thức</dt><dd className="mt-1 font-semibold text-slate-900">{official ? official.isStale ? 'Đã cũ, chờ xét lại' : statusText(official.status) : summaryState}</dd></div>
         </dl>
         <p className="mt-3 text-xs leading-5 text-slate-500">Checklist chỉ là đối chiếu học vụ. Kết quả chính thức do nhà trường xác nhận.</p>
-        {(official?.reasons?.length || admission?.appliedCondition) ? <details className="mt-3 text-xs text-slate-600"><summary className="cursor-pointer rounded font-medium focus-visible:ring-2 focus-visible:ring-blue-500">Chi tiết điều kiện xét</summary><div className="mt-2 space-y-2 leading-5">{official?.reasons.map((reason, index) => <p key={index}>{reason}</p>)}{admission?.appliedCondition && <p>Phiên bản {admission.appliedCondition.version} · tối thiểu {admission.appliedCondition.minCredits} tín chỉ<br />{admission.appliedCondition.issuingDocument}</p>}</div></details> : null}
+        {official?.reasons?.length ? <details className="mt-3 text-xs text-slate-600"><summary className="cursor-pointer rounded font-medium focus-visible:ring-2 focus-visible:ring-blue-500">Chi tiết điều kiện xét</summary><div className="mt-2 space-y-2 leading-5">{official.reasons.map((reason, index) => <p key={index}>{reason}</p>)}</div></details> : null}
       </section>
     </div>
   </>;
