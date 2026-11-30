@@ -111,7 +111,7 @@ export interface ImportedStudent {
   courseSemesterTag: number | null;
   latestOjtCheck?: {status:'ELIGIBLE'|'NOT_ELIGIBLE'|'REVIEW_REQUIRED';checkedAt:string;isStale:boolean;ojtSemesterId:number} | null;
   calculatedEligibility?: SavedOjtEligibility | null;
-  program: (ImportedRelation & { majorName?: string; majorCode?: string }) | null;
+  program: (ImportedRelation & { majorName?: string; majorCode?: string; eligibilityCredits?: number | null }) | null;
   cohort: ImportedRelation | null;
   entryAcademicPeriod: ImportedRelation | null;
   currentAcademicPeriod: ImportedRelation | null;

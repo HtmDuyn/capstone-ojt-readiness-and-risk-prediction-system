@@ -61,7 +61,7 @@ export function parseOjtEligibilityResults(body: unknown) {
       if (!academicIssues.length) throw invalid('REVIEW_REQUIRED requires academicIssues.');
     } else {
       if (earnedCredits === null || academicIssues.length) throw invalid('A conclusive result needs credits and no academicIssues.');
-      if (status === 'ELIGIBLE' && !(earnedCredits >= (rule.minCredits as number) && (rule.maxUnpassedCourses === undefined || row.unpassedCourseCount <= (rule.maxUnpassedCourses as number)))) throw invalid('status does not match the supplied credits and unpassed course count.');
+      if (status === 'ELIGIBLE' && rule.maxUnpassedCourses !== undefined && row.unpassedCourseCount > (rule.maxUnpassedCourses as number)) throw invalid('status does not match the supplied unpassed course count.');
     }
     const rawTime = requiredText(row.checkedAt, 'checkedAt', 40);
     const checkedAt = new Date(rawTime);
@@ -135,6 +135,9 @@ export async function saveOjtEligibilityResults(
     const batch = (await client.query(`INSERT INTO "OJTEligibilityResultBatches" ("IdempotencyKey","RequestHash","SavedBy","SavedCount","Results") VALUES ($1,$2,$3,$4,$5) RETURNING "BatchID","SavedAt"`,
       [input.idempotencyKey, input.requestHash, actorId, ids.length, JSON.stringify(input.results)])).rows[0];
     const studentById = new Map(students.map(row => [row.StudentID, row]));
+    const programCredits = (await client.query('SELECT "ProgramID","Credits"::float8 AS "Credits" FROM "ProgramEligibilityCredits" WHERE "ProgramID"=ANY($1::int[])', [[...new Set(students.map(row => row.ProgramID).filter((id:number|null):id is number=>id!==null))]])).rows;
+    const creditsByProgram = new Map(programCredits.map(row => [row.ProgramID, Number(row.Credits)]));
+    for (const student of students) if (student.ProgramID == null || !creditsByProgram.has(student.ProgramID)) throw invalid('Thiếu mức tín chỉ xét OJT cho khung chương trình của sinh viên.', 409, 'PROGRAM_ELIGIBILITY_CREDITS_REQUIRED');
     const programs = new Map(students.map(row => [row.StudentID, row.ProgramID]));
     // One set-based upsert; no recalculation or per-student write round trips.
     const { maxUnpassedCourses, ...creditRule } = active;
@@ -143,7 +146,8 @@ export async function saveOjtEligibilityResults(
       : input.rule.maxUnpassedCourses === undefined ? creditRule : { ...creditRule, maxUnpassedCourses };
     const records = input.results.map(result => {
       const student = studentById.get(result.studentId)!;
-      const meetsCondition = result.earnedCredits !== null && result.earnedCredits >= active.minCredits
+      const minCredits = creditsByProgram.get(student.ProgramID)!;
+      const meetsCondition = result.earnedCredits !== null && result.earnedCredits >= minCredits
         && (active.maxUnpassedCourses === undefined || result.unpassedCourseCount <= active.maxUnpassedCourses);
       const status = result.academicIssues.length ? 'REVIEW_REQUIRED'
         : meetsCondition && !student.HasPassedOjt202 ? 'ELIGIBLE' : 'NOT_ELIGIBLE';
@@ -152,7 +156,7 @@ export async function saveOjtEligibilityResults(
       const reasons = student.HasPassedOjt202
         ? [...new Set([...result.reasons, 'Đã đạt môn OJT202 nên không còn thuộc danh sách xét đợt OJT.'])]
         : result.reasons;
-      return { ...result, status, reasons, source: input.source, policyVersion: active.version, rule: savedRule, programId: programs.get(result.studentId) ?? null };
+      return { ...result, status, reasons, source: input.source, policyVersion: active.version, rule: { ...savedRule, minCredits }, programId: programs.get(result.studentId) ?? null };
     });
     await client.query(`INSERT INTO "StudentOJTCalculatedResults" ("StudentID","BatchID","ProgramID","Status","Result","CheckedAt","SavedAt","SavedBy","ConditionID")
       SELECT (item->>'studentId')::int,$2,(item->>'programId')::int,item->>'status',item-'programId',(item->>'checkedAt')::timestamptz,$3,$4,$5

@@ -124,8 +124,8 @@ export async function assessOjtStudents(
     [passedReason, condition.ConditionID, actorId, JSON.stringify(rule)]);
 
   const { rows: students } = await client.query(`
-    SELECT s."StudentID",s."Status",u."Status" AS "AccountStatus"
-    FROM "Students" s JOIN "Users" u USING ("UserID")
+    SELECT s."StudentID",s."ProgramID",s."Status",u."Status" AS "AccountStatus",eligibility."Credits"::float8 AS "ProgramMinCredits"
+    FROM "Students" s JOIN "Users" u USING ("UserID") LEFT JOIN "ProgramEligibilityCredits" eligibility ON eligibility."ProgramID"=s."ProgramID"
     WHERE s."DeletedAt" IS NULL AND s."Status"='ACTIVE' AND u."Status"='ACTIVE'
       AND NOT ${latestOjt202PassedSql('s')}
     ORDER BY s."StudentID" FOR UPDATE OF s`);
@@ -142,9 +142,11 @@ export async function assessOjtStudents(
   for (let offset = 0; offset < students.length; offset += 10000) {
     const results = [];
     for (const student of students.slice(offset, offset + 10000)) {
+      if (student.ProgramMinCredits == null) throw Object.assign(new Error('Thiếu mức tín chỉ xét OJT cho khung chương trình của sinh viên.'), { statusCode: 409, errorCode: 'PROGRAM_ELIGIBILITY_CREDITS_REQUIRED' });
+      const programRule = { ...condition, MinCredits: Number(student.ProgramMinCredits) };
       const progress = await loadAcademicProgress(client, student.StudentID);
       const decision = evaluateEligibility({
-        student, semester: { OJTSemesterID: null }, rule: { ...condition, MaxUnpassedCourses: null },
+        student, semester: { OJTSemesterID: null }, rule: { ...programRule, MaxUnpassedCourses: null },
         progress: progressFromData(progress), attempts: progress.attempts, aliases: progress.aliases,
       });
       results.push({
@@ -153,7 +155,7 @@ export async function assessOjtStudents(
         earnedCredits: decision.earnedCredits,
         unpassedCourseCount: decision.unpassedCourseCount,
         reasons: decision.reasons.map((reason: string) => reason === 'MIN_CREDITS_NOT_MET'
-          ? `Còn thiếu ${decision.missingCredits} tín chỉ so với mức ${rule.minCredits}.`
+          ? `Còn thiếu ${decision.missingCredits} tín chỉ so với mức ${student.ProgramMinCredits}.`
           : reason === 'MAX_UNPASSED_COURSES_EXCEEDED'
             ? `Số môn chưa đạt (${decision.unpassedCourseCount}) vượt quá giới hạn ${condition.MaxUnpassedCourses}.`
             : reason === 'STUDENT_NOT_ACTIVE' ? 'Sinh viên hoặc tài khoản không hoạt động.' : reason),
