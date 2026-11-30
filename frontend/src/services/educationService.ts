@@ -725,21 +725,6 @@ export const loadStudentAcademicCreditsBatch = async (studentIds: number[], sign
   }
   return summaries;
 };
-export type CurrentOjtRule = { id: number; version: number; minCredits: number; issuingDocument: string; effectiveFrom: string; isEffective: boolean; createdAt?: string | null; createdByName?: string | null };
-export const loadOjtConditions = async (signal?: AbortSignal): Promise<CurrentOjtRule[]> =>
-  apiData<CurrentOjtRule[]>(await getJson('/ojt-conditions', {}, signal));
-export const createOjtCondition = async (minCredits: number, issuingDocument: string, effectiveFrom: string): Promise<CurrentOjtRule> =>
-  apiData<CurrentOjtRule>((await API.post('/ojt-conditions', { minCredits, issuingDocument, effectiveFrom })).data);
-export const latestEffectiveOjtRule = (conditions: CurrentOjtRule[]) => conditions
-  .filter(condition => condition.isEffective)
-  .sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom) || b.version - a.version)[0] ?? null;
-export type OjtPolicyPreview = { allowed: boolean; token: string; programs: { programId: number; code: string; name: string; status: string; reasons: string[] }[] };
-export const previewOjtPolicy = async (minCredits: number, maxUnpassedCourses: number) =>
-  apiData<OjtPolicyPreview>((await API.post('/ojt-condition-policy/preview', { minCredits, maxUnpassedCourses })).data);
-export const publishOjtPolicy = async (minCredits: number, maxUnpassedCourses: number, token: string) =>
-  apiData<CurrentOjtRule>((await API.post('/ojt-condition-policy', { minCredits, maxUnpassedCourses, token })).data);
-
-
 /* =========================================================
    COMMON
    ========================================================= */
