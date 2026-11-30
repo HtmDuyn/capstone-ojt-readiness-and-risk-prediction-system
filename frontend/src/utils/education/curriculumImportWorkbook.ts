@@ -403,6 +403,23 @@ export function createCurriculumWorkbookTools(majors: Major[], selectedMajorCode
           );
         }
 
+        const eligibilityCredits =
+          getNumber(
+            curriculumRow.eligibilityCredits,
+            "eligibilityCredits",
+          );
+
+        if (
+          eligibilityCredits <=
+            0 ||
+          eligibilityCredits >
+            9999.99
+        ) {
+          throw new Error(
+            "eligibilityCredits phải lớn hơn 0 và không vượt quá 9999.99.",
+          );
+        }
+
         const effectiveYear =
           getInteger(
             curriculumRow.effectiveYear,
@@ -1598,6 +1615,8 @@ export function createCurriculumWorkbookTools(majors: Major[], selectedMajorCode
                 major.id,
 
               totalCredits,
+
+              eligibilityCredits,
 
               effectiveYear,
 

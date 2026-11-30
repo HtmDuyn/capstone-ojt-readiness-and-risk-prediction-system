@@ -11,6 +11,7 @@ import type { ImportCommitHook } from '../imports/import.service';
 async function prepare(client:PoolClient,body:unknown) {
   const b=inputObject(body,['idempotencyKey','sourceName','curriculum','courses','prerequisites','combos','equivalences']);
   const key=requiredText(b.idempotencyKey,'idempotencyKey',100),sourceName=optionalText(b.sourceName,'sourceName',150),meta=metadata(b.curriculum);
+  if(meta.eligibilityCredits===undefined)throw invalid('eligibilityCredits is required for curriculum import.');
   if(!(await client.query('SELECT 1 FROM "Specializations" WHERE "SpecializationID"=$1',[meta.fields.SpecializationID])).rowCount)throw invalid('Unknown curriculum majorId.');
   const courses=await normalizeCourses(client,b.courses),combos:Row[]=[];
   for(const raw of array(b.combos,'combos',100)) {
@@ -37,7 +38,7 @@ async function prepare(client:PoolClient,body:unknown) {
       if((await client.query('SELECT 1 FROM "StudentComboCourseSelections" s JOIN "ComboCourses" c ON c."ComboCourseID"=s."ComboCourseID" WHERE c."ProgramComboID"=$1 AND NOT(c."CourseID"=ANY($2::int[])) LIMIT 1',[old.ProgramComboID,next?.courses.map((row:Row)=>row.courseId)??[]])).rowCount)throw invalid('Cannot remove a combo course selected by students.',409,'CURRICULUM_COMBO_COURSE_IN_USE');
     }
   }
-  return {key,sourceName,curriculum:b.curriculum,courses,combos,prerequisites,equivalences,existingId:existing[0]?.ProgramID as number|undefined};
+  return {key,sourceName,curriculum:b.curriculum,eligibilityCredits:meta.eligibilityCredits,courses,combos,prerequisites,equivalences,existingId:existing[0]?.ProgramID as number|undefined};
 }
 export async function importCurriculum(body:unknown,actorId:number,preview:boolean,onCommit?:ImportCommitHook) {
   try {
@@ -52,6 +53,7 @@ export async function importCurriculum(body:unknown,actorId:number,preview:boole
       // Reopen before editing metadata/children guarded by publication triggers.
       if(p.existingId)await client.query(`UPDATE "TrainingPrograms" SET "Status"='DRAFT',"PublishedBy"=NULL,"PublishedAt"=NULL,"UpdatedAt"=now() WHERE "ProgramID"=$1`,[p.existingId]);
       const id=await writeMetadata(client,p.curriculum,actorId,p.existingId);
+      await client.query(`INSERT INTO "ProgramEligibilityCredits" ("ProgramID","Credits") VALUES ($1,$2) ON CONFLICT ("ProgramID") DO UPDATE SET "Credits"=EXCLUDED."Credits"`,[id,p.eligibilityCredits]);
       await client.query('DELETE FROM "ProgramSlotOptions" WHERE "ProgramID"=$1',[id]);
       await writePrerequisites(client,id,[]);
       const oldCombos=(await client.query('SELECT "ProgramComboID", "ComboCode" FROM "ProgramCombos" WHERE "ProgramID"=$1',[id])).rows;

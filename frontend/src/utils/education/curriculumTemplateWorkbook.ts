@@ -4,7 +4,7 @@ import * as CFB from 'cfb';
 const TEMPLATE_NAME = 'Mau_Import_Khung_Chuong_Trinh.xlsx';
 
 export const curriculumImportSheets = {
-  '01_Curriculum': ['code', 'name', 'version', 'majorCode', 'totalCredits', 'effectiveYear', 'gpaScale'],
+  '01_Curriculum': ['code', 'name', 'version', 'majorCode', 'totalCredits', 'eligibilityCredits', 'effectiveYear', 'gpaScale'],
   '02_Courses': ['courseCode', 'credits', 'semester', 'isRequired', 'entryKind', 'prerequisiteText'],
   '03_Prerequisites': ['courseCode', 'groupCode', 'minimumPassed', 'prerequisiteCourseCodes'],
   '04_Combos': ['code', 'name', 'selectionGroup', 'note'],

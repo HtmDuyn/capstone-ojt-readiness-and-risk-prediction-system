@@ -248,6 +248,7 @@ export interface CurriculumImportPayload {
     majorId: number;
 
     totalCredits: number;
+    eligibilityCredits: number;
     effectiveYear: number;
     gpaScale: number;
   };
@@ -361,6 +362,7 @@ export interface CurriculumImportPreviewResponse {
         majorId: number;
 
         totalCredits: number;
+        eligibilityCredits: number;
         effectiveYear: number;
         gpaScale: number;
       };

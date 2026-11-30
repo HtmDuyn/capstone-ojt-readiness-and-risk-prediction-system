@@ -18,16 +18,18 @@ export async function courseId(client:PoolClient,row:Record<string,unknown>) {
   return found as {CourseID:number;CourseCode:string;CourseName:string};
 }
 export function metadata(body:unknown,patch=false) {
-  const b=inputObject(body,['code','name','version','majorId','totalCredits','effectiveYear','gpaScale']);
+  const b=inputObject(body,['code','name','version','majorId','totalCredits','eligibilityCredits','effectiveYear','gpaScale']);
   const out:Record<string,unknown>={};
   for(const [key,col,max] of [['code','ProgramCode',100],['name','ProgramName',200]] as const) if(!patch||key in b)out[col]=requiredText(b[key],key,max);
   if(!patch||'majorId' in b)out.SpecializationID=positiveId(b.majorId,'majorId');
   if(!patch||'totalCredits' in b){out.TotalCredits=credits(b.totalCredits);if(Number(out.TotalCredits)<=0)throw invalid('totalCredits must be positive.');}
+  let eligibilityCredits:number|undefined;
+  if('eligibilityCredits' in b){eligibilityCredits=credits(b.eligibilityCredits);if(eligibilityCredits<=0)throw invalid('eligibilityCredits must be positive.');}
   if(!patch||'effectiveYear' in b)out.EffectiveYear=integer(b.effectiveYear,'effectiveYear',1900,2200);
   let gpaScale:number|undefined;
   if(!patch||'gpaScale' in b)gpaScale=integer(b.gpaScale,'gpaScale',4,10);
   if(gpaScale!==undefined && ![4,10].includes(gpaScale))throw invalid('gpaScale must be 4 or 10.');
-  return {fields:out,gpaScale};
+  return {fields:out,gpaScale,eligibilityCredits};
 }
 export function assertAcyclic(edges:Map<number,Set<number>>,name:string) {
   const done=new Set<number>(),active=new Set<number>();
