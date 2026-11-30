@@ -2,6 +2,9 @@ export function describeOjtEligibilityResults(spec: Record<string, any>) {
   // Retire the unused legacy batch checker; the saved-results endpoint now
   // records the decision and feeds the recruitment roster in one operation.
   delete spec.paths?.['/api/eligibility-check-runs'];
+  delete spec.paths?.['/api/ojt-rule-sets'];
+  delete spec.paths?.['/api/ojt-rule-sets/{id}'];
+  delete spec.paths?.['/api/ojt-rule-sets/{id}/publish'];
   const response = (description: string) => ({ description });
   spec.paths ??= {};
   spec.paths['/api/ojt-eligibility-results'] = {

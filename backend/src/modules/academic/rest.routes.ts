@@ -2,7 +2,7 @@ import { Router,type RequestHandler } from 'express';
 import { authenticate } from '../../middleware/authenticate';
 import { authorizeRoles } from '../../middleware/authorize';
 import { positiveId } from '../students/student.validation';
-import { assessmentWindows,createAssessment,updateAssessment,updateRule,semesters } from './rest-resource.service';
+import { assessmentWindows,createAssessment,updateAssessment,semesters } from './rest-resource.service';
 import { createImportRequest,commitImportRequest,importRequests } from '../imports/import-request.service';
 import { alerts,courseDemand,csvReport } from '../academic-reporting/report-read.service';
 import { enumValue } from '../students/student.validation';
@@ -13,7 +13,6 @@ const handle=(fn:(req:any)=>Promise<unknown>,status=200):RequestHandler=>async(r
 router.get('/assessment-windows',...staff,handle(r=>assessmentWindows(r.query)));
 router.post('/assessment-windows',...staff,handle(r=>createAssessment(r.body,r.user),201));
 router.patch('/assessment-windows',...staff,handle(r=>updateAssessment(r.body,r.user)));
-router.patch('/ojt-rule-sets',...staff,handle(r=>updateRule(r.body,r.user)));
 router.get('/ojt-semesters',...staff,handle(r=>semesters(r.query)));
 router.get('/ojt-grading-criteria',...staff,handle(r=>getGradingCriteria(r.query)));
 router.put('/ojt-grading-criteria',...staff,handle(r=>saveGradingCriteria(r.body,r.user),201));

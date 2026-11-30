@@ -14,7 +14,7 @@ import type { SavedOjtEligibility } from '@/utils/education/savedOjtEligibility'
 import type { OjtFinalResult } from '@/types/education/ojtWorkflow.types';
 import type { ImportCommitResponse, ImportPreviewResponse, StudentImportPayload } from '@/types/education/import.types';
 import type { ImportedStudent, ImportedStudentFilters, ImportedStudentProfile, StoredCourseResult, StudentImportBatch } from '@/types/education/import.types';
-import type { AssessmentWindow, CreateOjtRuleSetPayload, EligibilityCheck, OjtRuleSetMutationResponse, PublishOjtRuleSetPayload, PublishOjtRuleSetResponse, SearchOjtRuleSetsPayload, SearchOjtRuleSetsResponse, StudentEligibility, UpdateOjtRuleSetPayload } from '@/types/education/eligibility.types';
+import type { AssessmentWindow, EligibilityCheck, StudentEligibility } from '@/types/education/eligibility.types';
 import type { OjtEligibilityStatus, StudentProgress, StudentSubject, SubjectStatus } from '@/types/education/studentProgress.types';
 import { savedOjtProgressLabel } from '@/utils/education/savedOjtEligibility';
 import { friendlyErrorMessage } from '@/utils/shared/friendlyError';
@@ -807,29 +807,6 @@ const patchJson = <T>(path: string, body: unknown) =>
    API METHODS
    ========================================================= */
 
-const searchRuleSets = (payload: SearchOjtRuleSetsPayload) =>
-  getJson<SearchOjtRuleSetsResponse>(
-    "/ojt-rule-sets",
-    cleanQuery({
-      ...payload,
-      ...(payload.status === "ALL" ? { status: undefined } : {}),
-    }),
-  );
-
-const createRuleSet = (payload: CreateOjtRuleSetPayload) =>
-  postJson<OjtRuleSetMutationResponse>("/api/ojt-rule-sets", payload);
-
-const updateRuleSet = ({ ruleSetId, ...payload }: UpdateOjtRuleSetPayload) =>
-  patchJson<OjtRuleSetMutationResponse>(
-    "/api/ojt-rule-sets",
-    { id: ruleSetId, ...payload },
-  );
-const publishRuleSet = ({ ruleSetId }: PublishOjtRuleSetPayload) =>
-  patchJson<PublishOjtRuleSetResponse>(
-    "/api/ojt-rule-sets",
-    { id: ruleSetId, status: "PUBLISHED" },
-  );
-
 /* =========================================================
    EXPORT
    ========================================================= */
@@ -843,10 +820,6 @@ async function saveAssessmentWindow(semesterId: number, payload: { blockPeriodId
 }
 
 export const ojtEligibilityService = {
-  searchRuleSets,
-  createRuleSet,
-  updateRuleSet,
-  publishRuleSet,
   getStudentEligibility: async (studentId: number, ojtSemesterId: number, signal?: AbortSignal) =>
     apiData<{ eligibility: StudentEligibility }>(await getJson(`/students/${studentId}`, { include: "eligibility", ojtSemesterId }, signal)).eligibility,
   history: async (studentId: number, ojtSemesterId: number, page = 1, signal?: AbortSignal) =>

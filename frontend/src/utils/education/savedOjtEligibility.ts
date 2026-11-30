@@ -1,4 +1,4 @@
-import type { EligibilityStatus, OjtAppliedCondition } from '@/types/education/eligibility.types';
+import type { EligibilityStatus, OjtEligibilityRuleSnapshot } from '@/types/education/eligibility.types';
 
 export interface SavedOjtEligibility {
   studentId?: number;
@@ -13,7 +13,7 @@ export interface SavedOjtEligibility {
   batchId?: number;
   isStale: boolean;
   source?: 'FRONTEND' | 'BACKEND';
-  rule?: OjtAppliedCondition;
+  rule?: OjtEligibilityRuleSnapshot;
 }
 
 export function savedOjtLabel(result: SavedOjtEligibility): 'Đủ điều kiện' | 'Chưa đủ điều kiện' | 'Chưa đủ dữ liệu' | 'Cần xét lại' {

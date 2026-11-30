@@ -1,5 +1,3 @@
-import type { OjtAppliedCondition } from './eligibility.types';
-
 export type OjtFinalResult = {
   id: number;
   studentCode: string;
