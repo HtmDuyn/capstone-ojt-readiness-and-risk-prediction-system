@@ -67,6 +67,7 @@ export interface SearchCoursesResponse {
 export interface CurriculumSummary {
   id: number;
   eligibilityCredits?: number | null;
+  cohortCodes?: string[];
 
   code: string;
   name: string;
