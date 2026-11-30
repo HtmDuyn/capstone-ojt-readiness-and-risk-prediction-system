@@ -6769,26 +6769,6 @@ ALTER TABLE public."OJTRuleSets" ADD CONSTRAINT "OJTRuleSets_MinCredits_nonnegat
 ALTER TABLE public."OJTRuleSets" ADD CONSTRAINT "OJTRuleSets_MaxUnpassedCourses_nonnegative" CHECK ("MaxUnpassedCourses" >= 0) NOT VALID;
 ALTER TABLE public."OJTRuleSets" VALIDATE CONSTRAINT "OJTRuleSets_MinCredits_nonnegative";
 ALTER TABLE public."OJTRuleSets" VALIDATE CONSTRAINT "OJTRuleSets_MaxUnpassedCourses_nonnegative";
-CREATE TABLE IF NOT EXISTS public."OJTConditionPolicies" (
-  "PolicyID" int GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  "Version" int NOT NULL UNIQUE CHECK ("Version" > 0),
-  "MinCredits" numeric(6,2) NOT NULL CHECK ("MinCredits" >= 0),
-  "MaxUnpassedCourses" int NOT NULL CHECK ("MaxUnpassedCourses" >= 0),
-  "SourceHash" char(64) NOT NULL,
-  "CreatedBy" int NOT NULL REFERENCES public."Users"("UserID"),
-  "CreatedAt" timestamptz NOT NULL DEFAULT clock_timestamp(),
-  "EffectiveAt" timestamptz NOT NULL DEFAULT clock_timestamp()
-);
-ALTER TABLE public."OJTConditionPolicies" ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON public."OJTConditionPolicies" FROM PUBLIC;
-REVOKE ALL ON SEQUENCE public."OJTConditionPolicies_PolicyID_seq" FROM PUBLIC;
-DO $security$ BEGIN
-IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname='service_role') THEN
-  GRANT ALL ON public."OJTConditionPolicies" TO service_role;
-  GRANT USAGE,SELECT ON SEQUENCE public."OJTConditionPolicies_PolicyID_seq" TO service_role;
-END IF;
-END $security$;
-
 CREATE UNIQUE INDEX IF NOT EXISTS "StudentCVFiles_FileStudent_unique" ON "StudentCVFiles" ("CVFileID","StudentID");
 CREATE TABLE IF NOT EXISTS "StudentCVExtractions" (
 "AnalysisID" integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -7214,23 +7194,6 @@ DO $$ BEGIN
     GRANT USAGE,SELECT ON SEQUENCE public."RecruitmentPostExtractions_ExtractionID_seq" TO service_role;
   END IF;
 END $$;
-
-CREATE TABLE IF NOT EXISTS public."OJTCreditThresholds" (
-  "ThresholdID" int GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  "MinCredits" numeric(6,2) NOT NULL UNIQUE CHECK ("MinCredits" >= 0),
-  "CreatedBy" int NOT NULL REFERENCES public."Users"("UserID"),
-  "CreatedAt" timestamptz NOT NULL DEFAULT clock_timestamp()
-);
-ALTER TABLE public."OJTCreditThresholds" ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON public."OJTCreditThresholds" FROM PUBLIC;
-REVOKE ALL ON SEQUENCE public."OJTCreditThresholds_ThresholdID_seq" FROM PUBLIC;
-DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='service_role') THEN
-    GRANT SELECT, INSERT ON public."OJTCreditThresholds" TO service_role;
-    GRANT USAGE, SELECT ON SEQUENCE public."OJTCreditThresholds_ThresholdID_seq" TO service_role;
-  END IF;
-END $$;
-
 
 CREATE TABLE IF NOT EXISTS public."PasswordResetCodes" (
   "UserID" integer PRIMARY KEY REFERENCES public."Users"("UserID") ON DELETE CASCADE,
@@ -7686,6 +7649,7 @@ SELECT r."SeedStudentID",u."UserID",r."StudentCode",r."ProgramID",
   cohort."EnrollmentYear",current_mapping."CurriculumSemester",
   'ACTIVE',r."CohortCode"
 FROM qhdn_student_roster r JOIN public."Users" u ON u."Email"=r."Email" AND u."RoleID"=(SELECT "RoleID" FROM public."Roles" WHERE "RoleCode"='STUDENT')
+JOIN public."ProgramEligibilityCredits" eligibility ON eligibility."ProgramID"=r."ProgramID"
 JOIN public."Cohorts" cohort ON cohort."CohortCode"=r."CohortCode"
 JOIN public."CohortGroups" cohort_group ON cohort_group."CohortID"=cohort."CohortID" AND cohort_group."GroupCode"='A'
 JOIN LATERAL (
@@ -7698,6 +7662,15 @@ JOIN LATERAL (
 ) current_mapping ON true
 WHERE NOT EXISTS (SELECT 1 FROM public."Students" s WHERE s."UserID"=u."UserID" OR s."StudentCode"=r."StudentCode")
 ON CONFLICT DO NOTHING;
+
+-- Reconcile existing seeded students too, so rerunning the seed fixes ProgramID
+-- to the same curriculum row referenced by ProgramEligibilityCredits.
+UPDATE public."Students" student SET "ProgramID"=roster."ProgramID"
+FROM qhdn_student_roster roster
+JOIN public."Users" account ON account."Email"=roster."Email"
+JOIN public."ProgramEligibilityCredits" eligibility ON eligibility."ProgramID"=roster."ProgramID"
+WHERE student."UserID"=account."UserID" AND student."StudentCode"=roster."StudentCode"
+  AND student."ProgramID" IS DISTINCT FROM roster."ProgramID";
 
 -- Precomputed actual semesters for the fixed seed calendar (entry = 0).
 -- K18/K19 stop at their last mapped stage 9; K20/K21/K22 are at Fall 2026.
@@ -7746,8 +7719,16 @@ SELECT CASE seed."StudentCode" WHEN 'IS221621' THEN 31 WHEN 'IS221622' THEN 32 E
 FROM (VALUES ('IS221621'),('IS221622'),('IS221623')) AS seed("StudentCode")
 JOIN public."Users" account ON account."Username"=lower(seed."StudentCode")
 JOIN public."TrainingPrograms" program ON program."ProgramCode"='BIT_IS_K20D-21A_K22A'
+JOIN public."ProgramEligibilityCredits" eligibility ON eligibility."ProgramID"=program."ProgramID"
 WHERE NOT EXISTS (SELECT 1 FROM public."Students" existing WHERE existing."StudentCode"=seed."StudentCode")
 ON CONFLICT DO NOTHING;
+
+UPDATE public."Students" student SET "ProgramID"=program."ProgramID"
+FROM (VALUES ('IS221621'),('IS221622'),('IS221623')) AS seed("StudentCode")
+JOIN public."TrainingPrograms" program ON program."ProgramCode"='BIT_IS_K20D-21A_K22A'
+JOIN public."ProgramEligibilityCredits" eligibility ON eligibility."ProgramID"=program."ProgramID"
+WHERE student."StudentCode"=seed."StudentCode"
+  AND student."ProgramID" IS DISTINCT FROM program."ProgramID";
 
 INSERT INTO public."StudentAcademicPlacements"
   ("StudentID","CohortID","GroupCode","EntryAcademicPeriodID","CurrentAcademicPeriodID","ActualSemester","UpdatedBy")
@@ -9404,56 +9385,13 @@ JOIN public."Roles" r ON r."RoleID"=u."RoleID"
 LEFT JOIN public."Students" s ON s."UserID"=u."UserID"
 ORDER BY u."UserID";
 
--- OJT conditions and current student-to-condition assignment snapshot.
-CREATE TABLE IF NOT EXISTS public."OJTConditions" (
-  "ConditionID" integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  "Version" integer NOT NULL UNIQUE CHECK ("Version" > 0),
-  "MinCredits" numeric(6,2) NOT NULL CHECK ("MinCredits" >= 0),
-  "IssuingDocument" text NOT NULL CHECK (length(btrim("IssuingDocument")) > 0),
-  "CreatedBy" integer NOT NULL REFERENCES public."Users"("UserID"),
-  "CreatedAt" timestamptz NOT NULL DEFAULT clock_timestamp()
-);
-ALTER TABLE public."OJTConditions" ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON public."OJTConditions" FROM PUBLIC;
-DO $security$ BEGIN
-IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname='service_role') THEN
-  GRANT ALL ON public."OJTConditions" TO service_role;
-  GRANT USAGE,SELECT ON SEQUENCE public."OJTConditions_ConditionID_seq" TO service_role;
-END IF;
-END $security$;
-ALTER TABLE public."StudentOJTCalculatedResults" ADD COLUMN IF NOT EXISTS "ConditionID" integer REFERENCES public."OJTConditions"("ConditionID");
-
-ALTER TABLE public."OJTConditions" ADD COLUMN IF NOT EXISTS "EffectiveFrom" date;
-
-UPDATE public."OJTConditions"
-SET "EffectiveFrom" = ("CreatedAt" AT TIME ZONE 'Asia/Ho_Chi_Minh')::date
-WHERE "EffectiveFrom" IS NULL;
-
-ALTER TABLE public."OJTConditions" ALTER COLUMN "EffectiveFrom" SET NOT NULL;
-
--- OJT eligibility thresholds are maintained per curriculum in ProgramEligibilityCredits.
-CREATE OR REPLACE FUNCTION public."GuardOJTConditionEffectiveFrom"()
-RETURNS trigger
-LANGUAGE plpgsql
-SET search_path = pg_catalog, public
-AS $$
-BEGIN
-  IF NEW."EffectiveFrom" <= (clock_timestamp() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date THEN
-    RAISE EXCEPTION 'OJT condition effective date must be after today'
-      USING ERRCODE = '23514', CONSTRAINT = 'CK_OJTConditions_FutureEffectiveFrom';
-  END IF;
-  RETURN NEW;
-END;
-$$;
 CREATE TABLE IF NOT EXISTS public."OJTAutomaticAssessments" (
   "AcademicPeriodID" integer NOT NULL REFERENCES public."AcademicPeriods"("AcademicPeriodID") ON DELETE CASCADE,
   "Milestone" text NOT NULL CHECK ("Milestone" IN ('BLOCK10','BLOCK3','SEMESTER')),
   "DueAt" timestamptz NOT NULL,
-  "ConditionID" integer REFERENCES public."OJTConditions"("ConditionID"),
   "CompletedAt" timestamptz NOT NULL DEFAULT clock_timestamp(),
   PRIMARY KEY ("AcademicPeriodID","Milestone")
 );
-ALTER TABLE public."OJTAutomaticAssessments" ALTER COLUMN "ConditionID" DROP NOT NULL;
 ALTER TABLE public."OJTAutomaticAssessments" ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public."OJTAutomaticAssessments" FROM PUBLIC;
 DO $$ BEGIN
@@ -9780,20 +9718,9 @@ LEFT JOIN LATERAL (
 WHERE saved."Status"='ELIGIBLE'
   AND s."Status"='ACTIVE' AND u."Status"='ACTIVE' AND s."DeletedAt" IS NULL
   AND saved."ProgramID" IS NOT DISTINCT FROM s."ProgramID"
-  AND CASE WHEN saved."ConditionID" IS NOT NULL THEN
-    saved."ConditionID" IS NOT DISTINCT FROM (saved."Result"->'rule'->>'conditionId')::int
-    AND saved."ConditionID" IS NOT DISTINCT FROM (
-      SELECT condition."ConditionID" FROM public."OJTConditions" condition
-      WHERE condition."EffectiveFrom"<=(statement_timestamp() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date
-      ORDER BY condition."EffectiveFrom" DESC,condition."Version" DESC LIMIT 1
-    )
-    ELSE CASE WHEN COALESCE(saved."Result"->'rule'->'defaultRule','false'::jsonb)='true'::jsonb THEN NOT EXISTS (
-      SELECT 1 FROM public."OJTConditions" condition
-      WHERE condition."EffectiveFrom"<=(statement_timestamp() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date
-    ) ELSE COALESCE((saved."Result"->>'policyVersion')::int,0)=COALESCE(
-      (SELECT max(policy."Version") FROM public."OJTConditionPolicies" policy),0
-    ) END
-  END
+  AND EXISTS (SELECT 1 FROM public."ProgramEligibilityCredits" current_credit
+    WHERE current_credit."ProgramID"=s."ProgramID"
+      AND current_credit."Credits"::numeric=(saved."Result"->'rule'->>'minCredits')::numeric)
   AND NOT EXISTS (
     SELECT 1 FROM public."StudentAcademicPlacements" placement
     WHERE placement."StudentID"=s."StudentID" AND placement."UpdatedAt">saved."CheckedAt"
@@ -10407,41 +10334,41 @@ INSERT INTO public."OJTEligibilityResultBatches" ("BatchID","IdempotencyKey","Re
 SELECT setval(pg_get_serial_sequence('public."OJTEligibilityResultBatches"','BatchID'),GREATEST(COALESCE((SELECT max("BatchID") FROM public."OJTEligibilityResultBatches"),1),1),true);
 
 -- Materialized 30 rows for public.StudentOJTCalculatedResults.
-INSERT INTO public."StudentOJTCalculatedResults" ("StudentID","BatchID","ProgramID","Status","Result","CheckedAt","SavedAt","SavedBy","ConditionID") VALUES
-  (1,1,23,'NOT_ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"SYSTEM_DEFAULT"},"source":"BACKEND","status":"NOT_ELIGIBLE","reasons":["Đã đạt môn OJT202 nên không còn thuộc danh sách xét đợt OJT."],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":1,"earnedCredits":99,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":0}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2,NULL),
-  (2,1,31,'NOT_ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"SYSTEM_DEFAULT"},"source":"BACKEND","status":"NOT_ELIGIBLE","reasons":["Đã đạt môn OJT202 nên không còn thuộc danh sách xét đợt OJT."],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":2,"earnedCredits":99,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":0}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2,NULL),
-  (3,1,23,'NOT_ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"SYSTEM_DEFAULT"},"source":"BACKEND","status":"NOT_ELIGIBLE","reasons":["Đã đạt môn OJT202 nên không còn thuộc danh sách xét đợt OJT."],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":3,"earnedCredits":99,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":0}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2,NULL),
-  (4,1,31,'NOT_ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"SYSTEM_DEFAULT"},"source":"BACKEND","status":"NOT_ELIGIBLE","reasons":["Đã đạt môn OJT202 nên không còn thuộc danh sách xét đợt OJT."],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":4,"earnedCredits":99,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":0}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2,NULL),
-  (5,1,23,'NOT_ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"SYSTEM_DEFAULT"},"source":"BACKEND","status":"NOT_ELIGIBLE","reasons":["Đã đạt môn OJT202 nên không còn thuộc danh sách xét đợt OJT."],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":5,"earnedCredits":99,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":0}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2,NULL),
-  (6,1,31,'NOT_ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"SYSTEM_DEFAULT"},"source":"BACKEND","status":"NOT_ELIGIBLE","reasons":["Đã đạt môn OJT202 nên không còn thuộc danh sách xét đợt OJT."],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":6,"earnedCredits":99,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":0}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2,NULL),
-  (7,1,23,'NOT_ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"SYSTEM_DEFAULT"},"source":"BACKEND","status":"NOT_ELIGIBLE","reasons":["Còn thiếu 1.00 tín chỉ so với mức 70.00."],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":7,"earnedCredits":69,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":1}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2,NULL),
-  (8,1,31,'NOT_ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"SYSTEM_DEFAULT"},"source":"BACKEND","status":"NOT_ELIGIBLE","reasons":["Còn thiếu 28.00 tín chỉ so với mức 70.00."],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":8,"earnedCredits":42,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":1}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2,NULL),
-  (9,1,23,'NOT_ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"SYSTEM_DEFAULT"},"source":"BACKEND","status":"NOT_ELIGIBLE","reasons":["Còn thiếu 25.00 tín chỉ so với mức 70.00."],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":9,"earnedCredits":45,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":1}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2,NULL),
-  (10,1,31,'NOT_ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"SYSTEM_DEFAULT"},"source":"BACKEND","status":"NOT_ELIGIBLE","reasons":["Còn thiếu 28.00 tín chỉ so với mức 70.00."],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":10,"earnedCredits":42,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":1}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2,NULL),
-  (11,1,30,'ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"SYSTEM_DEFAULT"},"source":"BACKEND","status":"ELIGIBLE","reasons":[],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":11,"earnedCredits":72,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":0}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2,NULL),
-  (12,1,37,'ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"SYSTEM_DEFAULT"},"source":"BACKEND","status":"ELIGIBLE","reasons":[],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":12,"earnedCredits":72,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":0}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2,NULL),
-  (13,1,40,'NOT_ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"SYSTEM_DEFAULT"},"source":"BACKEND","status":"NOT_ELIGIBLE","reasons":["Còn thiếu 10.00 tín chỉ so với mức 70.00."],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":13,"earnedCredits":60,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":1}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2,NULL),
-  (14,1,40,'NOT_ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"SYSTEM_DEFAULT"},"source":"BACKEND","status":"NOT_ELIGIBLE","reasons":["Còn thiếu 10.00 tín chỉ so với mức 70.00."],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":14,"earnedCredits":60,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":1}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2,NULL),
-  (15,1,11,'NOT_ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"SYSTEM_DEFAULT"},"source":"BACKEND","status":"NOT_ELIGIBLE","reasons":["Còn thiếu 34.00 tín chỉ so với mức 70.00."],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":15,"earnedCredits":36,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":1}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2,NULL),
-  (16,1,22,'NOT_ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"SYSTEM_DEFAULT"},"source":"BACKEND","status":"NOT_ELIGIBLE","reasons":["Còn thiếu 31.00 tín chỉ so với mức 70.00."],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":16,"earnedCredits":39,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":1}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2,NULL),
-  (17,1,30,'ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"SYSTEM_DEFAULT"},"source":"BACKEND","status":"ELIGIBLE","reasons":[],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":17,"earnedCredits":72,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":0}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2,NULL),
-  (18,1,37,'ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"SYSTEM_DEFAULT"},"source":"BACKEND","status":"ELIGIBLE","reasons":[],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":18,"earnedCredits":72,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":0}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2,NULL),
-  (19,1,37,'NOT_ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"SYSTEM_DEFAULT"},"source":"BACKEND","status":"NOT_ELIGIBLE","reasons":["Còn thiếu 1.00 tín chỉ so với mức 70.00."],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":19,"earnedCredits":69,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":0}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2,NULL),
-  (20,1,30,'ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"SYSTEM_DEFAULT"},"source":"BACKEND","status":"ELIGIBLE","reasons":[],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":20,"earnedCredits":72,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":0}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2,NULL),
-  (21,1,37,'ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"SYSTEM_DEFAULT"},"source":"BACKEND","status":"ELIGIBLE","reasons":[],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":21,"earnedCredits":72,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":0}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2,NULL),
-  (22,1,37,'ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"SYSTEM_DEFAULT"},"source":"BACKEND","status":"ELIGIBLE","reasons":[],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":22,"earnedCredits":72,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":0}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2,NULL),
-  (23,1,30,'ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"SYSTEM_DEFAULT"},"source":"BACKEND","status":"ELIGIBLE","reasons":[],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":23,"earnedCredits":72,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":1}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2,NULL),
-  (24,1,30,'ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"SYSTEM_DEFAULT"},"source":"BACKEND","status":"ELIGIBLE","reasons":[],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":24,"earnedCredits":72,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":1}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2,NULL),
-  (25,1,30,'ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"SYSTEM_DEFAULT"},"source":"BACKEND","status":"ELIGIBLE","reasons":[],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":25,"earnedCredits":72,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":1}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2,NULL),
-  (26,1,37,'ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"SYSTEM_DEFAULT"},"source":"BACKEND","status":"ELIGIBLE","reasons":[],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":26,"earnedCredits":72,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":0}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2,NULL),
-  (27,1,37,'ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"SYSTEM_DEFAULT"},"source":"BACKEND","status":"ELIGIBLE","reasons":[],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":27,"earnedCredits":72,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":0}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2,NULL),
-  (28,1,30,'ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"SYSTEM_DEFAULT"},"source":"BACKEND","status":"ELIGIBLE","reasons":[],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":28,"earnedCredits":72,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":1}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2,NULL),
-  (29,1,37,'ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"SYSTEM_DEFAULT"},"source":"BACKEND","status":"ELIGIBLE","reasons":[],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":29,"earnedCredits":72,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":0}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2,NULL),
-  (30,1,30,'ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"SYSTEM_DEFAULT"},"source":"BACKEND","status":"ELIGIBLE","reasons":[],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":30,"earnedCredits":72,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":1}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2,NULL);
+INSERT INTO public."StudentOJTCalculatedResults" ("StudentID","BatchID","ProgramID","Status","Result","CheckedAt","SavedAt","SavedBy") VALUES
+  (1,1,23,'NOT_ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"PROGRAM_ELIGIBILITY_CREDITS"},"source":"BACKEND","status":"NOT_ELIGIBLE","reasons":["Đã đạt môn OJT202 nên không còn thuộc danh sách xét đợt OJT."],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":1,"earnedCredits":99,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":0}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2),
+  (2,1,31,'NOT_ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"PROGRAM_ELIGIBILITY_CREDITS"},"source":"BACKEND","status":"NOT_ELIGIBLE","reasons":["Đã đạt môn OJT202 nên không còn thuộc danh sách xét đợt OJT."],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":2,"earnedCredits":99,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":0}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2),
+  (3,1,23,'NOT_ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"PROGRAM_ELIGIBILITY_CREDITS"},"source":"BACKEND","status":"NOT_ELIGIBLE","reasons":["Đã đạt môn OJT202 nên không còn thuộc danh sách xét đợt OJT."],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":3,"earnedCredits":99,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":0}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2),
+  (4,1,31,'NOT_ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"PROGRAM_ELIGIBILITY_CREDITS"},"source":"BACKEND","status":"NOT_ELIGIBLE","reasons":["Đã đạt môn OJT202 nên không còn thuộc danh sách xét đợt OJT."],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":4,"earnedCredits":99,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":0}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2),
+  (5,1,23,'NOT_ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"PROGRAM_ELIGIBILITY_CREDITS"},"source":"BACKEND","status":"NOT_ELIGIBLE","reasons":["Đã đạt môn OJT202 nên không còn thuộc danh sách xét đợt OJT."],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":5,"earnedCredits":99,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":0}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2),
+  (6,1,31,'NOT_ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"PROGRAM_ELIGIBILITY_CREDITS"},"source":"BACKEND","status":"NOT_ELIGIBLE","reasons":["Đã đạt môn OJT202 nên không còn thuộc danh sách xét đợt OJT."],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":6,"earnedCredits":99,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":0}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2),
+  (7,1,23,'NOT_ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"PROGRAM_ELIGIBILITY_CREDITS"},"source":"BACKEND","status":"NOT_ELIGIBLE","reasons":["Còn thiếu 1.00 tín chỉ so với mức 70.00."],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":7,"earnedCredits":69,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":1}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2),
+  (8,1,31,'NOT_ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"PROGRAM_ELIGIBILITY_CREDITS"},"source":"BACKEND","status":"NOT_ELIGIBLE","reasons":["Còn thiếu 28.00 tín chỉ so với mức 70.00."],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":8,"earnedCredits":42,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":1}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2),
+  (9,1,23,'NOT_ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"PROGRAM_ELIGIBILITY_CREDITS"},"source":"BACKEND","status":"NOT_ELIGIBLE","reasons":["Còn thiếu 25.00 tín chỉ so với mức 70.00."],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":9,"earnedCredits":45,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":1}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2),
+  (10,1,31,'NOT_ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"PROGRAM_ELIGIBILITY_CREDITS"},"source":"BACKEND","status":"NOT_ELIGIBLE","reasons":["Còn thiếu 28.00 tín chỉ so với mức 70.00."],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":10,"earnedCredits":42,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":1}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2),
+  (11,1,30,'ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"PROGRAM_ELIGIBILITY_CREDITS"},"source":"BACKEND","status":"ELIGIBLE","reasons":[],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":11,"earnedCredits":72,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":0}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2),
+  (12,1,37,'ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"PROGRAM_ELIGIBILITY_CREDITS"},"source":"BACKEND","status":"ELIGIBLE","reasons":[],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":12,"earnedCredits":72,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":0}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2),
+  (13,1,40,'NOT_ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"PROGRAM_ELIGIBILITY_CREDITS"},"source":"BACKEND","status":"NOT_ELIGIBLE","reasons":["Còn thiếu 10.00 tín chỉ so với mức 70.00."],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":13,"earnedCredits":60,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":1}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2),
+  (14,1,40,'NOT_ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"PROGRAM_ELIGIBILITY_CREDITS"},"source":"BACKEND","status":"NOT_ELIGIBLE","reasons":["Còn thiếu 10.00 tín chỉ so với mức 70.00."],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":14,"earnedCredits":60,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":1}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2),
+  (15,1,11,'NOT_ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"PROGRAM_ELIGIBILITY_CREDITS"},"source":"BACKEND","status":"NOT_ELIGIBLE","reasons":["Còn thiếu 34.00 tín chỉ so với mức 70.00."],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":15,"earnedCredits":36,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":1}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2),
+  (16,1,22,'NOT_ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"PROGRAM_ELIGIBILITY_CREDITS"},"source":"BACKEND","status":"NOT_ELIGIBLE","reasons":["Còn thiếu 31.00 tín chỉ so với mức 70.00."],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":16,"earnedCredits":39,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":1}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2),
+  (17,1,30,'ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"PROGRAM_ELIGIBILITY_CREDITS"},"source":"BACKEND","status":"ELIGIBLE","reasons":[],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":17,"earnedCredits":72,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":0}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2),
+  (18,1,37,'ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"PROGRAM_ELIGIBILITY_CREDITS"},"source":"BACKEND","status":"ELIGIBLE","reasons":[],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":18,"earnedCredits":72,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":0}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2),
+  (19,1,37,'NOT_ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"PROGRAM_ELIGIBILITY_CREDITS"},"source":"BACKEND","status":"NOT_ELIGIBLE","reasons":["Còn thiếu 1.00 tín chỉ so với mức 70.00."],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":19,"earnedCredits":69,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":0}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2),
+  (20,1,30,'ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"PROGRAM_ELIGIBILITY_CREDITS"},"source":"BACKEND","status":"ELIGIBLE","reasons":[],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":20,"earnedCredits":72,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":0}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2),
+  (21,1,37,'ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"PROGRAM_ELIGIBILITY_CREDITS"},"source":"BACKEND","status":"ELIGIBLE","reasons":[],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":21,"earnedCredits":72,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":0}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2),
+  (22,1,37,'ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"PROGRAM_ELIGIBILITY_CREDITS"},"source":"BACKEND","status":"ELIGIBLE","reasons":[],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":22,"earnedCredits":72,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":0}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2),
+  (23,1,30,'ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"PROGRAM_ELIGIBILITY_CREDITS"},"source":"BACKEND","status":"ELIGIBLE","reasons":[],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":23,"earnedCredits":72,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":1}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2),
+  (24,1,30,'ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"PROGRAM_ELIGIBILITY_CREDITS"},"source":"BACKEND","status":"ELIGIBLE","reasons":[],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":24,"earnedCredits":72,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":1}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2),
+  (25,1,30,'ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"PROGRAM_ELIGIBILITY_CREDITS"},"source":"BACKEND","status":"ELIGIBLE","reasons":[],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":25,"earnedCredits":72,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":1}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2),
+  (26,1,37,'ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"PROGRAM_ELIGIBILITY_CREDITS"},"source":"BACKEND","status":"ELIGIBLE","reasons":[],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":26,"earnedCredits":72,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":0}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2),
+  (27,1,37,'ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"PROGRAM_ELIGIBILITY_CREDITS"},"source":"BACKEND","status":"ELIGIBLE","reasons":[],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":27,"earnedCredits":72,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":0}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2),
+  (28,1,30,'ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"PROGRAM_ELIGIBILITY_CREDITS"},"source":"BACKEND","status":"ELIGIBLE","reasons":[],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":28,"earnedCredits":72,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":1}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2),
+  (29,1,37,'ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"PROGRAM_ELIGIBILITY_CREDITS"},"source":"BACKEND","status":"ELIGIBLE","reasons":[],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":29,"earnedCredits":72,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":0}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2),
+  (30,1,30,'ELIGIBLE','{"rule":{"version":0,"minCredits":70,"defaultRule":true,"ruleSource":"PROGRAM_ELIGIBILITY_CREDITS"},"source":"BACKEND","status":"ELIGIBLE","reasons":[],"checkedAt":"2026-11-28T09:31:51.455Z","studentId":30,"earnedCredits":72,"policyVersion":0,"academicIssues":[],"unpassedCourseCount":1}'::jsonb,'2026-11-28T09:31:51.455Z'::timestamptz,'2026-11-28T09:31:58.239Z'::timestamptz,2);
 
 -- Materialized 1 rows for public.AuditLogs.
 INSERT INTO public."AuditLogs" ("LogID","UserID","Action","EntityType","EntityID","ActionAt","Detail","IPAddress") OVERRIDING SYSTEM VALUE VALUES
-  (353,2,'SAVE_MANUAL_ELIGIBILITY','OJTEligibilityResultBatches',1,'2026-11-28T09:31:51.455Z'::timestamp,'{"rule": {"version": 0, "minCredits": 70.00, "defaultRule": true, "ruleSource": "SYSTEM_DEFAULT"}, "source": "BACKEND", "seedKey": "qhdn-seed-ojt-eligibility-30-v1", "savedCount": 30, "eligibleCount": 15, "notEligibleCount": 15}',NULL);
+  (353,2,'SAVE_MANUAL_ELIGIBILITY','OJTEligibilityResultBatches',1,'2026-11-28T09:31:51.455Z'::timestamp,'{"rule": {"version": 0, "minCredits": 70.00, "defaultRule": true, "ruleSource": "PROGRAM_ELIGIBILITY_CREDITS"}, "source": "BACKEND", "seedKey": "qhdn-seed-ojt-eligibility-30-v1", "savedCount": 30, "eligibleCount": 15, "notEligibleCount": 15}',NULL);
 SELECT setval(pg_get_serial_sequence('public."AuditLogs"','LogID'),GREATEST(COALESCE((SELECT max("LogID") FROM public."AuditLogs"),1),1),true);
 
 -- END QHDN SEED OJT ELIGIBILITY RESULTS FOR THE 30 DEMO STUDENTS
@@ -10597,8 +10524,20 @@ SELECT seed."StudentID",u."UserID",seed."StudentCode",program."ProgramID",2021,5
 FROM seed
 JOIN public."Users" u ON lower(u."Username")=lower(seed."StudentCode")
 JOIN public."TrainingPrograms" program ON program."ProgramCode"=seed."ProgramCode" AND program."Status"='PUBLISHED'
+JOIN public."ProgramEligibilityCredits" eligibility ON eligibility."ProgramID"=program."ProgramID"
 WHERE NOT EXISTS (SELECT 1 FROM public."Students" existing WHERE existing."StudentID"=seed."StudentID" OR existing."StudentCode"=seed."StudentCode")
 ON CONFLICT DO NOTHING;
+
+WITH seed("StudentCode","ProgramCode") AS (VALUES
+  ('SE211711','BIT_SE_K20D_K21A'),
+  ('IS211712','BIT_IS_K20D-21A_K22A')
+)
+UPDATE public."Students" student SET "ProgramID"=program."ProgramID"
+FROM seed
+JOIN public."TrainingPrograms" program ON program."ProgramCode"=seed."ProgramCode" AND program."Status"='PUBLISHED'
+JOIN public."ProgramEligibilityCredits" eligibility ON eligibility."ProgramID"=program."ProgramID"
+WHERE student."StudentCode"=seed."StudentCode"
+  AND student."ProgramID" IS DISTINCT FROM program."ProgramID";
 
 INSERT INTO public."StudentAcademicPlacements" ("StudentID","CohortID","GroupCode","EntryAcademicPeriodID","CurrentAcademicPeriodID","ActualSemester","UpdatedBy")
 SELECT student."StudentID",cohort."CohortID",'A',entry."AcademicPeriodID",current_map."AcademicPeriodID",5,academic."UserID"
