@@ -512,6 +512,9 @@ export const CurriculumImportActions:
                     07_Equivalences.
                     Các sheet không có dữ liệu vẫn giữ nguyên hàng tiêu đề.
                   </p>
+                  <p className="mt-2 text-sm leading-6 text-blue-700">
+                    Chuyên ngành lấy theo bộ lọc hiện tại; tổng tín chỉ được tính từ danh sách môn. Phiên bản, năm áp dụng và thang GPA được tự điền theo khung đang chọn hoặc dùng giá trị mặc định.
+                  </p>
                 </div>
 
                 {/* MESSAGE */}

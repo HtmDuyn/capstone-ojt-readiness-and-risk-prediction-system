@@ -1,6 +1,6 @@
 import * as XLSX from 'xlsx';
 import type { CurriculumDetail, CurriculumImportPayload, Major } from '@/types/education/curriculum.types';
-import { curriculumImportSheets, downloadCurriculumTemplate } from './curriculumTemplateWorkbook.ts';
+import { curriculumImportColumnLabels, curriculumImportSheets, downloadCurriculumTemplate } from './curriculumTemplateWorkbook.ts';
 type ExcelRow = Record<
   string,
   unknown
@@ -217,7 +217,13 @@ const getRows = (
       },
     );
 
-  return rows.filter(
+  const labels = curriculumImportColumnLabels[sheetName] ?? {};
+  const keyByLabel = new Map(Object.entries(labels).map(([key, label]) => [label, key]));
+  const normalizedRows = rows.map(row => Object.fromEntries(
+    Object.entries(row).map(([header, value]) => [keyByLabel.get(header) ?? header, value]),
+  ));
+
+  return normalizedRows.filter(
     (row) =>
       !Object.values(
         row,
@@ -317,16 +323,6 @@ export function createCurriculumWorkbookTools(majors: Major[], selectedMajorCode
             curriculumRow.name,
           );
 
-        const version =
-          getString(
-            curriculumRow.version,
-          );
-
-        const majorCode =
-          getString(
-            curriculumRow.majorCode,
-          ).toUpperCase();
-
         if (!curriculumCode) {
           throw new Error(
             "Mã chương trình không được để trống.",
@@ -357,49 +353,11 @@ export function createCurriculumWorkbookTools(majors: Major[], selectedMajorCode
           );
         }
 
-        if (!version) {
-          throw new Error(
-            "Version không được để trống.",
-          );
-        }
-
-        if (
-          version.length >
-          10
-        ) {
-          throw new Error(
-            "Version tối đa 10 ký tự.",
-          );
-        }
-
-        const major =
-          majors.find(
-            (item) =>
-              item.code
-                .toUpperCase() ===
-              majorCode,
-          );
+        const major = majors.find(item => item.code.toUpperCase() === selectedMajorCode?.toUpperCase());
 
         if (!major) {
           throw new Error(
-            `Không tìm thấy chuyên ngành "${majorCode}".`,
-          );
-        }
-
-        const totalCredits =
-          getNumber(
-            curriculumRow.totalCredits,
-            "totalCredits",
-          );
-
-        if (
-          totalCredits <=
-            0 ||
-          totalCredits >
-            9999.99
-        ) {
-          throw new Error(
-            "totalCredits phải lớn hơn 0 và không vượt quá 9999.99.",
+            "Hãy chọn chuyên ngành trước khi import khung chương trình.",
           );
         }
 
@@ -420,28 +378,14 @@ export function createCurriculumWorkbookTools(majors: Major[], selectedMajorCode
           );
         }
 
-        const effectiveYear =
-          getInteger(
-            curriculumRow.effectiveYear,
-            "effectiveYear",
-          );
-
-        if (
-          effectiveYear <
-            1900 ||
-          effectiveYear >
-            2200
-        ) {
-          throw new Error(
-            "effectiveYear phải nằm trong khoảng 1900–2200.",
-          );
-        }
-
-        const gpaScale =
-          getInteger(
-            curriculumRow.gpaScale,
-            "gpaScale",
-          );
+        const existingCurriculum = curriculumDetail?.code.toUpperCase() === curriculumCode.toUpperCase();
+        const version = existingCurriculum && curriculumDetail?.version ? curriculumDetail.version : "1.0";
+        const effectiveYear = existingCurriculum && curriculumDetail?.effectiveYear
+          ? curriculumDetail.effectiveYear
+          : new Date().getFullYear();
+        const gpaScale = existingCurriculum && curriculumDetail?.gpaScale
+          ? curriculumDetail.gpaScale
+          : 10;
 
         /* =================================================
            02 COURSES
@@ -537,13 +481,15 @@ export function createCurriculumWorkbookTools(majors: Major[], selectedMajorCode
                   `02_Courses dòng ${rowNumber}: isRequired`,
                 );
 
-              const entryKind =
-                (
-                  getString(
-                    row.entryKind,
-                  ) ||
-                  "COURSE"
-                ).toUpperCase();
+              const rawEntryKind = getString(row.entryKind).toUpperCase();
+              const entryKindAliases: Record<string, string> = {
+                "MÔN HỌC": "COURSE",
+                "MON HOC": "COURSE",
+                "SLOT COMBO": "COMBO_SLOT",
+                "SLOT TỰ CHỌN": "ELECTIVE_SLOT",
+                "SLOT TU CHON": "ELECTIVE_SLOT",
+              };
+              const entryKind = entryKindAliases[rawEntryKind] ?? (rawEntryKind || "COURSE");
 
               if (
                 ![
@@ -618,33 +564,6 @@ export function createCurriculumWorkbookTools(majors: Major[], selectedMajorCode
               ),
             ).join(", ")}.`,
           );
-        }
-
-        /*
-         * Một kỳ tối đa 5 môn/học phần.
-         *
-         * COURSE + COMBO_SLOT + ELECTIVE_SLOT
-         * đều chiếm 1 vị trí trong khung.
-         */
-        for (
-          let semester = 0;
-          semester <= 9;
-          semester += 1
-        ) {
-          const count =
-            courses.filter(
-              (course) =>
-                course.semester ===
-                semester,
-            ).length;
-
-          if (count > 5) {
-            throw new Error(
-              `${getSemesterLabel(
-                semester,
-              )} có ${count} môn/học phần, vượt giới hạn tối đa 5.`,
-            );
-          }
         }
 
         /* =================================================
@@ -1173,10 +1092,12 @@ export function createCurriculumWorkbookTools(majors: Major[], selectedMajorCode
                   semester,
                 ) ?? 0;
 
+              const choiceRows = choiceGroupRows.filter(choice =>
+                getString(choice.comboCode).toLowerCase() === combo.code.toLowerCase() &&
+                splitCodes(choice.courseCodes).some(code => code.toLowerCase() === courseCode.toLowerCase()),
+              );
               const slot =
-                availableSlots[
-                  used
-                ];
+                availableSlots[used] ?? (choiceRows.length > 0 ? availableSlots[0] : undefined);
 
               if (!slot) {
                 throw new Error(
@@ -1190,10 +1111,7 @@ export function createCurriculumWorkbookTools(majors: Major[], selectedMajorCode
                 slot,
               ];
 
-              usedSlotCount.set(
-                semester,
-                used + 1,
-              );
+              if (used < availableSlots.length) usedSlotCount.set(semester, used + 1);
             }
 
             comboCourses.push({
@@ -1258,10 +1176,18 @@ export function createCurriculumWorkbookTools(majors: Major[], selectedMajorCode
                 semester,
               )?.length ?? 0;
 
-            if (
-              comboCourseCount >
-              slotCount
-            ) {
+            const selectedCourseCodes = new Set(comboCourses
+              .filter(course => course.semester === semester)
+              .map(course => (course.courseCode ?? "").toLowerCase()));
+            const semesterChoiceRows = choiceGroupRows.filter(choice =>
+              getString(choice.comboCode).toLowerCase() === combo.code.toLowerCase() &&
+              splitCodes(choice.courseCodes).some(code => selectedCourseCodes.has(code.toLowerCase())),
+            );
+            const allowedSelections = semesterChoiceRows.length > 0
+              ? semesterChoiceRows.reduce((total, choice) => total + getInteger(choice.maxCourses, "maxCourses"), 0)
+              : comboCourseCount;
+
+            if (allowedSelections > slotCount) {
               throw new Error(
                 `${combo.code}: ${getSemesterLabel(
                   semester,
@@ -1584,6 +1510,36 @@ export function createCurriculumWorkbookTools(majors: Major[], selectedMajorCode
               };
             },
           );
+
+        const equivalenceTargets = new Map<number, number>(equivalences.map(item => [item.sourceCourseId, item.targetCourseId]));
+        const canonicalCourseId = (courseId: number) => {
+          const visited = new Set<number>();
+          let current = courseId;
+          while (equivalenceTargets.has(current) && !visited.has(current)) {
+            visited.add(current);
+            current = equivalenceTargets.get(current)!;
+          }
+          return current;
+        };
+        const uniqueCourseCredits = new Map<number, number>();
+        let totalCredits = 0;
+        for (const course of courses) {
+          const courseId = getCourseId(course.courseCode ?? "", "02_Courses");
+          if (course.entryKind === "COURSE") {
+            const canonicalId = canonicalCourseId(courseId);
+            const previousCredits = uniqueCourseCredits.get(canonicalId);
+            if (previousCredits !== undefined && previousCredits !== course.credits) {
+              throw new Error(`Môn tương đương ${course.courseCode} có số tín chỉ không thống nhất.`);
+            }
+            uniqueCourseCredits.set(canonicalId, course.credits);
+          } else {
+            totalCredits += course.credits;
+          }
+        }
+        totalCredits += [...uniqueCourseCredits.values()].reduce((sum, credits) => sum + credits, 0);
+        if (totalCredits <= 0 || totalCredits > 9999.99) {
+          throw new Error("Không tính được tổng tín chỉ hợp lệ từ danh sách môn.");
+        }
 
         /* =================================================
            FINAL PAYLOAD
