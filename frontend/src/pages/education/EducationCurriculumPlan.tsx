@@ -158,6 +158,7 @@ const EducationCurriculumPlan: React.FC = () => {
               <dl className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 {([
                   ['Tổng tín chỉ', detail.totalCredits, BookOpen],
+                  ['Mức tín chỉ xét điều kiện OJT', detail.eligibilityCredits ?? 'Chưa cấu hình', GraduationCap],
                   ['Môn học', detail.courses.length, ListChecks],
                   ['Combo', detail.combos.length, Layers3],
                 ] as const).map(([label, value, Icon]) => (

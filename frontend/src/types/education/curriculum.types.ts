@@ -66,6 +66,7 @@ export interface SearchCoursesResponse {
 
 export interface CurriculumSummary {
   id: number;
+  eligibilityCredits?: number | null;
 
   code: string;
   name: string;
@@ -184,6 +185,7 @@ export interface CurriculumCombo {
 
 export interface CurriculumDetail {
   id: number;
+  eligibilityCredits: number | null;
 
   code: string;
   name: string;

@@ -102,6 +102,7 @@ DECLARE table_name text;
     'PredictionModels',
     'ProgramCombos',
     'ProgramCourseEquivalences',
+    'ProgramEligibilityCredits',
     'ProgramCourses',
     'ProgramOJTGradeMappings',
     'ProgramPrerequisiteGroups',
@@ -1156,6 +1157,13 @@ CREATE TABLE public."ProgramOJTGradeMappings" (
   CONSTRAINT "ProgramOJTGradeMappings_ProgramID_OJTSemesterID_key" UNIQUE ("ProgramID", "OJTSemesterID"),
   CONSTRAINT "ProgramOJTGradeMappings_Reason_check" CHECK ((length(btrim("Reason")) > 0)),
   CONSTRAINT "ProgramOJTGradeMappings_pkey" PRIMARY KEY ("MappingID")
+);
+CREATE TABLE public."ProgramEligibilityCredits" (
+  "ProgramID" integer NOT NULL,
+  "Credits" numeric(6,2) NOT NULL,
+  "CreatedAt" timestamp with time zone DEFAULT now() NOT NULL,
+  CONSTRAINT "ProgramEligibilityCredits_Credits_check" CHECK ("Credits">=0),
+  CONSTRAINT "ProgramEligibilityCredits_pkey" PRIMARY KEY ("ProgramID")
 );
 CREATE TABLE public."ProgramPrerequisiteGroups" (
   "GroupID" integer GENERATED ALWAYS AS IDENTITY (SEQUENCE NAME public."ProgramPrerequisiteGroups_GroupID_seq" START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 CACHE 1) NOT NULL,
@@ -5737,6 +5745,12 @@ INSERT INTO public."TrainingPrograms" ("ProgramID","ProgramCode","ProgramName","
 ('39','BIT_SE_K21C','Chương trình cử nhân ngành Công nghệ thông tin, chuyên ngành Kỹ thuật phần mềm','145.00','1','SEED-2026','2026','PUBLISHED','false','false','2','2',CURRENT_TIMESTAMP),
 ('40','BIT_SE-2026_K21D_K22A','Chương trình cử nhân ngành Công nghệ thông tin, chuyên ngành Kỹ thuật phần mềm','148.00','1','SEED-2026','2026','PUBLISHED','false','false','2','2',CURRENT_TIMESTAMP);
 
+INSERT INTO public."ProgramEligibilityCredits" ("ProgramID","Credits")
+SELECT program."ProgramID",
+  CASE WHEN upper(program."ProgramCode") LIKE 'BIT_IS%' THEN 69 ELSE 70 END
+FROM public."TrainingPrograms" program
+WHERE program."ProgramCode" LIKE 'BIT_%';
+
 DO $curriculum_sequences$
 DECLARE entry record; maximum bigint;
 BEGIN
@@ -6031,6 +6045,7 @@ ALTER TABLE public."OJTSemesters" ADD CONSTRAINT "OJTSemesters_AcademicPeriodID_
 ALTER TABLE public."PredictionJobs" ADD CONSTRAINT "PredictionJobs_CreatedBy_fkey" FOREIGN KEY ("CreatedBy") REFERENCES "Users"("UserID");
 ALTER TABLE public."PredictionJobs" ADD CONSTRAINT "PredictionJobs_ModelID_fkey" FOREIGN KEY ("ModelID") REFERENCES "PredictionModels"("ModelID");
 ALTER TABLE public."PredictionJobs" ADD CONSTRAINT "PredictionJobs_OJTSemesterID_fkey" FOREIGN KEY ("OJTSemesterID") REFERENCES "OJTSemesters"("OJTSemesterID");
+ALTER TABLE public."ProgramEligibilityCredits" ADD CONSTRAINT "ProgramEligibilityCredits_ProgramID_fkey" FOREIGN KEY ("ProgramID") REFERENCES public."TrainingPrograms"("ProgramID") ON DELETE CASCADE;
 ALTER TABLE public."ProgramCombos" ADD CONSTRAINT "ProgramCombos_ProgramID_fkey" FOREIGN KEY ("ProgramID") REFERENCES "TrainingPrograms"("ProgramID");
 ALTER TABLE public."ProgramCourseEquivalences" ADD CONSTRAINT "ProgramCourseEquivalences_ConfirmedBy_fkey" FOREIGN KEY ("ConfirmedBy") REFERENCES "Users"("UserID");
 ALTER TABLE public."ProgramCourseEquivalences" ADD CONSTRAINT "ProgramCourseEquivalences_ProgramID_fkey" FOREIGN KEY ("ProgramID") REFERENCES "TrainingPrograms"("ProgramID");
