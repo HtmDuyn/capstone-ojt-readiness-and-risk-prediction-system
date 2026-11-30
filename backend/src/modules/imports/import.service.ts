@@ -1,5 +1,4 @@
 import { assessOjtStudents } from '../eligibility/automatic-assessment.service';
-import { ojtAssessmentCondition } from '../eligibility/ojt-policy.service';
 import { logger } from '../../config/logger';
 import { createHash, randomBytes } from 'node:crypto';
 import bcrypt from 'bcryptjs';
@@ -176,20 +175,19 @@ async function assessImportedStudents(client: PoolClient, actorId: number, batch
   // invalidate the imported transcript or roll back account provisioning.
   await client.query('SAVEPOINT import_ojt_assessment');
   try {
-    const condition = await ojtAssessmentCondition(client);
-    const assessment = await assessOjtStudents(client, condition, actorId, `import-ojt:${batchId}`, 'IMPORT');
+    const assessment = await assessOjtStudents(client, actorId, `import-ojt:${batchId}`, 'IMPORT');
     const checkedCount = assessment.checkedCount;
     const status = 'COMPLETED';
     await client.query('RELEASE SAVEPOINT import_ojt_assessment');
     return { status, checkedCount, eligibleCount: assessment.eligibleCount,
       assignedCount: assessment.assignedCount, waitingCount: assessment.waitingCount,
-      excludedPassedOjt202Count: assessment.excludedPassedOjt202Count,
-      conditionSource: condition.IsDefault ? 'DEFAULT_70_CREDITS' : 'PUBLISHED' };
+      excludedPassedOjt202Count: assessment.excludedPassedOjt202Count };
   } catch (error) {
     await client.query('ROLLBACK TO SAVEPOINT import_ojt_assessment');
     await client.query('RELEASE SAVEPOINT import_ojt_assessment');
     const failure = error as { code?: string; errorCode?: string };
     logger.error('OJT assessment could not finish for the student import.', { batchId, code: failure?.code ?? failure?.errorCode });
-    return { status: 'FAILED', checkedCount: 0 };
+    return { status: 'FAILED', checkedCount: 0, errorCode: failure?.errorCode ?? 'OJT_ASSESSMENT_FAILED',
+      message: error instanceof Error ? error.message : 'Không thể xét điều kiện OJT sau khi import.' };
   }
 }

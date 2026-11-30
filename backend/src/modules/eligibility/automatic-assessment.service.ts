@@ -5,11 +5,9 @@ import { academicTransaction } from '../academic/academic.repository';
 import { loadAcademicProgress, progressFromData } from '../students/academic-progress';
 import { evaluateEligibility } from './eligibility.service';
 import { latestOjt202PassedSql, saveOjtEligibilityResults } from './frontend-results.service';
-import { ojtAssessmentCondition } from './ojt-policy.service';
 
 type Milestone = 'BLOCK10' | 'BLOCK3' | 'SEMESTER';
 type Period = { id: number; end: string; block10End: string | null; block3End: string | null; completed: Milestone[] };
-type Condition = { ConditionID: number | null; Version: number; MinCredits: string | number; IssuingDocument: string | null; CreatedBy?: number | null; IsDefault?: boolean; MaxUnpassedCourses?: number | null };
 type AssessmentSource = 'AUTOMATIC' | 'IMPORT' | 'MANUAL';
 export type OjtAssessmentSummary = {
   checkedCount: number;
@@ -60,32 +58,29 @@ export async function processDueOjtAssessment(calendarLock: 'try' | 'wait' = 'tr
     const next = await nextOjtAssessment(client);
     if (!next || next.dueAt > now) return false;
 
-    const condition = await ojtAssessmentCondition(client);
     const { rows: [actor] } = await client.query(`
       SELECT u."UserID" FROM "Users" u JOIN "Roles" r USING ("RoleID")
       WHERE u."Status"='ACTIVE' AND r."RoleCode" IN ('ACADEMIC','ADMIN')
-      ORDER BY (u."UserID"=$1) DESC, (r."RoleCode"='ACADEMIC') DESC, u."UserID" LIMIT 1`, [condition.CreatedBy]);
+      ORDER BY (r."RoleCode"='ACADEMIC') DESC, u."UserID" LIMIT 1`);
     if (!actor) return false;
 
     const { periodId, milestone, dueAt } = next;
-    await assessOjtStudents(client, condition, actor.UserID,
-      `auto-ojt:${periodId}:${milestone}:${condition.Version}`, 'AUTOMATIC');
-    await client.query(`INSERT INTO "OJTAutomaticAssessments" ("AcademicPeriodID","Milestone","DueAt","ConditionID")
-      VALUES ($1,$2,$3,$4)`, [periodId, milestone, new Date(dueAt), condition.ConditionID]);
+    await assessOjtStudents(client, actor.UserID,
+      `auto-ojt:${periodId}:${milestone}:program-credits`, 'AUTOMATIC');
+    await client.query(`INSERT INTO "OJTAutomaticAssessments" ("AcademicPeriodID","Milestone","DueAt")
+      VALUES ($1,$2,$3)`, [periodId, milestone, new Date(dueAt)]);
     return true;
   }, undefined, calendarLock);
 }
 
 export async function runManualOjtAssessment(actorId: number): Promise<OjtAssessmentSummary> {
   return academicTransaction(async client => {
-    const condition = await ojtAssessmentCondition(client);
-    return assessOjtStudents(client, condition, actorId, `manual-ojt:${randomUUID()}`, 'MANUAL');
+    return assessOjtStudents(client, actorId, `manual-ojt:${randomUUID()}`, 'MANUAL');
   });
 }
 
 export async function assessOjtStudents(
   client: PoolClient,
-  condition: Condition,
   actorId: number,
   batchKey: string,
   source: AssessmentSource,
@@ -99,20 +94,17 @@ export async function assessOjtStudents(
     WHERE s."DeletedAt" IS NULL AND s."Status"='ACTIVE' AND u."Status"='ACTIVE'
       AND ${latestOjt202PassedSql('s')}`)).rows[0].count);
   const passedReason = 'Đã đạt môn OJT202 nên không còn thuộc danh sách xét đợt OJT.';
-  const rule = condition.IsDefault
-    ? { version: 0, minCredits: 70, defaultRule: true }
-    : { id: condition.ConditionID, conditionId: condition.ConditionID, version: condition.Version,
-      minCredits: Number(condition.MinCredits), issuingDocument: condition.IssuingDocument };
+  const rule = { version: 0, minCredits: 0, defaultRule: true };
   await client.query(`UPDATE "StudentOJTCalculatedResults" saved
-    SET "Status"='NOT_ELIGIBLE',"ProgramID"=s."ProgramID","ConditionID"=$2,
-      "CheckedAt"=clock_timestamp(),"SavedAt"=clock_timestamp(),"SavedBy"=$3,
+    SET "Status"='NOT_ELIGIBLE',"ProgramID"=s."ProgramID",
+      "CheckedAt"=clock_timestamp(),"SavedAt"=clock_timestamp(),"SavedBy"=$2,
       "Result"=jsonb_set(
         jsonb_set(
           jsonb_set(
             jsonb_set(
               jsonb_set(COALESCE(saved."Result",'{}'::jsonb),'{status}','"NOT_ELIGIBLE"'::jsonb,true),
               '{checkedAt}',to_jsonb(clock_timestamp()),true),
-            '{rule}',$4::jsonb,true),
+            '{rule}',$3::jsonb || jsonb_build_object('minCredits',eligibility."Credits",'ruleSource','PROGRAM_ELIGIBILITY_CREDITS'),true),
           '{source}','"BACKEND"'::jsonb,true),
         '{reasons}',
         CASE WHEN COALESCE(saved."Result"->'reasons','[]'::jsonb) @> jsonb_build_array($1::text)
@@ -120,8 +112,9 @@ export async function assessOjtStudents(
           ELSE COALESCE(saved."Result"->'reasons','[]'::jsonb) || jsonb_build_array($1::text) END,
         true
       )
-    FROM "Students" s WHERE s."StudentID"=saved."StudentID" AND ${latestOjt202PassedSql('s')}`,
-    [passedReason, condition.ConditionID, actorId, JSON.stringify(rule)]);
+    FROM "Students" s LEFT JOIN "ProgramEligibilityCredits" eligibility ON eligibility."ProgramID"=s."ProgramID"
+    WHERE s."StudentID"=saved."StudentID" AND ${latestOjt202PassedSql('s')}`,
+    [passedReason, actorId, JSON.stringify(rule)]);
 
   const { rows: students } = await client.query(`
     SELECT s."StudentID",s."ProgramID",s."Status",u."Status" AS "AccountStatus",eligibility."Credits"::float8 AS "ProgramMinCredits"
@@ -134,16 +127,13 @@ export async function assessOjtStudents(
     checkedCount: students.length, savedCount: 0, eligibleCount: 0, notEligibleCount: 0,
     reviewRequiredCount: 0, assignedCount: 0, waitingCount: 0, excludedPassedOjt202Count,
   };
-  const ruleSnapshot = condition.IsDefault
-    ? { version: 0, minCredits: 70, defaultRule: true }
-    : { conditionId: condition.ConditionID!, version: condition.Version,
-      minCredits: Number(condition.MinCredits), issuingDocument: condition.IssuingDocument };
+  const ruleSnapshot = { version: 0, minCredits: 0, defaultRule: true };
 
   for (let offset = 0; offset < students.length; offset += 10000) {
     const results = [];
     for (const student of students.slice(offset, offset + 10000)) {
       if (student.ProgramMinCredits == null) throw Object.assign(new Error('Thiếu mức tín chỉ xét OJT cho khung chương trình của sinh viên.'), { statusCode: 409, errorCode: 'PROGRAM_ELIGIBILITY_CREDITS_REQUIRED' });
-      const programRule = { ...condition, MinCredits: Number(student.ProgramMinCredits) };
+      const programRule = { MinCredits: Number(student.ProgramMinCredits) };
       const progress = await loadAcademicProgress(client, student.StudentID);
       const decision = evaluateEligibility({
         student, semester: { OJTSemesterID: null }, rule: { ...programRule, MaxUnpassedCourses: null },
@@ -156,9 +146,7 @@ export async function assessOjtStudents(
         unpassedCourseCount: decision.unpassedCourseCount,
         reasons: decision.reasons.map((reason: string) => reason === 'MIN_CREDITS_NOT_MET'
           ? `Còn thiếu ${decision.missingCredits} tín chỉ so với mức ${student.ProgramMinCredits}.`
-          : reason === 'MAX_UNPASSED_COURSES_EXCEEDED'
-            ? `Số môn chưa đạt (${decision.unpassedCourseCount}) vượt quá giới hạn ${condition.MaxUnpassedCourses}.`
-            : reason === 'STUDENT_NOT_ACTIVE' ? 'Sinh viên hoặc tài khoản không hoạt động.' : reason),
+          : reason === 'STUDENT_NOT_ACTIVE' ? 'Sinh viên hoặc tài khoản không hoạt động.' : reason),
         academicIssues: decision.academicIssues,
         checkedAt: new Date().toISOString(),
       });
