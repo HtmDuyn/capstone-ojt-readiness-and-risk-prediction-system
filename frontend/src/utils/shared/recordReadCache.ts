@@ -10,7 +10,6 @@ const readOnlyPosts = new Set([
   '/admin/dashboard',
   '/admin/audit-logs/list',
   '/enterprise/candidates/acceptance-preview',
-  '/ojt-condition-policy/preview',
   '/students/me/job-matches',
 ]);
 

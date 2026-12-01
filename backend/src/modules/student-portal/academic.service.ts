@@ -20,7 +20,7 @@ export async function summaryWithClient(c:PoolClient,studentId:number,semesterId
   const source=loaded??await loadAcademicProgress(c,studentId);
   const progress=progressFromData(source,false,false);
   const decision=eligibilityData??await eligibility(studentId,{ojtSemesterId:semesterId},c,progress,source);
-  // Before curriculum semester 6, use the currently effective OJT condition.
+  // Before curriculum semester 6, use the student's curriculum credit threshold.
   const referenceDate=assessmentReads?.studyPeriod?.referenceDate??new Date();
   const riskContext:RiskContext=assessmentReads?.historical?{
     referenceDate:referenceDate.toISOString(),ojtSemesterId:semesterId,rule:_warningRule??null,

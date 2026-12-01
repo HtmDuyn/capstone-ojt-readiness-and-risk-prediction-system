@@ -1,10 +1,10 @@
 import type { PoolClient } from 'pg';
-import { metadata, inputObject, requiredText, optionalText, invalid, assertAcyclic } from './curriculum.validation';
+import { metadata, inputObject, requiredText, optionalText, invalid, assertAcyclic, loadCourseLookup, type CourseLookup } from './curriculum.validation';
 import { detail } from './curriculum.repository';
 import { normalizeCourses, normalizeCombo, normalizePrerequisites, normalizeEquivalences, validateComboCapacity, type Row } from './curriculum.structure';
 
-export async function writeMetadata(client:PoolClient,body:unknown,actorId:number,id?:number) {
-  const value=metadata(body,!!id),fields=value.fields;
+export async function writeMetadata(client:PoolClient,body:unknown,actorId:number,id?:number,allowMissingYear=false) {
+  const value=metadata(body,!!id,allowMissingYear),fields=value.fields;
   if(fields.SpecializationID!==undefined && !(await client.query('SELECT 1 FROM "Specializations" WHERE "SpecializationID"=$1',[fields.SpecializationID])).rowCount)throw invalid('majorId does not identify an existing specialization.');
   const entries=Object.entries(fields),args=entries.map(([,v])=>v);
   if(id) {
@@ -22,18 +22,19 @@ export function comboMetadata(body:unknown) {
 export async function insertCombo(client:PoolClient,id:number,b:Row) {
   return (await client.query(`INSERT INTO "ProgramCombos" ("ProgramID","ComboCode","ComboName","SelectionGroup","Note") VALUES ($1,$2,$3,$4,$5) RETURNING "ProgramComboID"`,[id,b.code,b.name,b.selectionGroup,b.note])).rows[0].ProgramComboID as number;
 }
-export async function publicationIssues(client:PoolClient,id:number) {
-  return publicationIssuesForData(client,await detail(client,id));
+export async function publicationIssues(client:PoolClient,id:number,allowMissingYear=false) {
+  return publicationIssuesForData(client,await detail(client,id),undefined,allowMissingYear);
 }
-export async function publicationIssuesForData(client:PoolClient,data:Row) {
+export async function publicationIssuesForData(client:PoolClient,data:Row,lookup?:CourseLookup,allowMissingYear=false) {
   const issues:string[]=[];
-  if(!data.majorId || !data.effectiveYear)issues.push('Specialization and effective year must be defined.');
+  if(!data.majorId || (!allowMissingYear && !data.effectiveYear))issues.push('Specialization and effective year must be defined.');
   if(!data.gpaScale || data.retakePolicy!=='LATEST')issues.push('Confirm GPA scale 4/10 and latest-attempt policy.');
   if(!data.courses.length)issues.push('Curriculum must contain courses.');
   if(!data.prerequisitesReviewed)issues.push('Review and set prerequisites explicitly (an empty array confirms no prerequisites).');
   try{
-    const normalized=await normalizeCourses(client,data.courses.map((c:Row)=>({courseId:c.courseId,credits:c.credits,semester:c.semester,isRequired:c.isRequired,entryKind:c.entryKind,prerequisiteText:c.prerequisiteText})));
-    const aliases=await normalizeEquivalences(client,data.equivalences.map((e:Row)=>({sourceCourseId:e.sourceCourseId,targetCourseId:e.targetCourseId,reason:e.reason})),normalized,data.combos.flatMap((c:Row)=>c.courses));
+    lookup??=await loadCourseLookup(client,[...data.courses,...data.combos.flatMap((combo:Row)=>combo.courses),...data.equivalences.map((e:Row)=>({courseId:e.sourceCourseId}))]);
+    const normalized=await normalizeCourses(client,data.courses.map((c:Row)=>({courseId:c.courseId,credits:c.credits,semester:c.semester,isRequired:c.isRequired,entryKind:c.entryKind,prerequisiteText:c.prerequisiteText})),lookup);
+    const aliases=await normalizeEquivalences(client,data.equivalences.map((e:Row)=>({sourceCourseId:e.sourceCourseId,targetCourseId:e.targetCourseId,reason:e.reason})),normalized,data.combos.flatMap((c:Row)=>c.courses),lookup);
     const mapping=new Map<number,number>(aliases.map(e=>[e.sourceCourseId,e.targetCourseId]));const canonical=(id:number)=>{while(mapping.has(id))id=mapping.get(id)!;return id;};
     const creditMap=new Map<number,number>();let total=0;
     for(const course of normalized)if(course.entryKind==='COURSE'){
@@ -44,7 +45,7 @@ export async function publicationIssuesForData(client:PoolClient,data:Row) {
     const comboCourses:Row[]=[];
     for(const combo of data.combos) {
       if(!combo.coursesReviewed || !combo.courses.length)issues.push(`Review courses and choice groups for combo ${combo.code}.`);
-      const n=await normalizeCombo(client,{courses:combo.courses.map((c:Row)=>({courseId:c.courseId,credits:Number(c.credits),semester:c.semester,prerequisiteText:c.prerequisiteText,note:c.note,slotCourseIds:c.slotCourseIds})),choiceGroups:combo.choiceGroups},normalized);validateComboCapacity(n);comboCourses.push(...n.courses.filter((c:Row)=>n.choiceGroups.some((g:Row)=>g.maxCourses>0&&g.courseIds.includes(c.courseId))));
+      const n=await normalizeCombo(client,{courses:combo.courses.map((c:Row)=>({courseId:c.courseId,credits:Number(c.credits),semester:c.semester,prerequisiteText:c.prerequisiteText,note:c.note,slotCourseIds:c.slotCourseIds})),choiceGroups:combo.choiceGroups},normalized,lookup);validateComboCapacity(n);comboCourses.push(...n.courses.filter((c:Row)=>n.choiceGroups.some((g:Row)=>g.maxCourses>0&&g.courseIds.includes(c.courseId))));
     }
     const prerequisites=normalizePrerequisites(data.prerequisites,normalized,comboCourses),canonicalEdges=new Map<number,Set<number>>();
     for(const group of prerequisites){

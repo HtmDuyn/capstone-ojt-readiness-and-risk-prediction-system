@@ -127,7 +127,7 @@ export async function supplementPlacement(body:unknown,actor:Actor){
     UNION ALL SELECT 1 FROM "StudentEnterpriseCoordination" co JOIN "OJTRegistrations" reg USING("RegistrationID") WHERE reg."StudentID"=$1 AND co."OJTSemesterID"=$2 AND co."Decision"='ACCEPTED'`,[studentId,semesterId])).rowCount)throw invalid('Sinh viên đã có nơi thực tập trong kỳ này.',409,'ASSIGNMENT_EXISTS');
   let r=(await c.query('SELECT * FROM "OJTRegistrations" WHERE "StudentID"=$1 AND "OJTSemesterID"=$2 FOR UPDATE',[studentId,semesterId])).rows[0];
   if(!r)r=(await c.query(`INSERT INTO "OJTRegistrations" ("StudentID","OJTSemesterID","ProgramID","Application","Status","SubmittedBy","PathwaySnapshot") VALUES ($1,$2,$3,'{}','SUBMITTED',$4,$5) RETURNING *`,[studentId,semesterId,s.ProgramID,actor.userId,activeCoordination ? {activeQhdnCoordination:true} : null])).rows[0];
-  await recordOjt202InProgress(c,studentId,semesterId,actor.userId,activeCoordination);
+  await recordOjt202InProgress(c,studentId,semesterId,actor.userId);
   const previous=(await c.query('SELECT * FROM "StudentEnterpriseCoordination" WHERE "RegistrationID"=$1 ORDER BY "CoordinationID" DESC LIMIT 1 FOR UPDATE',[r.RegistrationID])).rows[0];
   if(previous?.Decision==='ACCEPTED')throw invalid('Doanh nghiệp đã đồng ý nhận sinh viên. Không điều phối trùng.',409,'STUDENT_ALREADY_ACCEPTED');
   if(previous?.Decision==='PENDING'&&previous.Source.startsWith('QHDN_')){

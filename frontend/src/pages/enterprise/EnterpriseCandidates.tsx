@@ -574,45 +574,45 @@ export const EnterpriseCandidates: React.FC = () => {
       )}
       </section>
 
-      {acceptance&&acceptanceMode==='single'&&<WorkflowModal title="Xác nhận tiếp nhận sinh viên" subtitle="Kiểm tra thông tin sinh viên và chỉ tiêu trước khi xác nhận." busy={acceptanceBusy} onClose={()=>setAcceptance(null)}>
+      {acceptance&&acceptanceMode==='single'&&<WorkflowModal title="Xác nhận tiếp nhận sinh viên" subtitle="Rà soát hồ sơ và chỉ tiêu tiếp nhận trước khi hoàn tất." busy={acceptanceBusy} onClose={()=>setAcceptance(null)}>
         <form className="space-y-5" onSubmit={event=>{event.preventDefault();void confirmAcceptance();}}>
-          <section className="rounded-2xl border border-slate-200 p-4 sm:p-5" aria-label="Thông tin tiếp nhận sinh viên">
-            <div className="flex items-start justify-between gap-3">
+          <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5" aria-label="Thông tin tiếp nhận sinh viên">
+            <div className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 p-4">
               <div className="min-w-0">
-                <h3 className="truncate font-bold text-slate-900">{acceptanceCandidate?.student.fullName ?? 'Sinh viên'}</h3>
-                <p className="mt-1 text-sm text-slate-500">{acceptanceCandidate?.student.studentCode ?? '—'}</p>
+                <h3 className="font-bold text-slate-900">{acceptanceCandidate?.student.fullName ?? 'Sinh viên'}</h3>
+                <p className="mt-1 text-xs font-medium tracking-wide text-slate-500">{acceptanceCandidate?.student.studentCode ?? '—'}</p>
               </div>
-              <span className="shrink-0 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800">Chờ duyệt</span>
+              <span className="shrink-0 rounded-full bg-amber-100 px-3 py-1.5 text-xs font-bold text-amber-800">Chờ duyệt</span>
             </div>
-            <dl className="mt-4 grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-2">
-              <div><dt className="text-xs text-slate-500">Vị trí ứng tuyển</dt><dd className="mt-1 text-sm font-medium text-slate-800">{acceptanceCandidate?.position.title ?? '—'}</dd></div>
-              <div><dt className="text-xs text-slate-500">Đợt OJT</dt><dd className="mt-1 text-sm font-medium text-slate-800">{acceptance.semesters.map(semester=>semester.name).join(', ') || '—'}</dd></div>
+            <dl className="grid items-stretch gap-3 sm:grid-cols-2">
+              <div className="flex min-h-20 flex-col justify-center rounded-xl border border-slate-200 bg-white p-3.5"><dt className="text-xs font-semibold text-slate-500">Vị trí ứng tuyển</dt><dd className="mt-1 break-words text-sm font-semibold leading-5 text-slate-800">{acceptanceCandidate?.position.title ?? '—'}</dd></div>
+              <div className="flex min-h-20 flex-col justify-center rounded-xl border border-slate-200 bg-white p-3.5"><dt className="text-xs font-semibold text-slate-500">Đợt OJT</dt><dd className="mt-1 break-words text-sm font-semibold leading-5 text-slate-800">{acceptance.semesters.map(semester=>semester.name).join(', ') || '—'}</dd></div>
             </dl>
-            {acceptance.semesters.map(semester=><div key={semester.ojtSemesterId} className="mt-4 border-t border-slate-100 pt-4">
+            {acceptance.semesters.map(semester=><div key={semester.ojtSemesterId} className="rounded-xl border border-slate-200 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h4 className="text-sm font-semibold text-slate-800">Chỉ tiêu · {semester.name}</h4>
                 <span className={`text-xs font-semibold ${semester.excessCount ? 'text-orange-700' : 'text-emerald-700'}`}>
                   {semester.excessCount ? `Vượt ${semester.excessCount} sinh viên` : 'Trong chỉ tiêu'}
                 </span>
               </div>
-              <dl className="mt-3 grid grid-cols-2 divide-x divide-y divide-slate-100 rounded-lg border border-slate-100 sm:grid-cols-4 sm:divide-y-0">
+              <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {[
                   { label: 'Chỉ tiêu', value: semester.capacity },
                   { label: 'Đã nhận', value: semester.currentCount },
                   { label: 'Sau khi duyệt', value: semester.afterCount },
                   { label: 'Vượt', value: semester.excessCount },
-                ].map(item=><div key={item.label} className="px-3 py-2.5">
+                ].map(item=><div key={item.label} className="rounded-lg bg-slate-50 px-3 py-3">
                   <dt className="text-xs text-slate-500">{item.label}</dt>
-                  <dd className={`mt-1 font-semibold tabular-nums ${item.label==='Vượt'&&item.value?'text-orange-700':'text-slate-900'}`}>{item.value}</dd>
+                  <dd className={`mt-1 text-lg font-bold tabular-nums ${item.label==='Vượt'&&item.value?'text-orange-700':'text-slate-900'}`}>{item.value}</dd>
                 </div>)}
               </dl>
             </div>)}
           </section>
-          {acceptance.overCapacity&&<label className="flex items-start gap-3 rounded-xl border border-orange-200 bg-orange-50 p-3 text-sm text-orange-900"><input type="checkbox" className="mt-0.5" checked={allowOverCapacity} disabled={acceptanceBusy} onChange={event=>setAllowOverCapacity(event.target.checked)}/><span>Tôi đồng ý tiếp nhận sinh viên này vượt chỉ tiêu doanh nghiệp.</span></label>}
+          {acceptance.overCapacity&&<label className="flex cursor-pointer items-start gap-3 rounded-xl border border-orange-300 bg-orange-50 p-4 text-sm leading-relaxed text-orange-950"><input type="checkbox" className="mt-0.5" checked={allowOverCapacity} disabled={acceptanceBusy} onChange={event=>setAllowOverCapacity(event.target.checked)}/><span>Tôi đồng ý tiếp nhận sinh viên này vượt chỉ tiêu doanh nghiệp.</span></label>}
           {acceptanceError&&<p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{acceptanceError}</p>}
-          <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
-            <button type="button" className={workflowSecondary} disabled={acceptanceBusy} onClick={()=>setAcceptance(null)}>Hủy</button>
-            <button type="submit" className={workflowPrimary} disabled={acceptanceBusy||(acceptance.overCapacity&&!allowOverCapacity)}>{acceptanceBusy?'Đang tiếp nhận…':acceptance.overCapacity?'Xác nhận nhận vượt chỉ tiêu':'Xác nhận tiếp nhận'}</button>
+          <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end">
+            <button type="button" className={workflowSecondary+' min-h-11 px-5'} disabled={acceptanceBusy} onClick={()=>setAcceptance(null)}>Quay lại</button>
+            <button type="submit" className={workflowPrimary+' min-h-11 px-5 shadow-sm'} disabled={acceptanceBusy||(acceptance.overCapacity&&!allowOverCapacity)}>{acceptanceBusy?'Đang tiếp nhận…':acceptance.overCapacity?'Xác nhận nhận vượt chỉ tiêu':'Xác nhận tiếp nhận'}</button>
           </div>
         </form>
       </WorkflowModal>}

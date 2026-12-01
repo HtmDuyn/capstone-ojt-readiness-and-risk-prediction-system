@@ -1,3 +1,4 @@
+import { latestOjt202PassedSql } from '../eligibility/frontend-results.service';
 import type { PoolClient } from 'pg';
 import { invalid } from '../students/student.validation';
 import { audit } from './academic.repository';
@@ -8,7 +9,6 @@ export async function recordOjt202InProgress(
   studentId: number,
   ojtSemesterId: number,
   actorId: number,
-  activeCoordination = false,
 ) {
   const target = (await client.query(`
     SELECT period."AcademicPeriodID",period."AcademicYearID",period."Kind",
@@ -22,8 +22,8 @@ export async function recordOjt202InProgress(
   const relativeSemester = (await client.query(
     'SELECT "StudentCurriculumSemester"($1,$2) AS relative',[studentId,target.AcademicPeriodID],
   )).rows[0]?.relative;
-  if (!Number.isInteger(relativeSemester) || (!activeCoordination && relativeSemester < 6))
-    throw invalid('OJT có thể bắt đầu từ học kỳ tương đối thứ 6 trở đi.',409,'OJT_MINIMUM_SEMESTER_REQUIRED');
+  if (!Number.isInteger(relativeSemester))
+    throw invalid('Chưa ánh xạ kỳ học trong khung chương trình cho kỳ OJT.',409,'ACTUAL_PATHWAY_REQUIRED');
 
   const { rows: [student] } = await client.query(`
     SELECT s."ProgramID" FROM "Students" s
@@ -41,11 +41,8 @@ export async function recordOjt202InProgress(
 
   await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`ojt202-enrollment:${studentId}:${target.AcademicPeriodID}`]);
 
-  if ((await client.query(`SELECT 1 FROM "StudentCourseResults" history
-    JOIN "Courses" c USING ("CourseID")
-    WHERE history."StudentID"=$1 AND upper(btrim(c."CourseCode"))='OJT202' AND history."Status"='PASSED'
-    LIMIT 1`, [studentId])).rowCount)
-    throw invalid('Sinh viên đã đạt OJT202 nên không thể đăng ký đi OJT.', 409, 'OJT202_ALREADY_PASSED');
+  if ((await client.query(`SELECT ${latestOjt202PassedSql('s')} AS passed FROM "Students" s WHERE s."StudentID"=$1`, [studentId])).rows[0]?.passed)
+    throw invalid('Lần học OJT202 mới nhất đã đạt nên không thể đăng ký đi OJT.', 409, 'OJT202_ALREADY_PASSED');
 
   const { rows: [existing] } = await client.query(`SELECT history."ResultID"
     FROM "StudentCourseResults" history
@@ -75,20 +72,14 @@ export async function recordOjt202InProgress(
         AND COALESCE(period."ParentPeriodID",period."AcademicPeriodID")=$5
         AND history."Status"='IN_PROGRESS'
     )
-    AND NOT EXISTS (
-      SELECT 1 FROM "StudentCourseResults" passed
-      JOIN "Courses" passed_course ON passed_course."CourseID"=passed."CourseID"
-      WHERE passed."StudentID"=$1 AND upper(btrim(passed_course."CourseCode"))='OJT202'
-        AND passed."Status"='PASSED'
-    )
+    AND NOT (SELECT ${latestOjt202PassedSql('s')} FROM "Students" s WHERE s."StudentID"=$1)
     ON CONFLICT ("StudentID","CourseID","AcademicPeriodID","AttemptNumber")
       WHERE "AcademicPeriodID" IS NOT NULL DO NOTHING
     RETURNING "ResultID","AttemptNumber"`, [studentId, course.CourseID, target.AcademicYearID, target.AcademicPeriodID, target.RootPeriodID, actorId, relativeSemester]);
 
   if (!inserted) {
-    if ((await client.query(`SELECT 1 FROM "StudentCourseResults" passed JOIN "Courses" course USING ("CourseID")
-      WHERE passed."StudentID"=$1 AND upper(btrim(course."CourseCode"))='OJT202' AND passed."Status"='PASSED' LIMIT 1`, [studentId])).rowCount)
-      throw invalid('Sinh viên đã đạt OJT202 nên không thể đăng ký đi OJT.', 409, 'OJT202_ALREADY_PASSED');
+    if ((await client.query(`SELECT ${latestOjt202PassedSql('s')} AS passed FROM "Students" s WHERE s."StudentID"=$1`, [studentId])).rows[0]?.passed)
+    throw invalid('Lần học OJT202 mới nhất đã đạt nên không thể đăng ký đi OJT.', 409, 'OJT202_ALREADY_PASSED');
     const { rows: [replayed] } = await client.query(`SELECT history."ResultID"
       FROM "StudentCourseResults" history JOIN "Courses" existing_course USING ("CourseID")
       WHERE history."StudentID"=$1 AND upper(btrim(existing_course."CourseCode"))='OJT202'

@@ -88,9 +88,6 @@ for (const [resource, name] of Object.entries({ 'curriculum-imports': 'khung ch�
   describe('/' + resource + '/preview', { post: 'Kiểm tra dữ liệu nhập ' + name });
   describe('/' + resource + '/commit', { post: 'Nhập ' + name });
 }
-describe('/ojt-rule-sets', { get: 'Danh sách bộ quy tắc OJT', post: ['Tạo bộ quy tắc OJT', 'Điều kiện: tối thiểu 70 tín chỉ và tối đa 2 môn còn nợ.'] });
-describe('/ojt-rule-sets/{id}', { patch: 'Sửa bộ quy tắc chưa ban hành' });
-describe('/ojt-rule-sets/{id}/publish', { post: 'Ban hành bộ quy tắc OJT' });
 describe('/students/{id}/eligibility-checks', { get: 'Lịch sử kiểm tra điều kiện OJT' });
 describe('/students/{id}/eligibility', { get: 'Kết quả OJT và điều kiện còn thiếu' });
 describe('/imports/emails/resend', { post: 'Resend email' });
@@ -149,7 +146,7 @@ const pathEntities: Record<string, string> = {
   students:'StudentID',accounts:'UserID','academic-years':'AcademicYearID','academic-periods':'AcademicPeriodID',
   'ojt-semesters':'OJTSemesterID',cohorts:'CohortID',curricula:'ProgramID',courses:'CourseID',combos:'ProgramComboID',
   'course-results':'ResultID trong StudentCourseResults','academic-imports':'BatchID trong AcademicImportBatches',
-  'ojt-rule-sets':'RuleSetID','eligibility-checks':'CheckID',
+  'eligibility-checks':'CheckID',
   'ojt-registration-windows':'WindowID trong OJTRegistrationWindows','ojt-registrations':'RegistrationID',
   'ojt-results':'EvaluationID trong InternshipEvaluations (điểm chính thức doanh nghiệp)'
 };

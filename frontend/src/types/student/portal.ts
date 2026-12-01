@@ -74,7 +74,6 @@ export interface AdmissionEligibility extends Eligibility {
   roundId?: number | null;
   batchId?: number;
   handedOffAt?: string;
-  appliedCondition?: import('../education/eligibility.types').OjtAppliedCondition | null;
 }
 export interface CourseResult {
   academicPeriodId?: number;

@@ -32,89 +32,13 @@ export interface OjtRuleSet {
   active?: boolean;
 }
 
-export interface CreateOjtRuleSetPayload {
-  programId: number;
-
-  ojtSemesterId: number | null;
-
-  version: number;
-
-  name: string;
-
-  minCredits: number;
-
-  maxUnpassedCourses: number;
-
-  debtBasis: OjtDebtBasis;
-}
-
-export interface OjtRuleSetMutationResponse {
-  success: boolean;
-
-  data: OjtRuleSet;
-}
-
-export interface SearchOjtRuleSetsPayload {
-  programId?: number;
-
-  ojtSemesterId?: number;
-
-  status?: string;
-
-  page: number;
-
-  limit: number;
-}
-
-export interface SearchOjtRuleSetsResponse {
-  success: boolean;
-
-  data: {
-    items: OjtRuleSet[];
-
-    total: number;
-
-    page: number;
-
-    limit: number;
-  };
-}
-
-export interface UpdateOjtRuleSetPayload {
-  programId: number;
-
-  ojtSemesterId: number | null;
-
-  version: number;
-
-  name: string;
-
-  minCredits: number;
-
-  maxUnpassedCourses: number;
-
-  debtBasis: OjtDebtBasis;
-
-  ruleSetId: number;
-}
-
-export interface PublishOjtRuleSetPayload {
-  ruleSetId: number;
-}
-
-export interface PublishOjtRuleSetResponse {
-  success: boolean;
-
-  data?: OjtRuleSet | unknown;
-}
-
 export type EligibilityStatus = 'ELIGIBLE' | 'NOT_ELIGIBLE' | 'REVIEW_REQUIRED';
 
-export interface OjtAppliedCondition {
-  id: number;
+export interface OjtEligibilityRuleSnapshot {
   version: number;
   minCredits: number;
-  issuingDocument: string;
+  maxUnpassedCourses?: number | null;
+  ruleSource?: string;
 }
 
 export interface EligibilityEvaluation {

@@ -118,12 +118,12 @@ export const EDUCATION_NAV_ITEMS: NavItem[] = [
     children: [
       {
         id: 'ojt-policy',
-        label: 'Quản lý điều kiện xét OJT',
+        label: 'Ngưỡng tín chỉ xét OJT',
         path: '/education/ojt-policy',
         icon: <FileCheck size={20} />,
         banner: {
-          title: 'Quản lý điều kiện xét OJT',
-          description: 'Kiểm tra và áp dụng điều kiện xét OJT theo khung chương trình.',
+          title: 'Ngưỡng tín chỉ xét OJT',
+          description: 'Tra cứu mức tín chỉ tối thiểu theo khung chương trình.',
           badge: 'Phòng Đào tạo',
         },
       },

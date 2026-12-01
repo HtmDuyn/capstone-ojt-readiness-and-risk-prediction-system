@@ -6,7 +6,6 @@ import type { AcademicPeriod, AcademicYear, CreateAcademicPeriodPayload, CreateA
 import type { AcademicCalendar, SemesterDates } from '@/types/education/academic.types';
 import type { Cohort, CourseDemand, DemandReport, ReportPeriod, ReportScope, RetakeClassReport } from '@/types/education/reporting.types';
 import type { CurriculumDetailResponse, CurriculumImportPayload, CurriculumImportPreviewResponse, SearchCoursesPayload, SearchCoursesResponse, SearchCurriculaPayload, SearchCurriculaResponse, SearchMajorsPayload, SearchMajorsResponse } from '@/types/education/curriculum.types';
-import type { CurriculumDetail } from '@/types/education/curriculum.types';
 import type { AcademicCatalogs, CatalogOption } from '@/types/education/import.types';
 import { dashboardSummary } from '@/utils/education/educationDashboardSummary';
 import type { QueryParams } from '@/types/education/dashboard.types';
@@ -14,7 +13,7 @@ import type { SavedOjtEligibility } from '@/utils/education/savedOjtEligibility'
 import type { OjtFinalResult } from '@/types/education/ojtWorkflow.types';
 import type { ImportCommitResponse, ImportPreviewResponse, StudentImportPayload } from '@/types/education/import.types';
 import type { ImportedStudent, ImportedStudentFilters, ImportedStudentProfile, StoredCourseResult, StudentImportBatch } from '@/types/education/import.types';
-import type { AssessmentWindow, CreateOjtRuleSetPayload, EligibilityCheck, OjtRuleSetMutationResponse, PublishOjtRuleSetPayload, PublishOjtRuleSetResponse, SearchOjtRuleSetsPayload, SearchOjtRuleSetsResponse, StudentEligibility, UpdateOjtRuleSetPayload } from '@/types/education/eligibility.types';
+import type { AssessmentWindow, EligibilityCheck, StudentEligibility } from '@/types/education/eligibility.types';
 import type { OjtEligibilityStatus, StudentProgress, StudentSubject, SubjectStatus } from '@/types/education/studentProgress.types';
 import { savedOjtProgressLabel } from '@/utils/education/savedOjtEligibility';
 import { friendlyErrorMessage } from '@/utils/shared/friendlyError';
@@ -320,145 +319,6 @@ export const curriculumService = {
 };
 
 const getString = (value: unknown) => value == null ? '' : String(value).trim();
-export const resolveCurriculumCourseIds =
-      async (
-        courseCodes: string[],
-        curriculumDetail: CurriculumDetail | null,
-      ) => {
-        const uniqueCodes =
-          Array.from(
-            new Set(
-              courseCodes
-                .map(
-                  (code) =>
-                    code.trim(),
-                )
-                .filter(Boolean),
-            ),
-          );
-
-        const cache =
-          new Map<
-            string,
-            number
-          >();
-
-        /*
-         * Tận dụng data đã có trên màn hiện tại.
-         */
-        curriculumDetail?.courses.forEach(
-          (course) => {
-            cache.set(
-              course.courseCode
-                .trim()
-                .toLowerCase(),
-              course.courseId,
-            );
-          },
-        );
-
-        curriculumDetail?.combos.forEach(
-          (combo) => {
-            combo.courses.forEach(
-              (course) => {
-                cache.set(
-                  course.courseCode
-                    .trim()
-                    .toLowerCase(),
-                  course.courseId,
-                );
-              },
-            );
-          },
-        );
-
-        const unresolved =
-          uniqueCodes.filter(
-            (code) =>
-              !cache.has(
-                code.toLowerCase(),
-              ),
-          );
-
-        /*
-         * Không gọi cùng lúc quá nhiều API.
-         */
-        const concurrency =
-          6;
-
-        for (
-          let index = 0;
-          index <
-          unresolved.length;
-          index +=
-            concurrency
-        ) {
-          const batch =
-            unresolved.slice(
-              index,
-              index +
-                concurrency,
-            );
-
-          const results =
-            await Promise.all(
-              batch.map(
-                async (
-                  code,
-                ) => {
-                  const response =
-                    await curriculumService.searchCourses(
-                      {
-                        page: 1,
-                        limit: 20,
-                        search:
-                          code,
-                      },
-                    );
-
-                  const found =
-                    response.data.items.find(
-                      (
-                        item,
-                      ) =>
-                        item.code
-                          .trim()
-                          .toLowerCase() ===
-                        code.toLowerCase(),
-                    );
-
-                  if (!found) {
-                    throw new Error(
-                      `Không tìm thấy môn "${code}" trong danh mục môn học.`,
-                    );
-                  }
-
-                  return {
-                    code,
-                    id:
-                      found.id,
-                  };
-                },
-              ),
-            );
-
-          results.forEach(
-            (item) => {
-              cache.set(
-                item.code.toLowerCase(),
-                item.id,
-              );
-            },
-          );
-        }
-
-        return cache;
-      };
-
-    /* =====================================================
-       PARSE WORKBOOK
-       ===================================================== */
-
 type DataObject = Record<string, unknown>;
 
 const asObject = (value: unknown): DataObject | null =>
@@ -568,9 +428,9 @@ export const loadAcademicCatalogs = async (): Promise<AcademicCatalogs> => {
     }),
   );
 
-  if (!programs.length || !cohortOptions.length || !periodOptions.length) {
+  if (!programs.length || !periodOptions.length) {
     throw new Error(
-      "Chưa tải đủ danh mục chương trình đào tạo, khóa hoặc kỳ học. Vui lòng tải lại trang để thử lại.",
+      "Chưa tải đủ danh mục chương trình đào tạo hoặc kỳ học. Vui lòng tải lại trang để thử lại.",
     );
   }
 
@@ -725,21 +585,6 @@ export const loadStudentAcademicCreditsBatch = async (studentIds: number[], sign
   }
   return summaries;
 };
-export type CurrentOjtRule = { id: number; version: number; minCredits: number; issuingDocument: string; effectiveFrom: string; isEffective: boolean; createdAt?: string | null; createdByName?: string | null };
-export const loadOjtConditions = async (signal?: AbortSignal): Promise<CurrentOjtRule[]> =>
-  apiData<CurrentOjtRule[]>(await getJson('/ojt-conditions', {}, signal));
-export const createOjtCondition = async (minCredits: number, issuingDocument: string, effectiveFrom: string): Promise<CurrentOjtRule> =>
-  apiData<CurrentOjtRule>((await API.post('/ojt-conditions', { minCredits, issuingDocument, effectiveFrom })).data);
-export const latestEffectiveOjtRule = (conditions: CurrentOjtRule[]) => conditions
-  .filter(condition => condition.isEffective)
-  .sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom) || b.version - a.version)[0] ?? null;
-export type OjtPolicyPreview = { allowed: boolean; token: string; programs: { programId: number; code: string; name: string; status: string; reasons: string[] }[] };
-export const previewOjtPolicy = async (minCredits: number, maxUnpassedCourses: number) =>
-  apiData<OjtPolicyPreview>((await API.post('/ojt-condition-policy/preview', { minCredits, maxUnpassedCourses })).data);
-export const publishOjtPolicy = async (minCredits: number, maxUnpassedCourses: number, token: string) =>
-  apiData<CurrentOjtRule>((await API.post('/ojt-condition-policy', { minCredits, maxUnpassedCourses, token })).data);
-
-
 /* =========================================================
    COMMON
    ========================================================= */
@@ -822,29 +667,6 @@ const patchJson = <T>(path: string, body: unknown) =>
    API METHODS
    ========================================================= */
 
-const searchRuleSets = (payload: SearchOjtRuleSetsPayload) =>
-  getJson<SearchOjtRuleSetsResponse>(
-    "/ojt-rule-sets",
-    cleanQuery({
-      ...payload,
-      ...(payload.status === "ALL" ? { status: undefined } : {}),
-    }),
-  );
-
-const createRuleSet = (payload: CreateOjtRuleSetPayload) =>
-  postJson<OjtRuleSetMutationResponse>("/api/ojt-rule-sets", payload);
-
-const updateRuleSet = ({ ruleSetId, ...payload }: UpdateOjtRuleSetPayload) =>
-  patchJson<OjtRuleSetMutationResponse>(
-    "/api/ojt-rule-sets",
-    { id: ruleSetId, ...payload },
-  );
-const publishRuleSet = ({ ruleSetId }: PublishOjtRuleSetPayload) =>
-  patchJson<PublishOjtRuleSetResponse>(
-    "/api/ojt-rule-sets",
-    { id: ruleSetId, status: "PUBLISHED" },
-  );
-
 /* =========================================================
    EXPORT
    ========================================================= */
@@ -858,10 +680,6 @@ async function saveAssessmentWindow(semesterId: number, payload: { blockPeriodId
 }
 
 export const ojtEligibilityService = {
-  searchRuleSets,
-  createRuleSet,
-  updateRuleSet,
-  publishRuleSet,
   getStudentEligibility: async (studentId: number, ojtSemesterId: number, signal?: AbortSignal) =>
     apiData<{ eligibility: StudentEligibility }>(await getJson(`/students/${studentId}`, { include: "eligibility", ojtSemesterId }, signal)).eligibility,
   history: async (studentId: number, ojtSemesterId: number, page = 1, signal?: AbortSignal) =>

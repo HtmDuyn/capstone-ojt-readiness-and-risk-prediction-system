@@ -1,3 +1,4 @@
+import { latestOjt202PassedSql } from '../eligibility/frontend-results.service';
 import type { PoolClient } from 'pg';
 import { studentAdmission } from '../student-portal/admission.service';
 import { assertOjtPathway } from '../academic/workflow-policy';
@@ -30,27 +31,15 @@ export function throwApplicationBlocker(code: string): never {
 
 // Use the same academic checks before enabling an application and before saving it.
 export async function applicationAcademicEligibility(c: PoolClient, studentId: number, semesterId: number, lockSource = false) {
-  const outcome = (await c.query(`SELECT
-    (EXISTS(SELECT 1 FROM "StudentCourseResults" g JOIN "Courses" course USING("CourseID")
-      WHERE g."StudentID"=$1 AND upper(btrim(course."CourseCode"))='OJT202' AND g."Status"='PASSED')
-     OR EXISTS(SELECT 1 FROM "OJTResults" r WHERE r."StudentID"=$1 AND r."Outcome"='PASSED')) AS "hasPassedOjt",
-    (EXISTS(SELECT 1 FROM "StudentCourseResults" g JOIN "Courses" course USING("CourseID")
-      WHERE g."StudentID"=$1 AND upper(btrim(course."CourseCode"))='OJT202' AND g."Score" IS NOT NULL)
-     OR EXISTS(SELECT 1 FROM "OJTResults" r WHERE r."StudentID"=$1 AND r."OfficialScore" IS NOT NULL)
-     OR EXISTS(SELECT 1 FROM "InternshipEvaluations" e JOIN "InternshipAssignments" a USING("AssignmentID")
-       WHERE a."StudentID"=$1 AND (e."OverallScore" IS NOT NULL OR e."CompletionScore" IS NOT NULL
-         OR e."SkillScore" IS NOT NULL OR e."AttitudeScore" IS NOT NULL
-         OR EXISTS(SELECT 1 FROM jsonb_each(CASE WHEN jsonb_typeof(e."ScoreDetails")='object' THEN e."ScoreDetails" ELSE '{}'::jsonb END) score
-           WHERE jsonb_typeof(score.value)='number')))) AS "hasOjtScore"`, [studentId])).rows[0];
+  const outcome = (await c.query(`SELECT ${latestOjt202PassedSql('s')} AS "hasPassedOjt" FROM "Students" s WHERE s."StudentID"=$1`, [studentId])).rows[0];
   const blockers: string[] = [];
-  if (outcome.hasPassedOjt) blockers.push('OJT202_ALREADY_PASSED');
-  if (outcome.hasOjtScore) blockers.push('OJT_ALREADY_GRADED');
+  if (outcome?.hasPassedOjt) blockers.push('OJT202_ALREADY_PASSED');
   const admission = await studentAdmission(c, studentId, semesterId, { lockSource });
   if (!admission) blockers.push('ELIGIBLE_HANDOFF_REQUIRED');
   else if (admission.isStale || admission.status !== 'ELIGIBLE')
     blockers.push(admission.isStale ? 'ELIGIBILITY_HANDOFF_STALE' : 'CONFIRMED_ELIGIBILITY_REQUIRED');
   let pathway: Row | null = null;
-  try { pathway = await assertOjtPathway(c, studentId, semesterId); }
+  try { pathway = await assertOjtPathway(c, studentId, semesterId, false); }
   catch (error: any) {
     if (error.statusCode >= 400 && error.statusCode < 500) blockers.push(error.errorCode || 'ACTUAL_PATHWAY_REQUIRED');
     else throw error;

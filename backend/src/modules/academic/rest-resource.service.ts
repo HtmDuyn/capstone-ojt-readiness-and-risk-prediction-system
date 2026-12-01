@@ -2,7 +2,6 @@ import { academicTransaction } from './academic.repository';
 import { saveAssessment,changeAssessment } from './workflow-policy';
 import { inputObject,positiveId,pagination,invalid } from '../students/student.validation';
 import { enrichListRows } from '../../shared/list-context';
-import { saveRule,publishRule } from '../eligibility/eligibility.service';
 import { notifyAlerts } from '../academic-reporting/notification.service';
 import { createAdvisoryRun,advisoryRuns } from '../student-portal/advisory.service';
 import type { Actor,Row } from '../student-portal/shared';
@@ -37,18 +36,6 @@ export async function updateAssessment(body:unknown,actor:Actor){
     if(!old)throw invalid('Assessment window not found.',404);
     const defaults={blockPeriodId:old.BlockPeriodID,assessmentAcademicPeriodId:old.AssessmentAcademicPeriodID,requiredRelativeSemester:old.RequiredRelativeSemester,opensAt:new Date(old.OpensAt).toISOString(),closesAt:new Date(old.ClosesAt).toISOString()};
     return (await enrichListRows(c,[assessment(await saveAssessment(id,{...defaults,...input},actor.userId,c))]))[0];
-  });
-}
-export async function updateRule(body:unknown,actor:Actor){
-  const b=inputObject(body,['id','status','programId','ojtSemesterId','version','name','minCredits','maxUnpassedCourses','debtBasis']);
-  const {id:raw,status,...fields}=b,id=positiveId(raw);
-  if(status!==undefined&&status!=='PUBLISHED')throw invalid('Only status PUBLISHED is supported; published rules remain immutable.');
-  if(!Object.keys(fields).length&&status===undefined)throw invalid('Provide fields to update or status PUBLISHED.');
-  return academicTransaction(async c=>{
-    let result:Row|undefined;
-    if(Object.keys(fields).length)result=await saveRule(fields,actor.userId,id,c);
-    if(status==='PUBLISHED')result=await publishRule(id,actor.userId,c);
-    return (await enrichListRows(c,[result!]))[0];
   });
 }
 export async function semesters(params:Row,id?:number){

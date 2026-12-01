@@ -15,7 +15,8 @@ export interface StudentCourseResult {
 }
 
 export interface StudentPlacement {
-  cohortId: number;
+  cohortId?: number;
+  cohortCode?: string;
   groupCode: "A" | "B" | "C" | "D";
   currentAcademicPeriodId?: number;
   entryAcademicPeriodId?: number;
@@ -70,9 +71,10 @@ export interface ImportCommitResponse {
   total: number;
   batchId?: string;
   academicImportId?: string;
+  completedOjt202Count?: number;
   ojtAssessment?: { status: 'COMPLETED' | 'NO_EFFECTIVE_CONDITION' | 'FAILED'; checkedCount: number };
   replayed?: boolean;
-  students?: { studentCode: string; email?: string; action: string; emailStatus: string; emailLastError?: string | null }[];
+  students?: { studentCode: string; email?: string; action: string; emailStatus: string; emailLastError?: string | null; hasPassedOjt202?: boolean; ojt202EligibilityAssigned?: boolean }[];
 }
 
 export interface CatalogOption {
@@ -111,7 +113,7 @@ export interface ImportedStudent {
   courseSemesterTag: number | null;
   latestOjtCheck?: {status:'ELIGIBLE'|'NOT_ELIGIBLE'|'REVIEW_REQUIRED';checkedAt:string;isStale:boolean;ojtSemesterId:number} | null;
   calculatedEligibility?: SavedOjtEligibility | null;
-  program: (ImportedRelation & { majorName?: string; majorCode?: string }) | null;
+  program: (ImportedRelation & { majorName?: string; majorCode?: string; eligibilityCredits?: number | null }) | null;
   cohort: ImportedRelation | null;
   entryAcademicPeriod: ImportedRelation | null;
   currentAcademicPeriod: ImportedRelation | null;

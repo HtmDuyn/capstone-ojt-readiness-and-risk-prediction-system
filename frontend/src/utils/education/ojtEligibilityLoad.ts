@@ -3,13 +3,11 @@ import { friendlyErrorMessage } from '@/utils/shared/friendlyError';
 export const ojtSourceEndpoints = {
   students: '/students',
   results: '/ojt-eligibility-results',
-  policy: '/ojt-condition-policy',
 } as const;
 
 export const ojtSourceLabels = {
   students: 'danh sách sinh viên',
   results: 'kết quả xét OJT',
-  policy: 'điều kiện xét OJT',
 } as const;
 
 export type OjtSourceKey = keyof typeof ojtSourceEndpoints;

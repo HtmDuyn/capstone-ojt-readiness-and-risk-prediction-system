@@ -35,7 +35,6 @@ const listContexts:Record<string,string[]>={
  '/api/academic-years':[], '/api/academic-periods':['academicYear','semester'], '/api/cohorts':[],
  '/api/academic/alerts':['student','program','cohort'], '/api/accounts':['student','company'],
  '/api/curricula':['createdByUser','publishedByUser'],
- '/api/ojt-rule-sets':['program','semester','createdByUser','publishedByUser'],
  '/api/students/{id}/eligibility-checks':['student','semester','ruleSet','checkedByUser'],
  '/api/ojt-registration-windows':['semester','academicPeriod','createdByUser'],
  '/api/ojt-registrations':['student','program','currentProgram','cohort','semester','submittedByUser'],

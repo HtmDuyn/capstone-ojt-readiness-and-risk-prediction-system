@@ -6,6 +6,7 @@ import type { CurriculumDetail, CurriculumSummary, Major } from '@/types/educati
 import { BookOpen, GraduationCap, Layers3, LibraryBig, ListChecks } from 'lucide-react';
 import React from "react";
 import { useEducationCacheRefresh } from '@/hooks/education/useEducationCacheRefresh';
+import { curriculumEntryKindLabel, groupCurriculumCombos } from '@/utils/education/curriculumDisplay';
 const EducationCurriculumPlan: React.FC = () => {
   const [majors, setMajors] = React.useState<Major[]>([]),
     [programs, setPrograms] = React.useState<CurriculumSummary[]>([]),
@@ -77,6 +78,26 @@ const EducationCurriculumPlan: React.FC = () => {
   const selectedMajor = majors.find((m) => String(m.id) === majorId);
   const description = detail?.description?.trim() ?? "";
   const hasLongDescription = description.length > 240;
+  const visibleCourses = React.useMemo(() => {
+    if (!detail) return [];
+    const comboCodes = new Set(detail.combos.map(combo => combo.code.trim().toUpperCase()));
+    return detail.courses.filter(course =>
+      course.entryKind !== 'COMBO_SLOT' && !comboCodes.has(course.courseCode.trim().toUpperCase()),
+    );
+  }, [detail]);
+  const prerequisiteByCourse = React.useMemo(() => {
+    const labels = new Map<number, string>();
+    if (!detail) return labels;
+    const codes = new Map([
+      ...detail.courses.map(course => [course.courseId, course.courseCode] as const),
+      ...detail.combos.flatMap(combo => combo.courses.map(course => [course.courseId, course.courseCode] as const)),
+    ]);
+    for (const group of detail.prerequisites) {
+      const members = group.prerequisiteCourseIds.map(id => codes.get(id) ?? `ID ${id}`).join(' or ');
+      labels.set(group.courseId, [labels.get(group.courseId), members].filter(Boolean).join(', '));
+    }
+    return labels;
+  }, [detail]);
   return (
     <div className="space-y-6">
       <PageBanner
@@ -158,8 +179,9 @@ const EducationCurriculumPlan: React.FC = () => {
               <dl className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 {([
                   ['Tổng tín chỉ', detail.totalCredits, BookOpen],
+                  ['Mức tín chỉ xét điều kiện OJT', detail.eligibilityCredits ?? 'Chưa cấu hình', GraduationCap],
                   ['Môn học', detail.courses.length, ListChecks],
-                  ['Combo', detail.combos.length, Layers3],
+                  ['Tổng combo', detail.combos.length, Layers3],
                 ] as const).map(([label, value, Icon]) => (
                   <div key={String(label)} className="flex min-w-0 items-center gap-3 rounded-2xl border border-slate-100 bg-white/90 px-4 py-3 shadow-sm">
                     <Icon size={18} className="shrink-0 text-blue-600"/>
@@ -167,6 +189,19 @@ const EducationCurriculumPlan: React.FC = () => {
                   </div>
                 ))}
               </dl>
+              {detail.combos.length > 0 && (
+                <div className="mt-4">
+                  <h3 className="text-sm font-semibold text-slate-800">Số lượng combo theo nhóm</h3>
+                  <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {groupCurriculumCombos(detail.combos).map(group => (
+                      <div key={group.prefix} className="rounded-xl border border-violet-100 bg-violet-50/50 p-4">
+                        <p className="text-sm font-medium text-violet-700">{group.label}</p>
+                        <p className="mt-1 text-xl font-bold text-violet-800">{group.items.length}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
             <div className="space-y-5 p-5 sm:p-6">
               <div className="min-w-0">
@@ -176,7 +211,7 @@ const EducationCurriculumPlan: React.FC = () => {
                 </p>
                 {hasLongDescription && <button type="button" onClick={() => setDescriptionExpanded(value => !value)} aria-expanded={descriptionExpanded} className="mt-2 text-sm font-medium text-orange-700 hover:underline focus-visible:rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500">{descriptionExpanded ? 'Thu gọn' : 'Xem thêm'}</button>}
               </div>
-            <div className="flex items-end justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wide text-blue-700">Chi tiết đào tạo</p><h3 className="mt-1 flex items-center gap-2 text-base font-bold text-slate-900"><BookOpen size={18} className="text-blue-700"/>Môn học trong khung</h3></div><span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">{detail.courses.length} môn</span></div>
+            <div className="flex items-end justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wide text-blue-700">Chi tiết đào tạo</p><h3 className="mt-1 flex items-center gap-2 text-base font-bold text-slate-900"><BookOpen size={18} className="text-blue-700"/>Môn học trong khung</h3></div><span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">{visibleCourses.length} môn</span></div>
             <div className="overflow-x-auto rounded-2xl border border-slate-200">
               <table className="w-full min-w-[1040px] table-fixed text-left text-sm">
                 <caption className="sr-only">Danh sách môn học trong khung chương trình</caption>
@@ -186,38 +221,53 @@ const EducationCurriculumPlan: React.FC = () => {
                     {[
                       "Mã môn",
                       "Tên môn",
-                      "Kỳ khuyến nghị",
+                      "Kỳ",
                       "Tín chỉ",
                       "Loại",
                       "Tiên quyết",
                     ].map((h) => (
-                      <th key={h} scope="col" className={`px-4 py-3 align-middle font-semibold leading-5 ${h === 'Kỳ khuyến nghị' || h === 'Tín chỉ' ? 'text-center' : 'text-left'}`}>
+                      <th key={h} scope="col" className={`px-4 py-3 align-middle font-semibold leading-5 ${h === 'Kỳ' || h === 'Tín chỉ' ? 'text-center' : 'text-left'}`}>
                         {h}
                       </th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
-                  {detail.courses.map((c) => (
-                    <tr key={c.id} className="border-t border-slate-100 bg-white transition-colors hover:bg-blue-50/50">
-                      <td className="break-words px-4 py-3 align-top font-medium leading-6 text-slate-800">{c.courseCode}</td>
-                      <td className="break-words px-4 py-3 align-top leading-6 text-slate-700">{c.name}</td>
-                      <td className="px-4 py-3 text-center align-top leading-6 tabular-nums text-slate-700">{c.semester}</td>
-                      <td className="px-4 py-3 text-center align-top leading-6 tabular-nums text-slate-700">{c.credits ?? "—"}</td>
-                      <td className="break-words px-4 py-3 align-top text-xs leading-6 text-slate-600">{c.entryKind}</td>
-                      <td className="whitespace-pre-line break-words px-4 py-3 align-top leading-6 text-slate-600">{c.prerequisiteText || "—"}</td>
-                    </tr>
-                  ))}
+                  {(['COURSE', 'ELECTIVE_SLOT'] as const).map(kind => {
+                    const courses = visibleCourses.filter(course => course.entryKind === kind);
+                    const label = curriculumEntryKindLabel(kind);
+                    if (!courses.length) return null;
+                    return <React.Fragment key={kind}>
+                      <tr className="bg-slate-100">
+                        <th colSpan={6} scope="rowgroup" className="px-4 py-3 text-left text-sm font-semibold text-slate-700">
+                          {label} ({courses.length})
+                        </th>
+                      </tr>
+                      {courses.map(course => (
+                        <tr key={course.id} className="border-t border-slate-100 bg-white transition-colors hover:bg-blue-50/50">
+                          <td className="break-words px-4 py-3 align-top font-medium leading-6 text-slate-800">{course.courseCode}</td>
+                          <td className="break-words px-4 py-3 align-top leading-6 text-slate-700">{course.name}</td>
+                          <td className="px-4 py-3 text-center align-top leading-6 tabular-nums text-slate-700">{course.semester}</td>
+                          <td className="px-4 py-3 text-center align-top leading-6 tabular-nums text-slate-700">{course.credits ?? '—'}</td>
+                          <td className="break-words px-4 py-3 align-top text-xs leading-6 text-slate-600">{label}</td>
+                          <td className="break-words px-4 py-3 align-top leading-6 text-slate-600">{prerequisiteByCourse.get(course.courseId) || course.prerequisiteText || '—'}</td>
+                        </tr>
+                      ))}
+                    </React.Fragment>;
+                  })}
                 </tbody>
               </table>
             </div>
-            <div className="flex items-end justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wide text-violet-700">Lựa chọn chuyên sâu</p><h3 className="mt-1 flex items-center gap-2 text-base font-bold text-slate-900"><Layers3 size={18} className="text-violet-700"/>Combo môn học</h3></div><span className="rounded-full bg-violet-50 px-3 py-1 text-xs font-semibold text-violet-700">{detail.combos.length} combo</span></div>
+            <div className="flex items-end justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wide text-violet-700">Lựa chọn chuyên sâu</p><h3 className="mt-1 flex items-center gap-2 text-base font-bold text-slate-900"><Layers3 size={18} className="text-violet-700"/>Chi tiết combo</h3></div><span className="rounded-full bg-violet-50 px-3 py-1 text-xs font-semibold text-violet-700">{detail.combos.length} combo</span></div>
             {!detail.combos.length && <p className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-4 py-5 text-sm text-slate-500">Khung này chưa có combo.</p>}
-            {detail.combos.map((combo) => (
-              <section key={combo.id} className="min-w-0 space-y-3 rounded-2xl border border-violet-100 bg-violet-50/20 p-4 sm:p-5">
-                <h4 className="break-words text-sm font-semibold leading-6 text-slate-900">
+            {groupCurriculumCombos(detail.combos).map(group => (
+              <div key={group.prefix} className="space-y-3">
+                <h4 className="text-sm font-semibold text-violet-800">{group.label}</h4>
+                {group.items.map((combo) => (
+                  <section key={combo.id} className="min-w-0 space-y-3 rounded-2xl border border-violet-100 bg-violet-50/20 p-4 sm:p-5">
+                    <h5 className="break-words text-sm font-semibold leading-6 text-slate-900">
                   {combo.code} — {combo.name}
-                </h4>
+                    </h5>
                 <p className="whitespace-pre-line break-words text-sm leading-6 text-slate-600">{combo.note}</p>
                 <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
                   <table className="w-full min-w-[1040px] table-fixed text-left text-sm">
@@ -251,7 +301,9 @@ const EducationCurriculumPlan: React.FC = () => {
                     </tbody>
                   </table>
                 </div>
-              </section>
+                  </section>
+                ))}
+              </div>
             ))}
             </div>
             </div>

@@ -2,23 +2,14 @@ import { randomUUID } from 'node:crypto';
 import { academicTransaction, audit } from '../academic/academic.repository';
 import { inputObject, invalid, positiveId, requiredText } from '../students/student.validation';
 import { activeRule, fingerprint, performEligibilityCheck, confirmEligibilityWithClient } from './eligibility.service';
-import { assessProgram } from './ojt-policy-feasibility';
-import { detail } from '../curriculum/curriculum.repository';
-import { publicationIssuesForData } from '../curriculum/curriculum.service';
 function ids(value:unknown,name:string) {if(value===undefined)return null;if(!Array.isArray(value)||!value.length||value.length>10000)throw invalid(`${name} must contain 1 to 10000 IDs.`);const values=value.map(v=>positiveId(v,name));if(new Set(values).size!==values.length)throw invalid(`${name} contains duplicate IDs.`);return values.sort((a,b)=>a-b);}
-// Legacy databases start at 70/2. A published common policy takes precedence.
 async function ensureFixedRule(c:import('pg').PoolClient,programId:number|null,semesterId:number,actor:number){
  if(!programId||await activeRule(c,programId,semesterId))return;
- const program=(await c.query('SELECT "Status" FROM "TrainingPrograms" WHERE "ProgramID"=$1',[programId])).rows[0];
+ const program=(await c.query('SELECT p."Status",eligibility."Credits" FROM "TrainingPrograms" p LEFT JOIN "ProgramEligibilityCredits" eligibility USING("ProgramID") WHERE p."ProgramID"=$1',[programId])).rows[0];
  if(program?.Status!=='PUBLISHED')return;
- const policy=(await c.query('SELECT * FROM "OJTConditionPolicies" ORDER BY "Version" DESC LIMIT 1')).rows[0];
- if(policy){
-  const curriculum=await detail(c,programId),validation=await publicationIssuesForData(c,curriculum);
-  const result=assessProgram(curriculum,Number(policy.MinCredits),validation.issues);
-  if(!['VALID','WARNING'].includes(result.status)||policy.MaxUnpassedCourses>(result.preOjtCourseCount??-1))return;
- }
- const minCredits=policy?Number(policy.MinCredits):70,maxUnpassed=policy?policy.MaxUnpassedCourses:2;
- const rule=(await c.query(`INSERT INTO "OJTRuleSets" ("ProgramID","Version","Name","MinCredits","MaxUnpassedCourses","Status","CreatedBy","PublishedBy","PublishedAt") SELECT $1,COALESCE(max("Version"),0)+1,$2,$3,$4,'PUBLISHED',$5,$5,now() FROM "OJTRuleSets" WHERE "ProgramID"=$1 AND "OJTSemesterID" IS NULL RETURNING *`,[programId,policy?`Điều kiện OJT chung phiên bản ${policy.Version}`:'Điều kiện OJT: 70 tín chỉ, tối đa 2 môn nợ',minCredits,maxUnpassed,actor])).rows[0];
+ if(program.Credits==null)throw invalid('Thiếu mức tín chỉ xét OJT cho khung chương trình. Cấu hình ProgramEligibilityCredits trước khi xét.',409,'PROGRAM_ELIGIBILITY_CREDITS_REQUIRED');
+ const minCredits=Number(program.Credits),maxUnpassed=2;
+ const rule=(await c.query(`INSERT INTO "OJTRuleSets" ("ProgramID","Version","Name","MinCredits","MaxUnpassedCourses","Status","CreatedBy","PublishedBy","PublishedAt") SELECT $1,COALESCE(max("Version"),0)+1,$2,$3,$4,'PUBLISHED',$5,$5,now() FROM "OJTRuleSets" WHERE "ProgramID"=$1 AND "OJTSemesterID" IS NULL RETURNING *`,[programId,`Ngưỡng OJT theo khung chương trình`,minCredits,maxUnpassed,actor])).rows[0];
  await c.query('INSERT INTO "OJTActiveRuleSets" ("ProgramID","ScopeSemesterID","RuleSetID") VALUES ($1,0,$2)',[programId,rule.RuleSetID]);
  await audit(c,actor,'OJTRuleSets',rule.RuleSetID,'PUBLISH_POLICY',null,{minCredits,maxUnpassedCourses:maxUnpassed});
 }

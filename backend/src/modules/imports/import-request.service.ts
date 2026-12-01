@@ -6,6 +6,7 @@ import { importAccounts,type ImportCommitHook } from './import.service';
 import { importCurriculum } from '../curriculum/curriculum-import.service';
 import { validateImport } from './import.validation';
 import { enrichListRows } from '../../shared/list-context';
+import { latestOjt202PassedSql, PASSED_OJT202_REASON } from '../eligibility/frontend-results.service';
 import type { Actor,Row } from '../student-portal/shared';
 export type ImportKind='STUDENT'|'CURRICULUM';
 
@@ -26,15 +27,18 @@ export async function importRequests(kind:ImportKind,params:Row,actor:Actor,id?:
     const result=items[0];
     if(kind==='STUDENT'&&result.accountImportId){
       const students=(await c.query(`SELECT r."RowNumber" AS "rowNumber",r."SourceCode" AS "studentCode",r."UserID" AS "userId",s."StudentID" AS "studentId",s."Status" AS "studentStatus",ojt."OJTSemesterID" AS "ojtSemesterId",r."Action" AS action,
+        ${latestOjt202PassedSql('s')} AS "hasPassedOjt202",
+        COALESCE(saved."Status"='ELIGIBLE' AND saved."Result"->'reasons' @> jsonb_build_array($2::text),false) AS "ojt202EligibilityAssigned",
         u."FullName" AS "fullName",u."Email" AS email,u."Status" AS "accountStatus",u."MustChangePassword" AS "mustChangePassword",u."TemporaryPasswordExpiresAt" AS "temporaryPasswordExpiresAt",
         mail."EmailID"::text AS "emailId",CASE WHEN r."Action"='CREATED' THEN COALESCE(mail."Status",'NOT_QUEUED') ELSE 'NOT_QUEUED' END AS "emailStatus",mail."SentAt" AS "emailSentAt",
         mail."LastError" AS "emailLastError"
         FROM "AccountImportRows" r JOIN "Users" u ON u."UserID"=r."UserID" LEFT JOIN "Students" s ON s."UserID"=r."UserID"
+        LEFT JOIN "StudentOJTCalculatedResults" saved ON saved."StudentID"=s."StudentID"
         LEFT JOIN "StudentAcademicPlacements" placement ON placement."StudentID"=s."StudentID"
         LEFT JOIN "CohortCurriculumPeriods" target ON target."CohortID"=placement."CohortID" AND target."GroupCode"=placement."GroupCode" AND target."CurriculumSemester"=6
         LEFT JOIN "OJTSemesters" ojt ON ojt."AcademicPeriodID"=target."AcademicPeriodID"
         LEFT JOIN LATERAL (SELECT e."EmailID",e."Status",e."SentAt",e."LastError" FROM "EmailOutbox" e WHERE e."UserID"=r."UserID" AND e."Kind"='ACCOUNT' AND r."Action"='CREATED' ORDER BY e."EmailID" DESC LIMIT 1) mail ON true
-        WHERE r."BatchID"=$1 ORDER BY r."RowNumber"`,[result.accountImportId])).rows;
+        WHERE r."BatchID"=$1 ORDER BY r."RowNumber"`,[result.accountImportId,PASSED_OJT202_REASON])).rows;
       return {...result,students};
     }
     return result;
@@ -42,7 +46,7 @@ export async function importRequests(kind:ImportKind,params:Row,actor:Actor,id?:
 }
 export async function createImportRequest(kind:ImportKind,body:unknown,actor:Actor){
   staff(actor);
-  const b=inputObject(body,kind==='STUDENT'?['idempotencyKey','rows']:['idempotencyKey','sourceName','curriculum','courses','prerequisites','combos','equivalences']);
+  const b=inputObject(body,kind==='STUDENT'?['idempotencyKey','rows']:['idempotencyKey','sourceName','courseRefs','curriculum','courses','prerequisites','combos','equivalences']);
   const key=requiredText(b.idempotencyKey,'idempotencyKey',100);
   const payload:Row=kind==='STUDENT'?validateImport({...b,kind:'STUDENT'}):b;
   const hash=createHash('sha256').update(JSON.stringify(payload)).digest('hex');
@@ -50,7 +54,10 @@ export async function createImportRequest(kind:ImportKind,body:unknown,actor:Act
   if(existing){if(existing.RequestHash!==hash)throw invalid('Import key belongs to different data.',409,'IDEMPOTENCY_CONFLICT');return {...view(existing,true),replayed:true};}
   const previewPayload={...payload,idempotencyKey:'rest-preview-'+hash.slice(0,64)};
   const preview=kind==='STUDENT'?await importAccounts(previewPayload,actor.userId,true):await importCurriculum(previewPayload,actor.userId,true);
-  if((preview as Row).canCommit===false)throw Object.assign(invalid('Curriculum import validation failed.',422,'CURRICULUM_IMPORT_INVALID'),{issues:(preview as Row).errors});
+  if((preview as Row).canCommit===false){
+    const issue=(preview as Row).errors?.[0];
+    throw Object.assign(invalid(issue?.message??'Dữ liệu khung chương trình không hợp lệ.',422,'CURRICULUM_IMPORT_INVALID'),{issues:(preview as Row).errors});
+  }
   return academicTransaction(async c=>{
     await c.query(`INSERT INTO "AcademicImportRequests"("Kind","IdempotencyKey","RequestHash","Payload","Preview","CreatedBy") VALUES($1,$2,$3,$4,$5,$6)
       ON CONFLICT("Kind","CreatedBy","IdempotencyKey") DO NOTHING`,[kind,key,hash,JSON.stringify(payload),JSON.stringify(preview),actor.userId]);
@@ -74,6 +81,7 @@ export async function commitImportRequest(kind:ImportKind,body:unknown,actor:Act
   };
   const payload={...row.Payload,idempotencyKey:'rest-'+kind.toLowerCase()+'-import-'+id};
   const result=kind==='STUDENT'?await importAccounts(payload,actor.userId,false,onCommit):await importCurriculum(payload,actor.userId,false,onCommit);
+  if(kind==='STUDENT' && result.created > 0) scheduleAccountEmailDelivery();
   const resource=await importRequests(kind,{},actor,id);
   if('result' in resource&&'emailDelivery' in result)resource.result={...resource.result,emailDelivery:result.emailDelivery};
   return {...resource,replayed:result.replayed};

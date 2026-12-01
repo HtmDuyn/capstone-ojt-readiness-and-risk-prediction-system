@@ -3,7 +3,7 @@ import type { LocalOjtResult } from '@/types/education/localEligibility.types';
 import type { OjtDisplayStatus } from './educationOjtReason';
 import { educationOjtReason } from './educationOjtReason';
 
-export type OjtSortKey = 'studentCode' | 'fullName' | 'cohort' | 'group' | 'semester' | 'program' | 'credits' | 'courses' | 'status' | 'reason';
+export type OjtSortKey = 'studentCode' | 'fullName' | 'cohort' | 'semester' | 'program' | 'credits' | 'courses' | 'status' | 'reason';
 export type OjtSortDirection = 'asc' | 'desc';
 type Target = { student: ImportedStudent; reason: string };
 type SortContext = { results: Record<number, LocalOjtResult>; failures: Record<number, string>; statuses: Record<number, OjtDisplayStatus>; academicCredits?: Record<number, number | null> };
@@ -23,7 +23,6 @@ export function sortOjtTargets<T extends Target>(targets: T[], key: OjtSortKey |
       case 'studentCode': return student.studentCode;
       case 'fullName': return student.fullName;
       case 'cohort': return student.cohort?.code ?? '';
-      case 'group': return student.groupCode ?? '';
       case 'semester': return student.currentSemester;
       case 'program': return student.program?.code ?? '';
       case 'credits': return context.academicCredits?.[student.id] ?? null;

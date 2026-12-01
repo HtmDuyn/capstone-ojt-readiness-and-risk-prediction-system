@@ -29,6 +29,17 @@ const EducationStudentImport: React.FC = () => {
   const [reviewFilter, setReviewFilter] = React.useState<'all' | 'valid' | 'error' | 'skipped'>('all');
   const [reviewErrors, setReviewErrors] = React.useState<Record<string, string[]>>({});
   const [previewSignature, setPreviewSignature] = React.useState('');
+  const completionRefresh = React.useRef<number | null>(null);
+  React.useEffect(() => {
+    if (!result?.importId || !result.students?.some(student => typeof student.hasPassedOjt202 !== 'boolean')) return;
+    if (completionRefresh.current === result.importId) return;
+    completionRefresh.current = result.importId;
+    const controller = new AbortController();
+    importService.getStudentImport(result.importId, controller.signal)
+      .then(updated => { if (!controller.signal.aborted) setResult(updated); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [result]);
   React.useEffect(() => {
     let active = true;
     setCatalogs(null);
@@ -314,7 +325,7 @@ const EducationStudentImport: React.FC = () => {
                       <td className="px-4 py-3">
                         {catalogs?.cohorts.find(
                           (c) => c.id === row.academic.placement.cohortId,
-                        )?.label ?? row.academic.placement.cohortId}
+                        )?.label ?? row.academic.placement.cohortCode ?? row.academic.placement.cohortId}
                       </td>
                       <td className="px-4 py-3">{row.academic.placement.groupCode}</td>
                       <td className="px-4 py-3">{row.academic.courseResults.length} kết quả</td>
@@ -350,16 +361,15 @@ const EducationStudentImport: React.FC = () => {
           <div className="space-y-3 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
             <p role="status" className="flex items-start gap-2">
               <CheckCircle2 size={18} className="shrink-0" />
-              <span>Đã nhập {result.total} sinh viên cùng bảng điểm tương ứng. Mã đợt:{" "}
-                {result.academicImportId ?? result.batchId ?? "—"}
-                {result.replayed ? " (yêu cầu đã được xử lý trước đó)" : ""}.</span>
+              <span>Đã nhập {result.total} sinh viên cùng bảng điểm tương ứng{result.replayed ? ' (yêu cầu đã được xử lý trước đó)' : ''}.</span>
             </p>
+            {!!result.students?.some(student => student.ojt202EligibilityAssigned) && <p role="status" className="font-semibold">
+              {result.students.filter(student => student.ojt202EligibilityAssigned).length} sinh viên được gán đủ điều kiện OJT vì lần học OJT202 mới nhất đã đạt.
+            </p>}
             <StudentImportEmailStatus result={result} />
-            {result.ojtAssessment?.status === 'COMPLETED' && <p>Đã xét OJT tự động cho {result.ojtAssessment.checkedCount} sinh viên trong đợt nhập.</p>}
-            {result.ojtAssessment?.status === 'NO_EFFECTIVE_CONDITION' && <p>Chưa xét OJT vì chưa có điều kiện đến ngày áp dụng.</p>}
-            {result.ojtAssessment?.status === 'FAILED' && <p role="alert">Dữ liệu đã lưu. Chưa hoàn tất xét OJT tự động, có thể xét lại trên trang xét điều kiện.</p>}
+            <p>Dữ liệu đã lưu. Chuyển đến trang xét điều kiện OJT khi bạn sẵn sàng.</p>
             <Link to="/education/ojt-conditions" className="inline-flex rounded-lg bg-orange-600 px-4 py-2 font-semibold text-white hover:bg-orange-700">
-              Chuyển đến Xét điều kiện đi OJT
+              Xét điều kiện
             </Link>
           </div>
         )}
