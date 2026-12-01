@@ -1,6 +1,6 @@
-import { academicTransaction, audit } from '../academic/academic.repository';
-import { invalid, inputObject, requiredText, optionalText, enumValue } from '../students/student.validation';
-import { catalogs, record, write, apiRow } from './admin.repository';
+import { academicTransaction, audit } from '../../../modules/academic/academic.repository';
+import { invalid, inputObject, requiredText, optionalText, enumValue } from '../../../modules/students/student.validation';
+import { catalogs, record, write, apiRow } from '../repositories/admin.repository';
 
 const email=(v:unknown)=>{const s=optionalText(v,'contactEmail',100);if(s&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s))throw invalid('Invalid contact email.');return s;};
 export async function saveCompany(body:unknown,actor:number,id?:number) {
