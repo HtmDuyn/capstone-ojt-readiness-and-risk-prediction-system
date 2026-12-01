@@ -64,14 +64,15 @@ export function QhdnEnterpriseImportModal({ isOpen, onClose, onImported, mode = 
  const safePage=Math.min(page,Math.max(1,Math.ceil(tableRows.length/20)));
  const fileColumns = mode === 'file';
  const tableHeaders = [
-  'STT', 'Mã doanh nghiệp', 'Tên Doanh nghiệp', fileColumns ? 'Người liên hệ' : 'Người nhận tài khoản', 'Email nhận tài khoản',
+  'STT', ...(!fileColumns ? ['Mã doanh nghiệp'] : []), 'Tên Doanh nghiệp',
+  fileColumns ? 'Người liên hệ' : 'Người nhận tài khoản', 'Email nhận tài khoản',
   ...(fileColumns ? ['Số điện thoại', 'Địa chỉ', 'Lĩnh vực'] : []),
   'Phân loại doanh nghiệp',
  ];
  const rowsTable = (
   <div className="space-y-3">
    <div className="max-h-[45vh] overflow-auto rounded-xl border border-slate-200">
-    <table className={`w-full text-left text-sm ${fileColumns ? 'min-w-[1100px]' : 'min-w-[780px]'}`}>
+    <table className={`w-full text-left text-sm ${fileColumns ? 'min-w-[1000px]' : 'min-w-[780px]'}`}>
      <thead className="sticky top-0 bg-slate-50 text-xs text-slate-500">
       <tr>
        {tableHeaders.map((label,index)=>(
@@ -85,7 +86,9 @@ export function QhdnEnterpriseImportModal({ isOpen, onClose, onImported, mode = 
        return (
         <tr key={row.email}>
          <td className="px-3 py-3 text-center tabular-nums text-slate-500">{(safePage-1)*20+index+1}</td>
-         <td className="px-3 py-3 text-xs font-medium text-slate-500">{row.code||'Tự sinh khi tạo'}</td>
+         {!fileColumns && (
+          <td className="px-3 py-3 text-xs font-medium text-slate-500">{row.code||'Tự sinh khi tạo'}</td>
+         )}
          <td className="px-3 py-3">{row.name}</td>
          <td className="px-3 py-3">
           {fileColumns ? contactName || '—' : row.fullName}
