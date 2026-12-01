@@ -91,6 +91,19 @@ export interface QhdnStudentDossier {
   certificates: { name: string; url: string }[] | null;
 }
 
+export interface QhdnCoordinationHistoryEntry {
+  id: number;
+  source: string | null;
+  coordinatedByStaff?: boolean;
+  decision: string | null;
+  company: string;
+  position: string;
+  at: string | null;
+  decisionAt: string | null;
+  reason: string | null;
+  rejectReason: string | null;
+}
+
 export interface CompanyListItem {
   id: number;
   code: string;

@@ -1,3 +1,5 @@
+import type { QhdnCoordinationHistoryEntry } from '@/types/qhdn/qhdnTypes';
+
 export const placementStatuses = ["REJECTED", "ACCEPTED", "WAITING_RESPONSE", "NOT_APPLIED"] as const;
 export type PlacementStatus = typeof placementStatuses[number];
 
@@ -26,4 +28,19 @@ export function placementStatus(student: { receivedAt?: string | null; hasAssign
     if (['SUBMITTED', 'REVIEWING', 'INTERVIEW', 'OFFERED'].includes(student.applicationStatus ?? '')) return "WAITING_RESPONSE";
   }
   return "NOT_APPLIED";
+}
+export function placementSourceLabel(source?: string | null, coordinatedByStaff = false): string {
+  if (coordinatedByStaff || source === 'QHDN_COORDINATION' || source === 'QHDN_APPLICATION') return 'QHDN điều phối';
+  if (source === 'STUDENT_APPLICATION') return 'Sinh viên tự ứng tuyển';
+  return 'Chưa xác định nguồn';
+}
+
+export function acceptedPlacementSource(student: {
+  source?: string | null;
+  decision?: string | null;
+  history?: QhdnCoordinationHistoryEntry[];
+}) {
+  const acceptance = student.history?.find(entry => placementStatus({ decision: entry.decision }) === 'ACCEPTED');
+  if (acceptance) return placementSourceLabel(acceptance.source, acceptance.coordinatedByStaff);
+  return placementSourceLabel(placementStatus({ decision: student.decision }) === 'ACCEPTED' ? student.source : null);
 }

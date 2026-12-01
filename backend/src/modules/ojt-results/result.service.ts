@@ -73,6 +73,20 @@ export async function list(params:Row,semesterId?:number,exportAll=false,student
 }
 export function resultCsv(items:ReturnType<typeof resultApi>[],_includeEnterpriseScore=true) {
   const cell=(v:unknown)=>{let s=v==null?'':String(v);if(/^[\s]*[=+@-]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';};
-  const columns=['id','studentCode','fullName','semesterCode','enterpriseName','status','completionScore','skillScore','attitudeScore','overallScore','comments','publishedAt'] as const;
-  return '\uFEFF'+[columns.join(','),...items.map(r=>columns.map(k=>cell(r[k] instanceof Date?(r[k] as Date).toISOString():r[k])).join(','))].join('\r\n')+'\r\n';
+  const statusLabel=(status:unknown)=>status==='SUBMITTED'?'Chờ công bố':status==='PUBLISHED'?'Đã công bố':status;
+  const columns=[
+    ['Sinh viên',(r:ReturnType<typeof resultApi>)=>r.fullName],
+    ['Mã sinh viên',(r:ReturnType<typeof resultApi>)=>r.studentCode],
+    ['Doanh nghiệp',(r:ReturnType<typeof resultApi>)=>r.enterpriseName],
+    ['Kỹ năng chuyên ngành',(r:ReturnType<typeof resultApi>)=>r.completionScore],
+    ['Kỹ năng mềm',(r:ReturnType<typeof resultApi>)=>r.skillScore],
+    ['Thái độ',(r:ReturnType<typeof resultApi>)=>r.attitudeScore],
+    ['Điểm trung bình',(r:ReturnType<typeof resultApi>)=>r.overallScore],
+    ['Nhận xét',(r:ReturnType<typeof resultApi>)=>r.comments],
+    ['Trạng thái',(r:ReturnType<typeof resultApi>)=>statusLabel(r.status)],
+  ] as const;
+  return '\uFEFF'+[
+    columns.map(([label])=>cell(label)).join(','),
+    ...items.map(item=>columns.map(([,value])=>cell(value(item))).join(',')),
+  ].join('\r\n')+'\r\n';
 }

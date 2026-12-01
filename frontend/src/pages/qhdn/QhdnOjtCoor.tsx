@@ -5,13 +5,14 @@ import { PageBanner } from '@/components/common/PageBanner';
 import { WorkflowModal, workflowInput, workflowPrimary, workflowSecondary } from '@/components/qhdn/StudentWorkflowUi';
 import { Field, Notice, Pager, errorMessage } from '@/components/qhdn/QhdnUi';
 import { StudentProfileModal } from '@/components/qhdn/StudentProfileModal';
-import { placementStatus, placementStatuses, placementStatusLabels, placementStatusColors, type PlacementStatus } from '@/utils/qhdn/qhdnPlacement';
+import { acceptedPlacementSource, placementStatus, placementStatuses, placementStatusLabels, placementStatusColors, type PlacementStatus } from '@/utils/qhdn/qhdnPlacement';
 import { canSelectForCoordination, coordinateBatch, coordinationStudentKey } from '@/utils/qhdn/qhdnCoordination';
 import { summarizePlacementCompanies } from '@/utils/qhdn/qhdnCompanySummary';
 import { paginateItems, selectPage } from '@/utils/qhdn/qhdnPagination';
 import { loadAllPages } from '@/utils/shared/loadAllPages';
 import { getCoordinationStudentsPage } from '@/services/qhdnService';
 import { useQhdnCacheRefresh } from '@/hooks/qhdn/useQhdnCacheRefresh';
+import type { QhdnCoordinationHistoryEntry } from '@/types/qhdn/qhdnTypes';
 
 type Student = {
   id: number;
@@ -26,7 +27,8 @@ type Student = {
   applicationId?: number | null;
   applicationStatus?: string | null;
   decision?: string;
-  source?: string;
+  source?: string | null;
+  history?: QhdnCoordinationHistoryEntry[];
   companyName?: string;
   companyId?:number;
   positionId?:number;
@@ -337,6 +339,7 @@ export default function QhdnOjtCoordination() {
                     <span className={'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-semibold ' + placementStatusColors[status]}>
                       <span className="h-1.5 w-1.5 rounded-full bg-current" />{placementStatusLabels[status]}
                     </span>
+                    {status === 'ACCEPTED' && <p className="mt-2 text-xs font-medium text-slate-700">{acceptedPlacementSource(student)}</p>}
                     {student.receivedAt && <p className="mt-2 text-xs text-slate-500">{new Date(student.receivedAt).toLocaleString('vi-VN')}</p>}
                     {student.needsFollowUp && <p className="mt-2 text-xs font-medium text-red-600">Doanh nghiệp quá hạn phản hồi · Cần QHDN theo dõi điều phối</p>}
                   </td>
@@ -381,7 +384,7 @@ export default function QhdnOjtCoordination() {
       </div>
     </section>
     </div>
-    {detail?.ojtSemesterId && <StudentProfileModal key={detail.id + ':' + detail.ojtSemesterId} studentId={detail.id} ojtSemesterId={detail.ojtSemesterId} fullName={detail.fullName} onClose={() => setDetail(null)} />}
+    {detail?.ojtSemesterId && <StudentProfileModal key={detail.id + ':' + detail.ojtSemesterId} studentId={detail.id} ojtSemesterId={detail.ojtSemesterId} fullName={detail.fullName} history={detail.history} onClose={() => setDetail(null)} />}
     {task && <WorkflowModal wide title={task.bulk ? `Điều phối hàng loạt ${task.students.length} sinh viên` : 'Điều phối sinh viên đến doanh nghiệp'} busy={busy} onClose={() => setTask(null)}>
       <form onSubmit={submit} className="space-y-4">
         {error && <Notice>{error}</Notice>}
