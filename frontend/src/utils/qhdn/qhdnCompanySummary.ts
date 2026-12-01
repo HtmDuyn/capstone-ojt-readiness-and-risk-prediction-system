@@ -1,7 +1,7 @@
-type Company={id:number;name:string;capacity:number;actualCount:number};
-type Position={id:number;companyId?:number;companyName:string;capacity:number|null};
+type Company={id:number;name:string;capacity:number;actualCount:number;isPriorityPartner?:boolean};
+type Position={id:number;companyId?:number;companyName:string;capacity:number|null;isPriorityPartner?:boolean};
 type Student={id:number;companyId?:number;companyName?:string;positionId?:number;decision?:string;receivedAt?:string;hasAssignment?:boolean};
-export type CompanySummary={key:string;id:number|null;name:string;capacity:number;actualCount:number;availableSlots:number};
+export type CompanySummary={key:string;id:number|null;name:string;capacity:number;actualCount:number;availableSlots:number;isPriorityPartner:boolean};
 
 // Support list responses without companies. The same accepted students shown
 // in the roster must also be represented in the company summary.
@@ -15,15 +15,17 @@ export function summarizePlacementCompanies(board:{companies?:Company[];position
    if(id&&existing.id===null){groups.delete(existing.key);existing.key=key;existing.id=id;groups.set(key,existing);}
    return existing;
   }
-  const group={key,id:id??null,name,capacity:0,actualCount:0,availableSlots:0,positionIds:new Set<number>(),studentIds:new Set<number>(),positionCapacity:0};
+  const group={key,id:id??null,name,capacity:0,actualCount:0,availableSlots:0,isPriorityPartner:false,positionIds:new Set<number>(),studentIds:new Set<number>(),positionCapacity:0};
   groups.set(key,group);return group;
  };
  for(const company of board.companies??[]){
   const group=get(company.name,company.id);
   group.capacity=Number(company.capacity)||0;group.actualCount=Number(company.actualCount)||0;
+  group.isPriorityPartner=group.isPriorityPartner||Boolean(company.isPriorityPartner);
  }
  for(const position of board.positions??[]){
   const group=get(position.companyName,position.companyId);
+  group.isPriorityPartner=group.isPriorityPartner||Boolean(position.isPriorityPartner);
   if(!group.positionIds.has(position.id)){
    group.positionIds.add(position.id);group.positionCapacity+=Number(position.capacity)||0;
   }
@@ -38,6 +40,6 @@ export function summarizePlacementCompanies(board:{companies?:Company[];position
  return [...groups.values()].map(group=>{
   const capacity=group.positionIds.size?group.positionCapacity:group.capacity;
   const actualCount=Math.max(group.actualCount,group.studentIds.size);
-  return {key:group.key,id:group.id,name:group.name,capacity,actualCount,availableSlots:Math.max(0,capacity-actualCount)};
+  return {key:group.key,id:group.id,name:group.name,capacity,actualCount,availableSlots:Math.max(0,capacity-actualCount),isPriorityPartner:group.isPriorityPartner};
  }).sort((a,b)=>a.name.localeCompare(b.name));
 }

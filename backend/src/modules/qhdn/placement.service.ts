@@ -53,15 +53,15 @@ export async function placementBoard(params:Row,actor:Actor){
    LEFT JOIN "OJTActualReceipts" receipt ON receipt."StudentID"=s."StudentID" AND receipt."OJTSemesterID"=$1
    WHERE s."DeletedAt" IS NULL AND (r."RegistrationID" IS NOT NULL OR EXISTS(SELECT 1 FROM (${recruitmentAccessSql}) hi WHERE hi."StudentID"=s."StudentID" AND hi."OJTSemesterID"=$1))
    ORDER BY s."StudentCode"`,[semesterId])).rows;
-  const positions=(await c.query(`SELECT p."PositionID" AS id,p."Title" AS title,p."EnterpriseID" AS "companyId",e."Name" AS "companyName",p."Capacity" AS capacity,
+  const positions=(await c.query(`SELECT p."PositionID" AS id,p."Title" AS title,p."EnterpriseID" AS "companyId",e."Name" AS "companyName",e."IsPriorityPartner" AS "isPriorityPartner",p."Capacity" AS capacity,
    CASE WHEN p."Status"='ARCHIVED' THEN 0 ELSE ${coordinationSlotsSql} END AS "coordinationSlots",
    public."RecruitmentOccupiedSlots"(p."PositionID") AS "actualCount"
    FROM "InternshipPositions" p JOIN "Enterprises" e USING("EnterpriseID") WHERE p."OJTSemesterID"=$1 AND p."DeletedAt" IS NULL AND p."ArchivedAt" IS NULL AND e."Status"='ACTIVE' AND e."DeletedAt" IS NULL ORDER BY e."Name",p."Title"`,[semesterId])).rows;
-  const confirmedCounts=(await c.query(`SELECT confirmed."EnterpriseID" AS id,e."Name" AS name,count(DISTINCT confirmed."StudentID")::int AS "actualCount" FROM (
+  const confirmedCounts=(await c.query(`SELECT confirmed."EnterpriseID" AS id,e."Name" AS name,e."IsPriorityPartner" AS "isPriorityPartner",count(DISTINCT confirmed."StudentID")::int AS "actualCount" FROM (
    SELECT co."EnterpriseID",r."StudentID" FROM "StudentEnterpriseCoordination" co JOIN "OJTRegistrations" r USING("RegistrationID") WHERE co."OJTSemesterID"=$1 AND co."Decision"='ACCEPTED'
    UNION SELECT a."EnterpriseID",a."StudentID" FROM "InternshipAssignments" a JOIN "StudentEnterpriseCoordination" co USING("CoordinationID") WHERE co."OJTSemesterID"=$1 AND COALESCE(upper(a."Status"),'ASSIGNED') NOT IN ('CANCELLED','CANCELED')
    UNION SELECT co."EnterpriseID",receipt."StudentID" FROM "OJTActualReceipts" receipt JOIN "StudentEnterpriseCoordination" co USING("CoordinationID") WHERE receipt."OJTSemesterID"=$1
-   ) confirmed JOIN "Enterprises" e USING("EnterpriseID") WHERE e."DeletedAt" IS NULL GROUP BY confirmed."EnterpriseID",e."Name"`,[semesterId])).rows;
+   ) confirmed JOIN "Enterprises" e USING("EnterpriseID") WHERE e."DeletedAt" IS NULL GROUP BY confirmed."EnterpriseID",e."Name",e."IsPriorityPartner"`,[semesterId])).rows;
   const students=items.map(student=>({...student,...coordinationAvailability(student,context)}));
   return {canCoordinate:students.some(student=>student.canCoordinate),summaryReady:context.roundCount>0&&context.unfinished===0,context,companies:coordinationCompanies(positions,confirmedCounts),positions,items:students};
  });

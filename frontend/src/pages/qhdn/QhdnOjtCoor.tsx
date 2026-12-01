@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { UserPlus, Eye, CircleX, BadgeCheck, Clock3, UserRound, Target, Users, BriefcaseBusiness, TriangleAlert } from 'lucide-react';
+import { UserPlus, Eye, CircleX, BadgeCheck, Clock3, UserRound, Target, Users, BriefcaseBusiness, TriangleAlert, ChevronDown, Star } from 'lucide-react';
 import API from '@/services/apiService';
 import { PageBanner } from '@/components/common/PageBanner';
 import { WorkflowModal, workflowInput, workflowPrimary, workflowSecondary } from '@/components/qhdn/StudentWorkflowUi';
@@ -41,11 +41,12 @@ type Student = {
   canCoordinate?: boolean;
   coordinationBlockedReason?: string | null;
 };
-type Position = { id: number; title: string;companyId?:number; companyName: string; capacity: number | null; actualCount: number };
-type Company = { id:number;name:string;availableSlots:number;capacity:number;actualCount:number };
+type Position = { id: number; title: string;companyId?:number; companyName: string; isPriorityPartner?:boolean; capacity: number | null; actualCount: number };
+type Company = { id:number;name:string;isPriorityPartner:boolean;availableSlots:number;capacity:number;actualCount:number };
 type SemesterBoard = { ojtSemesterId: number; canCoordinate: boolean; context: { roundCount: number; unfinished: number }; companies:Company[];positions: Position[]; items: Student[] };
 type SemesterStatusFilter = 'ALL' | 'ACTIVE' | 'CLOSED';
 type SlotFilter = 'ALL' | 'AVAILABLE' | 'FULL';
+type CompanyTypeFilter = 'ALL' | 'PRIORITY' | 'STANDARD';
 type Semester = { id: number; name: string; status: string };
 type Board = { items: Student[]; semesters: Semester[]; semesterBoards: SemesterBoard[]; total: number; limit: number; page: number };
 const canSelectForBulkCoordination = (student: Student) =>
@@ -73,6 +74,9 @@ export default function QhdnOjtCoordination() {
   const [page, setPage] = useState(1), [limit, setLimit] = useState(10);
   const [companyPage, setCompanyPage] = useState(1), [companyLimit, setCompanyLimit] = useState(10);
   const [slotFilter, setSlotFilter] = useState<SlotFilter>('ALL');
+  const [taskCompanyTypeFilter, setTaskCompanyTypeFilter] = useState<CompanyTypeFilter>('ALL');
+  const [taskCompanyId, setTaskCompanyId] = useState('');
+  const [taskCompanyDropdownOpen, setTaskCompanyDropdownOpen] = useState(false);
   const [task, setTask] = useState<{ students: Student[];bulk:boolean } | null>(null);
   const [detail, setDetail] = useState<Student | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -101,6 +105,10 @@ export default function QhdnOjtCoordination() {
   const taskSemesterId = task?.students[0]?.ojtSemesterId ?? null;
   const taskBoard = data?.semesterBoards.find(board => board.ojtSemesterId === taskSemesterId);
   const taskCompanies = taskBoard ? summarizePlacementCompanies(taskBoard) : [];
+  const filteredTaskCompanies = taskCompanies.filter(company =>
+    taskCompanyTypeFilter === 'ALL' ||
+    (taskCompanyTypeFilter === 'PRIORITY' ? company.isPriorityPartner : !company.isPriorityPartner),
+  );
 
   useEffect(() => { setSelectedIds(new Set()); }, [search, filter, followUpOnly, semesterFilter, semesterStatusFilter]);
   useEffect(() => { setPage(1); }, [search, filter, followUpOnly, semesterFilter, semesterStatusFilter, limit]);
@@ -203,6 +211,13 @@ export default function QhdnOjtCoordination() {
   useEffect(() => { setCompanyPage(current => Math.min(current, pagedCompanies.pages)); }, [pagedCompanies.pages]);
   const openCoordination = (students: Student[],bulk=false) => {
     setError(''); setBatchErrors([]); setCompleted(0);
+    if (bulk) {
+      const board = data?.semesterBoards.find(item => item.ojtSemesterId === students[0]?.ojtSemesterId);
+      const companies = board ? summarizePlacementCompanies(board) : [];
+      setTaskCompanyTypeFilter('ALL');
+      setTaskCompanyId(String(companies.find(company => company.id)?.id ?? ''));
+      setTaskCompanyDropdownOpen(false);
+    }
     setTask({ students,bulk });
   };
   const summaryCards = tab === 'students'
@@ -398,8 +413,50 @@ export default function QhdnOjtCoordination() {
           {task.bulk?<>
             <p className="text-sm text-slate-500">Doanh nghiệp và lý do được áp dụng cho tất cả sinh viên đã chọn. Có thể điều phối vượt chỉ tiêu; số thực nhận cập nhật khi doanh nghiệp đồng ý nhận.</p>
             <input type="hidden" name="source" value="QHDN_COORDINATION"/>
-            <Field label={'Danh sách tiếp nhận hồ sơ · ' + (task.students[0].semesterName ?? 'Kỳ OJT')}><select name="companyId" className={workflowInput} required defaultValue={String(taskCompanies.find(company=>company.id)?.id??'')}><option value="" disabled>Chọn doanh nghiệp tiếp nhận</option>{taskCompanies.map(company=><option key={company.key} value={company.id??''} disabled={!company.id}>{company.name} · Còn {company.availableSlots} slot</option>)}</select></Field>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Loại doanh nghiệp"><select className={workflowInput} value={taskCompanyTypeFilter} onChange={event => {
+                const nextFilter = event.target.value as CompanyTypeFilter;
+                const nextCompanies = taskCompanies.filter(company =>
+                  nextFilter === 'ALL' || (nextFilter === 'PRIORITY' ? company.isPriorityPartner : !company.isPriorityPartner),
+                );
+                setTaskCompanyTypeFilter(nextFilter);
+                if (!nextCompanies.some(company => String(company.id ?? '') === taskCompanyId))
+                  setTaskCompanyId(String(nextCompanies.find(company => company.id)?.id ?? ''));
+              }}>
+                <option value="ALL">Tất cả loại doanh nghiệp</option>
+                <option value="PRIORITY">Đối tác ưu tiên</option>
+                <option value="STANDARD">Tiêu chuẩn</option>
+              </select></Field>
+              <Field label={'Doanh nghiệp nhận hồ sơ · ' + (task.students[0].semesterName ?? 'Kỳ OJT')}>
+                <div className="relative">
+                  <input type="hidden" name="companyId" value={taskCompanyId} />
+                  <button type="button" className={workflowInput + ' flex items-center justify-between gap-2 text-left'}
+                    aria-haspopup="listbox" aria-expanded={taskCompanyDropdownOpen} aria-label="Chọn doanh nghiệp tiếp nhận"
+                    onClick={() => setTaskCompanyDropdownOpen(open => !open)}
+                    onKeyDown={event => { if (event.key === 'Escape') setTaskCompanyDropdownOpen(false); }}>
+                    <span className="flex min-w-0 items-center gap-2 overflow-hidden">
+                      <span className="truncate">{taskCompanies.find(company => String(company.id) === taskCompanyId)?.name ?? 'Chọn doanh nghiệp tiếp nhận'}</span>
+                      {taskCompanies.find(company => String(company.id) === taskCompanyId)?.isPriorityPartner &&
+                        <Star size={15} className="shrink-0 text-amber-300" aria-hidden="true" />}
+                    </span>
+                    <ChevronDown size={16} className="shrink-0 text-slate-500" aria-hidden="true" />
+                  </button>
+                  {taskCompanyDropdownOpen && <div role="listbox" aria-label="Doanh nghiệp tiếp nhận" className="absolute z-50 mt-1 max-h-56 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-lg">
+                    {filteredTaskCompanies.map(company=><button key={company.key} type="button" role="option"
+                      aria-selected={String(company.id ?? '') === taskCompanyId}
+                      aria-label={`${company.name}${company.isPriorityPartner ? ' · Đối tác ưu tiên' : ''} · Còn ${company.availableSlots} slot`}
+                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-orange-50"
+                      onClick={() => { setTaskCompanyId(String(company.id ?? '')); setTaskCompanyDropdownOpen(false); }}>
+                      <span className="min-w-0 flex-1 truncate">{company.name}</span>
+                      {company.isPriorityPartner && <Star size={15} className="shrink-0 text-amber-300" aria-hidden="true" />}
+                      <span className="shrink-0 text-xs text-slate-500">Còn {company.availableSlots} slot</span>
+                    </button>)}
+                  </div>}
+                </div>
+              </Field>
+            </div>
             {!taskCompanies.length&&<p className="text-sm text-amber-700">Chưa có doanh nghiệp tiếp nhận cho kỳ OJT này.</p>}
+            {taskCompanies.length>0&&!filteredTaskCompanies.length&&<p className="text-sm text-amber-700">Không có doanh nghiệp phù hợp với loại đã chọn.</p>}
             {taskCompanies.length>0&&!taskCompanies.some(company=>company.id)&&<p className="text-sm text-amber-700">Chưa thể xác định doanh nghiệp tiếp nhận. Vui lòng liên hệ quản trị viên.</p>}
           </>:<>
             <input type="hidden" name="source" value="QHDN_COORDINATION"/>
