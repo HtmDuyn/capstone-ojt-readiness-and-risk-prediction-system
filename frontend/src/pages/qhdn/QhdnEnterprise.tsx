@@ -307,11 +307,8 @@ export default function QhdnEnterpriseManagement() {
           <div className="space-y-5 border-b border-slate-100 p-5 sm:p-6">
             <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
               <div className="min-w-0">
-                <h2 className="flex flex-wrap items-center gap-2 text-lg font-bold text-slate-900">
+                <h2 className="text-lg font-bold text-slate-900">
                   Danh sách doanh nghiệp liên kết
-                  <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-lg bg-slate-100 px-2 text-xs text-slate-500">
-                    {filtered.length}
-                  </span>
                 </h2>
                 <p className="mt-1 text-sm text-slate-500">
                   Chọn doanh nghiệp để xem thông tin liên hệ, vị trí và nhu cầu
@@ -461,7 +458,6 @@ export default function QhdnEnterpriseManagement() {
                               <button
                                 className="block max-w-full truncate text-left font-bold text-slate-800 hover:text-orange-600"
                                 title={c.name}
-                                disabled={positionsLoading}
                                 onClick={() =>
                                   setSelected({ company: c, tab: "overview" })
                                 }
@@ -552,7 +548,6 @@ export default function QhdnEnterpriseManagement() {
                               }
                               aria-label={"Xem chi tiết doanh nghiệp " + c.name}
                               title="Xem chi tiết doanh nghiệp"
-                              disabled={positionsLoading}
                               onClick={() =>
                                 setSelected({ company: c, tab: "overview" })
                               }
@@ -631,16 +626,14 @@ export default function QhdnEnterpriseManagement() {
       )}
       {selected && (
         <EnterpriseDetailsModal
+          key={selected.company.id}
           company={selected.company}
           positions={grouped.get(selected.company.id) || []}
+          positionsLoading={positionsLoading}
           positionsError={positionsError}
           scope={scope}
           initialTab={selected.tab}
           onClose={() => setSelected(null)}
-          onUpdated={() => {
-            setRevision((v) => v + 1);
-            setMessage("Đã cập nhật thông tin doanh nghiệp.");
-          }}
         />
       )}
       {importing && (

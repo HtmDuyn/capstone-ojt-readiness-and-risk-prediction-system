@@ -105,6 +105,15 @@ export interface CompanyListItem {
   createdAt?: string;
 }
 
+export interface CompanyProfile extends CompanyListItem {
+  representatives: {
+    id: number;
+    fullName: string;
+    positionTitle: string | null;
+    email: string;
+  }[];
+}
+
 export interface CompanyListResponse {
   success: boolean;
   data: {

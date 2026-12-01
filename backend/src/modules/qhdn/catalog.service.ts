@@ -37,6 +37,26 @@ export async function enterpriseScope(c:PoolClient,actor:Actor):Promise<number|n
 }
 export async function assertScope(c:PoolClient,actor:Actor,enterpriseId:number){const own=await enterpriseScope(c,actor);if(own!==null&&own!==enterpriseId)throw invalid('This record belongs to another enterprise.',403,'FORBIDDEN');}
 export function staff(actor:Actor){if(!['ADMIN','OJT_COORD'].includes(actor.roleCode))throw invalid('QHDN staff required.',403,'FORBIDDEN');}
+export async function companyProfile(companyId: number, actor: Actor) {
+  staff(actor);
+  return readTransaction(async client => {
+    const { rows: [company] } = await client.query(
+      'SELECT * FROM "Enterprises" WHERE "EnterpriseID"=$1 AND "DeletedAt" IS NULL',
+      [companyId],
+    );
+    if (!company) throw invalid('Không tìm thấy hồ sơ doanh nghiệp.', 404, 'QHDN_RECORD_NOT_FOUND');
+    const { rows: representatives } = await client.query(`
+      SELECT eu."EnterpriseUserID" AS id, u."FullName" AS "fullName",
+        eu."PositionTitle" AS "positionTitle", u."Email" AS email
+      FROM "EnterpriseUsers" eu
+      JOIN "Users" u ON u."UserID"=eu."UserID"
+      WHERE eu."EnterpriseID"=$1
+      ORDER BY eu."EnterpriseUserID"
+    `, [companyId]);
+    return { ...api('companies', company), representatives };
+  });
+}
+
 export async function record(c:PoolClient,resource:Resource,id:number,lock=true):Promise<Row>{
   const cfg=configs[resource],row=(await c.query(`SELECT * FROM "${cfg.table}" WHERE "${cfg.id}"=$1${lock?' FOR UPDATE':''}`,[id])).rows[0];
   if(!row)throw invalid(`${resource} record not found.`,404,'QHDN_RECORD_NOT_FOUND');return row;
