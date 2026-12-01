@@ -7,6 +7,7 @@ import { assignEnterpriseCodes } from './enterprise-code';
 import { saveHistory, recordRejected, safeRow } from '../students/academic-import.service';
 
 import { importAcademicProfile } from '../students/complete-import.service';
+import { markImportedPassedOjt202 } from '../eligibility/frontend-results.service';
 import { audit } from '../academic/academic.repository';
 import type { PoolClient } from 'pg';
 import { deliverAccountEmailsNow } from './account-email-delivery.service';
@@ -144,7 +145,9 @@ async function performAccountImport(body: unknown, actorId: number, preview = fa
       return {...summary,preview:true,rows:plans.map((p,i)=>({rowNumber:i+1,code:p.row.code,action:p.action}))};
     }
     if (input.kind==='STUDENT') academicImportId=await saveHistory(client,{kind:'STUDENT',key:input.idempotencyKey,hash:payloadHash,status:'COMPLETED',summary,sourceAccountBatchId:batchId},actorId,plans.map(p=>({raw:safeRow(p.row,'STUDENT'),normalized:{userId:p.userId,action:p.action},status:'IMPORTED'})));
-    const result={ ...summary, batchId, academicImportId, replayed: false };
+    const completedOjt202Count = input.kind === 'STUDENT'
+      ? await markImportedPassedOjt202(client, actorId, batchId, plans.map(plan => plan.entityId!)) : 0;
+    const result={ ...summary, batchId, academicImportId, completedOjt202Count, replayed: false };
     if(onCommit)await onCommit(client,result);
     await client.query('COMMIT');
     return result;

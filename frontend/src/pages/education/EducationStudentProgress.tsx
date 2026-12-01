@@ -10,6 +10,7 @@ import {
   XCircle,
 } from "lucide-react";
 import React from "react";
+import { createPortal } from 'react-dom';
 
 import { PageBanner } from "@/components/common/PageBanner";
 import type { OjtEligibilityStatus, StudentProgress, SubjectStatus } from '@/types/education/studentProgress.types';
@@ -124,6 +125,20 @@ const EducationStudentProgress: React.FC = () => {
     reload();
   };
 
+  React.useEffect(() => {
+    if (!selectedStudent) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') handleCloseStudentDetail();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [selectedStudent]);
+
   /* =======================================================
        SELECTED STUDENT DATA
        ======================================================= */
@@ -168,20 +183,24 @@ const EducationStudentProgress: React.FC = () => {
 
       <StudentProgressList students={students} loading={loading} error={loadError} warning={loadWarning} onSelect={student => void handleSelectStudent(student)} onReload={handleReload} onLoadGpa={ids => void loadGpa(ids)} />
 
-      {selectedStudent && (
+      {selectedStudent && createPortal(
         <div
+          role="presentation"
           className="fixed inset-0 z-[120] flex items-center justify-center overflow-hidden bg-slate-950/40 p-3 backdrop-blur-[2px] sm:p-4"
           onClick={handleCloseStudentDetail}
         >
           <div
-            className="flex max-h-[calc(100dvh-1.5rem)] w-full min-w-0 max-w-6xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl sm:max-h-[92dvh]"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="student-progress-detail-title"
+            className="flex max-h-[calc(100dvh-1.5rem)] w-full min-w-0 max-w-5xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl sm:max-h-[92dvh]"
             onClick={(event) => event.stopPropagation()}
           >
             {/* HEADER */}
 
             <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-6 py-4">
               <div className="min-w-0 pr-3">
-                <h2 className="text-xl font-black text-slate-900">
+                <h2 id="student-progress-detail-title" className="text-lg font-bold leading-snug text-slate-900 sm:text-xl">
                   Chi tiết Tiến độ Học tập & Điều kiện OJT
                 </h2>
 
@@ -189,6 +208,7 @@ const EducationStudentProgress: React.FC = () => {
 
               <button
                 type="button"
+                aria-label="Đóng chi tiết hồ sơ"
                 onClick={handleCloseStudentDetail}
                 className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
               >
@@ -234,7 +254,7 @@ const EducationStudentProgress: React.FC = () => {
 
               {/* SUMMARY */}
 
-              <section className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="rounded-2xl border border-slate-200 bg-white p-5">
                   <p className="text-sm text-slate-500">GPA hiện tại</p>
 
@@ -256,30 +276,6 @@ const EducationStudentProgress: React.FC = () => {
 
                   <p className="mt-1 text-xs text-slate-400">
                     {completedPercentage ?? "—"}% chương trình
-                  </p>
-                </div>
-
-                <div className="rounded-2xl border border-slate-200 bg-white p-5">
-                  <p className="text-sm text-slate-500">
-                    Kỳ chương trình hiện tại
-                  </p>
-
-                  <p className="mt-2 text-2xl font-bold text-slate-800">
-                    {selectedStudent.currentCurriculumSemester === null
-                      ? "—"
-                      : `Kỳ ${selectedStudent.currentCurriculumSemester}`}
-                  </p>
-                  <p className="mt-1 text-sm text-slate-600">
-                    Kỳ thực tế: {selectedStudent.actualSemester == null ? "Chưa xác định" : `Kỳ ${selectedStudent.actualSemester}`}
-                  </p>
-                  {selectedStudent.courseSemesterTag != null && (
-                    <p className="mt-1 text-sm font-medium text-orange-700">
-                      Tag môn đang học: Kỳ {selectedStudent.courseSemesterTag}
-                    </p>
-                  )}
-
-                  <p className="mt-1 text-xs text-slate-400">
-                    {selectedStudent.currentTerm}
                   </p>
                 </div>
 
@@ -632,7 +628,7 @@ const EducationStudentProgress: React.FC = () => {
               </button>
             </div>
           </div>
-        </div>
+        </div>, document.body
       )}
     </div>
   );

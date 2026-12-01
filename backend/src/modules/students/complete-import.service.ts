@@ -3,12 +3,49 @@ import { assignPlacementWithClient } from '../academic/academic.service';
 import { audit } from '../academic/academic.repository';
 import { inputObject, positiveId, requiredText, optionalText, enumValue, resultValues, invalid } from './student.validation';
 
+async function resolveImportCohort(c: PoolClient, code: string, entryPeriodId: number | undefined, actorId: number): Promise<{ cohortId: number; entryId?: number }> {
+  const cohortCode = code.trim().toUpperCase();
+  if (!/^K\d{2}$/.test(cohortCode)) throw invalid('Mã khóa mới phải có dạng K23.');
+  const existing = (await c.query('SELECT "CohortID" FROM "Cohorts" WHERE upper("CohortCode")=$1', [cohortCode])).rows[0];
+  if (existing) return { cohortId: existing.CohortID };
+
+  const enrollmentYear = 2004 + Number(cohortCode.slice(1));
+  const entry = (await c.query(`SELECT "AcademicPeriodID" AS id,"StartDate" AS "startDate" FROM "AcademicPeriods"
+    WHERE "Kind"='SEMESTER' AND "AcademicPeriodID"=COALESCE($1::int,
+      (SELECT "AcademicPeriodID" FROM "AcademicPeriods" WHERE "PeriodCode"=$2))`,
+    [entryPeriodId ?? null, `SPRING${enrollmentYear}`])).rows[0];
+  if (!entry) throw invalid(`Khóa ${cohortCode} chưa có kỳ nhập học Spring ${enrollmentYear} trong lịch; hãy bổ sung kỳ này hoặc nhập cột Kỳ nhập học chuyên ngành.`);
+  if (Number(entry.startDate.getFullYear()) < enrollmentYear) throw invalid(`Kỳ nhập học của ${cohortCode} phải từ năm ${enrollmentYear} trở đi.`);
+
+  const periods = (await c.query(`SELECT "AcademicPeriodID" AS id FROM "AcademicPeriods"
+    WHERE "Kind"='SEMESTER' AND "StartDate">=$1 ORDER BY "StartDate","AcademicPeriodID" LIMIT 10`, [entry.startDate])).rows;
+  const created = (await c.query(`INSERT INTO "Cohorts" ("CohortCode","Name","EnrollmentYear","Status")
+    VALUES ($1,$1,$2,'ACTIVE') RETURNING "CohortID"`, [cohortCode, enrollmentYear])).rows[0];
+  const cohortId = created.CohortID;
+  await c.query(`INSERT INTO "CohortGroups" ("CohortID","GroupCode","EntryAcademicPeriodID")
+    SELECT $1, group_code, $2 FROM unnest(ARRAY['A','B','C','D']) AS group_code`, [cohortId, entry.id]);
+  await c.query(`INSERT INTO "CohortCurriculumPeriods" ("CohortID","GroupCode","CurriculumSemester","AcademicPeriodID")
+    SELECT $1, group_code, period.ordinality - 1, period.id
+    FROM unnest(ARRAY['A','B','C','D']) AS group_code
+    CROSS JOIN unnest($2::int[]) WITH ORDINALITY AS period(id, ordinality)`,
+    [cohortId, periods.map(period => period.id)]);
+  await audit(c, actorId, 'Cohorts', cohortId, 'CREATE', null, { cohortCode, enrollmentYear, entryAcademicPeriodId: entry.id }, 'Created during student import.');
+  return { cohortId, entryId: entry.id };
+}
+
 // Profile and history share the provisioning transaction; one invalid row rolls back everything.
 export async function importAcademicProfile(c: PoolClient, studentId: number, raw: unknown, actorId: number) {
   const b = inputObject(raw, ['programId','phone','status','placement','courseResults']);
   const programId = positiveId(b.programId, 'programId');
-  const placement = inputObject(b.placement, ['cohortId','groupCode','entryAcademicPeriodId']);
-  positiveId(placement.cohortId, 'cohortId');
+  const placement = inputObject(b.placement, ['cohortId','cohortCode','groupCode','entryAcademicPeriodId']);
+  if (placement.cohortId === undefined && placement.cohortCode === undefined) throw invalid('cohortId or cohortCode is required.');
+  const explicitEntryId = placement.entryAcademicPeriodId === undefined ? undefined : positiveId(placement.entryAcademicPeriodId, 'entryAcademicPeriodId');
+  const resolvedCohort = placement.cohortId !== undefined
+    ? { cohortId: positiveId(placement.cohortId, 'cohortId') }
+    : await resolveImportCohort(c, requiredText(placement.cohortCode, 'cohortCode', 20), explicitEntryId, actorId);
+  placement.cohortId = resolvedCohort.cohortId;
+  if (resolvedCohort.entryId && !explicitEntryId) placement.entryAcademicPeriodId = resolvedCohort.entryId;
+  delete placement.cohortCode;
   if (!Array.isArray(b.courseResults) || b.courseResults.length > 1000) throw invalid('courseResults must be an array of at most 1000 results.');
   const student = (await c.query('SELECT * FROM "Students" WHERE "StudentID"=$1 AND "DeletedAt" IS NULL FOR UPDATE', [studentId])).rows[0];
   if (!student) throw invalid('Student not found or deleted.', 409);
@@ -24,6 +61,13 @@ export async function importAcademicProfile(c: PoolClient, studentId: number, ra
       ORDER BY "StartDate" DESC,"AcademicPeriodID" DESC LIMIT 1`)).rows[0];
     if (!currentPeriod) throw invalid('No current semester is configured in the academic calendar.');
     placementForAssignment.currentAcademicPeriodId = currentPeriod.AcademicPeriodID;
+    if (resolvedCohort.entryId) {
+      const entryIsLater = (await c.query(`SELECT entry."StartDate">current_period."StartDate" AS later
+        FROM "AcademicPeriods" entry CROSS JOIN "AcademicPeriods" current_period
+        WHERE entry."AcademicPeriodID"=$1 AND current_period."AcademicPeriodID"=$2`,
+        [resolvedCohort.entryId, currentPeriod.AcademicPeriodID])).rows[0]?.later;
+      if (entryIsLater) placementForAssignment.currentAcademicPeriodId = resolvedCohort.entryId;
+    }
   }
   const placementUnchanged = existingPlacement
     && Number(student.ProgramID) === programId

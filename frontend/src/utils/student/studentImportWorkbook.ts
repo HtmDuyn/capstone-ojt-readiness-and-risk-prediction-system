@@ -264,12 +264,13 @@ export const parseStudentImportWorkbook = async (
       if (normalize(majorCode) !== normalize(program.majorCode)) throw new Error(`Dòng ${number}: Chuyên ngành "${majorCode}" không khớp mã chuyên ngành ${program.majorCode} của chương trình đào tạo.`);
     }
 
-    const cohortId = resolveOption(
-      getCell(row, ["Khóa", "cohortId", "cohortCode"]),
-      catalogs.cohorts,
-      "khóa",
-      number,
-    );
+    const cohortInput = getCell(row, ["Khóa", "cohortId", "cohortCode"]);
+    if (!cohortInput) throw new Error(`Dòng ${number}: Thiếu khóa.`);
+    const existingCohort = catalogs.cohorts.find(item =>
+      item.id === positiveId(cohortInput) || item.aliases.some(alias => normalize(alias) === normalize(cohortInput)));
+    const cohortCode = existingCohort ? undefined : cohortInput.trim().toUpperCase();
+    if (cohortCode && !/^K\d{2}$/.test(cohortCode))
+      throw new Error(`Dòng ${number}: Khóa mới phải có mã dạng K23; giá trị "${cohortInput}" không hợp lệ.`);
 
     const group = getCell(row, ["Nhóm", "groupCode"]).toUpperCase();
 
@@ -297,7 +298,7 @@ export const parseStudentImportWorkbook = async (
           ? { phone: getCell(row, ["Số điện thoại", "phone"]) }
           : {}),
         placement: {
-          cohortId,
+          ...(existingCohort ? { cohortId: existingCohort.id } : { cohortCode }),
           groupCode: group as StudentPlacement["groupCode"],
           ...(entryAcademicPeriodId !== undefined ? { entryAcademicPeriodId } : {}),
         },

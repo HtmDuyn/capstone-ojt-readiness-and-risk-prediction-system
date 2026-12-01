@@ -5,6 +5,7 @@ import { academicTransaction, audit } from '../academic/academic.repository';
 import { inputObject, invalid, positiveId, requiredText, enumValue, pagination, score } from '../students/student.validation';
 
 type Status = 'ELIGIBLE' | 'NOT_ELIGIBLE' | 'REVIEW_REQUIRED';
+export const PASSED_OJT202_REASON = 'Đã đạt OJT202 và hoàn tất học phần thực tập.';
 // The grade history may contain retakes; only the latest OJT202 attempt decides
 // whether the student has already completed OJT and should leave eligibility review.
 export const latestOjt202PassedSql = (studentAlias = 's') => `COALESCE((
@@ -17,6 +18,45 @@ export const latestOjt202PassedSql = (studentAlias = 's') => `COALESCE((
   ORDER BY latest_grade."AttemptNumber" DESC, latest_period."StartDate" DESC NULLS LAST, latest_grade."ResultID" DESC
   LIMIT 1
 ),false)`;
+export async function markImportedPassedOjt202(client: PoolClient, actorId: number, accountBatchId: string | number, studentIds: number[]) {
+  if (!studentIds.length) return 0;
+  const students = (await client.query(`SELECT s."StudentID" AS "studentId",s."ProgramID" AS "programId",
+    COALESCE(credits."Credits"::float8,0) AS "minCredits"
+    FROM "Students" s JOIN "Users" u USING ("UserID")
+    LEFT JOIN "ProgramEligibilityCredits" credits ON credits."ProgramID"=s."ProgramID"
+    WHERE s."StudentID"=ANY($1::int[]) AND s."DeletedAt" IS NULL
+      AND s."Status"='ACTIVE' AND u."Status"='ACTIVE' AND ${latestOjt202PassedSql('s')}`, [studentIds])).rows;
+  if (!students.length) return 0;
+  const checkedAt = new Date().toISOString();
+  const results = students.map(student => ({
+    studentId: Number(student.studentId), programId: student.programId,
+    status: 'ELIGIBLE', earnedCredits: null, unpassedCourseCount: 0,
+    reasons: [PASSED_OJT202_REASON], academicIssues: [], checkedAt,
+    source: 'BACKEND', rule: { version: 0, minCredits: Number(student.minCredits), defaultRule: true, ruleSource: 'PROGRAM_ELIGIBILITY_CREDITS' },
+  }));
+  const key = `import-ojt202:${accountBatchId}`;
+  const hash = createHash('sha256').update(JSON.stringify(results.map(result => [result.studentId, result.programId]))).digest('hex');
+  const existing = (await client.query('SELECT "RequestHash","SavedCount" FROM "OJTEligibilityResultBatches" WHERE "SavedBy"=$1 AND "IdempotencyKey"=$2', [actorId, key])).rows[0];
+  if (existing) {
+    if (existing.RequestHash !== hash) throw invalid('OJT202 import batch belongs to different students.', 409, 'IDEMPOTENCY_CONFLICT');
+    return Number(existing.SavedCount);
+  }
+  const batch = (await client.query(`INSERT INTO "OJTEligibilityResultBatches"
+    ("IdempotencyKey","RequestHash","SavedBy","SavedCount","Results")
+    VALUES ($1,$2,$3,$4,$5) RETURNING "BatchID","SavedAt"`,
+    [key, hash, actorId, results.length, JSON.stringify(results)])).rows[0];
+  await client.query(`INSERT INTO "StudentOJTCalculatedResults"
+    ("StudentID","BatchID","ProgramID","Status","Result","CheckedAt","SavedAt","SavedBy")
+    SELECT (item->>'studentId')::int,$2,(item->>'programId')::int,'ELIGIBLE',item-'programId',
+      (item->>'checkedAt')::timestamptz,$3,$4 FROM jsonb_array_elements($1::jsonb) item
+    ON CONFLICT ("StudentID") DO UPDATE SET "BatchID"=EXCLUDED."BatchID",
+      "ProgramID"=EXCLUDED."ProgramID","Status"=EXCLUDED."Status","Result"=EXCLUDED."Result",
+      "CheckedAt"=EXCLUDED."CheckedAt","SavedAt"=EXCLUDED."SavedAt","SavedBy"=EXCLUDED."SavedBy"`,
+    [JSON.stringify(results), batch.BatchID, batch.SavedAt, actorId]);
+  await audit(client, actorId, 'OJTEligibilityResultBatches', batch.BatchID,
+    'SAVE_IMPORT_OJT202_ELIGIBILITY', null, { studentIds: results.map(result => result.studentId) });
+  return results.length;
+}
 export interface OjtEligibilityResult {
   studentId: number; status: Status; earnedCredits: number | null; unpassedCourseCount: number;
   reasons: string[]; academicIssues: string[]; checkedAt: string;
@@ -125,12 +165,13 @@ export async function saveOjtEligibilityResults(
       const minCredits = creditsByProgram.get(student.ProgramID)!;
       const meetsCondition = result.earnedCredits !== null && result.earnedCredits >= minCredits
         && (active.maxUnpassedCourses === undefined || result.unpassedCourseCount <= active.maxUnpassedCourses);
-      const status = result.academicIssues.length ? 'REVIEW_REQUIRED'
-        : meetsCondition && !student.HasPassedOjt202 ? 'ELIGIBLE' : 'NOT_ELIGIBLE';
+      const status = student.HasPassedOjt202 ? 'ELIGIBLE'
+        : result.academicIssues.length ? 'REVIEW_REQUIRED'
+        : meetsCondition ? 'ELIGIBLE' : 'NOT_ELIGIBLE';
       if (result.status !== status && !student.HasPassedOjt202)
         throw invalid('OJT eligibility changed while the results were calculated. Recalculate before saving.', 409, 'ELIGIBILITY_STATUS_CHANGED');
       const reasons = student.HasPassedOjt202
-        ? [...new Set([...result.reasons, 'Đã đạt môn OJT202 nên không còn thuộc danh sách xét đợt OJT.'])]
+        ? [...new Set([...result.reasons, PASSED_OJT202_REASON])]
         : result.reasons;
       return { ...result, status, reasons, source: input.source, policyVersion: active.version, rule: { ...savedRule, minCredits }, programId: programs.get(result.studentId) ?? null };
     });
@@ -148,15 +189,17 @@ export async function saveOjtEligibilityResults(
 
 export const calculatedEligibilitySql = (studentAlias = 's') => `(SELECT result."Result" || jsonb_build_object('source',COALESCE(result."Result"->>'source','FRONTEND'),'batchId',result."BatchID",'savedAt',result."SavedAt",'savedBy',result."SavedBy",
   'isStale',result."ProgramID" IS DISTINCT FROM ${studentAlias}."ProgramID"
-    OR NOT EXISTS (SELECT 1 FROM "ProgramEligibilityCredits" current_credit
-      WHERE current_credit."ProgramID"=${studentAlias}."ProgramID"
-        AND current_credit."Credits"::numeric=(result."Result"->'rule'->>'minCredits')::numeric)
+    OR (NOT (result."Status"='ELIGIBLE' AND COALESCE(result."Result"->'reasons','[]'::jsonb)
+        @> '["${PASSED_OJT202_REASON}"]'::jsonb)
+      AND NOT EXISTS (SELECT 1 FROM "ProgramEligibilityCredits" current_credit
+        WHERE current_credit."ProgramID"=${studentAlias}."ProgramID"
+          AND current_credit."Credits"::numeric=(result."Result"->'rule'->>'minCredits')::numeric))
     OR ${studentAlias}."Status"<>'ACTIVE'
     OR EXISTS(SELECT 1 FROM "StudentCourseResults" history WHERE history."StudentID"=${studentAlias}."StudentID" AND COALESCE(history."UpdatedAt",history."CreatedAt")>result."CheckedAt"
       AND (history."SourceReference" IS DISTINCT FROM 'AUTO_OJT_ENROLLMENT' OR history."Status" IS DISTINCT FROM 'IN_PROGRESS'))
     OR (${latestOjt202PassedSql(studentAlias)}
-        AND NOT (result."Status"='NOT_ELIGIBLE' AND COALESCE(result."Result"->'reasons','[]'::jsonb)
-          @> '["Đã đạt môn OJT202 nên không còn thuộc danh sách xét đợt OJT."]'::jsonb)))
+        AND NOT (result."Status"='ELIGIBLE' AND COALESCE(result."Result"->'reasons','[]'::jsonb)
+          @> '["${PASSED_OJT202_REASON}"]'::jsonb)))
   FROM "StudentOJTCalculatedResults" result WHERE result."StudentID"=${studentAlias}."StudentID")`;
 
 export async function listOjtEligibilityResults(params: Record<string, unknown>) {

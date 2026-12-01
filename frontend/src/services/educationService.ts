@@ -428,9 +428,9 @@ export const loadAcademicCatalogs = async (): Promise<AcademicCatalogs> => {
     }),
   );
 
-  if (!programs.length || !cohortOptions.length || !periodOptions.length) {
+  if (!programs.length || !periodOptions.length) {
     throw new Error(
-      "Chưa tải đủ danh mục chương trình đào tạo, khóa hoặc kỳ học. Vui lòng tải lại trang để thử lại.",
+      "Chưa tải đủ danh mục chương trình đào tạo hoặc kỳ học. Vui lòng tải lại trang để thử lại.",
     );
   }
 

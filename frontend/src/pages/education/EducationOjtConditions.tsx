@@ -68,12 +68,12 @@ const EducationOjtConditions: React.FC = () => {
     </section>
 
     <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">{[
-      { label: 'Sinh viên cần xét', count: targets.length, Icon: Users, tone: 'bg-slate-100 text-slate-700', value: 'text-slate-900' },
+      { label: 'Tổng sinh viên', count: targets.length, Icon: Users, tone: 'bg-slate-100 text-slate-700', value: 'text-slate-900' },
       { label: 'Sinh viên đã xét', count: targets.filter(target => Boolean(savedResults[target.student.id])).length, Icon: CheckCircle2, tone: 'bg-blue-50 text-blue-700', value: 'text-blue-700' },
       { label: 'Đủ điều kiện', count: statusCounts.ELIGIBLE, Icon: CircleCheck, tone: 'bg-emerald-50 text-emerald-700', value: 'text-emerald-700' },
       { label: 'Chưa đủ điều kiện', count: statusCounts.NOT_ELIGIBLE, Icon: CircleX, tone: 'bg-rose-50 text-rose-700', value: 'text-rose-700' },
       { label: 'Chưa xét', count: statusCounts.PENDING, Icon: Clock3, tone: 'bg-amber-50 text-amber-700', value: 'text-amber-700' },
-    ].map(({label, count, Icon, tone, value}) => <article key={label} className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><span className={`grid size-10 shrink-0 place-items-center rounded-xl ${tone}`}><Icon size={19}/></span><div className="min-w-0"><p className="text-xs font-medium text-slate-500">{label}</p><p className={`mt-1 text-2xl font-bold tabular-nums ${value}`}>{loading || !sourceLoaded.students || (label !== 'Sinh viên cần xét' && !sourceLoaded.results) ? '—' : count}</p></div></article>)}
+    ].map(({label, count, Icon, tone, value}) => <article key={label} className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><span className={`grid size-10 shrink-0 place-items-center rounded-xl ${tone}`}><Icon size={19}/></span><div className="min-w-0"><p className="text-xs font-medium text-slate-500">{label}</p><p className={`mt-1 text-2xl font-bold tabular-nums ${value}`}>{loading || !sourceLoaded.students || (label !== 'Tổng sinh viên' && !sourceLoaded.results) ? '—' : count}</p></div></article>)}
     </section>
     {!loading && visibleOtherStatuses.length > 0 && <p className="-mt-2 text-xs text-slate-600">Trạng thái cần lưu ý: {visibleOtherStatuses.map(([label, count]) => `${label} ${count}`).join(' · ')}.</p>}
     <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">

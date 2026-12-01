@@ -51,7 +51,7 @@ export function useEducationOjtEligibility() {
     switch (key) {
       case 'students': {
         const students = value as ImportedStudent[];
-        setTargets(students.filter(student => student.hasPassedOjt202 !== true).map(student => ({ student, reason: student.status !== 'ACTIVE' || student.accountStatus !== 'ACTIVE' ? 'Tài khoản hoặc trạng thái học vụ không hoạt động.' : '' })));
+        setTargets(students.map(student => ({ student, reason: student.status !== 'ACTIVE' || student.accountStatus !== 'ACTIVE' ? 'Tài khoản hoặc trạng thái học vụ không hoạt động.' : '' })));
         break;
       }
       case 'results': {

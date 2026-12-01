@@ -40,12 +40,13 @@ export function StudentImportEmailStatus({ result }: { result: ImportCommitRespo
     <p className="font-semibold">Email cấp tài khoản sinh viên</p>
     <p>Đã tạo mới {current.created} tài khoản, cập nhật {current.updated} hồ sơ. Import thành công không đồng nghĩa email đã gửi thành công.</p>
     {current.students?.length ? <div className="overflow-x-auto" aria-live="polite">
-      <table className="w-full min-w-[640px] border-collapse text-left text-sm">
+      <table className="w-full min-w-[760px] border-collapse text-left text-sm">
         <thead><tr className="text-slate-500">
           <th scope="col" className="px-2 py-2 font-semibold">STT</th>
           <th scope="col" className="px-2 py-2 font-semibold">Mã sinh viên</th>
           <th scope="col" className="px-2 py-2 font-semibold">Email</th>
           <th scope="col" className="px-2 py-2 font-semibold">Kết quả</th>
+          <th scope="col" className="px-2 py-2 font-semibold">OJT202</th>
           <th scope="col" className="px-2 py-2 font-semibold">Trạng thái email</th>
         </tr></thead>
         <tbody>{current.students.map((student, index) => <tr key={student.studentCode} className="align-top">
@@ -53,6 +54,7 @@ export function StudentImportEmailStatus({ result }: { result: ImportCommitRespo
           <td className="px-2 py-2 font-medium">{student.studentCode}</td>
           <td className="px-2 py-2 break-all">{student.email ?? '—'}</td>
           <td className="px-2 py-2">{student.action === 'CREATED' ? 'Tạo mới' : 'Cập nhật'}</td>
+          <td className="px-2 py-2">{student.ojt202EligibilityAssigned ? <span className="font-semibold text-emerald-700">Đủ điều kiện</span> : student.hasPassedOjt202 ? 'Đã đạt, chưa gán' : '—'}</td>
           <td className="px-2 py-2">{statusText(student)}</td>
         </tr>)}</tbody>
       </table>

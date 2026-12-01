@@ -15,7 +15,8 @@ export interface StudentCourseResult {
 }
 
 export interface StudentPlacement {
-  cohortId: number;
+  cohortId?: number;
+  cohortCode?: string;
   groupCode: "A" | "B" | "C" | "D";
   currentAcademicPeriodId?: number;
   entryAcademicPeriodId?: number;
@@ -70,9 +71,10 @@ export interface ImportCommitResponse {
   total: number;
   batchId?: string;
   academicImportId?: string;
+  completedOjt202Count?: number;
   ojtAssessment?: { status: 'COMPLETED' | 'NO_EFFECTIVE_CONDITION' | 'FAILED'; checkedCount: number };
   replayed?: boolean;
-  students?: { studentCode: string; email?: string; action: string; emailStatus: string; emailLastError?: string | null }[];
+  students?: { studentCode: string; email?: string; action: string; emailStatus: string; emailLastError?: string | null; hasPassedOjt202?: boolean; ojt202EligibilityAssigned?: boolean }[];
 }
 
 export interface CatalogOption {

@@ -4,7 +4,7 @@ import { query } from '../../config/database';
 import { academicTransaction } from '../academic/academic.repository';
 import { loadAcademicProgress, progressFromData } from '../students/academic-progress';
 import { evaluateEligibility } from './eligibility.service';
-import { latestOjt202PassedSql, saveOjtEligibilityResults } from './frontend-results.service';
+import { latestOjt202PassedSql, PASSED_OJT202_REASON, saveOjtEligibilityResults } from './frontend-results.service';
 
 type Milestone = 'BLOCK10' | 'BLOCK3' | 'SEMESTER';
 type Period = { id: number; end: string; block10End: string | null; block3End: string | null; completed: Milestone[] };
@@ -93,16 +93,16 @@ export async function assessOjtStudents(
     FROM "Students" s JOIN "Users" u USING ("UserID")
     WHERE s."DeletedAt" IS NULL AND s."Status"='ACTIVE' AND u."Status"='ACTIVE'
       AND ${latestOjt202PassedSql('s')}`)).rows[0].count);
-  const passedReason = 'Đã đạt môn OJT202 nên không còn thuộc danh sách xét đợt OJT.';
+  const passedReason = PASSED_OJT202_REASON;
   const rule = { version: 0, minCredits: 0, defaultRule: true };
   await client.query(`UPDATE "StudentOJTCalculatedResults" saved
-    SET "Status"='NOT_ELIGIBLE',"ProgramID"=s."ProgramID",
+    SET "Status"='ELIGIBLE',"ProgramID"=s."ProgramID",
       "CheckedAt"=clock_timestamp(),"SavedAt"=clock_timestamp(),"SavedBy"=$2,
       "Result"=jsonb_set(
         jsonb_set(
           jsonb_set(
             jsonb_set(
-              jsonb_set(COALESCE(saved."Result",'{}'::jsonb),'{status}','"NOT_ELIGIBLE"'::jsonb,true),
+              jsonb_set(COALESCE(saved."Result",'{}'::jsonb),'{status}','"ELIGIBLE"'::jsonb,true),
               '{checkedAt}',to_jsonb(clock_timestamp()),true),
             '{rule}',$3::jsonb || jsonb_build_object('minCredits',eligibility."Credits",'ruleSource','PROGRAM_ELIGIBILITY_CREDITS'),true),
           '{source}','"BACKEND"'::jsonb,true),
