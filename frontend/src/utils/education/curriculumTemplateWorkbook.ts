@@ -20,9 +20,9 @@ export const curriculumImportColumnLabels: Record<string, Record<string, string>
     eligibilityCredits: 'Tín chỉ tối thiểu xét OJT',
   },
   '02_Courses': {
-    courseCode: 'Mã môn học', credits: 'Số tín chỉ', semester: 'Học kỳ đề xuất',
+    courseCode: 'Mã môn học', credits: 'Số tín chỉ', semester: 'Kỳ (nhập số 0-9)',
     isRequired: 'Môn bắt buộc? (Có/Không)', entryKind: 'Phân loại (Môn học/Slot combo/Slot tự chọn)',
-    prerequisiteText: 'Ghi chú điều kiện học trước',
+    prerequisiteText: 'Mã môn học trước (, = và; or = hoặc)',
   },
   '03_Prerequisites': {
     courseCode: 'Mã môn cần điều kiện', groupCode: 'Mã nhóm điều kiện', minimumPassed: 'Số môn cần đạt tối thiểu',
@@ -30,8 +30,8 @@ export const curriculumImportColumnLabels: Record<string, Record<string, string>
   },
   '04_Combos': { code: 'Mã combo', name: 'Tên combo', selectionGroup: 'Nhóm lựa chọn', note: 'Ghi chú' },
   '05_ComboCourses': {
-    comboCode: 'Mã combo', courseCode: 'Mã môn trong combo', credits: 'Số tín chỉ', semester: 'Học kỳ đề xuất',
-    slotCourseCodes: 'Mã slot có thể chọn môn này', prerequisiteText: 'Ghi chú điều kiện học trước', note: 'Ghi chú',
+    comboCode: 'Mã combo', courseCode: 'Mã môn trong combo', credits: 'Số tín chỉ', semester: 'Kỳ (nhập số 0-9)',
+    slotCourseCodes: 'Mã slot có thể chọn môn này', prerequisiteText: 'Mã môn học trước (, = và; or = hoặc)', note: 'Ghi chú',
   },
   '06_ChoiceGroups': {
     comboCode: 'Mã combo', code: 'Mã nhóm môn', minCourses: 'Số môn tối thiểu', maxCourses: 'Số môn tối đa',

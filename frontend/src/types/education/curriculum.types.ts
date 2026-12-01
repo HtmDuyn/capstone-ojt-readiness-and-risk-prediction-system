@@ -219,7 +219,12 @@ export interface CurriculumDetail {
 
   courses: CurriculumCourse[];
 
-  prerequisites: unknown[];
+  prerequisites: Array<{
+    courseId: number;
+    groupCode: string;
+    minimumPassed: number;
+    prerequisiteCourseIds: number[];
+  }>;
 
   combos: CurriculumCombo[];
 
@@ -238,18 +243,19 @@ export type CurriculumImportEntryKind =
 export interface CurriculumImportPayload {
   idempotencyKey: string;
 
+  /** Temporary IDs used only inside the workbook payload; backend resolves codes while importing. */
+  courseRefs: Record<string, string>;
+
   sourceName: string | null;
 
   curriculum: {
     code: string;
     name: string;
-    version: string;
 
     majorId: number;
 
     totalCredits: number;
     eligibilityCredits: number;
-    effectiveYear: number;
     gpaScale: number;
   };
 
@@ -307,11 +313,7 @@ export interface CurriculumImportPayload {
 
       note: string | null;
 
-      /*
-       * Đây là CourseID của COMBO_SLOT.
-       * Người dùng Excel nhập slotCourseCode,
-       * FE sẽ tự đổi thành ID.
-       */
+      /** Temporary references to slot codes; backend resolves them during import. */
       slotCourseIds: number[];
     }>;
 
@@ -357,13 +359,11 @@ export interface CurriculumImportPreviewResponse {
       curriculum: {
         code: string;
         name: string;
-        version: string;
 
         majorId: number;
 
         totalCredits: number;
         eligibilityCredits: number;
-        effectiveYear: number;
         gpaScale: number;
       };
 

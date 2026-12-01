@@ -42,7 +42,7 @@ export async function importRequests(kind:ImportKind,params:Row,actor:Actor,id?:
 }
 export async function createImportRequest(kind:ImportKind,body:unknown,actor:Actor){
   staff(actor);
-  const b=inputObject(body,kind==='STUDENT'?['idempotencyKey','rows']:['idempotencyKey','sourceName','curriculum','courses','prerequisites','combos','equivalences']);
+  const b=inputObject(body,kind==='STUDENT'?['idempotencyKey','rows']:['idempotencyKey','sourceName','courseRefs','curriculum','courses','prerequisites','combos','equivalences']);
   const key=requiredText(b.idempotencyKey,'idempotencyKey',100);
   const payload:Row=kind==='STUDENT'?validateImport({...b,kind:'STUDENT'}):b;
   const hash=createHash('sha256').update(JSON.stringify(payload)).digest('hex');
@@ -50,7 +50,10 @@ export async function createImportRequest(kind:ImportKind,body:unknown,actor:Act
   if(existing){if(existing.RequestHash!==hash)throw invalid('Import key belongs to different data.',409,'IDEMPOTENCY_CONFLICT');return {...view(existing,true),replayed:true};}
   const previewPayload={...payload,idempotencyKey:'rest-preview-'+hash.slice(0,64)};
   const preview=kind==='STUDENT'?await importAccounts(previewPayload,actor.userId,true):await importCurriculum(previewPayload,actor.userId,true);
-  if((preview as Row).canCommit===false)throw Object.assign(invalid('Curriculum import validation failed.',422,'CURRICULUM_IMPORT_INVALID'),{issues:(preview as Row).errors});
+  if((preview as Row).canCommit===false){
+    const issue=(preview as Row).errors?.[0];
+    throw Object.assign(invalid(issue?.message??'Dữ liệu khung chương trình không hợp lệ.',422,'CURRICULUM_IMPORT_INVALID'),{issues:(preview as Row).errors});
+  }
   return academicTransaction(async c=>{
     await c.query(`INSERT INTO "AcademicImportRequests"("Kind","IdempotencyKey","RequestHash","Payload","Preview","CreatedBy") VALUES($1,$2,$3,$4,$5,$6)
       ON CONFLICT("Kind","CreatedBy","IdempotencyKey") DO NOTHING`,[kind,key,hash,JSON.stringify(payload),JSON.stringify(preview),actor.userId]);

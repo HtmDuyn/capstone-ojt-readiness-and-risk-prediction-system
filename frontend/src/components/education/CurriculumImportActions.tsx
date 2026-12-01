@@ -1,8 +1,8 @@
-import { resolveCurriculumCourseIds } from '@/services/educationService';
 import React from "react";
 import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, RefreshCw, Upload, X } from "lucide-react";
 import { curriculumService } from '@/services/educationService';
 import { friendlyErrorMessage } from '@/utils/shared/friendlyError';
+import { groupCurriculumCombos, curriculumEntryKindLabel } from '@/utils/education/curriculumDisplay';
 import type { CurriculumDetail, CurriculumImportPayload, CurriculumImportPreviewResponse, Major } from '@/types/education/curriculum.types';
 
 /* =========================================================
@@ -228,7 +228,6 @@ export const CurriculumImportActions:
           const { createCurriculumWorkbookTools } = await import('@/utils/education/curriculumImportWorkbook');
           const { parseWorkbook } = createCurriculumWorkbookTools(
             majors, selectedMajorCode, curriculumDetail,
-            codes => resolveCurriculumCourseIds(codes, curriculumDetail),
           );
           const parsedPayload =
             await parseWorkbook(
@@ -513,7 +512,7 @@ export const CurriculumImportActions:
                     Các sheet không có dữ liệu vẫn giữ nguyên hàng tiêu đề.
                   </p>
                   <p className="mt-2 text-sm leading-6 text-blue-700">
-                    Chuyên ngành lấy theo bộ lọc hiện tại; tổng tín chỉ được tính từ danh sách môn. Phiên bản, năm áp dụng và thang GPA được tự điền theo khung đang chọn hoặc dùng giá trị mặc định.
+                    Chuyên ngành lấy theo bộ lọc hiện tại; tổng tín chỉ được tính từ danh sách môn. Thang GPA được tự điền theo khung đang chọn hoặc dùng giá trị mặc định.
                   </p>
                 </div>
 
@@ -588,7 +587,7 @@ export const CurriculumImportActions:
 
                         {/* COUNTS */}
 
-                        <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+                        <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-3">
                           <div className="rounded-xl bg-blue-50 p-4">
                             <p className="text-xs font-medium text-blue-600">
                               Môn học
@@ -603,7 +602,7 @@ export const CurriculumImportActions:
 
                           <div className="rounded-xl bg-purple-50 p-4">
                             <p className="text-xs font-medium text-purple-600">
-                              Combo
+                              Tổng combo
                             </p>
 
                             <p className="mt-1 text-xl font-bold text-purple-800">
@@ -625,19 +624,22 @@ export const CurriculumImportActions:
                             </p>
                           </div>
 
-                          <div className="rounded-xl bg-emerald-50 p-4">
-                            <p className="text-xs font-medium text-emerald-600">
-                              Tương đương
-                            </p>
-
-                            <p className="mt-1 text-xl font-bold text-emerald-800">
-                              {
-                                preview.equivalenceCount
-                              }
-                            </p>
-                          </div>
                         </div>
                       </div>
+
+                      {payload.combos.length > 0 && (
+                        <div className="rounded-2xl border border-slate-200 bg-white p-5">
+                          <h4 className="font-semibold text-slate-800">Số lượng combo theo nhóm</h4>
+                          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                            {groupCurriculumCombos(payload.combos).map(group => (
+                              <div key={group.prefix} className="rounded-xl border border-purple-100 bg-purple-50/50 p-4">
+                                <p className="text-sm font-medium text-purple-700">{group.label}</p>
+                                <p className="mt-1 text-xl font-bold text-purple-800">{group.items.length}</p>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
 
                       {/* CURRICULUM INFO */}
 
@@ -659,17 +661,6 @@ export const CurriculumImportActions:
                             </p>
                           </div>
 
-                          <div>
-                            <p className="text-xs text-slate-400">
-                              Phiên bản
-                            </p>
-
-                            <p className="mt-1 font-semibold text-slate-700">
-                              {
-                                preview.normalized.curriculum.version
-                              }
-                            </p>
-                          </div>
 
                           <div className="md:col-span-2">
                             <p className="text-xs text-slate-400">
@@ -695,17 +686,6 @@ export const CurriculumImportActions:
                             </p>
                           </div>
 
-                          <div>
-                            <p className="text-xs text-slate-400">
-                              Năm áp dụng
-                            </p>
-
-                            <p className="mt-1 font-semibold text-slate-700">
-                              {
-                                preview.normalized.curriculum.effectiveYear
-                              }
-                            </p>
-                          </div>
                         </div>
                       </div>
 
@@ -719,9 +699,9 @@ export const CurriculumImportActions:
                         </div>
 
                         <div className="max-h-[320px] overflow-auto">
-                          <table className="w-full min-w-[880px] table-fixed text-left text-sm">
+                          <table className="w-full min-w-[1040px] table-fixed text-left text-sm">
                             <caption className="sr-only">Xem trước môn học trong khung chương trình</caption>
-                            <colgroup><col className="w-[16%]" /><col className="w-[42%]" /><col className="w-[14%]" /><col className="w-[10%]" /><col className="w-[18%]" /></colgroup>
+                            <colgroup><col className="w-[14%]" /><col className="w-[28%]" /><col className="w-[10%]" /><col className="w-[9%]" /><col className="w-[15%]" /><col className="w-[24%]" /></colgroup>
                             <thead className="sticky top-0 border-b border-[#CBD5E1] bg-[#EFF6FF] text-[#334155]">
                               <tr>
                                 <th scope="col" className="px-4 py-3 text-left align-middle font-semibold leading-5 text-slate-600">
@@ -743,59 +723,71 @@ export const CurriculumImportActions:
                                 <th scope="col" className="px-4 py-3 text-left align-middle font-semibold leading-5 text-slate-600">
                                   Loại
                                 </th>
+                                <th scope="col" className="px-4 py-3 text-left align-middle font-semibold leading-5 text-slate-600">
+                                  Môn tiên quyết
+                                </th>
                               </tr>
                             </thead>
 
                             <tbody className="divide-y divide-[#E2E8F0]">
-                              {payload.courses.map(
-                                (
-                                  course,
-                                  index,
-                                ) => {
-                                  const normalized =
-                                    preview.normalized.courses[
-                                      index
-                                    ];
-
-                                  return (
-                                    <tr
-                                      key={`${course.courseCode}-${index}`}
-                                      className="bg-white transition-colors duration-150 hover:bg-[#EAF2FF]"
-                                    >
-                                      <td className="break-words px-4 py-3 align-top font-semibold leading-6 text-orange-600">
-                                        {
-                                          course.courseCode
-                                        }
-                                      </td>
-
-                                      <td className="break-words px-4 py-3 align-top leading-6 text-slate-700">
-                                        {normalized?.name ??
-                                          "—"}
-                                      </td>
-
-                                      <td className="px-4 py-3 text-center align-top leading-6 tabular-nums text-slate-600">
-                                        {course.semester === 0 ? "Chuẩn bị" : `Kỳ ${course.semester}`}
-                                      </td>
-
-                                      <td className="px-4 py-3 text-center align-top leading-6 tabular-nums text-slate-600">
-                                        {
-                                          course.credits
-                                        }
-                                      </td>
-
-                                      <td className="break-words px-4 py-3 align-top text-xs leading-6 text-slate-600">
-                                        {
-                                          course.entryKind
-                                        }
-                                      </td>
-                                    </tr>
-                                  );
-                                },
-                              )}
+                              {(['COURSE', 'COMBO_SLOT', 'ELECTIVE_SLOT'] as const).map(kind => {
+                                const rows = payload.courses
+                                  .map((course, index) => ({ course, index }))
+                                  .filter(({ course }) => course.entryKind === kind);
+                                const label = curriculumEntryKindLabel(kind);
+                                return <React.Fragment key={kind}>
+                                  <tr className="bg-slate-100">
+                                    <th colSpan={6} scope="rowgroup" className="px-4 py-3 text-left text-sm font-semibold text-slate-700">
+                                      {label} ({rows.length})
+                                    </th>
+                                  </tr>
+                                  {rows.map(({ course, index }) => {
+                                    const normalized = preview.normalized.courses[index];
+                                    const prerequisites = payload.prerequisites.filter(group =>
+                                      payload.courseRefs[String(group.courseId)]?.toLowerCase() === course.courseCode?.toLowerCase(),
+                                    );
+                                    return (
+                                      <tr key={`${course.courseCode}-${index}`} className="bg-white transition-colors duration-150 hover:bg-[#EAF2FF]">
+                                        <td className="break-words px-4 py-3 align-top font-semibold leading-6 text-orange-600">{course.courseCode}</td>
+                                        <td className="break-words px-4 py-3 align-top leading-6 text-slate-700">{normalized?.name ?? '—'}</td>
+                                        <td className="px-4 py-3 text-center align-top leading-6 tabular-nums text-slate-600">{course.semester}</td>
+                                        <td className="px-4 py-3 text-center align-top leading-6 tabular-nums text-slate-600">{course.credits}</td>
+                                        <td className="break-words px-4 py-3 align-top text-xs leading-6 text-slate-600">{label}</td>
+                                        <td className="break-words px-4 py-3 align-top text-xs leading-6 text-slate-600">
+                                          {prerequisites.length
+                                            ? prerequisites.map(group => group.prerequisiteCourseIds.map(id => payload.courseRefs[String(id)] ?? `ID ${id}`).join(' or ')).join(', ')
+                                            : '—'}
+                                        </td>
+                                      </tr>
+                                    );
+                                  })}
+                                </React.Fragment>;
+                              })}
                             </tbody>
                           </table>
                         </div>
                       </div>
+
+                      {payload.combos.length > 0 && (
+                        <div className="rounded-2xl border border-slate-200 bg-white p-5">
+                          <h4 className="font-semibold text-slate-800">Chi tiết combo</h4>
+                          <div className="mt-4 space-y-4">
+                            {groupCurriculumCombos(payload.combos).map(group => (
+                              <section key={group.prefix}>
+                                <h5 className="text-sm font-semibold text-purple-800">{group.label}</h5>
+                                <ul className="mt-2 space-y-1.5 text-sm text-slate-700">
+                                  {group.items.map(combo => (
+                                    <li key={combo.code} className="break-words">
+                                      <span className="font-semibold text-purple-800">{combo.code}</span>
+                                      <span className="ml-2">{combo.name}</span>
+                                    </li>
+                                  ))}
+                                </ul>
+                              </section>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   )}
               </div>
