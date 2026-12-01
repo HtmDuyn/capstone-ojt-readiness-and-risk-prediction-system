@@ -10,8 +10,8 @@ export const placementStatusLabels: Record<PlacementStatus, string> = {
 
 export const placementStatusColors: Record<PlacementStatus, string> = {
   REJECTED: "border-rose-200 bg-rose-50 text-rose-700",
-  ACCEPTED: "border-blue-200 bg-blue-50 text-blue-700",
-  WAITING_RESPONSE: "border-violet-200 bg-violet-50 text-violet-700",
+  ACCEPTED: "border-emerald-200 bg-emerald-50 text-emerald-700",
+  WAITING_RESPONSE: "border-amber-200 bg-amber-50 text-amber-700",
   NOT_APPLIED: "border-slate-200 bg-slate-100 text-slate-600",
 };
 
