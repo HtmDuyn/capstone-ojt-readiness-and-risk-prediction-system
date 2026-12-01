@@ -1,10 +1,8 @@
 import { requireJsonBody } from '../../middleware/json-body';
 import { Router } from "express";
 import { changePassword } from './auth.service';
-import { requestPasswordReset } from './password-reset.service';
 import { resetPasswordWithCode, sendPasswordResetCode } from './self-password-reset.service';
-import { authorizeRoles } from '../../middleware/authorize';
-import { positiveId, inputObject, invalid } from '../students/student.validation';
+import { inputObject } from '../students/student.validation';
 
 import {
   authenticate,
@@ -33,14 +31,6 @@ router.post('/reset-password', requireJsonBody, async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
-router.post('/users/password-reset', authenticate, authorizeRoles('ADMIN'), async (req,res,next) => {
-  try {
-    if(Object.keys(req.query).length)throw invalid('Provide userId in the JSON body, not query parameters.');
-    const body=inputObject(req.body,['userId']);
-    res.status(202).json({success:true,data:await requestPasswordReset(positiveId(body.userId,'userId'),req.user!.userId)});
-  }
-  catch(error) { next(error); }
-});
 router.post('/change-password', authenticate, requireJsonBody, async (req, res, next) => {
   try {
     await changePassword(req.user!.userId, req.body?.currentPassword, req.body?.newPassword);

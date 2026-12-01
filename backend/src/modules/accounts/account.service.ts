@@ -10,7 +10,10 @@ import type {
 
 import {
   findRoleById,
+  listAccountRoles,
 } from "../system/roles/role.repository";
+
+export const getAccountRoles = () => listAccountRoles();
 
 import {
   accountTransaction,
