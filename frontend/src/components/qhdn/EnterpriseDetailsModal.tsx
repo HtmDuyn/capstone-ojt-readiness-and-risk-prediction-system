@@ -17,6 +17,18 @@ import {
 import { positionTotals, recruitmentLabels } from "@/utils/qhdn/qhdnEnterprise";
 import type { CompanyListItem, PositionListItem } from "@/types/qhdn/qhdnTypes";
 
+export function EnterpriseClassification({ isPriorityPartner }: { isPriorityPartner?: boolean }) {
+  return (
+    <span
+      className={`inline-flex whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-semibold ${isPriorityPartner
+        ? "border-amber-200 bg-amber-50 text-amber-800"
+        : "border-slate-200 bg-slate-50 text-slate-600"}`}
+    >
+      {isPriorityPartner ? "Ưu tiên" : "Tiêu chuẩn"}
+    </span>
+  );
+}
+
 export function EnterpriseStatus({ status }: { status: string }) {
   const tone = ["ACTIVE", "OPEN", "PUBLISHED"].includes(status)
     ? "border-emerald-200 bg-emerald-50 text-emerald-700"

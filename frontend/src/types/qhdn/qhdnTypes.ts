@@ -37,6 +37,7 @@ export interface EnterpriseImportRow {
   email: string;
   fullName: string;
   name: string;
+  isPriorityPartner?: boolean;
 
 }
 
@@ -90,6 +91,7 @@ export interface CompanyListItem {
   id: number;
   code: string;
   name: string;
+  isPriorityPartner: boolean;
   address?: string | null;
   industry?: string | null;
   contactPersonName?: string | null;

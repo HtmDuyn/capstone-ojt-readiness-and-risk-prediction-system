@@ -23,6 +23,7 @@ import {
   workflowSecondary,
 } from "@/components/qhdn/StudentWorkflowUi";
 import {
+  EnterpriseClassification,
   EnterpriseDetailsModal,
   EnterpriseStatus,
 } from "@/components/qhdn/EnterpriseDetailsModal";
@@ -397,14 +398,15 @@ export default function QhdnEnterpriseManagement() {
             )}
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1200px] table-fixed text-left text-sm">
+            <table className="w-full min-w-[1360px] table-fixed text-left text-sm">
               <colgroup>
                 <col className="w-16" />
-                <col className="w-[22%]" />
-                <col className="w-[16%]" />
-                <col className="w-[18%]" />
+                <col className="w-[19%]" />
+                <col className="w-[15%]" />
+                <col className="w-[13%]" />
                 <col className="w-[14%]" />
-                <col className="w-[14%]" />
+                <col className="w-[12%]" />
+                <col className="w-[11%]" />
                 <col />
               </colgroup>
               <thead className="border-b border-slate-200 bg-slate-50/80 text-[11px] uppercase tracking-wide text-slate-500">
@@ -412,6 +414,7 @@ export default function QhdnEnterpriseManagement() {
                   {[
                     "STT",
                     "Doanh nghiệp",
+                    "Phân loại DN",
                     "Liên hệ",
                     "Vị trí tuyển dụng",
                     "Chỉ tiêu tiếp nhận",
@@ -454,6 +457,9 @@ export default function QhdnEnterpriseManagement() {
                                 {c.code} · {c.industry || "Chưa có lĩnh vực"}
                               </p>
                             </div>
+                          </td>
+                          <td className={cell}>
+                            <EnterpriseClassification isPriorityPartner={c.isPriorityPartner} />
                           </td>
                           <td className={cell}>
                             <p className="truncate font-medium text-slate-700" title={c.contactPersonName || undefined}>

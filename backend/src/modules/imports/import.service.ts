@@ -133,7 +133,11 @@ async function performAccountImport(body: unknown, actorId: number, preview = fa
         await importAcademicProfile(client,p.entityId!,row.academic,actorId);
       } else {
         if (!p.entityId) {
-          const ent = await client.query('INSERT INTO "Enterprises" ("EnterpriseCode","Name","Address","ContactEmail","ContactPersonName","Status") VALUES ($1,$2,$3,$4,$5,\'ACTIVE\') RETURNING "EnterpriseID"', [row.code, row.name, row.address ?? null, row.email, row.fullName]);
+          const ent = await client.query(
+            `INSERT INTO "Enterprises" ("EnterpriseCode","Name","Address","ContactEmail","ContactPersonName","IsPriorityPartner","Status")
+             VALUES ($1,$2,$3,$4,$5,$6,'ACTIVE') RETURNING "EnterpriseID"`,
+            [row.code, row.name, row.address ?? null, row.email, row.fullName, row.isPriorityPartner ?? false],
+          );
           p.entityId = ent.rows[0].EnterpriseID;
         }
         // Provision only the enterprise identity; recruitment is managed by the enterprise.

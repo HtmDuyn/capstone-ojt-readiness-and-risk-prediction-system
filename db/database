@@ -614,6 +614,7 @@ CREATE TABLE public."Enterprises" (
   "ContactPersonName" character varying(100),
   "ContactPhone" character varying(20),
   "ContactEmail" character varying(100),
+  "IsPriorityPartner" boolean DEFAULT false NOT NULL,
   "Status" character varying(20),
   "CreatedAt" timestamp without time zone DEFAULT CURRENT_TIMESTAMP,
   "DeletedAt" timestamp with time zone,
