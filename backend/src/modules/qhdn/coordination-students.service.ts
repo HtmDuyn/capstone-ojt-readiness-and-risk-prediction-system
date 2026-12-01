@@ -18,6 +18,8 @@ export async function coordinationStudents(params: Row, actor: Actor) {
       FROM "OJTSemesters" WHERE "Status" IN ('ACTIVE','OPEN','CLOSED')
       ORDER BY "StartDate" DESC NULLS LAST,"OJTSemesterID" DESC`)).rows;
     const from = `FROM "Students" s JOIN "Users" u USING ("UserID")
+      LEFT JOIN "TrainingPrograms" program ON program."ProgramID"=s."ProgramID"
+      LEFT JOIN "Specializations" major ON major."SpecializationID"=program."SpecializationID"
       LEFT JOIN LATERAL (SELECT ${calculatedEligibilitySql('s')} AS result) eligibility ON true
       JOIN LATERAL (
         SELECT r."OJTSemesterID" FROM "OJTRegistrations" r WHERE r."StudentID"=s."StudentID"
@@ -35,6 +37,7 @@ export async function coordinationStudents(params: Row, actor: Actor) {
         AND ($1::int IS NULL OR target."OJTSemesterID"=$1)`;
     const total = (await client.query(`SELECT count(*)::int AS total ${from}`, [semesterId])).rows[0].total;
     const items = (await client.query(`SELECT s."StudentID" AS id,s."StudentCode" AS "studentCode",u."FullName" AS "fullName",
+      major."SpecializationName" AS "majorName",
       target."OJTSemesterID" AS "ojtSemesterId",target."Name" AS "semesterName",
       CASE WHEN target."Status"='OPEN' THEN 'ACTIVE' ELSE target."Status" END AS "semesterStatus",
       (s."Status"='ACTIVE' AND u."Status"='ACTIVE') AS "isActive",

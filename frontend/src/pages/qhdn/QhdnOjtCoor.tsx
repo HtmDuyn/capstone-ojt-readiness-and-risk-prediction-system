@@ -18,6 +18,7 @@ type Student = {
   id: number;
   studentCode: string;
   fullName: string;
+  majorName: string | null;
   ojtSemesterId: number | null;
   semesterName: string | null;
   semesterStatus: string | null;
@@ -309,13 +310,13 @@ export default function QhdnOjtCoordination() {
           : 'Chưa có hồ sơ điều phối trong các kỳ đã chọn.'}</p> :
         <div className="overflow-x-auto">
           <table className="w-full min-w-[1000px] table-fixed text-left text-sm">
-            <colgroup><col className="w-12" /><col className="w-16" /><col className="w-[26%]" /><col /><col className="w-[220px]" /><col className="w-[192px]" /></colgroup>
+            <colgroup><col className="w-12" /><col className="w-16" /><col className="w-[22%]" /><col className="w-[18%]" /><col /><col className="w-[220px]" /><col className="w-[192px]" /></colgroup>
             <thead className="bg-slate-50 text-xs text-slate-500"><tr>
               <th scope="col" className="px-4 py-4 text-center"><input type="checkbox" className="size-4 accent-orange-600" aria-label="Chọn tất cả hồ sơ bị doanh nghiệp từ chối đủ điều kiện trên trang này" disabled={!pageSelectable.length || busy} checked={allSelected}
                 ref={element => { if (element) element.indeterminate = pageSelectedCount > 0 && !allSelected; }}
                 onChange={e => { const checked = e.target.checked; setSelectedIds(previous => selectPage(previous, pageSelectable.map(coordinationStudentKey), checked)); }} /></th>
-              {['STT', 'Sinh viên', 'Doanh nghiệp / Vị trí', 'Trạng thái', 'Thao tác'].map((label, index) =>
-                <th scope="col" key={label} className={'px-4 py-4 font-semibold ' + (index === 0 ? 'text-center' : index === 4 ? 'text-right' : '')}>{label}</th>)}
+              {['STT', 'Sinh viên', 'Chuyên ngành', 'Doanh nghiệp / Vị trí', 'Trạng thái', 'Thao tác'].map((label, index) =>
+                <th scope="col" key={label} className={'px-4 py-4 font-semibold ' + (index === 0 || index === 4 ? 'text-center' : index === 5 ? 'text-right' : '')}>{label}</th>)}
             </tr></thead>
             <tbody className="divide-y divide-slate-100">
               {paged.items.map((student, index) => {
@@ -334,8 +335,9 @@ export default function QhdnOjtCoordination() {
                     onChange={e => { const checked = e.target.checked; setSelectedIds(previous => { const next = new Set(previous); if (checked) { for (const id of [...next]) { const existing = data?.items.find(item => coordinationStudentKey(item) === id); if (existing?.ojtSemesterId !== student.ojtSemesterId) next.delete(id); } next.add(coordinationStudentKey(student)); } else next.delete(coordinationStudentKey(student)); return next; }); }} /></td>
                   <td className={cell + ' text-center tabular-nums text-slate-500'}>{paged.offset + index + 1}</td>
                   <td className={cell}><p className="font-semibold text-slate-800">{student.fullName}</p><p className="mt-1 text-xs text-slate-500">{student.studentCode}</p><p className="mt-1 text-xs text-orange-700">{student.semesterName ?? 'Chưa xác định kỳ OJT'}</p></td>
+                  <td className={cell + ' break-words'}>{student.majorName || '—'}</td>
                   <td className={cell}><p className="break-words text-slate-700">{student.companyName || 'Chưa có doanh nghiệp'}</p><p className="mt-1 break-words text-xs text-slate-500">{student.positionTitle}</p></td>
-                  <td className={cell}>
+                  <td className={cell + ' text-center'}>
                     <span className={'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-semibold ' + placementStatusColors[status]}>
                       <span className="h-1.5 w-1.5 rounded-full bg-current" />{placementStatusLabels[status]}
                     </span>
