@@ -78,6 +78,13 @@ const EducationCurriculumPlan: React.FC = () => {
   const selectedMajor = majors.find((m) => String(m.id) === majorId);
   const description = detail?.description?.trim() ?? "";
   const hasLongDescription = description.length > 240;
+  const visibleCourses = React.useMemo(() => {
+    if (!detail) return [];
+    const comboCodes = new Set(detail.combos.map(combo => combo.code.trim().toUpperCase()));
+    return detail.courses.filter(course =>
+      course.entryKind !== 'COMBO_SLOT' && !comboCodes.has(course.courseCode.trim().toUpperCase()),
+    );
+  }, [detail]);
   const prerequisiteByCourse = React.useMemo(() => {
     const labels = new Map<number, string>();
     if (!detail) return labels;
@@ -204,7 +211,7 @@ const EducationCurriculumPlan: React.FC = () => {
                 </p>
                 {hasLongDescription && <button type="button" onClick={() => setDescriptionExpanded(value => !value)} aria-expanded={descriptionExpanded} className="mt-2 text-sm font-medium text-orange-700 hover:underline focus-visible:rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500">{descriptionExpanded ? 'Thu gọn' : 'Xem thêm'}</button>}
               </div>
-            <div className="flex items-end justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wide text-blue-700">Chi tiết đào tạo</p><h3 className="mt-1 flex items-center gap-2 text-base font-bold text-slate-900"><BookOpen size={18} className="text-blue-700"/>Môn học trong khung</h3></div><span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">{detail.courses.length} môn</span></div>
+            <div className="flex items-end justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wide text-blue-700">Chi tiết đào tạo</p><h3 className="mt-1 flex items-center gap-2 text-base font-bold text-slate-900"><BookOpen size={18} className="text-blue-700"/>Môn học trong khung</h3></div><span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">{visibleCourses.length} môn</span></div>
             <div className="overflow-x-auto rounded-2xl border border-slate-200">
               <table className="w-full min-w-[1040px] table-fixed text-left text-sm">
                 <caption className="sr-only">Danh sách môn học trong khung chương trình</caption>
@@ -226,9 +233,10 @@ const EducationCurriculumPlan: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {(['COURSE', 'COMBO_SLOT', 'ELECTIVE_SLOT'] as const).map(kind => {
-                    const courses = detail.courses.filter(course => course.entryKind === kind);
+                  {(['COURSE', 'ELECTIVE_SLOT'] as const).map(kind => {
+                    const courses = visibleCourses.filter(course => course.entryKind === kind);
                     const label = curriculumEntryKindLabel(kind);
+                    if (!courses.length) return null;
                     return <React.Fragment key={kind}>
                       <tr className="bg-slate-100">
                         <th colSpan={6} scope="rowgroup" className="px-4 py-3 text-left text-sm font-semibold text-slate-700">

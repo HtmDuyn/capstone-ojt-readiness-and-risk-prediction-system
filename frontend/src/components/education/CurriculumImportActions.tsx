@@ -730,11 +730,12 @@ export const CurriculumImportActions:
                             </thead>
 
                             <tbody className="divide-y divide-[#E2E8F0]">
-                              {(['COURSE', 'COMBO_SLOT', 'ELECTIVE_SLOT'] as const).map(kind => {
+                              {(['COURSE', 'ELECTIVE_SLOT'] as const).map(kind => {
                                 const rows = payload.courses
                                   .map((course, index) => ({ course, index }))
-                                  .filter(({ course }) => course.entryKind === kind);
+                                  .filter(({ course }) => course.entryKind === kind && !payload.combos.some(combo => combo.code.trim().toUpperCase() === course.courseCode?.trim().toUpperCase()));
                                 const label = curriculumEntryKindLabel(kind);
+                                if (!rows.length) return null;
                                 return <React.Fragment key={kind}>
                                   <tr className="bg-slate-100">
                                     <th colSpan={6} scope="rowgroup" className="px-4 py-3 text-left text-sm font-semibold text-slate-700">
