@@ -37,6 +37,10 @@ export interface EnterpriseImportRow {
   email: string;
   fullName: string;
   name: string;
+  contactPersonName?: string;
+  contactPhone?: string;
+  address?: string;
+  industry?: string;
   isPriorityPartner?: boolean;
 
 }

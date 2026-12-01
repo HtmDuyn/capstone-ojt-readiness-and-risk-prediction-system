@@ -106,6 +106,7 @@ export default function QhdnEnterpriseManagement() {
   useQhdnCacheRefresh(['/companies:','/positions:'],()=>setRevision(value=>value+1),300);
   const [search, setSearch] = useState(""),
     [status, setStatus] = useState(""),
+    [companyType, setCompanyType] = useState(""),
     [recruiting, setRecruiting] = useState(""),
     [page, setPage] = useState(1);
   const [selected, setSelected] = useState<{
@@ -185,7 +186,7 @@ export default function QhdnEnterpriseManagement() {
       });
     return () => controller.abort();
   }, [revision, semester, catalog.loading, loadPositions]);
-  useEffect(() => setPage(1), [search, status, recruiting, catalog.periodId, catalog.yearId]);
+  useEffect(() => setPage(1), [search, status, companyType, recruiting, catalog.periodId, catalog.yearId]);
   const scope = catalog.selectedPeriod?.name ||
     (catalog.yearId ? "Năm học " + catalog.years.find((y) => String(y.id) === catalog.yearId)?.code : "Tất cả học kỳ chính");
   const grouped = useMemo(() => {
@@ -202,6 +203,7 @@ export default function QhdnEnterpriseManagement() {
       hasSlots = c.status === "ACTIVE" && totals.available > 0;
     return (
       (!status || c.status === status) &&
+      (!companyType || companyType === (c.isPriorityPartner ? "PRIORITY" : "STANDARD")) &&
       (positionsLoading ||
         !!positionsError ||
         !recruiting ||
@@ -224,6 +226,7 @@ export default function QhdnEnterpriseManagement() {
   const reset = () => {
     setSearch("");
     setStatus("");
+    setCompanyType("");
     setRecruiting("");
   };
   return (
@@ -329,7 +332,7 @@ export default function QhdnEnterpriseManagement() {
                 </button>
               </div>
             </div>
-            <div className="grid grid-cols-1 items-end gap-4 sm:grid-cols-2 xl:grid-cols-6">
+            <div className="grid grid-cols-1 items-end gap-4 sm:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-7">
               <div className="min-w-0 sm:col-span-2">
                 <Field label="Tìm doanh nghiệp">
                   <div className="relative">
@@ -348,6 +351,18 @@ export default function QhdnEnterpriseManagement() {
                 </Field>
               </div>
               <AcademicPeriodFilter selection={catalog} layout="grid" controlClassName={filterInput} />
+              <Field label="Loại doanh nghiệp">
+                <select
+                  aria-label="Loại doanh nghiệp"
+                  className={filterInput}
+                  value={companyType}
+                  onChange={(e) => setCompanyType(e.target.value)}
+                >
+                  <option value="">Tất cả loại</option>
+                  <option value="PRIORITY">Ưu tiên</option>
+                  <option value="STANDARD">Tiêu chuẩn</option>
+                </select>
+              </Field>
               <Field label="Trạng thái hợp tác">
                 <select
                   aria-label="Trạng thái hợp tác"
@@ -381,7 +396,7 @@ export default function QhdnEnterpriseManagement() {
                 </strong>{" "}
                 {scope}. Chỗ còn nhận chỉ tính vị trí đang mở.
               </span>
-              {(search || status || recruiting) && (
+              {(search || status || companyType || recruiting) && (
                 <button
                   className="flex items-center gap-1 font-semibold text-orange-600"
                   onClick={reset}
@@ -401,8 +416,8 @@ export default function QhdnEnterpriseManagement() {
             <table className="w-full min-w-[1360px] table-fixed text-left text-sm">
               <colgroup>
                 <col className="w-16" />
-                <col className="w-[19%]" />
-                <col className="w-[15%]" />
+                <col className="w-[18%]" />
+                <col className="w-[16%]" />
                 <col className="w-[13%]" />
                 <col className="w-[14%]" />
                 <col className="w-[12%]" />
@@ -414,14 +429,14 @@ export default function QhdnEnterpriseManagement() {
                   {[
                     "STT",
                     "Doanh nghiệp",
-                    "Phân loại DN",
+                    "Phân loại doanh nghiệp",
                     "Liên hệ",
                     "Vị trí tuyển dụng",
                     "Chỉ tiêu tiếp nhận",
                     "Trạng thái",
                     "Thao tác",
                   ].map((h, index) => (
-                    <th scope="col" className={'whitespace-nowrap px-5 py-4 font-bold last:text-right sm:px-6 ' + (index === 0 ? 'text-center' : '')} key={h}>
+                    <th scope="col" className={'whitespace-nowrap px-5 py-4 font-bold last:text-right sm:px-6 ' + (index === 0 || h === 'Phân loại doanh nghiệp' ? 'text-center' : '')} key={h}>
                       {h}
                     </th>
                   ))}
@@ -458,7 +473,7 @@ export default function QhdnEnterpriseManagement() {
                               </p>
                             </div>
                           </td>
-                          <td className={cell}>
+                          <td className={cell + " text-center"}>
                             <EnterpriseClassification isPriorityPartner={c.isPriorityPartner} />
                           </td>
                           <td className={cell}>

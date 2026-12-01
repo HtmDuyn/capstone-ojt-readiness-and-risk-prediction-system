@@ -133,10 +133,11 @@ async function performAccountImport(body: unknown, actorId: number, preview = fa
         await importAcademicProfile(client,p.entityId!,row.academic,actorId);
       } else {
         if (!p.entityId) {
+          const contactPersonName = row.contactPersonName ?? (row.fullName.length <= 100 ? row.fullName : null);
           const ent = await client.query(
-            `INSERT INTO "Enterprises" ("EnterpriseCode","Name","Address","ContactEmail","ContactPersonName","IsPriorityPartner","Status")
-             VALUES ($1,$2,$3,$4,$5,$6,'ACTIVE') RETURNING "EnterpriseID"`,
-            [row.code, row.name, row.address ?? null, row.email, row.fullName, row.isPriorityPartner ?? false],
+            `INSERT INTO "Enterprises" ("EnterpriseCode","Name","Address","ContactEmail","ContactPersonName","ContactPhone","IsPriorityPartner","Industry","Status")
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'ACTIVE') RETURNING "EnterpriseID"`,
+            [row.code, row.name, row.address ?? null, row.email, contactPersonName, row.contactPhone ?? null, row.isPriorityPartner ?? false, row.industry ?? null],
           );
           p.entityId = ent.rows[0].EnterpriseID;
         }

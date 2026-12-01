@@ -7352,6 +7352,10 @@ ON CONFLICT ("EnterpriseCode") DO UPDATE SET
   "ContactPersonName"=EXCLUDED."ContactPersonName","ContactPhone"=EXCLUDED."ContactPhone",
   "ContactEmail"=EXCLUDED."ContactEmail","Status"=EXCLUDED."Status";
 
+UPDATE public."Enterprises"
+SET "IsPriorityPartner" = true
+WHERE "EnterpriseCode" IN ('TECHVIET', 'FINBRIDGE', 'MEDTECHVN', 'FINNEXT');
+
 INSERT INTO public."Users" ("Username","PasswordHash","Email","FullName","RoleID","Status","MustChangePassword","AuthVersion")
 SELECT account."Username",'$2b$12$ZS/2L4FG.RqQuHakq1UA4eI/cA3z.Z0MLL.zvpLOIWhaLzYSgf9Ii',
   account."Email",account."FullName",enterprise_role."RoleID",'ACTIVE',false,0

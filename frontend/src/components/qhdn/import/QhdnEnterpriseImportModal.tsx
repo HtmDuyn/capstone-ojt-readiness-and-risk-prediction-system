@@ -42,6 +42,10 @@ export function QhdnEnterpriseImportModal({ isOpen, onClose, onImported, mode = 
     name:row.name.trim(),
     fullName:row.fullName.trim(),
     email:row.email.trim().toLowerCase(),
+    contactPersonName:row.contactPersonName,
+    contactPhone:row.contactPhone,
+    address:row.address,
+    industry:row.industry,
     isPriorityPartner:row.isPriorityPartner ?? false,
    }));
    const codes=normalized.flatMap(row=>row.code?[row.code]:[]);
@@ -58,28 +62,49 @@ export function QhdnEnterpriseImportModal({ isOpen, onClose, onImported, mode = 
  const step=result?3:preview?2:1;
  const tableRows=preview&&payload?payload.rows:rows;
  const safePage=Math.min(page,Math.max(1,Math.ceil(tableRows.length/20)));
+ const fileColumns = mode === 'file';
+ const tableHeaders = [
+  'STT', 'Mã doanh nghiệp', 'Tên Doanh nghiệp', fileColumns ? 'Người liên hệ' : 'Người nhận tài khoản', 'Email nhận tài khoản',
+  ...(fileColumns ? ['Số điện thoại', 'Địa chỉ', 'Lĩnh vực'] : []),
+  'Phân loại doanh nghiệp',
+ ];
  const rowsTable = (
   <div className="space-y-3">
    <div className="max-h-[45vh] overflow-auto rounded-xl border border-slate-200">
-    <table className="w-full min-w-[780px] text-left text-sm">
+    <table className={`w-full text-left text-sm ${fileColumns ? 'min-w-[1100px]' : 'min-w-[780px]'}`}>
      <thead className="sticky top-0 bg-slate-50 text-xs text-slate-500">
       <tr>
-       {['STT','Mã doanh nghiệp','Tên doanh nghiệp','Phân loại','Người phụ trách','Email nhận tài khoản'].map((label,index)=>(
-        <th scope="col" key={label} className={'px-3 py-3 font-semibold '+(index===0?'w-14 text-center':'')}>{label}</th>
+       {tableHeaders.map((label,index)=>(
+        <th scope="col" key={label} className={`px-3 py-3 font-semibold ${index === 0 ? 'w-14 text-center' : ''} ${label === 'Phân loại doanh nghiệp' ? 'text-center' : ''}`}>{label}</th>
        ))}
       </tr>
      </thead>
      <tbody className="divide-y divide-slate-100">
-      {tableRows.slice((safePage-1)*20,safePage*20).map((row,index)=>(
-       <tr key={row.email}>
-        <td className="px-3 py-3 text-center tabular-nums text-slate-500">{(safePage-1)*20+index+1}</td>
-        <td className="px-3 py-3 text-xs font-medium text-slate-500">{row.code||'Tự sinh khi tạo'}</td>
-        <td className="px-3 py-3">{row.name}</td>
-        <td className="px-3 py-3"><EnterpriseClassification isPriorityPartner={row.isPriorityPartner} /></td>
-        <td className="px-3 py-3">{row.fullName}</td>
-        <td className="break-all px-3 py-3">{row.email}</td>
-       </tr>
-      ))}
+      {tableRows.slice((safePage-1)*20,safePage*20).map((row,index)=>{
+       const contactName = row.contactPersonName ?? (row.fullName.length <= 100 ? row.fullName : null);
+       return (
+        <tr key={row.email}>
+         <td className="px-3 py-3 text-center tabular-nums text-slate-500">{(safePage-1)*20+index+1}</td>
+         <td className="px-3 py-3 text-xs font-medium text-slate-500">{row.code||'Tự sinh khi tạo'}</td>
+         <td className="px-3 py-3">{row.name}</td>
+         <td className="px-3 py-3">
+          {fileColumns ? contactName || '—' : row.fullName}
+          {fileColumns && contactName !== row.fullName && (
+           <span className="mt-1 block text-xs text-slate-500">Nhận tài khoản: {row.fullName}</span>
+          )}
+         </td>
+         <td className="break-all px-3 py-3">{row.email}</td>
+         {fileColumns && (
+          <>
+           <td className="whitespace-nowrap px-3 py-3">{row.contactPhone || '—'}</td>
+           <td className="px-3 py-3">{row.address || '—'}</td>
+           <td className="px-3 py-3">{row.industry || '—'}</td>
+          </>
+         )}
+         <td className="px-3 py-3 text-center"><EnterpriseClassification isPriorityPartner={row.isPriorityPartner} /></td>
+        </tr>
+       );
+      })}
      </tbody>
     </table>
    </div>
@@ -91,7 +116,13 @@ export function QhdnEnterpriseImportModal({ isOpen, onClose, onImported, mode = 
   {error&&<div role="alert" className="mb-4"><Notice>{error}</Notice></div>}
   {result?<div className="space-y-5 py-4 text-center"><CheckCircle2 size={44} className="mx-auto text-emerald-600"/><h3 className="text-xl font-semibold text-slate-800">Đã tạo tài khoản doanh nghiệp</h3><p className="text-sm leading-relaxed text-slate-500">Đã xử lý {result.total} doanh nghiệp, tạo mới {result.created} tài khoản. {emailDeliveryMessage(result.emailDelivery)} Doanh nghiệp cần đổi mật khẩu trước khi cập nhật hồ sơ và đăng tuyển.</p><button type="button" className={workflowPrimary} onClick={onClose}>Hoàn tất & về danh sách</button></div>:!preview?<form onSubmit={check} className="space-y-5">
    {mode==='file'?<div className="space-y-4">
-    <div className="flex flex-wrap items-start justify-between gap-3 rounded-xl bg-blue-50 p-4"><p className="max-w-lg text-sm leading-relaxed text-blue-800">Mỗi dòng gồm 3 cột bắt buộc: <strong>name, fullName, email</strong>. Mã doanh nghiệp được tự động sinh khi tạo tài khoản. Email dùng để đăng nhập và nhận tài khoản. Tối đa 500 doanh nghiệp/lần, file 8 MB; chỉ đọc sheet đầu tiên.</p><button type="button" className={workflowSecondary+' whitespace-nowrap'} disabled={busy} onClick={template}><Download size={15}/>Tải file mẫu</button></div>
+    <div className="flex flex-wrap items-start justify-between gap-3 rounded-xl bg-blue-50 p-4">
+     <div className="max-w-lg space-y-2 text-sm leading-relaxed text-blue-800">
+      <p>Ba cột bắt buộc là <strong>Tên Doanh nghiệp, Người liên hệ, email</strong>. Tên người liên hệ cũng là tên người nhận tài khoản. File mẫu có thêm <strong>Số điện thoại, Địa chỉ, Lĩnh vực, Loại doanh nghiệp</strong>.</p>
+      <p>Nhập Ưu tiên hoặc Tiêu chuẩn vào cột Loại doanh nghiệp. Ô trống mặc định là Tiêu chuẩn. Tối đa 500 doanh nghiệp mỗi lần, file tối đa 8 MB. Hệ thống chỉ đọc sheet đầu tiên.</p>
+     </div>
+     <button type="button" className={workflowSecondary+' whitespace-nowrap'} disabled={busy} onClick={template}><Download size={15}/>Tải file mẫu</button>
+    </div>
     <label className="flex cursor-pointer flex-col items-center gap-3 rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50 p-5 text-center transition hover:border-orange-300"><FileSpreadsheet size={30} className="text-orange-600"/><span className="text-sm font-semibold text-slate-700">Chọn file Excel (.xlsx) hoặc CSV (.csv)</span><input type="file" aria-label="Chọn file danh sách doanh nghiệp" accept=".xlsx,.csv" disabled={busy} onChange={loadFile} className="block max-w-full text-sm text-slate-500 file:mr-3 file:rounded-lg file:border-0 file:bg-white file:px-3 file:py-2 file:font-semibold file:text-orange-700"/>{fileName&&<span className="break-all text-xs text-slate-600">{fileName} · {rows.length} doanh nghiệp hợp lệ</span>}{busy&&<span role="status" className="text-sm text-slate-500">Đang xử lý…</span>}</label>
     {!!rows.length&&rowsTable}
    </div>:<><p className="rounded-xl bg-blue-50 p-4 text-sm leading-relaxed text-blue-800">Mã doanh nghiệp được tự động sinh khi tạo tài khoản. Bạn chỉ cần nhập tên doanh nghiệp, người phụ trách và email. Doanh nghiệp tự cập nhật hồ sơ sau khi đăng nhập và đổi mật khẩu.</p>
