@@ -12,8 +12,8 @@ export async function importAcademicProfile(c: PoolClient, studentId: number, ra
   if (!Array.isArray(b.courseResults) || b.courseResults.length > 1000) throw invalid('courseResults must be an array of at most 1000 results.');
   const student = (await c.query('SELECT * FROM "Students" WHERE "StudentID"=$1 AND "DeletedAt" IS NULL FOR UPDATE', [studentId])).rows[0];
   if (!student) throw invalid('Student not found or deleted.', 409);
+  const existingPlacement = (await c.query('SELECT "CohortID","GroupCode","EntryAcademicPeriodID","CurrentAcademicPeriodID" FROM "StudentAcademicPlacements" WHERE "StudentID"=$1', [studentId])).rows[0];
   const placementForAssignment: Record<string, unknown> = { ...placement, programId, reason:'Complete student import' };
-  const existingPlacement = (await c.query('SELECT "CurrentAcademicPeriodID" FROM "StudentAcademicPlacements" WHERE "StudentID"=$1', [studentId])).rows[0];
   if (placementForAssignment.currentAcademicPeriodId == null && existingPlacement?.CurrentAcademicPeriodID != null)
     placementForAssignment.currentAcademicPeriodId = existingPlacement.CurrentAcademicPeriodID;
   if (placementForAssignment.currentAcademicPeriodId == null) {
@@ -25,7 +25,13 @@ export async function importAcademicProfile(c: PoolClient, studentId: number, ra
     if (!currentPeriod) throw invalid('No current semester is configured in the academic calendar.');
     placementForAssignment.currentAcademicPeriodId = currentPeriod.AcademicPeriodID;
   }
-  await assignPlacementWithClient(c, studentId, placementForAssignment, actorId);
+  const placementUnchanged = existingPlacement
+    && Number(student.ProgramID) === programId
+    && Number(existingPlacement.CohortID) === Number(placement.cohortId)
+    && existingPlacement.GroupCode === placement.groupCode
+    && Number(existingPlacement.EntryAcademicPeriodID) === Number(placementForAssignment.entryAcademicPeriodId ?? existingPlacement.EntryAcademicPeriodID)
+    && Number(existingPlacement.CurrentAcademicPeriodID) === Number(placementForAssignment.currentAcademicPeriodId);
+  if (!placementUnchanged) await assignPlacementWithClient(c, studentId, placementForAssignment, actorId);
   if (b.phone !== undefined) await c.query('UPDATE "Users" SET "Phone"=$2,"UpdatedAt"=now() WHERE "UserID"=$1', [student.UserID, optionalText(b.phone,'phone',20)]);
   if (b.status !== undefined) await c.query('UPDATE "Students" SET "Status"=$2 WHERE "StudentID"=$1', [studentId, enumValue(b.status,['ACTIVE','INACTIVE','SUSPENDED','GRADUATED','DROPPED_OUT'],'status')]);
   const seen = new Set<string>();

@@ -350,16 +350,12 @@ const EducationStudentImport: React.FC = () => {
           <div className="space-y-3 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
             <p role="status" className="flex items-start gap-2">
               <CheckCircle2 size={18} className="shrink-0" />
-              <span>Đã nhập {result.total} sinh viên cùng bảng điểm tương ứng. Mã đợt:{" "}
-                {result.academicImportId ?? result.batchId ?? "—"}
-                {result.replayed ? " (yêu cầu đã được xử lý trước đó)" : ""}.</span>
+              <span>Đã nhập {result.total} sinh viên cùng bảng điểm tương ứng{result.replayed ? ' (yêu cầu đã được xử lý trước đó)' : ''}.</span>
             </p>
             <StudentImportEmailStatus result={result} />
-            {result.ojtAssessment?.status === 'COMPLETED' && <p>Đã xét OJT tự động cho {result.ojtAssessment.checkedCount} sinh viên trong đợt nhập.</p>}
-            {result.ojtAssessment?.status === 'NO_EFFECTIVE_CONDITION' && <p>Chưa xét OJT vì chưa có điều kiện đến ngày áp dụng.</p>}
-            {result.ojtAssessment?.status === 'FAILED' && <p role="alert">Dữ liệu đã lưu. Chưa hoàn tất xét OJT tự động, có thể xét lại trên trang xét điều kiện.</p>}
+            <p>Dữ liệu đã lưu. Chuyển đến trang xét điều kiện OJT khi bạn sẵn sàng.</p>
             <Link to="/education/ojt-conditions" className="inline-flex rounded-lg bg-orange-600 px-4 py-2 font-semibold text-white hover:bg-orange-700">
-              Chuyển đến Xét điều kiện đi OJT
+              Xét điều kiện
             </Link>
           </div>
         )}

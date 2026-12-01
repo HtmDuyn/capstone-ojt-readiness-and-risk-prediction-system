@@ -77,6 +77,7 @@ export async function commitImportRequest(kind:ImportKind,body:unknown,actor:Act
   };
   const payload={...row.Payload,idempotencyKey:'rest-'+kind.toLowerCase()+'-import-'+id};
   const result=kind==='STUDENT'?await importAccounts(payload,actor.userId,false,onCommit):await importCurriculum(payload,actor.userId,false,onCommit);
+  if(kind==='STUDENT' && result.created > 0) scheduleAccountEmailDelivery();
   const resource=await importRequests(kind,{},actor,id);
   if('result' in resource&&'emailDelivery' in result)resource.result={...resource.result,emailDelivery:result.emailDelivery};
   return {...resource,replayed:result.replayed};
