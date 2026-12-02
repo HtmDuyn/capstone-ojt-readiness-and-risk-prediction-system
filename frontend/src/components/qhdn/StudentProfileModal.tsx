@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
-import { Download, Eye, FileText, GraduationCap, LoaderCircle, UserRound } from 'lucide-react';
+import { useEffect, useId, useState } from 'react';
+import { ChevronDown, Download, Eye, FileText, GraduationCap, History, LoaderCircle, UserRound } from 'lucide-react';
 import { getCvFile, getQhdnStudentDossier } from '@/services/qhdnService';
-import type { QhdnStudentCv, QhdnStudentDossier } from '@/types/qhdn/qhdnTypes';
+import type { QhdnCoordinationHistoryEntry, QhdnStudentCv, QhdnStudentDossier } from '@/types/qhdn/qhdnTypes';
+import { placementSourceLabel, placementStatus, placementStatusColors, placementStatusLabels } from '@/utils/qhdn/qhdnPlacement';
 import { downloadFile } from '@/utils/shared/downloadFile';
 import { friendlyErrorMessage } from '@/utils/shared/friendlyError';
 import { Notice, errorMessage } from './QhdnUi';
@@ -67,9 +68,17 @@ function CvDocument({ studentId, cv, label }: { studentId: number; cv: QhdnStude
   </article>;
 }
 
-export function StudentProfileModal({ studentId, ojtSemesterId, fullName, onClose }: { studentId: number; ojtSemesterId: number; fullName: string; onClose: () => void }) {
+export function StudentProfileModal({ studentId, ojtSemesterId, fullName, history = [], onClose }: {
+  studentId: number;
+  ojtSemesterId: number;
+  fullName: string;
+  history?: QhdnCoordinationHistoryEntry[];
+  onClose: () => void;
+}) {
   const [profile, setProfile] = useState<QhdnStudentDossier | null>(null), [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const historyId = useId();
   useEffect(() => {
     const controller = new AbortController();
     setProfile(null); setLoading(true); setError('');
@@ -79,16 +88,52 @@ export function StudentProfileModal({ studentId, ojtSemesterId, fullName, onClos
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [studentId, ojtSemesterId]);
-  return <WorkflowModal wide title="Chi tiết hồ sơ sinh viên" subtitle={fullName} onClose={onClose}>
+  return <WorkflowModal wide scrollable title="Chi tiết hồ sơ sinh viên" subtitle={fullName} onClose={onClose}>
     {loading && <p role="status" className="flex items-center justify-center gap-2 py-12 text-sm text-slate-500"><LoaderCircle size={18} className="animate-spin" />Đang tải hồ sơ sinh viên…</p>}
     {error && <Notice>{error}</Notice>}
-    {profile && <div className="max-h-[calc(100vh-10rem)] space-y-4 overflow-y-auto pr-1">
+    {profile && <div className="min-h-0 max-h-[min(56dvh,32rem)] space-y-4 overflow-y-auto overscroll-contain pr-2">
       <section className="space-y-2"><h3 className="flex items-center gap-2 border-b border-slate-100 pb-2 font-semibold text-slate-800"><UserRound size={17} className="text-orange-600" />Thông tin sinh viên</h3>
         <ProfileFields fields={[
           ['Họ và tên', profile.fullName], ['Mã sinh viên', profile.studentCode], ['Email', profile.email], ['Số điện thoại', profile.phone],
           ['Trạng thái học vụ', studentStatuses[profile.status] || profile.status],
         ]} />
       </section>
+      {history.length > 0 && (
+        <section className="space-y-2">
+          <h3 className="border-b border-slate-100 font-semibold text-slate-800">
+            <button type="button" aria-expanded={historyOpen} aria-controls={historyId}
+              onClick={() => setHistoryOpen(open => !open)}
+              className="flex w-full items-center gap-2 rounded-md py-2 text-left hover:text-orange-700 focus-visible:outline-orange-500">
+              <History size={17} className="shrink-0 text-orange-600" aria-hidden="true" />
+              <span className="flex-1">Lịch sử ứng tuyển và điều phối</span>
+              <ChevronDown size={18} aria-hidden="true" className={`shrink-0 text-slate-500 motion-safe:transition-transform ${historyOpen ? 'rotate-180' : ''}`} />
+            </button>
+          </h3>
+          <ol id={historyId} hidden={!historyOpen} className="divide-y divide-slate-100">
+            {history.map(entry => {
+              const status = placementStatus({ decision: entry.decision });
+              const decisionLabel = entry.decision === 'SUPERSEDED'
+                ? 'Đã thay thế bằng hồ sơ khác'
+                : status === 'NOT_APPLIED' ? 'Chưa xác định trạng thái' : placementStatusLabels[status];
+              return (
+                <li key={entry.id} className="space-y-1 break-words py-3 text-sm">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                    <p className="font-semibold text-slate-800">{placementSourceLabel(entry.source, entry.coordinatedByStaff)}</p>
+                    <span className={'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ' + placementStatusColors[status]}>
+                      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" aria-hidden="true" />
+                      {decisionLabel}
+                    </span>
+                  </div>
+                  <p className="text-slate-700">{entry.company} · {entry.position}</p>
+                  <p className="text-xs text-slate-500">Ghi nhận {dateTime(entry.at)}{entry.decisionAt && ` · Phản hồi ${dateTime(entry.decisionAt)}`}</p>
+                  {entry.reason && <p className="text-slate-600">Lý do điều phối · {entry.reason}</p>}
+                  {entry.rejectReason && <p className="text-slate-600">Lý do từ chối · {entry.rejectReason}</p>}
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+      )}
       <section className="space-y-2"><h3 className="flex items-center gap-2 border-b border-slate-100 pb-2 font-semibold text-slate-800"><GraduationCap size={17} className="text-orange-600" />Ngành học và chương trình đào tạo</h3>
         <ProfileFields fields={[
           ['Ngành / chuyên ngành', profile.majorName], ['Mã ngành', profile.majorCode], ['Chương trình đào tạo', profile.programName], ['Mã chương trình', profile.programCode],
@@ -104,7 +149,6 @@ export function StudentProfileModal({ studentId, ojtSemesterId, fullName, onClos
             ['Số điện thoại trong hồ sơ', profile.applicationPhone], ['Thời gian nộp hồ sơ', dateTime(profile.registeredAt)],
           ]} />
           {profile.coverLetter && <div className="border-l-2 border-orange-200 pl-3 text-sm"><p className="font-medium text-slate-800">Thư ứng tuyển</p><p className="mt-1 whitespace-pre-wrap break-words leading-relaxed text-slate-600">{profile.coverLetter}</p></div>}
-          {profile.rejectReason && <Notice>Lý do doanh nghiệp từ chối: {profile.rejectReason}</Notice>}
           {!!profile.certificates?.length && <div className="space-y-2 text-sm"><p className="font-medium text-slate-700">Chứng chỉ đính kèm</p>{profile.certificates.map((certificate, index) => {
             const href = certificateUrl(certificate.url);
             return <div key={index} className="break-words">{href ? <a href={href} target="_blank" rel="noopener noreferrer" className="text-blue-700 underline">{certificate.name}</a> : <span className="text-slate-500">{certificate.name} · Liên kết không hợp lệ</span>}</div>;

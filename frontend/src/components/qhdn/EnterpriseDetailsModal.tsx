@@ -1,21 +1,23 @@
-import { useState } from "react";
-import {
-  Building2,
-  BriefcaseBusiness,
-  Mail,
-  MapPin,
-  Phone,
-  UserRound,
-} from "lucide-react";
-import { Notice } from "./QhdnUi";
-import {
-  WorkflowModal,
-  workflowPrimary,
-  workflowSecondary,
-} from "./StudentWorkflowUi";
+import { useEffect, useState } from "react";
+import { Building2, BriefcaseBusiness } from "lucide-react";
+import { errorMessage, Notice } from "./QhdnUi";
+import { WorkflowModal, workflowPrimary, workflowSecondary } from "./StudentWorkflowUi";
 
 import { positionTotals, recruitmentLabels } from "@/utils/qhdn/qhdnEnterprise";
-import type { CompanyListItem, PositionListItem } from "@/types/qhdn/qhdnTypes";
+import { getCompanyProfile } from "@/services/qhdnService";
+import type { CompanyListItem, CompanyProfile, PositionListItem } from "@/types/qhdn/qhdnTypes";
+
+export function EnterpriseClassification({ isPriorityPartner }: { isPriorityPartner?: boolean }) {
+  return (
+    <span
+      className={`inline-flex whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-semibold ${isPriorityPartner
+        ? "border-amber-200 bg-amber-50 text-amber-800"
+        : "border-slate-200 bg-slate-50 text-slate-600"}`}
+    >
+      {isPriorityPartner ? "Ưu tiên" : "Tiêu chuẩn"}
+    </span>
+  );
+}
 
 export function EnterpriseStatus({ status }: { status: string }) {
   const tone = ["ACTIVE", "OPEN", "PUBLISHED"].includes(status)
@@ -38,6 +40,7 @@ export function EnterpriseStatus({ status }: { status: string }) {
 export function EnterpriseDetailsModal({
   company,
   positions,
+  positionsLoading,
   positionsError,
   scope,
   initialTab = "overview",
@@ -45,34 +48,50 @@ export function EnterpriseDetailsModal({
 }: {
   company: CompanyListItem;
   positions: PositionListItem[];
+  positionsLoading: boolean;
   positionsError: string;
   scope: string;
   initialTab?: "overview" | "positions";
   onClose: () => void;
-  onUpdated: () => void;
 }) {
   const [tab, setTab] = useState(initialTab);
-  const busy = false, error = "";
+  const [profile, setProfile] = useState<CompanyProfile>();
+  const [profileError, setProfileError] = useState("");
+  const [profileRevision, setProfileRevision] = useState(0);
   const [positionId, setPositionId] = useState<number | null>(null);
+  const companyId = company.id;
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    getCompanyProfile(companyId, signal).then(
+      (data) => { if (!signal.aborted) setProfile(data); },
+      (error: unknown) => { if (!signal.aborted) setProfileError(errorMessage(error)); },
+    );
+    return () => controller.abort();
+  }, [companyId, profileRevision]);
+  const details = profile ?? company;
+  const createdDate = details.createdAt ? new Date(details.createdAt) : null;
+  const createdOn = createdDate && Number.isFinite(createdDate.getTime())
+    ? createdDate.toLocaleDateString("vi-VN")
+    : null;
   const totals = positionTotals(positions);
   return (
     <WorkflowModal
       wide
-      title={company.name}
-      subtitle={`Mã doanh nghiệp: ${company.code} · Thông tin đối tác và nhu cầu tiếp nhận sinh viên`}
-      busy={busy}
+      title={details.name}
       onClose={onClose}
     >
       <div className="mb-5 flex flex-wrap gap-2 border-b border-slate-100 pb-4">
         {(
           [
-            ["overview", "Tổng quan", Building2],
+            ["overview", "Hồ sơ doanh nghiệp", Building2],
             ["positions", "Vị trí & chỉ tiêu", BriefcaseBusiness],
           ] as const
         ).map(([id, label, Icon]) => (
           <button
             key={id}
-            disabled={busy}
+            type="button"
+            aria-pressed={tab === id}
             className={tab === id ? workflowPrimary : workflowSecondary}
             onClick={() => setTab(id)}
           >
@@ -81,68 +100,98 @@ export function EnterpriseDetailsModal({
           </button>
         ))}
       </div>
-      {error && (
-        <div className="mb-4">
-          <Notice>{error}</Notice>
-        </div>
-      )}
       {tab === "overview" && (
-        <div className="space-y-5">
-          <div className="flex items-center justify-between gap-3 rounded-2xl bg-slate-50 p-4">
-            <div>
-              <p className="text-xs text-slate-500">Tình trạng hợp tác</p>
-              <p className="mt-1 font-semibold">
-                {company.industry || "Chưa cập nhật lĩnh vực"}
-              </p>
-            </div>
-            <EnterpriseStatus status={company.status} />
-          </div>
-          <div className="grid gap-3 sm:grid-cols-3">
-            {[
-              ["Vị trí tuyển dụng", totals.count],
-              ["Tổng chỉ tiêu", totals.capacity],
-              ["Chỗ còn nhận (đang mở)", totals.available],
-            ].map(([label, value]) => (
-              <div
-                key={label}
-                className="rounded-2xl border border-orange-100 bg-orange-50/40 p-4"
-              >
-                <p className="text-xs text-slate-500">{label}</p>
-                <p className="mt-2 text-2xl font-bold text-slate-900">
-                  {positionsError ? "—" : value}
-                </p>
-              </div>
-            ))}
-          </div>
-          <p className="text-xs text-slate-500">
-            Phạm vi tuyển dụng: {scope}. Tổng chỉ tiêu gồm tất cả vị trí trong
-            phạm vi này.
-          </p>
-          {positionsError && <Notice>{positionsError}</Notice>}
-          <div className="grid gap-4 rounded-2xl border border-slate-200 p-5 sm:grid-cols-2">
-            {[
-              [UserRound, "Người liên hệ", company.contactPersonName],
-              [Mail, "Email", company.contactEmail],
-              [Phone, "Điện thoại", company.contactPhone],
-              [MapPin, "Địa chỉ", company.address],
-            ].map(([Icon, label, value]) => {
-              const ContactIcon = Icon as typeof Mail;
-              return (
-                <div key={String(label)} className="flex gap-3">
-                  <ContactIcon
-                    size={18}
-                    className="mt-1 shrink-0 text-slate-400"
-                  />
-                  <div className="min-w-0">
-                    <p className="text-xs text-slate-500">{String(label)}</p>
-                    <p className="mt-1 break-words text-sm font-medium text-slate-800">
-                      {value ? String(value) : "Chưa cập nhật"}
-                    </p>
-                  </div>
+        <div className="space-y-3">
+          <section className="space-y-2">
+            <h3 className="font-bold text-slate-900">Tuyển dụng</h3>
+            <dl className="grid gap-2 sm:grid-cols-3">
+              {([
+                ["Vị trí tuyển dụng", totals.count],
+                ["Tổng chỉ tiêu", totals.capacity],
+                ["Chỗ còn nhận (đang mở)", totals.available],
+              ] as const).map(([label, value]) => (
+                <div key={label} className="rounded-xl border border-orange-100 bg-orange-50/40 p-3">
+                  <dt className="text-sm text-slate-600">{label}</dt>
+                  <dd className="mt-2 text-2xl font-bold tabular-nums text-slate-900">
+                    {positionsLoading || positionsError ? "—" : value}
+                  </dd>
                 </div>
-              );
-            })}
-          </div>
+              ))}
+            </dl>
+            <p className="text-xs text-slate-500">
+              Phạm vi tuyển dụng: {scope}. Tổng chỉ tiêu gồm tất cả vị trí trong phạm vi này.
+            </p>
+            {positionsError && <Notice>{positionsError}</Notice>}
+          </section>
+          <section className="rounded-xl border border-slate-200 p-4">
+            <h3 className="font-bold text-slate-900">Thông tin doanh nghiệp</h3>
+            <dl className="mt-3 grid gap-x-6 gap-y-3 sm:grid-cols-2">
+              {([
+                ["Tên doanh nghiệp", details.name],
+                ["Mã doanh nghiệp", details.code],
+                ["Lĩnh vực", details.industry],
+                ["Địa chỉ", details.address],
+                ["Phân loại doanh nghiệp", <EnterpriseClassification isPriorityPartner={details.isPriorityPartner} />],
+                ["Trạng thái hợp tác", details.status && <EnterpriseStatus status={details.status} />],
+                ["Ngày tạo hồ sơ", createdOn],
+              ] as const).map(([label, value]) => (
+                <div key={label} className="min-w-0">
+                  <dt className="text-sm text-slate-600">{label}</dt>
+                  <dd className="mt-1 break-words text-sm font-medium text-slate-800">{value || "Chưa cập nhật"}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+          <section className="rounded-xl border border-slate-200 p-4">
+            <h3 className="font-bold text-slate-900">Thông tin liên hệ</h3>
+            <dl className="mt-3 grid gap-x-6 gap-y-3 sm:grid-cols-3">
+              {([
+                ["Người liên hệ", details.contactPersonName],
+                ["Email liên hệ", details.contactEmail],
+                ["Số điện thoại", details.contactPhone],
+              ] as const).map(([label, value]) => (
+                <div key={label} className="min-w-0">
+                  <dt className="text-sm text-slate-600">{label}</dt>
+                  <dd className="mt-1 break-words text-sm font-medium text-slate-800">{value || "Chưa cập nhật"}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+          <section className="rounded-xl border border-slate-200 p-4">
+            <h3 className="font-bold text-slate-900">Đại diện doanh nghiệp</h3>
+            {profileError ? (
+              <div className="mt-3 space-y-2">
+                <div role="alert"><Notice>{profileError}</Notice></div>
+                <button type="button" className={workflowSecondary} onClick={() => {
+                  setProfileError("");
+                  setProfileRevision((value) => value + 1);
+                }}>Thử lại</button>
+              </div>
+            ) : !profile ? (
+              <p role="status" className="mt-2 text-sm text-slate-500">Đang tải hồ sơ…</p>
+            ) : profile.representatives.length ? (
+              <ul className="mt-2 divide-y divide-slate-100">
+                {profile.representatives.map((person) => (
+                  <li key={person.id} className="py-2 last:pb-0">
+                    <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-3">
+                      {([
+                        ["Họ và tên", person.fullName],
+                        ["Chức vụ", person.positionTitle],
+                        ["Email", person.email],
+                      ] as const).map(([label, value]) => (
+                        <div key={label} className="min-w-0">
+                          <dt className="text-sm text-slate-600">{label}</dt>
+                          <dd className="mt-1 break-words text-sm font-medium text-slate-800">{value || "Chưa cập nhật"}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-2 text-sm text-slate-500">Chưa có đại diện được liên kết.</p>
+            )}
+          </section>
         </div>
       )}
       {tab === "positions" && (
@@ -153,26 +202,28 @@ export function EnterpriseDetailsModal({
                 Vị trí & nhu cầu tiếp nhận
               </h3>
               <p className="mt-1 text-xs text-slate-500">
-                {scope} · {positions.length} vị trí · {totals.open} đang mở
+                {scope}{!positionsLoading && !positionsError && ` · ${positions.length} vị trí · ${totals.open} đang mở`}
               </p>
             </div>
           </div>
           {positionsError ? (
             <Notice>{positionsError}</Notice>
+          ) : positionsLoading ? (
+            <p role="status" className="text-sm text-slate-500">Đang tải vị trí tuyển dụng…</p>
           ) : !positions.length ? (
-            <div className="rounded-2xl border border-dashed p-10 text-center text-sm text-slate-500">
+            <p className="rounded-2xl border border-dashed p-10 text-center text-sm text-slate-500">
               Chưa có vị trí tuyển dụng trong phạm vi đã chọn.
-            </div>
+            </p>
           ) : (
             <div className="max-h-[52vh] space-y-3 overflow-y-auto pr-1">
-              {positions.map((p, index) => (
+              {positions.map((p) => (
                 <article
                   key={p.id}
                   className="rounded-2xl border border-slate-200 p-4"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <h4 className="flex items-center gap-2 font-bold text-slate-800"><span className="shrink-0 rounded-md bg-slate-100 px-2 py-1 text-xs font-medium tabular-nums text-slate-500">STT {index + 1}</span>{p.title}</h4>
+                      <h4 className="font-bold text-slate-800">{p.title}</h4>
                       <p className="mt-1 text-xs text-slate-500">
                         {p.recruitmentCode || `Vị trí #${p.id}`} ·{" "}
                         {p.semester?.name ||

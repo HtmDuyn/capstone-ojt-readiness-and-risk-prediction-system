@@ -1,5 +1,20 @@
 /**
  * @swagger
+ * /api/qhdn/companies/{id}/profile:
+ *   get:
+ *     tags: [QHDN core]
+ *     summary: View the enterprise profile and linked representatives
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: integer, minimum: 1 }
+ *     responses:
+ *       '200': { description: Company profile and linked representatives. }
+ *       '401': { description: Authentication required. }
+ *       '403': { description: QHDN or Admin role required. }
+ *       '404': { description: Company not found or already deleted. }
  * /api/qhdn/companies/{id}/access:
  *   patch:
  *     tags: [QHDN core]

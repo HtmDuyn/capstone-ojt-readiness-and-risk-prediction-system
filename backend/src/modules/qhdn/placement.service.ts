@@ -8,7 +8,7 @@ import { assertOjtPathway } from '../academic/workflow-policy';
 import { recordOjt202InProgress } from '../academic/ojt-course-enrollment';
 import { staff, record } from './catalog.service';
 import type { Actor, Row } from '../ojt-registration/window.service';
-import { coordinationAvailability } from './placement.policy';
+import { bulkCoordinationBlockedReason, coordinationAvailability } from './placement.policy';
 import { coordinationSlotsSql,coordinationCompanies } from './placement-slots';
 
 export async function requirePlacementSchema(c:PoolClient){
@@ -17,7 +17,8 @@ export async function requirePlacementSchema(c:PoolClient){
 }
 export async function placementContext(c:PoolClient,semesterId:number){
  return (await c.query(`SELECT count(*)::int AS "roundCount",max("EndsAt") AS "lastEndAt",
-  count(*) FILTER(WHERE "EndsAt">clock_timestamp() OR "ResultsFinalizedAt" IS NULL)::int AS unfinished
+  count(*) FILTER(WHERE "EndsAt">clock_timestamp() OR "ResultsFinalizedAt" IS NULL)::int AS unfinished,
+  COALESCE(bool_or(COALESCE("ResultsEndsAt","EndsAt")<=clock_timestamp()) FILTER (WHERE "RoundNumber"=1),false) AS "firstRoundEnded"
   ,((count(*)>0 AND bool_and(COALESCE("ApplicationEndsAt","EndsAt")<=clock_timestamp()))
    OR (EXISTS(SELECT 1 FROM "OJTRegistrationWindows" rw WHERE rw."OJTSemesterID"=$1 AND rw."EndsAt"<=clock_timestamp())
     AND NOT EXISTS(SELECT 1 FROM "OJTRegistrationWindows" rw WHERE rw."OJTSemesterID"=$1 AND rw."EndsAt">clock_timestamp()))) AS "applicationDeadlinePassed"
@@ -32,12 +33,17 @@ export async function placementBoard(params:Row,actor:Actor){
    latest."CoordinationID" AS "coordinationId",latest."Decision" AS decision,latest."RejectReason" AS "rejectReason",
    application."ApplicationID" AS "applicationId",application."Status" AS "applicationStatus",
    (s."Status"='ACTIVE' AND u."Status"='ACTIVE') AS "isActive",
-   EXISTS(SELECT 1 FROM "StudentEnterpriseCoordination" co JOIN "OJTRegistrations" reg USING("RegistrationID") WHERE reg."StudentID"=s."StudentID" AND co."OJTSemesterID"=$1 AND UPPER(COALESCE(co."Decision",'')) IN ('ACCEPTED','ACCEPT','APPROVED')) AS "hasConfirmedPlace",
+   (EXISTS(SELECT 1 FROM "StudentEnterpriseCoordination" co JOIN "OJTRegistrations" reg USING("RegistrationID") WHERE reg."StudentID"=s."StudentID" AND co."OJTSemesterID"=$1 AND UPPER(COALESCE(co."Decision",'')) IN ('ACCEPTED','ACCEPT','APPROVED'))
+    OR EXISTS(SELECT 1 FROM "JobApplications" app WHERE app."StudentID"=s."StudentID" AND app."OJTSemesterID"=$1 AND app."Status"='ACCEPTED')) AS "hasConfirmedPlace",
    (UPPER(COALESCE(latest."Decision",'')) IN ('REJECTED','REJECT') AND EXISTS(SELECT 1 FROM "ApplicationEvents" ev WHERE ev."ApplicationID"=latest."ApplicationID" AND ev."Action"='AUTO_REJECT_RESPONSE_DEADLINE')) AS "needsFollowUp",latest."Source" AS source,latest."PositionID" AS "positionId",
    p."Title" AS "positionTitle",latest."EnterpriseID" AS "companyId",e."Name" AS "companyName",receipt."ReceivedAt" AS "receivedAt",receipt."Reason" AS "receiptReason",receipt."ExceededCapacity" AS "exceededCapacity",(SELECT "FullName" FROM "Users" WHERE "UserID"=receipt."ReceivedBy") AS "receivedByName",
    EXISTS(SELECT 1 FROM "InternshipAssignments" a JOIN "StudentEnterpriseCoordination" ac ON ac."CoordinationID"=a."CoordinationID"
     WHERE a."StudentID"=s."StudentID" AND ac."OJTSemesterID"=$1 AND COALESCE(upper(a."Status"),'ASSIGNED') NOT IN ('CANCELLED','CANCELED')) AS "hasAssignment",
-   COALESCE((SELECT jsonb_agg(jsonb_build_object('id',h."CoordinationID",'source',h."Source",'decision',h."Decision",'company',he."Name",'position',hp."Title",'at',h."CoordinatedAt",'reason',h."CoordinationReason",'decisionAt',h."DecisionAt",'rejectReason',h."RejectReason") ORDER BY h."CoordinationID" DESC)
+   COALESCE((SELECT jsonb_agg(jsonb_build_object('id',h."CoordinationID",'source',h."Source",'decision',h."Decision",'company',he."Name",'position',hp."Title",'at',h."CoordinatedAt",'reason',h."CoordinationReason",'decisionAt',h."DecisionAt",'rejectReason',h."RejectReason",
+    'coordinatedByStaff',h."Source"='STUDENT_APPLICATION' AND EXISTS(
+      SELECT 1 FROM "AuditLogs" log WHERE log."EntityType"='StudentEnterpriseCoordination'
+        AND log."EntityID"=h."CoordinationID" AND log."Action" IN ('COORDINATE','REASSIGN')
+    )) ORDER BY h."CoordinationID" DESC)
     FROM "StudentEnterpriseCoordination" h JOIN "Enterprises" he ON he."EnterpriseID"=h."EnterpriseID" JOIN "InternshipPositions" hp ON hp."PositionID"=h."PositionID" WHERE h."RegistrationID"=r."RegistrationID"),'[]'::jsonb) AS history
    FROM "Students" s JOIN "Users" u USING("UserID")
    LEFT JOIN "OJTRegistrations" r ON r."StudentID"=s."StudentID" AND r."OJTSemesterID"=$1
@@ -49,15 +55,15 @@ export async function placementBoard(params:Row,actor:Actor){
    LEFT JOIN "OJTActualReceipts" receipt ON receipt."StudentID"=s."StudentID" AND receipt."OJTSemesterID"=$1
    WHERE s."DeletedAt" IS NULL AND (r."RegistrationID" IS NOT NULL OR EXISTS(SELECT 1 FROM (${recruitmentAccessSql}) hi WHERE hi."StudentID"=s."StudentID" AND hi."OJTSemesterID"=$1))
    ORDER BY s."StudentCode"`,[semesterId])).rows;
-  const positions=(await c.query(`SELECT p."PositionID" AS id,p."Title" AS title,p."EnterpriseID" AS "companyId",e."Name" AS "companyName",p."Capacity" AS capacity,
+  const positions=(await c.query(`SELECT p."PositionID" AS id,p."Title" AS title,p."EnterpriseID" AS "companyId",e."Name" AS "companyName",e."IsPriorityPartner" AS "isPriorityPartner",p."Capacity" AS capacity,
    CASE WHEN p."Status"='ARCHIVED' THEN 0 ELSE ${coordinationSlotsSql} END AS "coordinationSlots",
    public."RecruitmentOccupiedSlots"(p."PositionID") AS "actualCount"
    FROM "InternshipPositions" p JOIN "Enterprises" e USING("EnterpriseID") WHERE p."OJTSemesterID"=$1 AND p."DeletedAt" IS NULL AND p."ArchivedAt" IS NULL AND e."Status"='ACTIVE' AND e."DeletedAt" IS NULL ORDER BY e."Name",p."Title"`,[semesterId])).rows;
-  const confirmedCounts=(await c.query(`SELECT confirmed."EnterpriseID" AS id,e."Name" AS name,count(DISTINCT confirmed."StudentID")::int AS "actualCount" FROM (
+  const confirmedCounts=(await c.query(`SELECT confirmed."EnterpriseID" AS id,e."Name" AS name,e."IsPriorityPartner" AS "isPriorityPartner",count(DISTINCT confirmed."StudentID")::int AS "actualCount" FROM (
    SELECT co."EnterpriseID",r."StudentID" FROM "StudentEnterpriseCoordination" co JOIN "OJTRegistrations" r USING("RegistrationID") WHERE co."OJTSemesterID"=$1 AND co."Decision"='ACCEPTED'
    UNION SELECT a."EnterpriseID",a."StudentID" FROM "InternshipAssignments" a JOIN "StudentEnterpriseCoordination" co USING("CoordinationID") WHERE co."OJTSemesterID"=$1 AND COALESCE(upper(a."Status"),'ASSIGNED') NOT IN ('CANCELLED','CANCELED')
    UNION SELECT co."EnterpriseID",receipt."StudentID" FROM "OJTActualReceipts" receipt JOIN "StudentEnterpriseCoordination" co USING("CoordinationID") WHERE receipt."OJTSemesterID"=$1
-   ) confirmed JOIN "Enterprises" e USING("EnterpriseID") WHERE e."DeletedAt" IS NULL GROUP BY confirmed."EnterpriseID",e."Name"`,[semesterId])).rows;
+   ) confirmed JOIN "Enterprises" e USING("EnterpriseID") WHERE e."DeletedAt" IS NULL GROUP BY confirmed."EnterpriseID",e."Name",e."IsPriorityPartner"`,[semesterId])).rows;
   const students=items.map(student=>({...student,...coordinationAvailability(student,context)}));
   return {canCoordinate:students.some(student=>student.canCoordinate),summaryReady:context.roundCount>0&&context.unfinished===0,context,companies:coordinationCompanies(positions,confirmedCounts),positions,items:students};
  });
@@ -124,19 +130,27 @@ export async function supplementPlacement(body:unknown,actor:Actor){
   if (!activeCoordination) await assertOjtPathway(c,studentId,semesterId);
   if((await c.query(`SELECT 1 FROM "OJTActualReceipts" WHERE "StudentID"=$1 AND "OJTSemesterID"=$2 UNION ALL
     SELECT 1 FROM "InternshipAssignments" a JOIN "StudentEnterpriseCoordination" co USING("CoordinationID") WHERE a."StudentID"=$1 AND co."OJTSemesterID"=$2 AND COALESCE(upper(a."Status"),'ASSIGNED') NOT IN ('CANCELLED','CANCELED')
-    UNION ALL SELECT 1 FROM "StudentEnterpriseCoordination" co JOIN "OJTRegistrations" reg USING("RegistrationID") WHERE reg."StudentID"=$1 AND co."OJTSemesterID"=$2 AND co."Decision"='ACCEPTED'`,[studentId,semesterId])).rowCount)throw invalid('Sinh viên đã có nơi thực tập trong kỳ này.',409,'ASSIGNMENT_EXISTS');
+    UNION ALL SELECT 1 FROM "StudentEnterpriseCoordination" co JOIN "OJTRegistrations" reg USING("RegistrationID") WHERE reg."StudentID"=$1 AND co."OJTSemesterID"=$2 AND UPPER(co."Decision") IN ('ACCEPTED','ACCEPT','APPROVED')
+    UNION ALL SELECT 1 FROM "JobApplications" app WHERE app."StudentID"=$1 AND app."OJTSemesterID"=$2 AND app."Status"='ACCEPTED'`,[studentId,semesterId])).rowCount)throw invalid('Sinh viên đã có nơi thực tập trong kỳ này.',409,'ASSIGNMENT_EXISTS');
   let r=(await c.query('SELECT * FROM "OJTRegistrations" WHERE "StudentID"=$1 AND "OJTSemesterID"=$2 FOR UPDATE',[studentId,semesterId])).rows[0];
-  if(!r)r=(await c.query(`INSERT INTO "OJTRegistrations" ("StudentID","OJTSemesterID","ProgramID","Application","Status","SubmittedBy","PathwaySnapshot") VALUES ($1,$2,$3,'{}','SUBMITTED',$4,$5) RETURNING *`,[studentId,semesterId,s.ProgramID,actor.userId,activeCoordination ? {activeQhdnCoordination:true} : null])).rows[0];
-  await recordOjt202InProgress(c,studentId,semesterId,actor.userId);
-  const previous=(await c.query('SELECT * FROM "StudentEnterpriseCoordination" WHERE "RegistrationID"=$1 ORDER BY "CoordinationID" DESC LIMIT 1 FOR UPDATE',[r.RegistrationID])).rows[0];
-  if(previous?.Decision==='ACCEPTED')throw invalid('Doanh nghiệp đã đồng ý nhận sinh viên. Không điều phối trùng.',409,'STUDENT_ALREADY_ACCEPTED');
-  if(previous?.Decision==='PENDING'&&previous.Source.startsWith('QHDN_')){
+  const previous = r && (await c.query('SELECT * FROM "StudentEnterpriseCoordination" WHERE "RegistrationID"=$1 ORDER BY "CoordinationID" DESC LIMIT 1 FOR UPDATE',[r.RegistrationID])).rows[0];
+  const pending = ['PENDING', 'WAITING', 'WAITING_RESPONSE'].includes(previous?.Decision?.trim().toUpperCase());
+  if(pending && previous.Source?.startsWith('QHDN_')){
    if((companyId!==null?previous.EnterpriseID===companyId:previous.PositionID===positionId)&&previous.Source===source&&previous.CoordinationReason===reason)return {...previous,replayed:true};
-   throw invalid('Sinh viên đang chờ doanh nghiệp phản hồi điều phối trước.',409,'COORDINATION_PENDING');
+   if(companyId===null)throw invalid('Sinh viên đang chờ doanh nghiệp phản hồi điều phối trước.',409,'COORDINATION_PENDING');
   }
-  const availability=coordinationAvailability({decision:previous?.Decision,source:previous?.Source,
-   isFreshEligible:source==='QHDN_COORDINATION'&&(activeCoordination||admission.source==='SAVED_ELIGIBILITY')&&admission.status==='ELIGIBLE'&&!admission.isStale},await placementContext(c,semesterId));
-  if(!availability.canCoordinate)throw invalid(availability.coordinationBlockedReason!,409,'COORDINATION_NOT_READY');
+  const context = await placementContext(c,semesterId);
+  const application = companyId === null ? null : (await c.query(`
+    SELECT "ApplicationID", "Status" FROM "JobApplications" WHERE "StudentID"=$1 AND "OJTSemesterID"=$2
+    ORDER BY CASE WHEN "ApplicationID"=$3 THEN 0 ELSE 1 END, "ApplicationID" DESC LIMIT 1
+  `, [studentId, semesterId, previous?.ApplicationID ?? null])).rows[0];
+  const state = { decision: previous?.Decision, source: previous?.Source };
+  const blockedReason = companyId !== null
+    ? bulkCoordinationBlockedReason({ ...state, applicationStatus: application?.Status, isFreshEligible: true }, context)
+    : coordinationAvailability({ ...state,
+      isFreshEligible:source==='QHDN_COORDINATION'&&(activeCoordination||admission.source==='SAVED_ELIGIBILITY')&&admission.status==='ELIGIBLE'&&!admission.isStale,
+    }, context).coordinationBlockedReason;
+  if(blockedReason)throw invalid(blockedReason,409,'COORDINATION_NOT_READY');
   if(companyId!==null){
    const available=(await c.query(`SELECT p."PositionID" AS id FROM "InternshipPositions" p JOIN "Enterprises" e USING("EnterpriseID")
     WHERE p."EnterpriseID"=$1 AND p."OJTSemesterID"=$2 AND p."DeletedAt" IS NULL AND p."ArchivedAt" IS NULL AND p."Status"<>'ARCHIVED'
@@ -147,11 +161,17 @@ export async function supplementPlacement(body:unknown,actor:Actor){
   }
   const p=await record(c,'positions',positionId!),company=await record(c,'companies',p.EnterpriseID);
   if(p.OJTSemesterID!==semesterId||p.DeletedAt||p.ArchivedAt||company.Status!=='ACTIVE'||company.DeletedAt||p.Status==='ARCHIVED')throw invalid('Vị trí hoặc doanh nghiệp không phù hợp với kỳ OJT.',409);
-  if(previous?.Decision==='PENDING'){
+  if(!r)r=(await c.query(`INSERT INTO "OJTRegistrations" ("StudentID","OJTSemesterID","ProgramID","Application","Status","SubmittedBy","PathwaySnapshot") VALUES ($1,$2,$3,'{}','SUBMITTED',$4,$5) RETURNING *`,[studentId,semesterId,s.ProgramID,actor.userId,activeCoordination ? {activeQhdnCoordination:true} : null])).rows[0];
+  await recordOjt202InProgress(c,studentId,semesterId,actor.userId);
+  if(pending){
    await c.query(`UPDATE "StudentEnterpriseCoordination" SET "Decision"='SUPERSEDED',"DecisionAt"=now() WHERE "CoordinationID"=$1`,[previous.CoordinationID]);
-   if(previous.ApplicationID)await c.query(`UPDATE "JobApplications" SET "Status"='WITHDRAWN',"ReviewNote"=$2,"ReviewedBy"=$3,"UpdatedAt"=now() WHERE "ApplicationID"=$1`,[previous.ApplicationID,reason,actor.userId]);
    await audit(c,actor.userId,'StudentEnterpriseCoordination',previous.CoordinationID,'SUPERSEDE_FOR_COORDINATION',previous,{reason},reason);
   }
+  const previousApplicationId = (pending ? previous.ApplicationID : null) ?? application?.ApplicationID;
+  if(previousApplicationId)await c.query(`
+   UPDATE "JobApplications" SET "Status"='WITHDRAWN',"ReviewNote"=$2,"ReviewedBy"=$3,"UpdatedAt"=now()
+   WHERE "ApplicationID"=$1 AND "Status" IN ('SUBMITTED','REVIEWING','INTERVIEW','OFFERED')
+  `,[previousApplicationId,reason,actor.userId]);
   const row=(await c.query(`INSERT INTO "StudentEnterpriseCoordination" ("RegistrationID","OJTSemesterID","EnterpriseID","PositionID","CoordinatedBy","Decision","PreviousCoordinationID","Source","CoordinationReason")
    VALUES ($1,$2,$3,$4,$5,'PENDING',$6,$7,$8) RETURNING *`,[r.RegistrationID,semesterId,p.EnterpriseID,positionId,actor.userId,previous?.CoordinationID??null,source,reason])).rows[0];
   await audit(c,actor.userId,'StudentEnterpriseCoordination',row.CoordinationID,'QHDN_SUPPLEMENT',null,row,reason);

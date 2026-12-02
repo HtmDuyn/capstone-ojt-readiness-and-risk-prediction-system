@@ -2,20 +2,14 @@ import { useEffect, useState } from 'react';
 import { Bell, ClipboardCheck, Download, Eye, Inbox, Loader2, Mail, Send } from 'lucide-react';
 import { PageBanner } from '@/components/common/PageBanner';
 import { OjtCertificateDialog } from '@/components/common/OjtCertificateDialog';
-import { listOjtResults, exportQhdnReport, exportOjtResults, publishOjtResults } from '@/services/qhdnService';
+import { listOjtResults, exportOjtResults, publishOjtResults } from '@/services/qhdnService';
 import { downloadFile } from '@/utils/shared/downloadFile';
 import { useQhdnAcademicPeriods } from '@/hooks/qhdn/useQhdnAcademicPeriods';
 import { AcademicPeriodFilter, WorkflowModal, workflowInput, workflowPrimary, workflowSecondary } from '@/components/qhdn/StudentWorkflowUi';
-import { errorMessage, Field, Notice, Pager, Table, usePaged } from '@/components/qhdn/QhdnUi';
-import type { ReportType } from '@/types/qhdn/workflowTypes';
+import { errorMessage, Notice, Pager, Table, usePaged } from '@/components/qhdn/QhdnUi';
 import { linkedOjtSemesterId, preferredAcademicPeriod } from '@/utils/qhdn/qhdnAcademicPeriods';
 import { useQhdnCacheRefresh } from '@/hooks/qhdn/useQhdnCacheRefresh';
 
-const reports:Record<ReportType,{label:string;description:string}>={
- acceptance:{label:'Tiếp nhận sinh viên',description:'Tổng hợp tình hình tiếp nhận và quyết định của doanh nghiệp trong kỳ OJT.'},
- internships:{label:'Thực tập',description:'Danh sách thực tập và trạng thái phân công của sinh viên trong kỳ OJT.'},
- 'enterprise-feedback':{label:'Phản hồi doanh nghiệp',description:'Tổng hợp phản hồi của doanh nghiệp theo kỳ OJT và bộ lọc đã chọn.'},
-};
 const statusLabels:Record<string,string>={SUBMITTED:'Chờ công bố',PUBLISHED:'Đã công bố'};
 const scoreColumns=[
  {key:'completionScore',label:'Kỹ năng chuyên ngành'},
@@ -36,20 +30,19 @@ export default function QhdnEnterpriseEvaluations(){
  const periodSelection={...catalog,filteredPeriods,selectedPeriod,periodId:selectedPeriod?String(selectedPeriod.id):'',semesterId:linkedSemesterId===null?'':String(linkedSemesterId)};
  const {semesterId}=periodSelection;
  const canPublish=!!semesterId&&selectedPeriod?.status==='ACTIVE';
- const [type,setType]=useState<ReportType>('acceptance');
  const [busy,setBusy]=useState(false),[message,setMessage]=useState(''),[error,setError]=useState('');
  const [publishBusy,setPublishBusy]=useState(false);
  const [limit,setLimit]=useState(10);
  const results=usePaged((page,signal)=>listOjtResults({ojtSemesterId:Number(semesterId),page,limit},signal).then(r=>r.data),`${semesterId}:${limit}`,!!semesterId&&tab==='results');
  useQhdnCacheRefresh(['/ojt-results:'],results.reload,300);
- useEffect(()=>{setMessage('');setError('');},[periodSelection.periodId,type,tab,periodStatusFilter]);
+ useEffect(()=>{setMessage('');setError('');},[periodSelection.periodId,tab,periodStatusFilter]);
  const run=async(work:()=>Promise<unknown>,success:string)=>{
   if(busy||publishBusy||!semesterId)return;
   setBusy(true);setMessage('');setError('');
   try{await work();setMessage(success);}catch(e){setError(errorMessage(e));}finally{setBusy(false);}
  };
  const exportResults=(format:'csv'|'pdf')=>run(()=>downloadFile(()=>exportOjtResults(Number(semesterId),format),`ojt-results-${semesterId}.${format}`),'Đã tải kết quả OJT.');
- const exportReport=()=>run(()=>downloadFile(()=>exportQhdnReport(type,{ojtSemesterId:Number(semesterId)}),`qhdn-${type}-${semesterId}.csv`),'Đã tải báo cáo CSV.');
+ const exportScoreReport=()=>run(()=>downloadFile(()=>exportOjtResults(Number(semesterId),'csv'),`ojt-score-report-${semesterId}.csv`),'Đã tải báo cáo điểm sinh viên.');
  useEffect(()=>{setPublishTarget(null);setCertificateTarget(null);},[semesterId,canPublish]);
  const openPublishAll=()=>{setMessage('');setError('');setPublishTarget({semesterId});};
  const openPublishOne=(evaluationId:number,studentName:string)=>{setMessage('');setError('');setPublishTarget({semesterId,evaluationIds:[evaluationId],studentName});};
@@ -67,10 +60,10 @@ export default function QhdnEnterpriseEvaluations(){
   }catch(e){setError(errorMessage(e));setPublishTarget(null);}finally{setPublishBusy(false);}
  };
  return <div className="space-y-5 pb-10">
-  <PageBanner variant="qhdn" title="Báo cáo OJT" description="Theo dõi điểm đánh giá doanh nghiệp, công bố trực tiếp cho sinh viên và xuất báo cáo theo học kỳ." badge="Phòng QHDN"/>
+  <PageBanner variant="qhdn" title="Báo cáo OJT" description="Theo dõi điểm đánh giá doanh nghiệp, công bố trực tiếp cho sinh viên và xuất báo cáo điểm sinh viên theo học kỳ." badge="Phòng QHDN"/>
   <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
    <div role="tablist" aria-label="Nội dung báo cáo" className="flex gap-6 border-b border-slate-200 px-5">
-    {([['results','Kết quả đánh giá'],['reports','Xuất báo cáo']] as const).map(([id,label])=><button key={id} id={`report-tab-${id}`} role="tab" aria-selected={tab===id} aria-controls={`report-panel-${id}`} type="button" disabled={busy||publishBusy} onClick={()=>setTab(id)} className={'border-b-2 px-0.5 py-4 text-sm font-semibold transition focus-visible:outline-orange-500 '+(tab===id?'border-orange-600 text-orange-700':'border-transparent text-slate-500 hover:text-slate-800')}>{label}</button>)}
+    {([['results','Kết quả đánh giá'],['reports','Xuất báo cáo điểm']] as const).map(([id,label])=><button key={id} id={`report-tab-${id}`} role="tab" aria-selected={tab===id} aria-controls={`report-panel-${id}`} type="button" disabled={busy||publishBusy} onClick={()=>setTab(id)} className={'border-b-2 px-0.5 py-4 text-sm font-semibold transition focus-visible:outline-orange-500 '+(tab===id?'border-orange-600 text-orange-700':'border-transparent text-slate-500 hover:text-slate-800')}>{label}</button>)}
    </div>
    <div className="flex flex-wrap items-end gap-3 border-b border-slate-100 bg-slate-50/60 px-5 py-4">
     <AcademicPeriodFilter selection={periodSelection} disabled={busy||publishBusy||!!publishTarget}/>
@@ -91,9 +84,8 @@ export default function QhdnEnterpriseEvaluations(){
      </Table>}
      <div className="border-t border-slate-100 px-5 py-4"><Pager page={results.page} total={results.data.total} limit={limit} busy={busy||results.busy} onChange={results.setPage} onLimitChange={size=>{results.setPage(1);setLimit(size);}}/></div>
     </>:<div className="space-y-5 p-5 sm:p-6">
-     <div><h2 className="font-semibold text-slate-900">Xuất báo cáo theo kỳ</h2><p className="mt-1 text-sm text-slate-500">Dùng bộ lọc phía trên để chọn phạm vi dữ liệu cần tải.</p></div>
-     <div className="flex flex-wrap items-end gap-3"><div className="w-full sm:max-w-sm"><Field label="Loại báo cáo"><select className={workflowInput} value={type} disabled={busy} onChange={event=>setType(event.target.value as ReportType)}>{Object.entries(reports).map(([key,report])=><option key={key} value={key}>{report.label}</option>)}</select></Field></div><button type="button" className={workflowPrimary} disabled={busy||!semesterId} onClick={exportReport}><Download size={16}/>{busy?'Đang xuất…':'Tải báo cáo CSV'}</button></div>
-     <p className="text-sm leading-relaxed text-slate-500">{reports[type].description}</p>
+     <div><h2 className="font-semibold text-slate-900">Xuất báo cáo điểm sinh viên</h2><p className="mt-1 text-sm text-slate-500">Tải danh sách điểm đánh giá OJT của sinh viên trong học kỳ đã chọn.</p></div>
+     <div className="flex flex-wrap items-end gap-3"><button type="button" className={workflowPrimary} disabled={busy||!semesterId} onClick={exportScoreReport}><Download size={16}/>{busy?'Đang xuất…':'Tải báo cáo điểm CSV'}</button></div>
      {!catalog.loading&&!semesterId&&<p className="border-t border-slate-100 pt-4 text-sm text-amber-700">Học kỳ này chưa liên kết kỳ OJT. Hãy chọn học kỳ khác để xuất báo cáo.</p>}
     </div>}
    </div>

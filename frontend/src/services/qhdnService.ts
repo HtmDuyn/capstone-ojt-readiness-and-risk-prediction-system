@@ -6,7 +6,7 @@ import type {
   ImportPreviewResponse,
 } from "@/types/qhdn/qhdnTypes";
 import { normalizeEnterpriseImportPreview } from "@/utils/qhdn/qhdnEnterprise";
-import type { CompanyListItem } from "@/types/qhdn/qhdnTypes";
+import type { CompanyListItem, CompanyProfile } from "@/types/qhdn/qhdnTypes";
 import type { ReportType } from "@/types/qhdn/workflowTypes";
 import API from "./apiService";
 import type { DashboardPlacementSummary, QhdnDashboardSummary } from '@/utils/qhdn/qhdnDashboard';
@@ -67,6 +67,11 @@ export const listCompanies = async (
   signal?: AbortSignal,
 ): Promise<CompanyListResponse> => {
   return qhdnRead(qhdnReadKey('/companies',params),async requestSignal=>(await API.get<CompanyListResponse>("/companies", { params, signal:requestSignal })).data,signal);
+};
+
+export const getCompanyProfile = async (id: number, signal?: AbortSignal): Promise<CompanyProfile> => {
+  const { data } = await API.get<{ success: boolean; data: CompanyProfile }>(`/qhdn/companies/${id}/profile`, { signal });
+  return data.data;
 };
 
 export const setCompanyAccess = async (id: number, status: 'ACTIVE' | 'INACTIVE') => {

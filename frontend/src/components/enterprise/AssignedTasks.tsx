@@ -25,6 +25,7 @@ function TaskCard({items,onDelete}:{items:InternTask[];onDelete:(task:InternTask
         <ChevronDown size={17} className="shrink-0 text-slate-500 transition-transform group-open:rotate-180" />
       </span>
       <span className="mt-1 block text-sm text-slate-500">Giao: {displayTaskTime(task.createdAt)} · Hạn nộp: {displayTaskTime(task.deadline)}</span>
+      <span className="mt-1 block break-words text-sm text-slate-600">Người giao: <span className="font-medium text-slate-800">{task.assignedBy}</span></span>
       {task.ojtSemesterName && <span className="mt-1 block text-sm text-slate-600">Đợt OJT: <span className="font-medium">{task.ojtSemesterName}</span></span>}
       <span className="mt-3 flex flex-wrap gap-2">
         <span className={chip+' bg-slate-100 text-slate-700'}><Users size={14}/>{students} sinh viên</span>
@@ -54,7 +55,7 @@ export function useAssignedTasks(tasks:InternTask[]) {
   const groups = useMemo(() => {
     const result = new Map<string,InternTask[]>();
     for (const t of tasks) {
-      const key = JSON.stringify([t.ojtSemesterId,t.title,t.description,t.createdAt,t.deadline]);
+      const key = JSON.stringify([t.ojtSemesterId,t.title,t.description,t.createdAt,t.deadline,t.assignedBy]);
       const group = result.get(key);
       if (group) group.push(t); else result.set(key,[t]);
     }

@@ -4,7 +4,7 @@ import type { Actor, Row } from '../ojt-registration/window.service';
 import { staff } from './catalog.service';
 import { readTransaction } from './read.repository';
 import { placementBoard } from './placement.service';
-import { coordinationAvailability } from './placement.policy';
+import { bulkCoordinationBlockedReason, coordinationAvailability } from './placement.policy';
 
 // Coordination follows student/semester records, including historical outcomes.
 // Current eligibility is required for new actions, not for reading past records.
@@ -18,6 +18,8 @@ export async function coordinationStudents(params: Row, actor: Actor) {
       FROM "OJTSemesters" WHERE "Status" IN ('ACTIVE','OPEN','CLOSED')
       ORDER BY "StartDate" DESC NULLS LAST,"OJTSemesterID" DESC`)).rows;
     const from = `FROM "Students" s JOIN "Users" u USING ("UserID")
+      LEFT JOIN "TrainingPrograms" program ON program."ProgramID"=s."ProgramID"
+      LEFT JOIN "Specializations" major ON major."SpecializationID"=program."SpecializationID"
       LEFT JOIN LATERAL (SELECT ${calculatedEligibilitySql('s')} AS result) eligibility ON true
       JOIN LATERAL (
         SELECT r."OJTSemesterID" FROM "OJTRegistrations" r WHERE r."StudentID"=s."StudentID"
@@ -35,6 +37,7 @@ export async function coordinationStudents(params: Row, actor: Actor) {
         AND ($1::int IS NULL OR target."OJTSemesterID"=$1)`;
     const total = (await client.query(`SELECT count(*)::int AS total ${from}`, [semesterId])).rows[0].total;
     const items = (await client.query(`SELECT s."StudentID" AS id,s."StudentCode" AS "studentCode",u."FullName" AS "fullName",
+      major."SpecializationName" AS "majorName",
       target."OJTSemesterID" AS "ojtSemesterId",target."Name" AS "semesterName",
       CASE WHEN target."Status"='OPEN' THEN 'ACTIVE' ELSE target."Status" END AS "semesterStatus",
       (s."Status"='ACTIVE' AND u."Status"='ACTIVE') AS "isActive",
@@ -51,15 +54,15 @@ export async function coordinationStudents(params: Row, actor: Actor) {
   const items = roster.items.map(student => {
     const board = boards.get(student.ojtSemesterId)!;
     const placement = board.items.find(item => item.id === student.id);
-    const availability = coordinationAvailability({ ...placement,
-      isActive: student.isActive, isFreshEligible: student.isFreshEligible,
-    }, board.context);
+    const state = { ...placement, isActive: student.isActive, isFreshEligible: student.isFreshEligible, semesterStatus: student.semesterStatus };
+    const availability = coordinationAvailability(state, board.context);
     const blockedReason = student.semesterStatus === 'CLOSED' ? 'Kỳ OJT đã đóng; chỉ có thể xem hồ sơ.'
       : !student.isFreshEligible ? 'Cần kết quả đủ điều kiện OJT còn hiệu lực để điều phối.'
       : availability.coordinationBlockedReason;
     return { ...placement, ...student, hasAssignment: placement?.hasAssignment ?? false,
       needsFollowUp: placement?.needsFollowUp ?? false,
-      canCoordinate: blockedReason === null, coordinationBlockedReason: blockedReason };
+      canCoordinate: blockedReason === null, coordinationBlockedReason: blockedReason,
+      bulkCoordinationBlockedReason: bulkCoordinationBlockedReason(state, board.context) };
   });
   return { ...roster, items, semesterBoards };
 }

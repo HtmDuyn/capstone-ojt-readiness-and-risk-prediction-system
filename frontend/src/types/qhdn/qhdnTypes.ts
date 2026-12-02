@@ -37,6 +37,11 @@ export interface EnterpriseImportRow {
   email: string;
   fullName: string;
   name: string;
+  contactPersonName?: string;
+  contactPhone?: string;
+  address?: string;
+  industry?: string;
+  isPriorityPartner?: boolean;
 
 }
 
@@ -86,10 +91,24 @@ export interface QhdnStudentDossier {
   certificates: { name: string; url: string }[] | null;
 }
 
+export interface QhdnCoordinationHistoryEntry {
+  id: number;
+  source: string | null;
+  coordinatedByStaff?: boolean;
+  decision: string | null;
+  company: string;
+  position: string;
+  at: string | null;
+  decisionAt: string | null;
+  reason: string | null;
+  rejectReason: string | null;
+}
+
 export interface CompanyListItem {
   id: number;
   code: string;
   name: string;
+  isPriorityPartner: boolean;
   address?: string | null;
   industry?: string | null;
   contactPersonName?: string | null;
@@ -97,6 +116,15 @@ export interface CompanyListItem {
   contactEmail?: string | null;
   status: string;
   createdAt?: string;
+}
+
+export interface CompanyProfile extends CompanyListItem {
+  representatives: {
+    id: number;
+    fullName: string;
+    positionTitle: string | null;
+    email: string;
+  }[];
 }
 
 export interface CompanyListResponse {

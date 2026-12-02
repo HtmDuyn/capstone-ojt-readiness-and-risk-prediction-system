@@ -24,6 +24,11 @@
  *               email: { type: string, format: email, maxLength: 100 }
  *               fullName: { type: string, maxLength: 150 }
  *               name: { type: string, description: Required enterprise name }
+ *               contactPersonName: { type: string, maxLength: 100, description: Optional enterprise contact name }
+ *               contactPhone: { type: string, maxLength: 20, description: Optional enterprise contact phone }
+ *               address: { type: string, maxLength: 300, description: Optional enterprise address }
+ *               industry: { type: string, maxLength: 100, description: Optional enterprise industry }
+ *               isPriorityPartner: { type: boolean, default: false, description: Marks an ENTERPRISE as a priority partner. }
  *       example:
  *         kind: STUDENT
  *         idempotencyKey: students-2026-k1-001

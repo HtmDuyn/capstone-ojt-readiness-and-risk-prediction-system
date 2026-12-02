@@ -2,8 +2,23 @@ export const fail = (message: string, statusCode = 400, errorCode = 'INVALID_IMP
   Object.assign(new Error(message), { statusCode, errorCode });
 
 export interface PositionInput { code: string; title: string; description: string; requirements: string; capacity: number }
-export interface ImportRow { code: string; email: string; fullName: string; name?: string; address?: string; positions?: PositionInput[]; academic?: Record<string, any> }
+export interface ImportRow {
+  code: string;
+  email: string;
+  fullName: string;
+  name?: string;
+  isPriorityPartner?: boolean;
+  contactPersonName?: string;
+  contactPhone?: string;
+  address?: string;
+  industry?: string;
+  positions?: PositionInput[];
+  academic?: Record<string, any>;
+}
 export interface ImportInput { kind: 'STUDENT' | 'ENTERPRISE'; idempotencyKey: string; semesterId?: number; windowId?: number; rows: ImportRow[] }
+
+const enterpriseProfileFields = { contactPersonName: 100, contactPhone: 20, address: 300, industry: 100 } as const;
+const enterpriseFields = ['code', 'email', 'fullName', 'name', 'isPriorityPartner', ...Object.keys(enterpriseProfileFields)];
 
 const text = (v: unknown, label: string, max: number) => {
   if (typeof v !== 'string' || !v.trim() || v.trim().length > max) throw fail(`${label} is required (maximum ${max} characters).`);
@@ -38,8 +53,17 @@ export function validateImport(body: unknown): ImportInput {
       }
       if (b.kind === 'ENTERPRISE') {
         row.name = text(r.name, 'name', 200);
-        if (Object.keys(r).some(key => !['code','email','fullName','name'].includes(key)))
-          throw fail('Enterprise account import accepts only code, email, fullName and name; enterprises manage their own profiles and recruitment.');
+        if (Object.keys(r).some(key => !enterpriseFields.includes(key)))
+          throw fail('Enterprise account import accepts only ' + enterpriseFields.join(', ') + '.');
+        if (r.isPriorityPartner !== undefined && typeof r.isPriorityPartner !== 'boolean')
+          throw fail('isPriorityPartner must be a boolean.');
+        // Keep the same idempotency hash for standard partners and legacy requests.
+        if (r.isPriorityPartner === true) row.isPriorityPartner = true;
+        for (const field of Object.keys(enterpriseProfileFields) as (keyof typeof enterpriseProfileFields)[]) {
+          const value = r[field];
+          if (value !== undefined && !(typeof value === 'string' && !value.trim()))
+            row[field] = text(value, field, enterpriseProfileFields[field]);
+        }
       }
       return row;
     } catch (error) { throw fail(`Row ${index + 1}: ${(error as Error).message}`); }

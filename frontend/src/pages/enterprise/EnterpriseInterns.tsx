@@ -26,7 +26,7 @@ import {
   type EnterpriseInternshipTask,
 } from '@/services/enterpriseService';
 import { EnterpriseIntern, InternTask } from '@/types/enterprise/enterpriseTypes';
-import { loadAllPages } from '@/utils/enterprise/recruitment';
+import { enterprisePeriodLabels, loadAllPages } from '@/utils/enterprise/recruitment';
 import { friendlyErrorMessage } from '@/utils/shared/friendlyError';
 import { useEnterprise } from '@/contexts/EnterpriseContext';
 import { EnterpriseTaskSubmissionDetails } from '@/components/enterprise/EnterpriseTaskSubmissionDetails';
@@ -699,8 +699,8 @@ export const EnterpriseInterns: React.FC = () => {
               className="h-10 w-full min-w-0 px-3 bg-white border border-slate-200 rounded-xl text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-orange-500"
             >
               <option value="">Tất cả trạng thái đợt</option>
-              <option value="ACTIVE">Đang tuyển / diễn ra</option>
-              <option value="CLOSED">Đã đóng</option>
+              <option value="ACTIVE">{enterprisePeriodLabels.ACTIVE}</option>
+              <option value="CLOSED">{enterprisePeriodLabels.CLOSED}</option>
             </select>
             </label>
             <label className="min-w-0 space-y-1.5">
