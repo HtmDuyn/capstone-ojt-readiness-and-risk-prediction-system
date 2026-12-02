@@ -38,7 +38,6 @@ export async function studentAdmission(client: PoolClient, studentId: number, se
       reasons: result.reasons ?? [], academicIssues: result.academicIssues ?? [],
       source: 'SAVED_ELIGIBILITY', handoffId: null, batchId: direct.BatchID,
       roundId, checkId: null,
-      appliedCondition: result.rule?.conditionId ? { id: result.rule.conditionId, version: result.rule.version, minCredits: result.rule.minCredits, issuingDocument: result.rule.issuingDocument ?? '' } : null,
     };
   }
 
@@ -58,7 +57,6 @@ export async function studentAdmission(client: PoolClient, studentId: number, se
       source: roundId ? 'SAVED_ELIGIBILITY' : 'CALCULATED_ELIGIBILITY',
       handoffId: null, batchId: calculated.batchId,
       roundId, checkId: null,
-      appliedCondition: calculated.rule?.conditionId ? { id: calculated.rule.conditionId, version: calculated.rule.version, minCredits: calculated.rule.minCredits, issuingDocument: calculated.rule.issuingDocument ?? '' } : null,
     };
   }
   const handoff = (await client.query(`SELECT i."HandoffID",i."CheckID",i."CalculatedBatchID",i."Snapshot",h."CreatedAt"
@@ -81,13 +79,13 @@ export async function studentAdmission(client: PoolClient, studentId: number, se
   return {
     studentId, status: result?.status ?? 'REVIEW_REQUIRED', isStale,
     earnedCredits: result?.earnedCredits ?? null,
-    missingCredits: result?.missingCredits ?? (result?.earnedCredits == null ? null : Math.max(0, 70 - result.earnedCredits)),
+    missingCredits: result?.missingCredits ?? (result?.earnedCredits == null || result?.rule?.minCredits == null
+      ? null : Math.max(0, result.rule.minCredits - result.earnedCredits)),
     unpassedCourseCount: result?.unpassedCourseCount ?? null,
     reasons: result?.reasons ?? [], academicIssues: result?.academicIssues ?? [],
     source: saved ? 'FRONTEND_HANDOFF' : 'OFFICIAL_CHECK', handoffId: handoff.HandoffID,
     batchId: saved ? handoff.CalculatedBatchID : undefined, handedOffAt: handoff.CreatedAt,
     checkId: saved ? null : result?.checkId ?? null,
-    appliedCondition: saved && result?.rule?.conditionId ? { id: result.rule.conditionId, version: result.rule.version, minCredits: result.rule.minCredits, issuingDocument: result.rule.issuingDocument ?? '' } : null,
   };
 }
 

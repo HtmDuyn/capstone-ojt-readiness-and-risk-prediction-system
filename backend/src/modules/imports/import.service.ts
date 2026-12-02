@@ -1,6 +1,3 @@
-import { assessOjtStudents } from '../eligibility/automatic-assessment.service';
-import { ojtAssessmentCondition } from '../eligibility/ojt-policy.service';
-import { logger } from '../../config/logger';
 import { createHash, randomBytes } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { pool } from '../../config/database';
@@ -10,6 +7,7 @@ import { assignEnterpriseCodes } from './enterprise-code';
 import { saveHistory, recordRejected, safeRow } from '../students/academic-import.service';
 
 import { importAcademicProfile } from '../students/complete-import.service';
+import { markImportedPassedOjt202 } from '../eligibility/frontend-results.service';
 import { audit } from '../academic/academic.repository';
 import type { PoolClient } from 'pg';
 import { deliverAccountEmailsNow } from './account-email-delivery.service';
@@ -29,7 +27,7 @@ export async function importAccounts(body: unknown, actorId: number, preview = f
     }
     throw error;
   }
-  if (!preview && result.created > 0) {
+  if (!preview && result.created > 0 && (body as any)?.kind !== 'STUDENT') {
     const emailDelivery = await deliverAccountEmailsNow({ batchId: result.batchId });
     return { ...result, emailDelivery };
   }
@@ -152,12 +150,9 @@ async function performAccountImport(body: unknown, actorId: number, preview = fa
       return {...summary,preview:true,rows:plans.map((p,i)=>({rowNumber:i+1,code:p.row.code,action:p.action}))};
     }
     if (input.kind==='STUDENT') academicImportId=await saveHistory(client,{kind:'STUDENT',key:input.idempotencyKey,hash:payloadHash,status:'COMPLETED',summary,sourceAccountBatchId:batchId},actorId,plans.map(p=>({raw:safeRow(p.row,'STUDENT'),normalized:{userId:p.userId,action:p.action},status:'IMPORTED'})));
-    const ojtAssessment = input.kind === 'STUDENT'
-      ? await assessImportedStudents(client, actorId, batchId) : undefined;
-    const completedSummary = ojtAssessment ? { ...summary, ojtAssessment } : summary;
-    if (ojtAssessment) await client.query('UPDATE "AccountImportBatches" SET "Summary"=$2 WHERE "BatchID"=$1',
-      [batchId, JSON.stringify(completedSummary)]);
-    const result={ ...completedSummary, batchId, academicImportId, replayed: false };
+    const completedOjt202Count = input.kind === 'STUDENT'
+      ? await markImportedPassedOjt202(client, actorId, batchId, plans.map(plan => plan.entityId!)) : 0;
+    const result={ ...summary, batchId, academicImportId, completedOjt202Count, replayed: false };
     if(onCommit)await onCommit(client,result);
     await client.query('COMMIT');
     return result;
@@ -174,27 +169,4 @@ async function performAccountImport(body: unknown, actorId: number, preview = fa
     }
     throw error;
   } finally { client.release(); }
-}
-
-async function assessImportedStudents(client: PoolClient, actorId: number, batchId: string | number) {
-  // The import has passed deferred validation. An assessment error must not
-  // invalidate the imported transcript or roll back account provisioning.
-  await client.query('SAVEPOINT import_ojt_assessment');
-  try {
-    const condition = await ojtAssessmentCondition(client);
-    const assessment = await assessOjtStudents(client, condition, actorId, `import-ojt:${batchId}`, 'IMPORT');
-    const checkedCount = assessment.checkedCount;
-    const status = 'COMPLETED';
-    await client.query('RELEASE SAVEPOINT import_ojt_assessment');
-    return { status, checkedCount, eligibleCount: assessment.eligibleCount,
-      assignedCount: assessment.assignedCount, waitingCount: assessment.waitingCount,
-      excludedPassedOjt202Count: assessment.excludedPassedOjt202Count,
-      conditionSource: condition.IsDefault ? 'DEFAULT_70_CREDITS' : 'PUBLISHED' };
-  } catch (error) {
-    await client.query('ROLLBACK TO SAVEPOINT import_ojt_assessment');
-    await client.query('RELEASE SAVEPOINT import_ojt_assessment');
-    const failure = error as { code?: string; errorCode?: string };
-    logger.error('OJT assessment could not finish for the student import.', { batchId, code: failure?.code ?? failure?.errorCode });
-    return { status: 'FAILED', checkedCount: 0 };
-  }
 }

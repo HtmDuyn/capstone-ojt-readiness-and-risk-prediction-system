@@ -3,8 +3,8 @@ import type { ImportedStudent } from '@/types/education/import.types';
 import type { LocalOjtResult } from '@/types/education/localEligibility.types';
 import type { SavedOjtEligibility } from '@/utils/education/savedOjtEligibility';
 import {
-  getAllItems, latestEffectiveOjtRule, loadOjtConditions, loadSavedOjtEligibilityResults,
-  runOjtEligibilityAssessment, type CurrentOjtRule,
+  getAllItems, loadSavedOjtEligibilityResults,
+  runOjtEligibilityAssessment,
 } from '@/services/educationService';
 import { educationOjtDisplayStatus, type OjtDisplayStatus } from '@/utils/education/educationOjtReason';
 import { ojtSourceEndpoints, partitionOjtLoad, type OjtLoadIssue, type OjtSourceKey } from '@/utils/education/ojtEligibilityLoad';
@@ -21,19 +21,19 @@ const normalizeResults = (rows: (SavedOjtEligibility & { studentId: number })[])
 export function useEducationOjtEligibility() {
   const [targets, setTargets] = React.useState<Target[]>([]);
   const [loading, setLoading] = React.useState(true);
-  const [sourceLoaded, setSourceLoaded] = React.useState<Record<OjtSourceKey, boolean>>({ students: false, results: false, policy: false });
+  const [sourceLoaded, setSourceLoaded] = React.useState<Record<OjtSourceKey, boolean>>({ students: false, results: false });
   const [sourceErrors, setSourceErrors] = React.useState<Partial<Record<OjtSourceKey, OjtLoadIssue>>>({});
   const [retrying, setRetrying] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
-  const [rule, setRule] = React.useState<CurrentOjtRule | null>(null);
   const [error, setError] = React.useState('');
   const [savedResults, setSavedResults] = React.useState<Record<number, LocalOjtResult>>({});
   const [notice, setNotice] = React.useState('');
   const [search, setSearch] = React.useState('');
   const [filter, setFilter] = React.useState('ALL');
+  const [cohortFilter, setCohortFilter] = React.useState('ALL');
   const [page, setPage] = React.useState(1);
   const [cacheRevision,setCacheRevision]=React.useState(0);
-  useEducationCacheRefresh(['/students:','/ojt-eligibility-results:','/ojt-conditions:'],()=>{clearSharedReads();setCacheRevision(value=>value+1);},300);
+  useEducationCacheRefresh(['/students:','/ojt-eligibility-results:'],()=>{clearSharedReads();setCacheRevision(value=>value+1);},300);
   const running = React.useRef(false);
   const loadController = React.useRef<AbortController | null>(null);
   const sourceKeys = React.useMemo(() => Object.keys(ojtSourceEndpoints) as OjtSourceKey[], []);
@@ -44,7 +44,6 @@ export function useEducationOjtEligibility() {
     switch (key) {
       case 'students': return sharedRead('education:ojt-eligibility:students', () => getAllItems<ImportedStudent>('/students'), signal);
       case 'results': return sharedRead('education:ojt-eligibility:results', () => loadSavedOjtEligibilityResults(), signal);
-      case 'policy': return sharedRead('education:ojt-eligibility:policy', () => loadOjtConditions(), signal);
     }
   }, []);
 
@@ -52,7 +51,7 @@ export function useEducationOjtEligibility() {
     switch (key) {
       case 'students': {
         const students = value as ImportedStudent[];
-        setTargets(students.filter(student => student.hasPassedOjt202 !== true).map(student => ({ student, reason: student.status !== 'ACTIVE' || student.accountStatus !== 'ACTIVE' ? 'Tài khoản hoặc trạng thái học vụ không hoạt động.' : '' })));
+        setTargets(students.map(student => ({ student, reason: student.status !== 'ACTIVE' || student.accountStatus !== 'ACTIVE' ? 'Tài khoản hoặc trạng thái học vụ không hoạt động.' : '' })));
         break;
       }
       case 'results': {
@@ -61,7 +60,6 @@ export function useEducationOjtEligibility() {
         if (stored.some(result => result.isStale)) setNotice('Có kết quả đã cũ do dữ liệu học vụ hoặc điều kiện OJT thay đổi; hãy xét lại trước khi sử dụng.');
         break;
       }
-      case 'policy': setRule(latestEffectiveOjtRule(value as CurrentOjtRule[])); break;
     }
     setSourceLoaded(previous => ({ ...previous, [key]: true }));
   }, []);
@@ -111,8 +109,8 @@ export function useEducationOjtEligibility() {
       const result = await runOjtEligibilityAssessment();
       const summary = `Đã xét ${result.checkedCount} sinh viên; lưu ${result.savedCount} kết quả. QHDN có ${result.eligibleCount} sinh viên đủ điều kiện. `;
       setNotice(summary);
-      const keys = ['results', 'policy'] as const;
-      const refreshed = await Promise.allSettled([loadSavedOjtEligibilityResults(), loadOjtConditions()]);
+      const keys = ['results'] as const;
+      const refreshed = await Promise.allSettled([loadSavedOjtEligibilityResults()]);
       const { values, issues } = partitionOjtLoad(keys, refreshed);
       keys.forEach(key => { if (key in values) applySource(key, values[key]); });
       setSourceErrors(previous => {
@@ -121,7 +119,7 @@ export function useEducationOjtEligibility() {
         return next;
       });
       if (Object.keys(issues).length) {
-        setSourceLoaded(previous => ({ ...previous, results: !issues.results, policy: !issues.policy }));
+        setSourceLoaded(previous => ({ ...previous, results: !issues.results }));
         setError('Đã xét và lưu kết quả, nhưng chưa tải lại được một số dữ liệu. Hãy thử tải lại nguồn lỗi.');
       }
       setNotice(summary);
@@ -142,17 +140,18 @@ export function useEducationOjtEligibility() {
     const term = normalize(search);
     return targets.filter(target => {
       return (filter === 'ALL' || statusByStudent[target.student.id] === filter)
+        && (cohortFilter === 'ALL' || target.student.cohort?.code === cohortFilter)
         && (!term || normalize(`${target.student.studentCode} ${target.student.fullName}`).includes(term));
     });
-  }, [targets, search, filter, statusByStudent]);
-  React.useEffect(() => setPage(1), [search, filter]);
+  }, [targets, search, filter, cohortFilter, statusByStudent]);
+  React.useEffect(() => setPage(1), [search, filter, cohortFilter]);
   const pages = Math.max(1, Math.ceil(visible.length / OJT_ELIGIBILITY_PAGE_SIZE));
   const currentPage = Math.min(page, pages);
 
   return {
     runAll, visible, pages, statusByStudent, statusCounts, targets, loading, retrying,
     dataLoaded, sourceLoaded, sourceErrors, retryFailedSources, busy, error,
-    results: savedResults, savedResults, failures, notice, search, setSearch, filter, setFilter,
-    setPage, currentPage, rule, selectionLocked,
+    results: savedResults, savedResults, failures, notice, search, setSearch, filter, setFilter, cohortFilter, setCohortFilter,
+    setPage, currentPage, selectionLocked,
   };
 }

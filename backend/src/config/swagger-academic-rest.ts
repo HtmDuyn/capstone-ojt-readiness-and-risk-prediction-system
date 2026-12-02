@@ -24,7 +24,6 @@ export function describeAcademicRest(spec: Spec): Spec {
   add('/assessment-windows','get','/ojt-semesters/{id}/assessment-window','get','Danh sách đợt xét điều kiện');
   add('/assessment-windows','post','/ojt-semesters/{id}/assessment-window','put','Tạo đợt xét điều kiện',object);
   add('/assessment-windows','patch','/ojt-semesters/{id}/assessment-window','put','Cập nhật đợt xét hoặc trạng thái mở/đóng',{...object,required:['id'],properties:{id,status:{type:'string',enum:['OPEN','CLOSED']}}});
-  add('/ojt-rule-sets','patch','/ojt-rule-sets/{id}','patch','Cập nhật hoặc ban hành bộ quy tắc',{...object,required:['id'],properties:{id,status:{type:'string',enum:['PUBLISHED']}}});
   add('/ojt-semesters','get','/ojt-semesters/{id}/students','get','Danh sách kỳ OJT');
   add('/ojt-semesters/{id}','get','/ojt-semesters/{id}/students','get','Chi tiết kỳ OJT, sinh viên, bàn giao và kết quả');
   for (const [path,from] of [['student-imports','imports'],['curriculum-imports','curriculum-imports']]) {
@@ -57,7 +56,7 @@ export function describeAcademicRest(spec: Spec): Spec {
     '/academic/dashboard':['get'], '/academic/alerts':['get'], '/academic/course-demand':['get'], '/academic/course-demand/export':['get'],
     '/academic-periods/{id}/combo-phase-schedules':['get','put'], '/academic-periods/{id}/ojt-advisory-schedule':['get','put'],
     '/ojt-semesters/{id}/assessment-window':['get','put'], '/ojt-semesters/{id}/assessment-window/open':['post'], '/ojt-semesters/{id}/assessment-window/close':['post'],
-    '/curricula/{id}/ojt-grade-mappings/{semesterId}':['get','put'], '/ojt-rule-sets/{id}':['patch'], '/ojt-rule-sets/{id}/publish':['post'],
+    '/curricula/{id}/ojt-grade-mappings/{semesterId}':['get','put'],
     '/academic/alerts/notifications':['post'], '/academic/academic-summary-notifications':['post'], '/academic/eligibility-notifications':['post'],
     '/academic/advisory-runs':['get'], '/academic/advisory-runs/{id}':['get'], '/curriculum-imports/preview':['post'], '/curriculum-imports/commit':['post'],
     '/imports/preview':['post'], '/imports/commit':['post'], '/ojt-semesters/{id}/eligible-student-handoffs':['get'],

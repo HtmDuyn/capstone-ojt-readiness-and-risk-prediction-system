@@ -45,20 +45,9 @@ LEFT JOIN public."OJTSemesters" target ON target."OJTSemesterID"=COALESCE(round.
 WHERE saved."Status"='ELIGIBLE'
   AND s."Status"='ACTIVE' AND u."Status"='ACTIVE' AND s."DeletedAt" IS NULL
   AND saved."ProgramID" IS NOT DISTINCT FROM s."ProgramID"
-  AND CASE WHEN saved."ConditionID" IS NOT NULL THEN
-    saved."ConditionID" IS NOT DISTINCT FROM (saved."Result"->'rule'->>'conditionId')::int
-    AND saved."ConditionID" IS NOT DISTINCT FROM (
-      SELECT condition."ConditionID" FROM public."OJTConditions" condition
-      WHERE condition."EffectiveFrom"<=(statement_timestamp() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date
-      ORDER BY condition."EffectiveFrom" DESC,condition."Version" DESC LIMIT 1
-    )
-    ELSE CASE WHEN COALESCE(saved."Result"->'rule'->'defaultRule','false'::jsonb)='true'::jsonb THEN NOT EXISTS (
-      SELECT 1 FROM public."OJTConditions" condition
-      WHERE condition."EffectiveFrom"<=(statement_timestamp() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date
-    ) ELSE COALESCE((saved."Result"->>'policyVersion')::int,0)=COALESCE(
-      (SELECT max(policy."Version") FROM public."OJTConditionPolicies" policy),0
-    ) END
-  END
+  AND EXISTS (SELECT 1 FROM public."ProgramEligibilityCredits" current_credit
+    WHERE current_credit."ProgramID"=s."ProgramID"
+      AND current_credit."Credits"::numeric=(saved."Result"->'rule'->>'minCredits')::numeric)
   AND NOT EXISTS (
     SELECT 1 FROM public."StudentAcademicPlacements" placement
     WHERE placement."StudentID"=s."StudentID" AND placement."UpdatedAt">saved."CheckedAt"

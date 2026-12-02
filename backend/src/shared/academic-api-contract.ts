@@ -14,7 +14,6 @@ export const academicOperations:Record<string,string[]> = {
   '/accounts/me/profile':['patch'],
   '/majors':['get'], '/courses':['get'],
   '/curricula':['get'], '/curricula/{id}':['get'],
-  '/ojt-rule-sets':['get','post','patch'],
   '/students':['get'], '/students/{id}':['get','patch'],
   '/course-results/{id}':['patch'], '/academic-imports':['get'], '/ojt-results':['get'],
   '/ojt-semesters/{id}/results/export':['get'],

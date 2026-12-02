@@ -486,6 +486,13 @@
  *                 "maximum": 9999.99,
  *                 "exclusiveMinimum": true
  *               },
+ *               "eligibilityCredits": {
+ *                 "type": "number",
+ *                 "minimum": 0,
+ *                 "maximum": 9999.99,
+ *                 "exclusiveMinimum": true,
+ *                 "description": "Minimum credits required for OJT eligibility, stored in ProgramEligibilityCredits."
+ *               },
  *               "effectiveYear": {
  *                 "type": "integer",
  *                 "minimum": 1900,
@@ -505,6 +512,7 @@
  *               "version",
  *               "majorId",
  *               "totalCredits",
+ *               "eligibilityCredits",
  *               "effectiveYear",
  *               "gpaScale"
  *             ]

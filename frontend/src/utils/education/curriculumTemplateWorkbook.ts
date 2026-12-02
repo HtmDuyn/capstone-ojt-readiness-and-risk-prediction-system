@@ -4,7 +4,7 @@ import * as CFB from 'cfb';
 const TEMPLATE_NAME = 'Mau_Import_Khung_Chuong_Trinh.xlsx';
 
 export const curriculumImportSheets = {
-  '01_Curriculum': ['code', 'name', 'version', 'majorCode', 'totalCredits', 'effectiveYear', 'gpaScale'],
+  '01_Curriculum': ['code', 'name', 'eligibilityCredits'],
   '02_Courses': ['courseCode', 'credits', 'semester', 'isRequired', 'entryKind', 'prerequisiteText'],
   '03_Prerequisites': ['courseCode', 'groupCode', 'minimumPassed', 'prerequisiteCourseCodes'],
   '04_Combos': ['code', 'name', 'selectionGroup', 'note'],
@@ -12,6 +12,35 @@ export const curriculumImportSheets = {
   '06_ChoiceGroups': ['comboCode', 'code', 'minCourses', 'maxCourses', 'courseCodes'],
   '07_Equivalences': ['sourceCourseCode', 'targetCourseCode', 'reason'],
 } as const;
+
+export const curriculumImportColumnLabels: Record<string, Record<string, string>> = {
+  '01_Curriculum': {
+    code: 'Mã khung chương trình',
+    name: 'Tên khung chương trình',
+    eligibilityCredits: 'Tín chỉ tối thiểu xét OJT',
+  },
+  '02_Courses': {
+    courseCode: 'Mã môn học', credits: 'Số tín chỉ', semester: 'Kỳ (nhập số 0-9)',
+    isRequired: 'Môn bắt buộc? (Có/Không)', entryKind: 'Phân loại (Môn học/Slot combo/Slot tự chọn)',
+    prerequisiteText: 'Mã môn học trước (, = và; or = hoặc)',
+  },
+  '03_Prerequisites': {
+    courseCode: 'Mã môn cần điều kiện', groupCode: 'Mã nhóm điều kiện', minimumPassed: 'Số môn cần đạt tối thiểu',
+    prerequisiteCourseCodes: 'Mã môn học trước',
+  },
+  '04_Combos': { code: 'Mã combo', name: 'Tên combo', selectionGroup: 'Nhóm lựa chọn', note: 'Ghi chú' },
+  '05_ComboCourses': {
+    comboCode: 'Mã combo', courseCode: 'Mã môn trong combo', credits: 'Số tín chỉ', semester: 'Kỳ (nhập số 0-9)',
+    slotCourseCodes: 'Mã slot có thể chọn môn này', prerequisiteText: 'Mã môn học trước (, = và; or = hoặc)', note: 'Ghi chú',
+  },
+  '06_ChoiceGroups': {
+    comboCode: 'Mã combo', code: 'Mã nhóm môn', minCourses: 'Số môn tối thiểu', maxCourses: 'Số môn tối đa',
+    courseCodes: 'Mã các môn trong nhóm',
+  },
+  '07_Equivalences': {
+    sourceCourseCode: 'Mã môn cũ', targetCourseCode: 'Mã môn thay thế tương đương', reason: 'Lý do tương đương',
+  },
+};
 
 const sheets = Object.entries(curriculumImportSheets);
 
@@ -29,8 +58,9 @@ const replacePart = (zip: any, path: string, transform: (xml: string) => string)
 export const createCurriculumTemplateWorkbook = (): Uint8Array => {
   const workbook = XLSX.utils.book_new();
   for (const [name, headers] of sheets) {
-    const sheet = XLSX.utils.aoa_to_sheet([[...headers]]);
-    sheet['!cols'] = headers.map(header => ({ wch: Math.max(18, header.length + 4) }));
+    const labels = headers.map(header => curriculumImportColumnLabels[name]?.[header] ?? header);
+    const sheet = XLSX.utils.aoa_to_sheet([labels]);
+    sheet['!cols'] = labels.map(header => ({ wch: Math.max(18, header.length + 4) }));
     XLSX.utils.book_append_sheet(workbook, sheet, name);
   }
 

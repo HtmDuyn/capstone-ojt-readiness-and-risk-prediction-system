@@ -4,6 +4,7 @@ import { cvAnalysisApi,type CvAnalysis,type CvEntry,type CvProfile,type Matching
 import { buttonClass,inputClass } from './PortalUI';
 import { useAuth } from '@/hooks/shared/useAuth';
 import { friendlyErrorMessage as getFriendlyErrorMessage } from '@/utils/shared/friendlyError';
+import { StudentDialog } from './StudentDialog';
 const skillCategories:Record<string,string>={TOOL:'Công cụ',TECHNOLOGY:'Ngôn ngữ lập trình và công nghệ',PROFESSIONAL:'Kỹ năng chuyên môn',SOFT:'Kỹ năng mềm',OTHER:'Chưa phân loại'};
 type Section=Exclude<keyof CvProfile,'summary'>;
 const sections:{key:Section;label:string;fields:{key:string;label:string;kind?:'list'|'number'|'paragraph'|'category'}[]}[]=[
@@ -18,7 +19,7 @@ export function CvExtractionCard({cvFileId,onBusyChange,onProfileUpdated}:{cvFil
  const [result,setResult]=useState<MatchingProfile|null>(null),[analysis,setAnalysis]=useState<CvAnalysis|null>(null),[draft,setDraft]=useState<CvProfile|null>(null);
  const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const [consent,setConsent]=useState(false),[confirm,setConfirm]=useState(false),[reload,setReload]=useState(0);
- const [editing,setEditing]=useState(false);
+ const [editing,setEditing]=useState(false),[savedDialog,setSavedDialog]=useState(false);
  const pending=useRef<AbortController|null>(null);
  const reader=useRef<AbortController|null>(null);
  const editingRef=useRef(editing);
@@ -103,8 +104,9 @@ export function CvExtractionCard({cvFileId,onBusyChange,onProfileUpdated}:{cvFil
    </div>
    <footer className="mt-5 space-y-4 border-t border-slate-200 pt-5">
     <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-slate-50 p-4 text-sm leading-relaxed text-slate-600"><input className="mt-1 h-4 w-4 shrink-0 accent-orange-500" type="checkbox" checked={confirm} disabled={busy} onChange={e=>setConfirm(e.target.checked)}/><span>Tôi đã kiểm tra và xác nhận các thông tin được trích xuất từ CV là chính xác.</span></label>
-    <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">{[false,true].map(confirmed=><button key={String(confirmed)} type="button" className={confirmed?buttonClass+' inline-flex items-center justify-center gap-2 py-3':secondary} disabled={busy||!analysis||(confirmed&&!confirm)} onClick={()=>run(async signal=>{const r=await cvAnalysisApi.save(analysis!.id,analysis!.revision,draft,confirmed,signal);if(signal.aborted)return;setAnalysis(r.analysis);setDraft(r.analysis.profile);setConfirm(false);setEditing(false);setNotice(confirmed?'Đã xác nhận hồ sơ CV.':'Đã lưu bản chỉnh sửa, chưa xác nhận.');onProfileUpdated?.();})}>{busy?<LoaderCircle size={17} className="animate-spin"/>:confirmed?<CheckCircle2 size={17}/>:<Save size={17}/ >}{confirmed?'Xác nhận hồ sơ':'Lưu bản nháp'}</button>)}</div>
+    <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">{[false,true].map(confirmed=><button key={String(confirmed)} type="button" className={confirmed?buttonClass+' inline-flex items-center justify-center gap-2 py-3':secondary} disabled={busy||!analysis||(confirmed&&!confirm)} onClick={()=>run(async signal=>{const r=await cvAnalysisApi.save(analysis!.id,analysis!.revision,draft,confirmed,signal);if(signal.aborted)return;setAnalysis(r.analysis);setDraft(r.analysis.profile);setConfirm(false);setEditing(false);setNotice(confirmed?'Đã xác nhận hồ sơ CV.':'Đã lưu bản chỉnh sửa, chưa xác nhận.');setSavedDialog(true);onProfileUpdated?.();})}>{busy?<LoaderCircle size={17} className="animate-spin"/>:confirmed?<CheckCircle2 size={17}/>:<Save size={17}/ >}{confirmed?'Xác nhận hồ sơ':'Lưu bản nháp'}</button>)}</div>
    </footer>
   </section>}
+  {savedDialog && <StudentDialog title={analysis?.status === 'CONFIRMED' ? "Xác nhận hồ sơ thành công" : "Lưu bản nháp thành công"} onClose={() => setSavedDialog(false)}><div className="space-y-5 text-center"><div className="mx-auto grid size-14 place-items-center rounded-full bg-emerald-50 text-emerald-600"><CheckCircle2 size={28} /></div><p className="text-sm text-slate-600">{analysis?.status === 'CONFIRMED' ? "Thông tin CV đã được xác nhận và lưu thành công." : "Bản nháp CV đã được lưu thành công."}</p><button type="button" className={buttonClass} onClick={() => setSavedDialog(false)}>Đóng</button></div></StudentDialog>}
  </div>;
 }

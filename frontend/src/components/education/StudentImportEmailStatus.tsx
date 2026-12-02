@@ -24,7 +24,6 @@ function statusText(student: NonNullable<ImportCommitResponse['students']>[numbe
 export function StudentImportEmailStatus({ result }: { result: ImportCommitResponse }) {
   const [current, setCurrent] = useState(result);
   const [error, setError] = useState('');
-  const [refreshing, setRefreshing] = useState(false);
   useEffect(() => { setCurrent(result); setError(''); }, [result]);
   const pending = current.students?.some(s => s.action === 'CREATED' && ['PENDING', 'SENDING'].includes(s.emailStatus));
   useEffect(() => {
@@ -33,28 +32,33 @@ export function StudentImportEmailStatus({ result }: { result: ImportCommitRespo
     const timer = window.setTimeout(() => {
       importService.getStudentImport(result.importId!, controller.signal)
         .then(data => { setCurrent(data); setError(''); })
-        .catch(() => { if (!controller.signal.aborted) setError('Chưa cập nhật được trạng thái email. Bấm cập nhật để thử lại.'); });
+        .catch(() => { if (!controller.signal.aborted) setError('Chưa cập nhật được trạng thái email. Vui lòng tải lại trang để kiểm tra.'); });
     }, 15000);
     return () => { controller.abort(); window.clearTimeout(timer); };
   }, [result.importId, pending, current]);
-  async function refresh() {
-    if (!result.importId) return;
-    setRefreshing(true);
-    try { setCurrent(await importService.getStudentImport(result.importId)); setError(''); }
-    catch { setError('Không tải được trạng thái email. Vui lòng thử lại.'); }
-    finally { setRefreshing(false); }
-  }
-  return <div className="space-y-2 rounded-lg border border-green-200 bg-white p-3 text-slate-700">
+  return <div className="space-y-2 rounded-lg bg-white p-3 text-slate-700">
     <p className="font-semibold">Email cấp tài khoản sinh viên</p>
     <p>Đã tạo mới {current.created} tài khoản, cập nhật {current.updated} hồ sơ. Import thành công không đồng nghĩa email đã gửi thành công.</p>
-    {current.students?.length ? <ul className="space-y-2" aria-live="polite">
-      {current.students.map(student => <li key={student.studentCode}>
-        <span className="font-medium">{student.studentCode}{student.email ? ` — ${student.email}` : ''}: </span>{statusText(student)}
-      </li>)}
-    </ul> : <p>{current.created === 0 ? 'Các tài khoản đã tồn tại nên không tạo email cấp tài khoản mới.' : 'Chưa tải được chi tiết trạng thái gửi email.'}</p>}
+    {current.students?.length ? <div className="overflow-x-auto" aria-live="polite">
+      <table className="w-full min-w-[760px] border-collapse text-left text-sm">
+        <thead><tr className="text-slate-500">
+          <th scope="col" className="px-2 py-2 font-semibold">STT</th>
+          <th scope="col" className="px-2 py-2 font-semibold">Mã sinh viên</th>
+          <th scope="col" className="px-2 py-2 font-semibold">Email</th>
+          <th scope="col" className="px-2 py-2 font-semibold">Kết quả</th>
+          <th scope="col" className="px-2 py-2 font-semibold">OJT202</th>
+          <th scope="col" className="px-2 py-2 font-semibold">Trạng thái email</th>
+        </tr></thead>
+        <tbody>{current.students.map((student, index) => <tr key={student.studentCode} className="align-top">
+          <td className="px-2 py-2 tabular-nums">{index + 1}</td>
+          <td className="px-2 py-2 font-medium">{student.studentCode}</td>
+          <td className="px-2 py-2 break-all">{student.email ?? '—'}</td>
+          <td className="px-2 py-2">{student.action === 'CREATED' ? 'Tạo mới' : 'Cập nhật'}</td>
+          <td className="px-2 py-2">{student.ojt202EligibilityAssigned ? <span className="font-semibold text-emerald-700">Đủ điều kiện</span> : student.hasPassedOjt202 ? 'Đã đạt, chưa gán' : '—'}</td>
+          <td className="px-2 py-2">{statusText(student)}</td>
+        </tr>)}</tbody>
+      </table>
+    </div> : <p>{current.created === 0 ? 'Các tài khoản đã tồn tại nên không tạo email cấp tài khoản mới.' : 'Chưa tải được chi tiết trạng thái gửi email.'}</p>}
     {error && <p role="alert" className="text-amber-800">{error}</p>}
-    {result.importId && <button type="button" disabled={refreshing} onClick={() => void refresh()} className="font-semibold text-orange-700 hover:underline disabled:opacity-50">
-      {refreshing ? 'Đang cập nhật…' : 'Cập nhật trạng thái email'}
-    </button>}
   </div>;
 }

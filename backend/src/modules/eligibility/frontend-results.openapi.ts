@@ -2,12 +2,15 @@ export function describeOjtEligibilityResults(spec: Record<string, any>) {
   // Retire the unused legacy batch checker; the saved-results endpoint now
   // records the decision and feeds the recruitment roster in one operation.
   delete spec.paths?.['/api/eligibility-check-runs'];
+  delete spec.paths?.['/api/ojt-rule-sets'];
+  delete spec.paths?.['/api/ojt-rule-sets/{id}'];
+  delete spec.paths?.['/api/ojt-rule-sets/{id}/publish'];
   const response = (description: string) => ({ description });
   spec.paths ??= {};
   spec.paths['/api/ojt-eligibility-results'] = {
     post: {
       tags: ['OJT eligibility'], summary: 'Chạy xét điều kiện OJT và lưu kết quả từ backend',
-      description: 'ADMIN/ACADEMIC. Không cần năm học/kỳ OJT. Dùng điều kiện OJT mới đang có hiệu lực; nếu chưa có điều kiện hiệu lực thì mặc định tối thiểu 70 tín chỉ. Loại sinh viên đã PASSED OJT202, lưu trạng thái và cập nhật roster QHDN. Nút thủ công, import và cron dùng chung service xét. Roster tự trả ASSIGNED khi có đợt mở hoặc WAITING khi chưa có đợt.',
+      description: 'ADMIN/ACADEMIC. Không cần năm học/kỳ OJT. Đối chiếu tín chỉ tối thiểu theo khung chương trình trong ProgramEligibilityCredits. Loại sinh viên đã PASSED OJT202, lưu trạng thái và cập nhật roster QHDN. Nút thủ công, import và cron dùng chung service xét. Roster tự trả ASSIGNED khi có đợt mở hoặc WAITING khi chưa có đợt.',
       security: [{ bearerAuth: [] }],
       requestBody: { required: true, content: { 'application/json': {
         schema: { type: 'object', additionalProperties: false },
@@ -35,14 +38,4 @@ export function describeOjtEligibilityResults(spec: Record<string, any>) {
       responses: { 200: response('success/data: items, total, page, limit. Mỗi item có kết quả, studentCode/fullName, source, batchId, savedAt, savedBy, isStale.'), 401: response('Chưa đăng nhập.'), 403: response('Không có quyền tra cứu.') },
     },
   };
-  spec.paths['/api/ojt-conditions'] = {
-    get: { tags: ['OJT eligibility'], summary: 'Danh sách điều kiện và văn bản ban hành', security: [{ bearerAuth: [] }], responses: { 200: response('Danh sách điều kiện bất biến theo phiên bản; mỗi lần tạo được ghi audit log.') } },
-    post: { tags: ['OJT eligibility'], summary: 'Thêm điều kiện xét OJT', security: [{ bearerAuth: [] }], requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['minCredits','issuingDocument','effectiveFrom'], properties: { minCredits: { type: 'number', minimum: 0, maximum: 9999.99 }, issuingDocument: { type: 'string', minLength: 1, maxLength: 10000 }, effectiveFrom: { type: 'string', format: 'date', description: 'Ngày sau ngày hiện tại theo giờ Việt Nam.' } } } } } }, responses: { 201: response('Tạo điều kiện mới và audit log.') } },
-  };
-  const responsePolicy = (description: string) => ({ description });
-  spec.paths['/api/ojt-condition-policy'] = {
-    get: { tags: ['OJT eligibility'], summary: 'Điều kiện OJT đang áp dụng', security: [{ bearerAuth: [] }], responses: { 200: responsePolicy('Phiên bản, ngưỡng tín chỉ, số môn chưa đạt và người cập nhật.') } },
-    post: { tags: ['OJT eligibility'], summary: 'Kiểm tra lại và công bố điều kiện OJT chung', security: [{ bearerAuth: [] }], requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['minCredits','maxUnpassedCourses','token'], properties: { minCredits: { type: 'number', minimum: 0 }, maxUnpassedCourses: { type: 'integer', minimum: 0 }, token: { type: 'string', minLength: 64, maxLength: 64 } } } } } }, responses: { 201: responsePolicy('Đã lưu phiên bản mới và kích hoạt quy định cho mọi chương trình.'), 409: responsePolicy('Dữ liệu đổi hoặc khung chương trình không đáp ứng.') } },
-  };
-  spec.paths['/api/ojt-condition-policy/preview'] = { post: { tags: ['OJT eligibility'], summary: 'Đối chiếu điều kiện với các khung chương trình', security: [{ bearerAuth: [] }], requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['minCredits','maxUnpassedCourses'], properties: { minCredits: { type: 'number', minimum: 0 }, maxUnpassedCourses: { type: 'integer', minimum: 0 } } } } } }, responses: { 200: responsePolicy('Kết quả từng chương trình, trạng thái lưu và token kiểm tra.') } } };
 }

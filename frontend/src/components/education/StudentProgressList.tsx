@@ -2,11 +2,11 @@ import React from 'react';
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Eye, GraduationCap, RefreshCw, Search, Users, X } from 'lucide-react';
 import type { StudentProgress } from '@/types/education/studentProgress.types';
 
-const initialFilters = { search: '', eligibility: '' };
+const initialFilters = { search: '', cohort: '', eligibility: '' };
 type Filters = typeof initialFilters;
 type FilterKey = keyof Filters;
 const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().trim();
-const filterLabels: Record<FilterKey, string> = { search: 'Từ khóa', eligibility: 'Kết quả xét OJT' };
+const filterLabels: Record<FilterKey, string> = { search: 'Từ khóa', cohort: 'Khóa', eligibility: 'Kết quả xét OJT' };
 type SortKey = 'name' | 'code' | 'curriculum' | 'gpa' | 'credits' | 'failed' | 'eligibility';
 type SortSelection = { key: SortKey; direction: 'asc' | 'desc' };
 const sortableColumns: { title: string; key?: SortKey }[] = [
@@ -42,11 +42,14 @@ export function StudentProgressList({ students, loading, error, warning, onSelec
     if (previous?.key !== key) return { key, direction: 'asc' };
     return previous.direction === 'asc' ? { key, direction: 'desc' } : null;
   });
+  const cohorts = React.useMemo(() => [...new Set(students.map(student => student.cohort?.trim()).filter((cohort): cohort is string => Boolean(cohort && cohort !== '—')))]
+    .sort((a, b) => a.localeCompare(b, 'vi', { numeric: true })), [students]);
   const filtered = React.useMemo(() => {
     const keywords = normalize(filters.search).split(/\s+/).filter(Boolean);
     const result = students.filter(s => {
       const haystack = normalize(`${s.studentCode} ${s.fullName}`);
       return keywords.every(word => haystack.includes(word))
+        && (!filters.cohort || s.cohort?.trim() === filters.cohort)
         && (!filters.eligibility || s.eligibilityStatus === filters.eligibility);
     });
     return result.sort((a, b) => {
@@ -121,6 +124,9 @@ export function StudentProgressList({ students, loading, error, warning, onSelec
           <input aria-label="Tìm theo mã sinh viên hoặc họ tên" value={filters.search} onChange={e => change('search', e.target.value)} placeholder="Tìm mã sinh viên hoặc họ tên, có thể nhập không dấu..." className="h-[42px] w-full rounded-lg border border-slate-300 bg-white pl-11 pr-10 text-sm text-slate-800 placeholder:text-slate-500 outline-none transition-colors hover:border-slate-400 focus:border-orange-400 focus:ring-2 focus:ring-orange-100" />
           {filters.search && <button aria-label="Xóa từ khóa" onClick={() => change('search', '')} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"><X size={16} /></button>}
       </div>
+      <div className="w-full md:w-[160px]">
+        {select('cohort', 'Khóa', options(cohorts))}
+      </div>
       <div className="w-full md:w-[280px]">
         {select('eligibility', 'Kết quả xét OJT', options(['Đủ điều kiện', 'Chưa đủ điều kiện', 'Chưa có kết quả', 'Chưa đủ dữ liệu', 'Cần xét lại']))}
       </div>
@@ -132,15 +138,20 @@ export function StudentProgressList({ students, loading, error, warning, onSelec
       </div>
       {warning && <p role="status" className="border-b border-amber-100 bg-amber-50 px-5 py-3 text-sm text-amber-800">{warning}</p>}
       {filtered.some(student => student.gpaLoadFailed) && <p role="status" className="border-b border-amber-100 bg-amber-50 px-5 py-3 text-sm text-amber-800">Chưa tải được GPA của một số sinh viên. <button type="button" onClick={onReload} className="font-semibold underline">Thử tải lại</button></p>}
-      <div className="overflow-x-auto border-t border-slate-100"><table className="w-full min-w-[1120px] text-left text-sm">
+      <div className="overflow-x-auto border-t border-slate-100"><table className="w-full min-w-[1260px] table-fixed text-left text-sm">
+        <colgroup>
+          <col className="w-[60px]" /><col className="w-[180px]" /><col className="w-[130px]" />
+          <col className="w-[220px]" /><col className="w-[120px]" /><col className="w-[150px]" />
+          <col className="w-[150px]" /><col className="w-[170px]" /><col className="w-[80px]" />
+        </colgroup>
         <thead className="border-b border-[#CBD5E1] bg-[#EFF6FF] text-xs font-semibold text-[#334155]"><tr>{sortableColumns.map(({ title, key }) => <th key={title} scope="col"
           aria-sort={key && sort?.key === key ? sort.direction === 'asc' ? 'ascending' : 'descending' : undefined}
           aria-label={key ? `Sắp xếp theo ${title}` : undefined}
           tabIndex={key ? 0 : undefined}
           onClick={key ? () => changeSort(key) : undefined}
           onKeyDown={key ? event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); changeSort(key); } } : undefined}
-          className={`whitespace-nowrap py-3 font-semibold ${title === 'STT' ? 'w-[60px] px-2 text-center' : title === 'Mã sinh viên' ? 'w-[125px] px-4' : title === 'Thao tác' ? 'w-20 px-2 text-center' : 'px-4'} ${key ? 'cursor-pointer select-none transition-colors hover:bg-[#E6F0FF] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-orange-500' : ''}`}
-        ><span className="inline-flex items-center gap-1.5">{title}{key && (sort?.key === key
+          className={`whitespace-nowrap py-3 font-semibold ${title === 'STT' || title === 'Thao tác' ? 'px-2 text-center' : title === 'GPA' ? 'px-3 text-center' : 'px-4'} ${key ? 'cursor-pointer select-none transition-colors hover:bg-[#E6F0FF] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-orange-500' : ''}`}
+        ><span className={`inline-flex items-center gap-1.5 ${title === 'GPA' ? 'w-full justify-center' : ''}`}>{title}{key && (sort?.key === key
           ? sort.direction === 'asc' ? <ArrowUp size={14} aria-hidden="true" className="text-orange-600" /> : <ArrowDown size={14} aria-hidden="true" className="text-orange-600" />
           : <ArrowUpDown size={14} aria-hidden="true" className="text-slate-400" />)}</span></th>)}</tr></thead>
         <tbody className="divide-y divide-[#E2E8F0]">
@@ -154,7 +165,7 @@ export function StudentProgressList({ students, loading, error, warning, onSelec
               <td className="min-w-44 px-4 py-4 align-middle"><button onClick={() => onSelect(student)} className="text-left font-semibold text-slate-800 hover:text-orange-700">{student.fullName}</button></td>
               <td className="w-[125px] px-4 py-4 align-middle text-sm text-slate-700">{student.studentCode}{student.dataWarning && <p className="mt-1 text-xs text-amber-700" title={student.dataWarning}>Hồ sơ cần kiểm tra</p>}</td>
               <td className="min-w-52 max-w-64 break-words px-4 py-4 text-xs font-medium text-slate-600">{student.curriculumCode}</td>
-              <td className="px-4 py-4 font-semibold text-slate-800">{student.gpaLoading ? <span role="status" aria-label="Đang tải GPA">…</span> : student.gpa === null ? '—' : `${student.gpa.toFixed(2)}${student.gpaScale ? ` / ${student.gpaScale}` : ''}`}</td>
+              <td className="whitespace-nowrap px-3 py-4 text-center font-semibold tabular-nums text-slate-800">{student.gpaLoading ? <span role="status" aria-label="Đang tải GPA">…</span> : student.gpa === null ? '—' : `${student.gpa.toFixed(2)}${student.gpaScale ? ` / ${student.gpaScale}` : ''}`}</td>
               <td className="min-w-40 px-4 py-4 align-middle"><span className="font-semibold text-slate-800">{complete ?? '—'}</span><span className="text-sm text-slate-500"> / {total ?? '—'}</span></td>
               <td className="px-4 py-4">{student.detailsLoaded ? <span className={failed ? 'font-semibold text-rose-600' : 'text-slate-500'}>{failed} môn</span> : student.unpassedCourseCount !== null && student.unpassedCourseCount !== undefined ? <span className={student.unpassedCourseCount ? 'font-semibold text-rose-600' : 'text-slate-500'}>{student.unpassedCourseCount} môn*</span> : <span className="text-slate-400">—</span>}</td>
               <td className="px-4 py-4"><span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${statusStyle}`}>{student.eligibilityStatus}</span></td>

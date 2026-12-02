@@ -8,7 +8,6 @@ import { currentAssignment, notifications, summaryWithClient, supplementaryWithC
 import { ownStudent, publicEligibility, type Actor, type Row } from './shared';
 import { loadAcademicProgress, progressFromData } from '../students/academic-progress';
 import { eligibility, evaluateEligibility } from '../eligibility/eligibility.service';
-import { ojtAssessmentCondition } from '../eligibility/ojt-policy.service';
 import { pagination, positiveId, invalid, enumValue } from '../students/student.validation';
 import { enrichStudentTasks, studentTaskProgress } from './task.service';
 import { studentAdmission } from './admission.service';
@@ -16,11 +15,11 @@ import { studentAdmission } from './admission.service';
 async function currentConditionDecision(c:PoolClient,s:Row,term:number,source:Awaited<ReturnType<typeof loadAcademicProgress>>) {
   const stage=(await c.query(`SELECT "StudentCurriculumSemester"($1,p."CurrentAcademicPeriodID") AS stage
     FROM "StudentAcademicPlacements" p WHERE p."StudentID"=$1`,[s.StudentID])).rows[0]?.stage??null;
-  const condition=stage!==null&&stage<6?await ojtAssessmentCondition(c):null;
+  const condition=stage!==null&&stage<6?(await c.query('SELECT "Credits" FROM "ProgramEligibilityCredits" WHERE "ProgramID"=$1',[s.ProgramID])).rows[0]:null;
   const rule=condition?{
-    RuleSetID:condition.ConditionID,ProgramID:s.ProgramID,OJTSemesterID:null,
-    Version:condition.Version,Name:'Điều kiện OJT đang áp dụng',
-    MinCredits:condition.MinCredits,MaxUnpassedCourses:null,DebtBasis:'FAILED_ATTEMPTS',Status:'PUBLISHED',
+    RuleSetID:null,ProgramID:s.ProgramID,OJTSemesterID:null,
+    Version:0,Name:'Ngưỡng OJT theo khung chương trình',
+    MinCredits:Number(condition.Credits),MaxUnpassedCourses:null,DebtBasis:'FAILED_ATTEMPTS',Status:'PUBLISHED',
   }:null;
   const evaluated=evaluateEligibility({student:{StudentID:s.StudentID,Status:s.Status,AccountStatus:s.AccountStatus},
     semester:{OJTSemesterID:term},rule,progress:progressFromData(source,false,false),attempts:source.attempts,aliases:source.aliases});

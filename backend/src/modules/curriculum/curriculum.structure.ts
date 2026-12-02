@@ -1,27 +1,27 @@
 import type { PoolClient } from 'pg';
-import { array, inputObject, courseId, credits, integer, boolean, enumValue, optionalText, requiredText, positiveId, unique, invalid, assertAcyclic } from './curriculum.validation';
+import { array, inputObject, courseId, credits, integer, boolean, enumValue, optionalText, requiredText, positiveId, unique, invalid, assertAcyclic, type CourseLookup } from './curriculum.validation';
 export type Row=Record<string,any>;
-export async function normalizeCourses(client:PoolClient,raw:unknown):Promise<Row[]> {
+export async function normalizeCourses(client:PoolClient,raw:unknown,lookup?:CourseLookup):Promise<Row[]> {
   const rows:Row[]=[];
   for(const value of array(raw,'courses')) {
     const b=inputObject(value,['courseId','courseCode','credits','semester','isRequired','entryKind','prerequisiteText']);
-    const c=await courseId(client,b);
+    const c=await courseId(client,b,lookup);
     if(c.CourseCode.toUpperCase()==='OJT202' && (integer(b.semester,'semester')!==6 || (b.entryKind??'COURSE')!=='COURSE'))throw invalid('OJT202 must be a concrete curriculum course in semester 6.');
     rows.push({courseId:c.CourseID,name:c.CourseName,credits:credits(b.credits),semester:integer(b.semester,'semester'),isRequired:boolean(b.isRequired,'isRequired'),entryKind:enumValue(b.entryKind??'COURSE',['COURSE','COMBO_SLOT','ELECTIVE_SLOT'],'entryKind'),prerequisiteText:optionalText(b.prerequisiteText,'prerequisiteText',10000)});
   }
   unique(rows.map(c=>c.courseId),'curriculum course');return rows;
 }
-export async function normalizeCombo(client:PoolClient,raw:unknown,programCourses:Row[]):Promise<Row> {
+export async function normalizeCombo(client:PoolClient,raw:unknown,programCourses:Row[],lookup?:CourseLookup):Promise<Row> {
   const body=inputObject(raw,['courses','choiceGroups']);
   const courses:Row[]=[];
   for(const value of array(body.courses,'combo courses')) {
     const b=inputObject(value,['courseId','courseCode','credits','semester','prerequisiteText','note','slotCourseIds']);
-    const c=await courseId(client,b),slotCourseIds=array(b.slotCourseIds,'slotCourseIds',100).map(v=>positiveId(v,'slotCourseId'));
+    const c=await courseId(client,b,lookup),slotCourseIds=array(b.slotCourseIds,'slotCourseIds',100).map(v=>positiveId(v,'slotCourseId'));
     unique(slotCourseIds,'slot mapping');
     for(const id of slotCourseIds) {
       const slot=programCourses.find(pc=>pc.courseId===id);
       if(!slot || !['COMBO_SLOT','ELECTIVE_SLOT'].includes(slot.entryKind))throw invalid(`Course ${id} is not a slot in this curriculum.`);
-      if(slot.credits!==credits(b.credits))throw invalid('Combo course credits must match its mapped slot credits.');
+      if(slot.credits!==credits(b.credits))throw invalid(`Tín chỉ môn combo ${c.CourseCode} phải bằng tín chỉ slot tương ứng.`);
     }
     courses.push({courseId:c.CourseID,name:c.CourseName,credits:credits(b.credits),semester:integer(b.semester,'semester'),prerequisiteText:optionalText(b.prerequisiteText,'prerequisiteText',10000),note:optionalText(b.note,'note',2000),slotCourseIds});
   }
@@ -61,14 +61,14 @@ export function normalizePrerequisites(raw:unknown,program:Row[],combo:Row[]):Ro
   }
   unique(keys,'prerequisite group');assertAcyclic(edges,'Prerequisites');return rows;
 }
-export async function normalizeEquivalences(client:PoolClient,raw:unknown,program:Row[],combo:Row[]):Promise<Row[]> {
+export async function normalizeEquivalences(client:PoolClient,raw:unknown,program:Row[],combo:Row[],lookup?:CourseLookup):Promise<Row[]> {
   const real=new Set([...program.filter(c=>c.entryKind==='COURSE'),...combo].map(c=>c.courseId));
   const rows:Row[]=[],edges=new Map<number,Set<number>>();
   for(const value of array(raw,'equivalences')) {
     const b=inputObject(value,['sourceCourseId','targetCourseId','reason']);
     const source=positiveId(b.sourceCourseId,'sourceCourseId'),target=positiveId(b.targetCourseId,'targetCourseId');
     if(source===target || !real.has(target))throw invalid('Equivalence target must be a different actual course in this curriculum or its combos.');
-    await courseId(client,{courseId:source});
+    await courseId(client,{courseId:source},lookup);
     rows.push({sourceCourseId:source,targetCourseId:target,reason:requiredText(b.reason,'reason',2000)});edges.set(source,new Set([target]));
   }
   unique(rows.map(r=>r.sourceCourseId),'equivalence source');assertAcyclic(edges,'Course equivalences');

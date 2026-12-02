@@ -17,13 +17,13 @@ export async function relativeSemester(c:PoolClient,studentId:number,targetId:nu
  return stage as number;
 }
 // OJT202 is recommended in semester 6, but students may start OJT later if their pathway is delayed.
-export async function assertOjtPathway(c:PoolClient,studentId:number,semesterId:number) {
+export async function assertOjtPathway(c:PoolClient,studentId:number,semesterId:number,requireMinimumSemester=true) {
  const term=(await c.query('SELECT "AcademicPeriodID" FROM "OJTSemesters" WHERE "OJTSemesterID"=$1',[semesterId])).rows[0];
  if(!term?.AcademicPeriodID)throw invalid('OJT semester must reference an actual academic period.',409,'OJT_PERIOD_REQUIRED');
  const target=await actualPeriod(c,term.AcademicPeriodID);
  if(target.Kind!=='SEMESTER')throw invalid('OJT must use a regular semester.',409,'OJT_PERIOD_REQUIRED');
  const relative=await relativeSemester(c,studentId,target.AcademicPeriodID);
- if(relative<6)throw invalid('OJT dapat dimulai mulai semester kurikulum ke-6; mahasiswa dengan jalur tertunda dapat mengikuti OJT pada semester berikutnya.',409,'OJT_MINIMUM_SEMESTER_REQUIRED');
+ if(requireMinimumSemester&&relative<6)throw invalid('OJT dapat dimulai mulai semester kurikulum ke-6; mahasiswa dengan jalur tertunda dapat mengikuti OJT pada semester berikutnya.',409,'OJT_MINIMUM_SEMESTER_REQUIRED');
  return {relativeSemester:relative};
 }
 export async function registrationPeriod(c:PoolClient,w:Row) {

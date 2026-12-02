@@ -6,6 +6,7 @@
   "scripts": {
     "prebuild": "node scripts/clean-build.cjs",
     "build": "tsc -p tsconfig.json && node scripts/copy-assets.cjs",
+    "build:watch": "node scripts/watch-build.cjs",
     "docs:api": "node scripts/export-api-inputs.cjs",
     "prestart": "npm run build",
     "start": "node dist/server.js",

@@ -10,9 +10,6 @@ const item=(spec:Spec,path:string,root=false)=>{
 export function describeAcademicContracts(spec:Spec) {
   const yearUpdate=spec.paths['/api/academic-years/{id}'].patch;
   const cohortUpdate=spec.paths['/api/cohorts/{id}'].patch;
-  const publish=spec.paths['/api/ojt-rule-sets/{id}/publish'].post;
-  publish.requestBody={required:false,content:{'application/json':{schema:{type:'object',additionalProperties:false,maxProperties:0},example:{}}}};
-  publish.description='Chỉ cần ID trên URL; có thể gửi {} hoặc không có body.';
   for(const path of ['/academic/dashboard','/academic/alerts','/academic/course-demand','/academic/course-demand/export']){
     const op=spec.paths['/api'+path].get;
     op.description+=' Khi không lọc, trả dữ liệu theo tất cả kỳ OJT. Kỳ học và deadline lấy từ cấu hình đã lưu; thiếu deadline trả NOT_CONFIGURED, không tự suy ra từ hạn đăng ký.';
