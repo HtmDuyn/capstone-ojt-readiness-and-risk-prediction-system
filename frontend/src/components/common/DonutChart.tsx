@@ -2,7 +2,7 @@ import { useId, type ReactNode } from 'react';
 import { Pie, PieChart } from 'recharts';
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
 import { useReducedMotion } from '@/hooks/shared/useReducedMotion';
-import { cn } from '@/lib/utils';
+import { cn } from '@/utils/cn';
 
 interface DonutSegment {
   label: string;
