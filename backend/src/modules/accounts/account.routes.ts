@@ -1,7 +1,6 @@
 import { requireJsonBody } from '../../middleware/json-body';
 import { accountNotifications, readAccountNotification } from './notification.service';
 import { positiveId } from '../students/student.validation';
-import { listAccountRoles } from '../system/roles/role.repository';
 import { Router } from "express";
 
 import {
@@ -13,18 +12,11 @@ import {
 } from "../../middleware/authorize";
 
 import {
-  createAccount,
-  listAccounts,
-  updateAccountById,
   updateMyProfile,
 } from "./account.controller";
 
 const router = Router();
 
-router.get('/roles', authenticate, authorizeRoles('ADMIN'), async (_req, res, next) => {
-  try { res.json({ success: true, data: await listAccountRoles() }); }
-  catch (error) { next(error); }
-});
 
 /**
  * @swagger
@@ -50,12 +42,6 @@ router.get('/roles', authenticate, authorizeRoles('ADMIN'), async (_req, res, ne
  *       403:
  *         description: ADMIN role required
  */
-router.get(
-  "/",
-  authenticate,
-  authorizeRoles("ADMIN"),
-  listAccounts,
-);
 
 /**
  * @swagger
@@ -107,12 +93,6 @@ router.get(
  *       409:
  *         description: Username or email already exists
  */
-router.post(
-  "/",
-  authenticate,
-  authorizeRoles("ADMIN"),
-  createAccount,
-);
 
 /**
  * @swagger
@@ -202,12 +182,6 @@ router.patch(
  *       404:
  *         description: Account not found
  */
-router.patch(
-  "/update",
-  authenticate,
-  authorizeRoles('ADMIN'),
-  updateAccountById,
-);
 
 router.get('/me/notifications',authenticate,async(req,res,next)=>{
  try{res.json({success:true,data:await accountNotifications(req.query,req.user!.userId)});}catch(error){next(error);}

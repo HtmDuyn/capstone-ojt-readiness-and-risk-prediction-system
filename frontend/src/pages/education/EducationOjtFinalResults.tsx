@@ -2,6 +2,7 @@ import { useEducationOjtFinalResults } from '@/hooks/education/useEducationOjtFi
 import { PageBanner } from "@/components/common/PageBanner";
 import { Award, BookOpen, Building2, CalendarDays, CheckCircle2, MessageSquareText, Search, UserRound } from 'lucide-react';
 import { StudentDialog } from '@/components/student/StudentDialog';
+import { ojtFinalResultLabel } from '@/utils/education/ojtFinalResultLabel';
 import React from "react";
 
 const statuses: Record<string, string> = {
@@ -9,12 +10,6 @@ const statuses: Record<string, string> = {
   REVISION_REQUESTED: "Chờ QHDN đối soát",
   CONFIRMED: "Đã xác nhận",
 };
-const outcome = (value: string | null) =>
-  value === "PASSED"
-    ? "Đạt"
-    : value === "FAILED"
-      ? "Không đạt"
-      : (value ?? "Chưa có kết quả chính thức");
 const EducationOjtFinalResults: React.FC = () => {
   const { data, allTotal, totalError, selected, setSelected, semesterId, setSemesterId, search, setSearch, status, setStatus, page, setPage, loading, error, setError, semesters, semesterError } = useEducationOjtFinalResults();
   const totalPages = data ? Math.max(1, Math.ceil(data.total / 20)) : 1;
@@ -132,7 +127,7 @@ const EducationOjtFinalResults: React.FC = () => {
       {selected && (
         <StudentDialog title="Chi tiết kết quả OJT" onClose={() => setSelected(null)}>
           <div className="relative overflow-hidden rounded-2xl border border-orange-100 bg-gradient-to-br from-orange-50 via-white to-amber-50 p-4 sm:p-5">
-            <div className="flex flex-wrap items-center gap-4"><span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-white text-orange-600 shadow-sm ring-1 ring-orange-100"><UserRound size={22}/></span><div className="min-w-0 flex-1"><h3 className="truncate text-lg font-bold text-slate-900">{selected.fullName}</h3><p className="mt-0.5 text-sm text-slate-500">Mã sinh viên <span className="font-semibold text-slate-700">{selected.studentCode}</span></p></div><span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold ${selected.outcome === 'PASSED' ? 'bg-emerald-100 text-emerald-800' : selected.outcome === 'FAILED' ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-700'}`}><span className={`size-1.5 rounded-full ${selected.outcome === 'PASSED' ? 'bg-emerald-500' : selected.outcome === 'FAILED' ? 'bg-rose-500' : 'bg-slate-400'}`}/>{outcome(selected.outcome)}</span></div>
+            <div className="flex flex-wrap items-center gap-4"><span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-white text-orange-600 shadow-sm ring-1 ring-orange-100"><UserRound size={22}/></span><div className="min-w-0 flex-1"><h3 className="truncate text-lg font-bold text-slate-900">{selected.fullName}</h3><p className="mt-0.5 text-sm text-slate-500">Mã sinh viên <span className="font-semibold text-slate-700">{selected.studentCode}</span></p></div><span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold ${selected.outcome === 'PASSED' ? 'bg-emerald-100 text-emerald-800' : selected.outcome === 'FAILED' ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-700'}`}><span className={`size-1.5 rounded-full ${selected.outcome === 'PASSED' ? 'bg-emerald-500' : selected.outcome === 'FAILED' ? 'bg-rose-500' : 'bg-slate-400'}`}/>{ojtFinalResultLabel(selected)}</span></div>
             <div className="mt-4 flex flex-wrap gap-2 border-t border-orange-100/80 pt-3 text-xs text-slate-600"><span className="inline-flex items-center gap-1.5 rounded-lg bg-white/80 px-2.5 py-1.5"><Building2 size={14} className="text-slate-400"/>{selected.enterpriseName}</span><span className="inline-flex items-center gap-1.5 rounded-lg bg-white/80 px-2.5 py-1.5"><BookOpen size={14} className="text-slate-400"/>{selected.academicPeriodCode ?? selected.semesterCode}</span></div>
           </div>
           <div className="space-y-4 p-1 text-sm leading-6 text-slate-700">

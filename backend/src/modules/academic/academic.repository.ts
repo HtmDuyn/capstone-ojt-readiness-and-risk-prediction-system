@@ -35,9 +35,9 @@ export function asApi(resource: Resource, row: AcademicRecord): AcademicRecord {
   if(resource==='academic-periods'&&row.comboPhaseSchedules!==undefined){value.comboPhaseSchedules=row.comboPhaseSchedules;value.advisorySchedule=row.advisorySchedule;}
   return value;
 }
-export async function findRecord(client: PoolClient, resource: Resource, id: number) {
+export async function findRecord(client: PoolClient, resource: Resource, id: number, lock = true) {
   const c = resources[resource];
-  const result = await client.query(`SELECT t.* ${resource === 'academic-periods' ? periodOjt : ''} FROM "${c.table}" t WHERE t."${c.id}"=$1 FOR UPDATE OF t`, [id]);
+  const result = await client.query(`SELECT t.* ${resource === 'academic-periods' ? periodOjt : ''} FROM "${c.table}" t WHERE t."${c.id}"=$1${lock ? ' FOR UPDATE OF t' : ''}`, [id]);
   if (!result.rows[0]) throw academicError(`${resource} record not found.`, 404, 'ACADEMIC_RECORD_NOT_FOUND');
   const row = asApi(resource, result.rows[0]);
   if(resource==='academic-years')row.periods=(await client.query(`SELECT p."AcademicPeriodID" AS id,p."PeriodCode" AS "periodCode",p."Name" AS name,p."Kind" AS kind,
@@ -120,6 +120,7 @@ export async function academicTransaction<T>(work: (client: PoolClient) => Promi
     try { await client.query('ROLLBACK'); }
     catch { discardClient = true; throw error; }
     const code = (error as { code?: string }).code;
+    if (code === '55P03') throw academicError('Dữ liệu học vụ đang được cập nhật. Vui lòng đợi thao tác nhập dữ liệu hoàn tất rồi thử lại.', 409, 'ACADEMIC_CALENDAR_BUSY');
     if (code === '23505') throw academicError('Academic code or group already exists.', 409, 'ACADEMIC_DUPLICATE');
     if (code === '23503') throw academicError('Referenced data is missing or the change conflicts with existing academic history.', 409, 'ACADEMIC_REFERENCE_CONFLICT');
     if (code === '23514') throw academicError('Academic data violates a database constraint.');

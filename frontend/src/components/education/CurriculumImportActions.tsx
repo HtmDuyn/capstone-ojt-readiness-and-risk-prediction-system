@@ -412,6 +412,7 @@ export const CurriculumImportActions:
 
                 <button
                   type="button"
+                  aria-label="Đóng import chương trình đào tạo"
                   onClick={
                     closeModal
                   }

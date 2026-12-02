@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { queueNotices } from '../../shared/notification.service';
 import { deliverAccountEmailsNow, type EmailDeliveryResult } from '../imports/account-email-delivery.service';
 import { accountEmail } from '../../shared/account-email';
+import { audit } from '../academic/academic.repository';
 
 import type {
   RoleCode,
@@ -10,7 +11,10 @@ import type {
 
 import {
   findRoleById,
+  listAccountRoles,
 } from "../system/roles/role.repository";
+
+export const getAccountRoles = () => listAccountRoles();
 
 import {
   accountTransaction,
@@ -294,6 +298,11 @@ export const updateAccount = async (
     if ((existing.studentId !== null && role.code !== 'STUDENT') || (existing.enterpriseId !== null && role.code !== 'ENTERPRISE')) throw createError('Role conflicts with the linked student or enterprise profile.',409,'ROLE_PROFILE_CONFLICT');
     if ((await client.query('SELECT 1 FROM "Users" WHERE LOWER("Email")=LOWER($1) AND "UserID"<>$2',[email,userId])).rowCount) throw createError('Email already exists.',409,'EMAIL_EXISTS');
     await client.query('UPDATE "Users" SET "FullName"=$2,"Phone"=$3,"Email"=$4,"Status"=$5::varchar,"RoleID"=$6::int, "AuthVersion"="AuthVersion" + CASE WHEN "Status" IS DISTINCT FROM $5::varchar OR "RoleID" IS DISTINCT FROM $6::int THEN 1 ELSE 0 END, "UpdatedAt"=CURRENT_TIMESTAMP WHERE "UserID"=$1',[userId,fullName,phone,email,status,roleId]);
+    const before: Record<string, unknown> = { fullName: existing.full_name, phone: existing.phone, email: existing.email, status: existing.status, roleId: existing.role_id };
+    const after = { fullName, phone, email, status, roleId };
+    if (Object.entries(after).some(([key, value]) => before[key] !== value)) {
+      await audit(client, currentUserId, 'Users', userId, 'UPDATE_ACCOUNT', before, after);
+    }
     return (await findAccountById(userId,client))!;
   });
 };
@@ -327,5 +336,7 @@ export const updateProfile = async (userId:number,input:UpdateOwnProfileInput):P
  const keys=Object.keys(fields);
  if(!keys.length)throw createError('Provide personal profile fields to update.',400,'INVALID_PROFILE_INPUT');
  await client.query('UPDATE "Users" SET '+keys.map((key,i)=>'"'+key+'"=$'+(i+2)).join(',')+',"UpdatedAt"=CURRENT_TIMESTAMP WHERE "UserID"=$1',[userId,...Object.values(fields)]);
+ const before: Record<string, unknown> = { FullName: existing.full_name, Phone: existing.phone };
+ if(keys.some(key=>before[key]!==fields[key]))await audit(client,userId,'Users',userId,'UPDATE_ACCOUNT',Object.fromEntries(keys.map(key=>[key,before[key]])),fields);
  return (await findAccountById(userId,client))!;
 });
