@@ -4,7 +4,7 @@ import type { Actor, Row } from '../ojt-registration/window.service';
 import { staff } from './catalog.service';
 import { readTransaction } from './read.repository';
 import { placementBoard } from './placement.service';
-import { coordinationAvailability } from './placement.policy';
+import { bulkCoordinationBlockedReason, coordinationAvailability } from './placement.policy';
 
 // Coordination follows student/semester records, including historical outcomes.
 // Current eligibility is required for new actions, not for reading past records.
@@ -54,15 +54,15 @@ export async function coordinationStudents(params: Row, actor: Actor) {
   const items = roster.items.map(student => {
     const board = boards.get(student.ojtSemesterId)!;
     const placement = board.items.find(item => item.id === student.id);
-    const availability = coordinationAvailability({ ...placement,
-      isActive: student.isActive, isFreshEligible: student.isFreshEligible,
-    }, board.context);
+    const state = { ...placement, isActive: student.isActive, isFreshEligible: student.isFreshEligible, semesterStatus: student.semesterStatus };
+    const availability = coordinationAvailability(state, board.context);
     const blockedReason = student.semesterStatus === 'CLOSED' ? 'Kỳ OJT đã đóng; chỉ có thể xem hồ sơ.'
       : !student.isFreshEligible ? 'Cần kết quả đủ điều kiện OJT còn hiệu lực để điều phối.'
       : availability.coordinationBlockedReason;
     return { ...placement, ...student, hasAssignment: placement?.hasAssignment ?? false,
       needsFollowUp: placement?.needsFollowUp ?? false,
-      canCoordinate: blockedReason === null, coordinationBlockedReason: blockedReason };
+      canCoordinate: blockedReason === null, coordinationBlockedReason: blockedReason,
+      bulkCoordinationBlockedReason: bulkCoordinationBlockedReason(state, board.context) };
   });
   return { ...roster, items, semesterBoards };
 }

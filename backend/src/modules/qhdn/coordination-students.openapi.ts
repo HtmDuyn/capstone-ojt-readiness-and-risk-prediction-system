@@ -19,7 +19,7 @@
  *         schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
  *     responses:
  *       '200':
- *         description: success và data chứa items, total, page, limit, semesters, semesterBoards. Trạng thái doanh nghiệp lấy từ lần điều phối mới nhất của đúng sinh viên/kỳ.
+ *         description: success và data chứa items, total, page, limit, semesters, semesterBoards. Trạng thái doanh nghiệp lấy từ lần điều phối mới nhất của đúng sinh viên/kỳ. Giá trị bulkCoordinationBlockedReason là null khi hồ sơ có thể được chọn để điều phối hàng loạt.
  *       '403':
  *         description: Chỉ ADMIN và OJT_COORD được truy cập.
  */

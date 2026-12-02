@@ -40,6 +40,7 @@ type Student = {
   rejectReason?: string;
   canCoordinate?: boolean;
   coordinationBlockedReason?: string | null;
+  bulkCoordinationBlockedReason?: string | null;
 };
 type Position = { id: number; title: string;companyId?:number; companyName: string; isPriorityPartner?:boolean; capacity: number | null; actualCount: number };
 type Company = { id:number;name:string;isPriorityPartner:boolean;availableSlots:number;capacity:number;actualCount:number };
@@ -49,8 +50,7 @@ type SlotFilter = 'ALL' | 'AVAILABLE' | 'FULL';
 type CompanyTypeFilter = 'ALL' | 'PRIORITY' | 'STANDARD';
 type Semester = { id: number; name: string; status: string };
 type Board = { items: Student[]; semesters: Semester[]; semesterBoards: SemesterBoard[]; total: number; limit: number; page: number };
-const canSelectForBulkCoordination = (student: Student) =>
-  placementStatus(student) === 'REJECTED' && canSelectForCoordination(student);
+const canSelectForBulkCoordination = (student: Student) => student.bulkCoordinationBlockedReason === null;
 const cell = 'px-4 py-4 align-middle';
 const filterInput = workflowInput + ' h-11 min-w-0 truncate';
 const compactAction = 'inline-flex size-9 shrink-0 items-center justify-center rounded-lg border transition disabled:cursor-not-allowed disabled:opacity-50';
@@ -310,7 +310,7 @@ export default function QhdnOjtCoordination() {
         )}
       </fieldset>
     <section id="coordination-panel-students" role="tabpanel" aria-labelledby="coordination-tab-students" hidden={tab !== 'students'}>
-      <p className="border-b border-slate-100 px-5 py-3 text-xs text-slate-500">Mỗi sinh viên có một hồ sơ cho mỗi kỳ OJT. Để điều phối hàng loạt, chọn các hồ sơ bị doanh nghiệp từ chối và đủ điều kiện trong cùng kỳ. Kỳ đã đóng chỉ cho xem.</p>
+      <p className="border-b border-slate-100 px-5 py-3 text-xs text-slate-500">Trước hạn kết thúc đợt 1, chỉ chọn hồ sơ đã bị từ chối. Sau hạn, có thể chọn thêm sinh viên chưa ứng tuyển hoặc hồ sơ doanh nghiệp chưa chốt kết quả. Chỉ chọn sinh viên đủ điều kiện trong cùng kỳ OJT đang mở.</p>
       <label className="flex items-center gap-2 border-b border-slate-100 px-5 py-3 text-sm text-slate-600"><input type="checkbox" disabled={busy} checked={followUpOnly} onChange={e => setFollowUpOnly(e.target.checked)} />Chỉ hồ sơ doanh nghiệp quá hạn phản hồi ({semesterStudents.filter(s => s.needsFollowUp).length})</label>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-orange-50/50 px-5 py-3">
         <p className="text-sm text-slate-600" aria-live="polite">Đã chọn <strong className="text-orange-700">{selected.length}</strong> sinh viên <span className="text-slate-500">· {selectable.length} hồ sơ có thể điều phối hàng loạt</span></p>
@@ -327,7 +327,7 @@ export default function QhdnOjtCoordination() {
           <table className="w-full min-w-[1000px] table-fixed text-left text-sm">
             <colgroup><col className="w-12" /><col className="w-16" /><col className="w-[22%]" /><col className="w-[18%]" /><col /><col className="w-[220px]" /><col className="w-[192px]" /></colgroup>
             <thead className="bg-slate-50 text-xs text-slate-500"><tr>
-              <th scope="col" className="px-4 py-4 text-center"><input type="checkbox" className="size-4 accent-orange-600" aria-label="Chọn tất cả hồ sơ bị doanh nghiệp từ chối đủ điều kiện trên trang này" disabled={!pageSelectable.length || busy} checked={allSelected}
+              <th scope="col" className="px-4 py-4 text-center"><input type="checkbox" className="size-4 accent-orange-600" aria-label="Chọn tất cả hồ sơ đủ điều kiện điều phối hàng loạt trên trang này" disabled={!pageSelectable.length || busy} checked={allSelected}
                 ref={element => { if (element) element.indeterminate = pageSelectedCount > 0 && !allSelected; }}
                 onChange={e => { const checked = e.target.checked; setSelectedIds(previous => selectPage(previous, pageSelectable.map(coordinationStudentKey), checked)); }} /></th>
               {['STT', 'Sinh viên', 'Chuyên ngành', 'Doanh nghiệp / Vị trí', 'Trạng thái', 'Thao tác'].map((label, index) =>
@@ -339,11 +339,8 @@ export default function QhdnOjtCoordination() {
                 const canCoordinate = canSelectForCoordination(student);
                 const canSelectInBulk = canSelectForBulkCoordination(student);
                 const isSelected = canSelectInBulk && selectedIds.has(coordinationStudentKey(student));
-                const bulkSelectionHint = status !== 'REJECTED'
-                  ? 'Checkbox chỉ dùng cho hồ sơ bị doanh nghiệp từ chối'
-                  : canCoordinate
-                    ? 'Chọn hồ sơ để điều phối hàng loạt'
-                    : student.coordinationBlockedReason || 'Sinh viên chưa thể điều phối';
+                const bulkSelectionHint = student.bulkCoordinationBlockedReason
+                  ?? (canSelectInBulk ? 'Chọn hồ sơ để điều phối hàng loạt' : 'Chưa xác định điều kiện điều phối hàng loạt');
                 return <tr key={coordinationStudentKey(student)} className={isSelected ? 'bg-orange-50/60 hover:bg-orange-50' : 'hover:bg-slate-50/60'}>
                   <td className="px-4 py-4 text-center"><input type="checkbox" className="size-4 accent-orange-600" aria-label={'Chọn điều phối ' + student.fullName + ' ' + student.studentCode}
                     title={bulkSelectionHint} disabled={!canSelectInBulk || busy || (selectedSemesterId !== null && student.ojtSemesterId !== selectedSemesterId)} checked={isSelected}
@@ -411,7 +408,7 @@ export default function QhdnOjtCoordination() {
         <>
           <Notice>Hồ sơ điều phối được gửi ở trạng thái chờ phản hồi. Doanh nghiệp sẽ xác nhận việc tiếp nhận sinh viên.</Notice>
           {task.bulk?<>
-            <p className="text-sm text-slate-500">Doanh nghiệp và lý do được áp dụng cho tất cả sinh viên đã chọn. Có thể điều phối vượt chỉ tiêu; số thực nhận cập nhật khi doanh nghiệp đồng ý nhận.</p>
+            <p className="text-sm text-slate-500">Doanh nghiệp và lý do được áp dụng cho tất cả sinh viên đã chọn. Lượt gửi mới sẽ thay thế hồ sơ đang chờ trước đó. Có thể điều phối vượt chỉ tiêu, số thực nhận cập nhật khi doanh nghiệp đồng ý nhận.</p>
             <input type="hidden" name="source" value="QHDN_COORDINATION"/>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Loại doanh nghiệp"><select className={workflowInput} value={taskCompanyTypeFilter} onChange={event => {
