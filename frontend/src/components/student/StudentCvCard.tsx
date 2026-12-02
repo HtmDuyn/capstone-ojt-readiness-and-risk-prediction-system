@@ -5,6 +5,7 @@ import { buttonClass, dateText } from './PortalUI';
 import { FileText, CloudUpload, Download, LoaderCircle } from 'lucide-react';
 import type { CV } from '@/types/student/portal';
 import { CvExtractionCard } from './CvExtractionCard';
+import { notifyStudent } from '@/utils/student/studentToast';
 import { StudentCvPreview } from './StudentCvPreview';
 
 export function StudentCvCard({ cv: providedCv, onUploaded, onBusyChange, onProfileUpdated, embedded = false }: { cv?: CV | null; onUploaded?: (cv: CV) => void; onBusyChange?: (busy: boolean) => void; onProfileUpdated?: () => void; embedded?: boolean } = {}) {
@@ -71,6 +72,7 @@ export function StudentCvCard({ cv: providedCv, onUploaded, onBusyChange, onProf
               setFile(null);
               if (fileInput.current) fileInput.current.value = '';
               if (onUploaded) onUploaded(uploaded); else refresh();
+              notifyStudent('Đã lưu CV vào hồ sơ của bạn.');
             });
         }}
       >

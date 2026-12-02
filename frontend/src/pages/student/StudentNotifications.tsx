@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Bell, Check, CheckCheck, Mail, MailOpen, Search, X } from 'lucide-react';
 import { useStudentPortal } from '@/contexts/StudentPortalContext';
 import { useStudentResource } from '@/hooks/student/useStudentResource';
+import { notifyStudent } from '@/utils/student/studentToast';
+import { friendlyErrorMessage } from '@/utils/shared/friendlyError';
 import {
   getStudentNotifications,
   markStudentNotificationRead,
@@ -24,7 +26,6 @@ function NotificationsContent() {
   const [selected, setSelected] = useState<StudentNotification | null>(null);
   const [readIds, setReadIds] = useState(() => new Set<number>());
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
   const lock = useRef(false);
   const key = 'student-notifications:' + profile!.id + ':' + revision + ':' + page + ':' + onlyUnread;
   const resource = useStudentResource(key, (signal) =>
@@ -44,22 +45,28 @@ function NotificationsContent() {
     if (page > max) setPage(max);
   }, [resource.data, page, setUnreadCount]);
   const isRead = (item: StudentNotification) => Boolean(item.isRead) || readIds.has(item.id);
-  const markRead = async (items: StudentNotification[]) => {
+  const markRead = async (items: StudentNotification[], allOnPage = false) => {
     if (lock.current) return;
+    const unread = items.filter(row => !isRead(row));
+    if (!unread.length) return;
     lock.current = true;
     setSaving(true);
-    setError('');
+    let marked = 0;
     try {
-      for (const item of items.filter((row) => !isRead(row))) {
+      for (const item of unread) {
         const response = await markStudentNotificationRead(String(item.id));
+        marked += 1;
         setReadIds(previous => new Set(previous).add(item.id));
         setUnreadCount(response.data.unreadCount);
         setSelected(previous => previous?.id === item.id ? { ...previous, isRead: true } : previous);
       }
-      resource.reload();
+      if (allOnPage) notifyStudent(`Đã đánh dấu ${marked} thông báo trên trang này là đã đọc.`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không lưu được trạng thái đã đọc.');
+      const error = friendlyErrorMessage(err, 'Không lưu được trạng thái đã đọc. Vui lòng thử lại.');
+      if (marked) notifyStudent(`Đã đánh dấu ${marked}/${unread.length} thông báo là đã đọc. ${error}`, 'warning');
+      else notifyStudent(error, 'error');
     } finally {
+      if (marked) resource.reload();
       lock.current = false;
       setSaving(false);
     }
@@ -92,12 +99,11 @@ function NotificationsContent() {
         <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
           <div className="relative min-w-0 flex-1"><Search size={17} aria-hidden="true" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"/><input aria-label="Tìm thông báo trong trang" className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-orange-400 focus:ring-2 focus:ring-orange-100" placeholder="Tìm trong thông báo của trang này..." value={search} onChange={event => setSearch(event.target.value)}/></div>
           <label className={`inline-flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border px-3.5 text-sm font-semibold transition ${onlyUnread ? 'border-orange-200 bg-orange-50 text-orange-800' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}`}><input type="checkbox" className="size-4 accent-orange-600" checked={onlyUnread} disabled={saving} onChange={event => { setOnlyUnread(event.target.checked); setPage(1); }}/>Chỉ chưa đọc</label>
-          <button type="button" className={buttonClass + ' inline-flex min-h-11 items-center justify-center gap-2 rounded-xl'} disabled={saving || resource.loading || !resource.data?.items.some(item => !isRead(item))} onClick={() => void markRead(resource.data?.items ?? [])}><CheckCheck size={17}/>{saving ? 'Đang lưu...' : 'Đọc tất cả trang này'}</button>
+          <button type="button" className={buttonClass + ' inline-flex min-h-11 items-center justify-center gap-2 rounded-xl'} disabled={saving || resource.loading || !resource.data?.items.some(item => !isRead(item))} onClick={() => void markRead(resource.data?.items ?? [], true)}><CheckCheck size={17}/>{saving ? 'Đang lưu...' : 'Đọc tất cả trang này'}</button>
         </div>
       </div>
       <div className="space-y-3 p-4 sm:p-5">
         <ResourceState loading={resource.loading} error={resource.error} retry={resource.reload}/>
-        {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
         <div className="divide-y divide-slate-100">
           {visible?.map(item => <article key={item.id} className={'flex items-start gap-3 rounded-2xl border p-4 transition-colors sm:gap-4 ' + (isRead(item) ? 'border-slate-200/80 bg-white hover:bg-slate-50/70' : 'border-orange-100 bg-orange-50/45 hover:bg-orange-50/80')}>
             <span className={'mt-0.5 grid size-10 shrink-0 place-items-center rounded-xl ' + (isRead(item) ? 'bg-slate-100 text-slate-500' : 'bg-orange-100 text-orange-700')} aria-hidden="true">{isRead(item) ? <MailOpen size={18}/> : <Mail size={18}/>}</span>
@@ -118,7 +124,6 @@ function NotificationsContent() {
       <section role="dialog" aria-modal="true" aria-label="Chi tiết thông báo" className="max-h-[85vh] w-full max-w-xl space-y-5 overflow-y-auto rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl sm:p-7">
         <header className="flex items-start gap-3 border-b border-slate-100 pb-4"><span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-orange-50 text-orange-600"><Bell size={21}/></span><div className="min-w-0 flex-1"><p className="text-xs font-bold uppercase tracking-wide text-orange-700">Chi tiết thông báo</p><h2 className="mt-1 break-words text-lg font-bold leading-snug text-slate-900">{selected.title}</h2><p className="mt-1 text-xs text-slate-500">{dateText(selected.sentAt)}</p></div><button type="button" aria-label="Đóng" onClick={() => setSelected(null)} className="rounded-full p-2 text-slate-500 hover:bg-slate-100"><X size={18}/></button></header>
         <p className="whitespace-pre-wrap break-words text-sm leading-7 text-slate-700">{selected.content}</p>
-        {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
         <div className="flex justify-end border-t border-slate-100 pt-4"><button type="button" className={buttonClass + ' rounded-xl px-5'} onClick={() => setSelected(null)}>Đóng</button></div>
       </section>
     </div>}

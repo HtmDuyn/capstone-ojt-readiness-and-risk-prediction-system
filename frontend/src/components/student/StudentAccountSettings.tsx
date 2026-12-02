@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { notifyStudent } from '@/utils/student/studentToast';
 import { useAuth } from '@/hooks/shared/useAuth';
 import { apiRequest } from '@/services/studentService';
 import { useStudentPortal } from '@/contexts/StudentPortalContext';
@@ -20,7 +21,6 @@ export default function StudentAccountSettings({ onProfileSaved, initialProfile 
   const [loading, setLoading] = useState(!initialProfile);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [message, setMessage] = useState('');
   useEffect(() => {
     if (initialProfile) return;
     const controller = new AbortController();
@@ -36,17 +36,18 @@ export default function StudentAccountSettings({ onProfileSaved, initialProfile 
   }, []);
   const saveProfile = async (event: FormEvent) => {
     event.preventDefault(); if (busy || mustChangePassword) return;
-    setBusy(true); setError(''); setMessage('');
+    setBusy(true); setError('');
     try {
       const result = await apiRequest<{account: {full_name: string; phone: string | null}}>('/accounts/me/profile', { method: 'PATCH', data: {fullName: profile.fullName.trim(), ...(phoneKnown || phoneEdited ? {phone: profile.phone.trim() || null} : {})} });
-      updateUser({name: result.account.full_name}); setMessage('Đã cập nhật hồ sơ cá nhân.');
+      updateUser({name: result.account.full_name});
+      notifyStudent('Đã cập nhật hồ sơ cá nhân.');
       onProfileSaved?.();
     } catch (e) { setError(e instanceof Error ? e.message : 'Không lưu được hồ sơ.'); }
     finally { setBusy(false); }
   };
   const changePassword = async (event: FormEvent) => {
     event.preventDefault(); if (busy) return;
-    setError(''); setMessage('');
+    setError('');
     if (passwords.newPassword !== passwords.confirmation) { setError('Mật khẩu xác nhận không khớp.'); return; }
     if (passwords.newPassword.length < 12 || new TextEncoder().encode(passwords.newPassword).length > 72) { setError('Mật khẩu mới cần ít nhất 12 ký tự và tối đa 72 byte UTF-8.'); return; }
     setBusy(true);
@@ -61,7 +62,6 @@ export default function StudentAccountSettings({ onProfileSaved, initialProfile 
     {mustChangePassword && <p className="mt-3 rounded-xl bg-amber-50 p-3 text-amber-800">Bạn cần đổi mật khẩu tạm trước khi sử dụng các chức năng sinh viên.</p>}
     {loading && <p role="status" className="mt-3">Đang tải hồ sơ...</p>}
     {error && <p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-red-700">{error}</p>}
-    {message && <p role="status" className="mt-3 rounded-xl bg-emerald-50 p-3 text-emerald-700">{message}</p>}
     <div className="mt-5 grid gap-6 md:grid-cols-2">
       <form onSubmit={saveProfile} className="flex min-w-0 flex-col items-start gap-4"><h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900"><UserRound size={17} className="text-blue-600" aria-hidden="true" />Thông tin cá nhân</h3>
         <label className="block w-full text-sm font-medium text-slate-700">Họ tên<input required maxLength={100} autoComplete="name" value={profile.fullName} onChange={e => setProfile(current => ({...current,fullName:e.target.value}))} className={inputClass} /></label>

@@ -4,11 +4,13 @@ import { useAuth } from '@/hooks/shared/useAuth';
 import { StudentPortalProvider, useStudentPortal } from '@/contexts/StudentPortalContext';
 import { Sidebar } from '@/components/common/Sidebar';
 import { Footer } from '@/components/common/Footer';
+import { ActionToastContainer } from '@/components/common/ActionToastContainer';
 import { StudentHeader } from '@/components/student/StudentHeader';
 import { STUDENT_NAV_ITEMS } from '@/config/menus/studentMenu';
 import { FirstPasswordChangePage } from '@/pages/auth/FirstPasswordChangePage';
 import { useStudentResource } from '@/hooks/student/useStudentResource';
 import { getStudentNotifications } from '@/services/studentService';
+import { studentToastContainerId } from '@/utils/student/studentToast';
 
 function StudentShell() {
   const { user, logout } = useAuth();
@@ -50,7 +52,7 @@ function StudentShell() {
         <Footer />
       </main>
     </div>
-
+    <ActionToastContainer containerId={studentToastContainerId} label="Thông báo thao tác Sinh viên" />
   </div>;
 }
 
