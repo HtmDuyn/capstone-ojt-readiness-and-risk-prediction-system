@@ -7,7 +7,6 @@ import {
   Clock3,
   CheckCircle2,
   FileText,
-  MessageCircle,
   RefreshCw,
   Search,
   Send,
@@ -217,7 +216,7 @@ function ProgressContent({ semesterId }: { semesterId?: number }) {
           </div>
         </section>
 
-        <section className="min-h-[34rem] overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-sm" aria-label="Chi tiết nhiệm vụ">
+        <section className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-sm" aria-label="Chi tiết nhiệm vụ">
           {activeTask ? (
             <>
               <header className="border-b border-slate-100 bg-gradient-to-br from-slate-50 via-white to-orange-50/50 p-5 sm:p-6">
@@ -257,7 +256,7 @@ function ProgressContent({ semesterId }: { semesterId?: number }) {
                 </p>
               </section>
 
-              <section className="border-b border-slate-100 px-5 py-5 sm:px-6">
+              <section className="px-5 py-5 sm:px-6">
                 <h3 className="flex items-center gap-2 text-base font-bold text-slate-900">
                   <Upload size={20} /> Bài nộp của bạn
                 </h3>
@@ -284,19 +283,6 @@ function ProgressContent({ semesterId }: { semesterId?: number }) {
                     {activeTask.canSubmit ? activeTask.latestSubmission ? 'Nộp lại' : 'Nộp bài' : 'Xem bài nộp'}
                   </button>
                 </div>
-              </section>
-
-              <section className="px-5 py-5 sm:px-6">
-                <h3 className="flex items-center gap-2 text-base font-bold text-slate-900">
-                  <MessageCircle size={20} /> Phản hồi từ doanh nghiệp
-                </h3>
-                <p className="mt-2 text-sm leading-relaxed text-slate-600">
-                  {taskStatus(activeTask) === 'DONE'
-                    ? 'Doanh nghiệp đã xác nhận hoàn thành nhiệm vụ.'
-                    : activeTask.latestSubmission
-                      ? 'Chưa có phản hồi mới từ doanh nghiệp.'
-                      : 'Nộp bài để doanh nghiệp xem và cập nhật trạng thái nhiệm vụ.'}
-                </p>
               </section>
             </>
           ) : (
@@ -336,7 +322,7 @@ export default function StudentOJTProgress() {
     <div className="mx-auto max-w-[1400px] space-y-5 pb-12 font-outfit">
       <StudentBanner
         title="Nhiệm vụ thực tập"
-        description="Theo dõi yêu cầu, hạn nộp và phản hồi cho các nhiệm vụ OJT."
+        description="Theo dõi yêu cầu, hạn nộp và bài nộp cho các nhiệm vụ OJT."
         badge={null}
         extra={
           <div className="flex items-center gap-3">

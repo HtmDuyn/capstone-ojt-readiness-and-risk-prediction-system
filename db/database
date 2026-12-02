@@ -9054,10 +9054,11 @@ WHERE NOT EXISTS (SELECT 1 FROM public."JobApplications" existing
 ON CONFLICT ("RegistrationID","PostID","PositionID") DO NOTHING;
 
 INSERT INTO public."StudentEnterpriseCoordination" ("RegistrationID","EnterpriseID","PositionID","CoordinatedBy","CoordinatedAt","Decision","DecisionAt","Source","CoordinationReason","OJTSemesterID","ApplicationID")
-SELECT success."RegistrationID",ipos."EnterpriseID",ipos."PositionID",coordinator."UserID",
-  success."StartDate"-INTERVAL '15 days','ACCEPTED',success."StartDate"-INTERVAL '10 days','QHDN_COORDINATION',
-  'Điều phối mẫu đã được doanh nghiệp chấp thuận. ',success."OJTSemesterID",application."ApplicationID"
+SELECT success."RegistrationID",ipos."EnterpriseID",ipos."PositionID",student."UserID",
+  application."AppliedAt" AT TIME ZONE 'Asia/Ho_Chi_Minh','ACCEPTED',success."StartDate"-INTERVAL '10 days','STUDENT_APPLICATION',
+  NULL,success."OJTSemesterID",application."ApplicationID"
 FROM qhdn_student_ojt_success success
+JOIN public."Students" student ON student."StudentID"=success."StudentID"
 JOIN public."AcademicPeriods" success_period ON success_period."AcademicPeriodID"=success."AcademicPeriodID"
 JOIN public."Enterprises" techvietnam ON techvietnam."EnterpriseCode"='TECHVIET'
 JOIN public."InternshipPositions" ipos ON ipos."OJTSemesterID"=success."OJTSemesterID"
@@ -9065,7 +9066,6 @@ JOIN public."InternshipPositions" ipos ON ipos."OJTSemesterID"=success."OJTSemes
 JOIN public."RecruitmentPosts" post ON post."SubmissionKey"='SEED-RECRUITMENT-'||success_period."PeriodCode"||'-TECHVIET'
 JOIN public."JobApplications" application ON application."RegistrationID"=success."RegistrationID"
   AND application."PostID"=post."PostID" AND application."PositionID"=ipos."PositionID" AND application."Status"='ACCEPTED'
-JOIN public."Users" coordinator ON coordinator."Username"='ojt.coord01'
 WHERE NOT EXISTS (SELECT 1 FROM public."StudentEnterpriseCoordination" existing
     WHERE existing."RegistrationID"=success."RegistrationID" AND existing."Decision"='ACCEPTED');
 
@@ -9085,7 +9085,7 @@ INSERT INTO public."InternshipTasks"
 SELECT assignment."AssignmentID",task."TaskName",task."Description",assignment."StartDate"+1,
   assignment."StartDate"+task."DueOffset",'DONE',
   (assignment."StartDate"+1)+TIME '09:00',
-  (assignment."StartDate"+task."DueOffset")+TIME '17:00',assignment."EnterpriseSupervisorName"
+  (assignment."StartDate"+task."DueOffset")+TIME '17:00','Mentor Tuấn Anh'
 FROM qhdn_student_ojt_success success
 JOIN public."StudentEnterpriseCoordination" coordination ON coordination."RegistrationID"=success."RegistrationID" AND coordination."Decision"='ACCEPTED'
 JOIN public."InternshipAssignments" assignment ON assignment."CoordinationID"=coordination."CoordinationID"
@@ -10399,35 +10399,40 @@ BEGIN
     RETURNING "PostID" INTO post_id;
   INSERT INTO public."RecruitmentPostPositions" ("PostID","PositionID","EnterpriseID","OJTSemesterID") VALUES (post_id,position_id,company_id,term."OJTSemesterID");
   FOR scenario IN SELECT * FROM (VALUES
-    ('IS211621','ACCEPTED','ACCEPTED'), ('SE211622','REVIEWING','PENDING'),
-    ('IS211641','SUBMITTED',NULL), ('SE211642','REJECTED','REJECTED')
-  ) AS scenarios(code,application_status,decision) LOOP
+    ('IS211621','ACCEPTED','ACCEPTED',true), ('SE211622','REVIEWING','PENDING',true),
+    ('IS211641','SUBMITTED','PENDING',false), ('SE211642','REJECTED','REJECTED',true)
+  ) AS scenarios(code,application_status,decision,coordinated_by_qhdn) LOOP
     SELECT s.* INTO STRICT candidate FROM public."Students" s JOIN public."StudentOJTCalculatedResults" saved USING ("StudentID")
       WHERE s."StudentCode"=scenario.code AND saved."Status"='ELIGIBLE';
     INSERT INTO public."OJTRegistrations" ("StudentID","OJTSemesterID","ProgramID","Application","Status","SubmittedBy","PathwaySnapshot","RegisteredAt")
-      VALUES (candidate."StudentID",term."OJTSemesterID",candidate."ProgramID",'{}','SUBMITTED',coordinator,'{"activeQhdnCoordination":true}','2026-11-15 09:00+07')
+      VALUES (candidate."StudentID",term."OJTSemesterID",candidate."ProgramID",'{}','SUBMITTED',
+        CASE WHEN scenario.coordinated_by_qhdn THEN coordinator ELSE candidate."UserID" END,
+        CASE WHEN scenario.coordinated_by_qhdn THEN '{"activeQhdnCoordination":true}'::jsonb END,'2026-11-15 09:00+07')
       RETURNING "RegistrationID" INTO registration_id;
     INSERT INTO public."JobApplications" ("StudentID","OJTSemesterID","RegistrationID","EnterpriseID","PositionID","PostID","Status","AppliedAt","UpdatedAt")
       VALUES (candidate."StudentID",term."OJTSemesterID",registration_id,company_id,position_id,post_id,scenario.application_status,'2026-11-16 09:00+07','2026-11-20 09:00+07')
       RETURNING "ApplicationID" INTO application_id;
-    IF scenario.decision IS NOT NULL THEN
-      INSERT INTO public."StudentEnterpriseCoordination" ("RegistrationID","EnterpriseID","PositionID","CoordinatedBy","CoordinatedAt","Decision","DecisionAt","RejectReason","ApplicationID","OJTSemesterID","Source","CoordinationReason")
-        VALUES (registration_id,company_id,position_id,coordinator,'2026-11-17 09:00',scenario.decision,
+    INSERT INTO public."StudentEnterpriseCoordination" ("RegistrationID","EnterpriseID","PositionID","CoordinatedBy","CoordinatedAt","Decision","DecisionAt","RejectReason","ApplicationID","OJTSemesterID","Source","CoordinationReason")
+        VALUES (registration_id,company_id,position_id,
+          CASE WHEN scenario.coordinated_by_qhdn THEN coordinator ELSE candidate."UserID" END,
+          CASE WHEN scenario.coordinated_by_qhdn THEN timestamp '2026-11-17 09:00' ELSE timestamp '2026-11-16 09:00' END,scenario.decision,
           CASE WHEN scenario.decision<>'PENDING' THEN timestamp '2026-11-20 09:00' END,
           CASE WHEN scenario.decision='REJECTED' THEN 'Hồ sơ chưa phù hợp với vị trí.' END,
-          application_id,term."OJTSemesterID",'QHDN_COORDINATION','Điều phối theo vị trí thực tập Fall 2026.');
-    END IF;
+          application_id,term."OJTSemesterID",
+          CASE WHEN scenario.coordinated_by_qhdn THEN 'QHDN_COORDINATION' ELSE 'STUDENT_APPLICATION' END,
+          CASE WHEN scenario.coordinated_by_qhdn THEN 'Điều phối theo vị trí thực tập Fall 2026.' END);
   END LOOP;
 END $fall_coordination$;
 -- END FALL2026 COORDINATION DEMO
 
 -- Additional Fall 2026 coordination decisions for six demo students.
-WITH scenarios(code, decision) AS (VALUES
-  ('IS211701','REJECTED'), ('IS211702','REJECTED'), ('IS211704','REJECTED'),
-  ('IS211705','ACCEPTED'), ('SE211706','ACCEPTED'), ('SE211707','PENDING')
+WITH scenarios(code, decision, coordinated_by_qhdn) AS (VALUES
+  ('IS211701','REJECTED',false), ('IS211702','REJECTED',false), ('IS211704','REJECTED',false),
+  ('IS211705','ACCEPTED',false), ('SE211706','ACCEPTED',false), ('SE211707','PENDING',false)
 ), candidates AS (
   SELECT s."StudentID",s."ProgramID",post."OJTSemesterID",post."EnterpriseID",
-    post."CreatedBy",post."PostID",link."PositionID",scenarios.decision
+    CASE WHEN scenarios.coordinated_by_qhdn THEN post."CreatedBy" ELSE s."UserID" END AS "SubmittedBy",
+    post."PostID",link."PositionID",scenarios.decision,scenarios.coordinated_by_qhdn
   FROM scenarios
   JOIN public."Students" s ON s."StudentCode"=scenarios.code
   JOIN public."Users" u USING ("UserID")
@@ -10440,7 +10445,8 @@ WITH scenarios(code, decision) AS (VALUES
       'is211703@fpt.edu.vn','phatntse211643@fpt.edu.vn','is221621@fpt.edu.vn')
 ), registrations AS (
   INSERT INTO public."OJTRegistrations" ("StudentID","OJTSemesterID","ProgramID","Application","Status","SubmittedBy","PathwaySnapshot","RegisteredAt")
-  SELECT c."StudentID",c."OJTSemesterID",c."ProgramID",'{}','SUBMITTED',c."CreatedBy",'{"activeQhdnCoordination":true}','2026-11-15 09:00+07'
+  SELECT c."StudentID",c."OJTSemesterID",c."ProgramID",'{}','SUBMITTED',c."SubmittedBy",
+    CASE WHEN c.coordinated_by_qhdn THEN '{"activeQhdnCoordination":true}'::jsonb END,'2026-11-15 09:00+07'
   FROM candidates c WHERE NOT EXISTS (SELECT 1 FROM public."OJTRegistrations" r
     WHERE r."StudentID"=c."StudentID" AND r."OJTSemesterID"=c."OJTSemesterID")
   RETURNING "StudentID","RegistrationID"
@@ -10452,10 +10458,13 @@ WITH scenarios(code, decision) AS (VALUES
   RETURNING "StudentID","RegistrationID","ApplicationID"
 )
 INSERT INTO public."StudentEnterpriseCoordination" ("RegistrationID","EnterpriseID","PositionID","CoordinatedBy","CoordinatedAt","Decision","DecisionAt","RejectReason","ApplicationID","OJTSemesterID","Source","CoordinationReason")
-SELECT a."RegistrationID",c."EnterpriseID",c."PositionID",c."CreatedBy",'2026-11-17 09:00',c.decision,
+SELECT a."RegistrationID",c."EnterpriseID",c."PositionID",c."SubmittedBy",
+  CASE WHEN c.coordinated_by_qhdn THEN timestamp '2026-11-17 09:00' ELSE timestamp '2026-11-16 09:00' END,c.decision,
   CASE WHEN c.decision<>'PENDING' THEN timestamp '2026-11-20 09:00' END,
   CASE WHEN c.decision='REJECTED' THEN 'Hồ sơ chưa phù hợp với vị trí.' END,
-  a."ApplicationID",c."OJTSemesterID",'QHDN_COORDINATION','Điều phối theo vị trí thực tập Fall 2026.'
+  a."ApplicationID",c."OJTSemesterID",
+  CASE WHEN c.coordinated_by_qhdn THEN 'QHDN_COORDINATION' ELSE 'STUDENT_APPLICATION' END,
+  CASE WHEN c.coordinated_by_qhdn THEN 'Điều phối theo vị trí thực tập Fall 2026.' END
 FROM candidates c JOIN applications a USING ("StudentID");
 
 -- Accepted Fall demo students need real assignments so enterprises can assign tasks.
@@ -10484,7 +10493,7 @@ WHERE post."SubmissionKey"='SEED-FALL2026-COORDINATION' AND co."Decision"='ACCEP
 INSERT INTO public."InternshipTasks"
   ("AssignmentID","TaskName","Description","AssignedDate","DueDate","Status","AssignedAt","DueAt","AssignedByName")
 SELECT assignment."AssignmentID",'Hoàn thiện báo cáo thực tập','Hoàn thiện báo cáo tiến độ thực tập và nộp minh chứng cho người hướng dẫn.',
-  DATE '2026-11-30',DATE '2026-12-20','PENDING',TIMESTAMP '2026-11-30 09:00',TIMESTAMP '2026-12-20 23:59',COALESCE(assignment."EnterpriseSupervisorName",'Người hướng dẫn doanh nghiệp')
+  DATE '2026-11-30',DATE '2026-12-20','PENDING',TIMESTAMP '2026-11-30 09:00',TIMESTAMP '2026-12-20 23:59','Mentor Tuấn Anh'
 FROM public."Students" student
 JOIN public."InternshipAssignments" assignment ON assignment."StudentID"=student."StudentID"
 JOIN public."StudentEnterpriseCoordination" coordination ON coordination."CoordinationID"=assignment."CoordinationID" AND coordination."Decision"='ACCEPTED'
@@ -10495,7 +10504,7 @@ WHERE student."StudentCode"='IS211621' AND period."PeriodCode"='FALL2026'
   AND COALESCE(upper(assignment."Status"),'ASSIGNED') IN ('ASSIGNED','ACTIVE','IN_PROGRESS')
   AND NOT EXISTS (SELECT 1 FROM public."InternshipTasks" existing WHERE existing."AssignmentID"=assignment."AssignmentID" AND existing."TaskName"='Hoàn thiện báo cáo thực tập');
 
-UPDATE public."InternshipTasks" task SET "DueDate"=DATE '2026-12-20',"DueAt"=TIMESTAMP '2026-12-20 23:59'
+UPDATE public."InternshipTasks" task SET "DueDate"=DATE '2026-12-20',"DueAt"=TIMESTAMP '2026-12-20 23:59',"AssignedByName"='Mentor Tuấn Anh'
 FROM public."InternshipAssignments" assignment
 JOIN public."Students" student ON student."StudentID"=assignment."StudentID"
 JOIN public."Enterprises" enterprise ON enterprise."EnterpriseID"=assignment."EnterpriseID"
