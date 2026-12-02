@@ -21,8 +21,9 @@ export default function AccountSettings() {
     event.preventDefault(); if (busy) return;
     setBusy(true); setError(''); setMessage('');
     try {
-      const result = await apiRequest<{user: {fullName: string; phone: string | null}}>('/accounts/me/profile', { method: 'PATCH', body: JSON.stringify({fullName: profile.fullName.trim(), phone: profile.phone.trim() || null}) });
-      updateUser({name: result.user.fullName}); setMessage('Đã cập nhật hồ sơ cá nhân.');
+      const result = await apiRequest<{account: {full_name: string; phone: string | null}}>('/accounts/me/profile', { method: 'PATCH', body: JSON.stringify({fullName: profile.fullName.trim(), phone: profile.phone.trim() || null}) });
+      setProfile({ fullName: result.account.full_name, phone: result.account.phone ?? '' });
+      updateUser({name: result.account.full_name}); setMessage('Đã cập nhật hồ sơ cá nhân.');
     } catch (e) { setError(e instanceof Error ? e.message : 'Không lưu được hồ sơ.'); }
     finally { setBusy(false); }
   };

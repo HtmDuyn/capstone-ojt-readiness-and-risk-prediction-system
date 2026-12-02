@@ -3,6 +3,7 @@ import type { PoolClient } from 'pg';
 import { academicTransaction, audit, findRecord, type AcademicRecord } from './academic.repository';
 import { academicError, dateInput, inputObject, positiveId, requiredText } from './academic.schema';
 import { finalizeCalendar, saveResourceWithClient } from './academic.service';
+import { readTransaction } from '../qhdn/read.repository';
 
 export const calendarTerms = ['SPRING', 'SUMMER', 'FALL'] as const;
 type Term = typeof calendarTerms[number];
@@ -46,17 +47,17 @@ export function validateSemesterDates(yearCode: string, value: unknown): Semeste
   return rows;
 }
 
-async function snapshot(client: PoolClient, yearId: number) {
-  const year = await findRecord(client, 'academic-years', yearId);
+async function snapshot(client: PoolClient, yearId: number, lock = true) {
+  const year = await findRecord(client, 'academic-years', yearId, lock);
   const records = (await client.query('SELECT "AcademicPeriodID" FROM "AcademicPeriods" WHERE "AcademicYearID"=$1 AND "Kind"=\'SEMESTER\' ORDER BY "StartDate","AcademicPeriodID"', [yearId])).rows;
   const semesters: AcademicRecord[] = [];
-  for (const row of records) semesters.push(await findRecord(client, 'academic-periods', row.AcademicPeriodID));
+  for (const row of records) semesters.push(await findRecord(client, 'academic-periods', row.AcademicPeriodID, lock));
   const revision = createHash('sha256').update(JSON.stringify({ year, semesters })).digest('hex');
   return { year, semesters, revision };
 }
 
 export async function getYearCalendar(yearId: number) {
-  return academicTransaction(client => snapshot(client, yearId));
+  return readTransaction(client => snapshot(client, yearId, false));
 }
 
 function checkBlockDates(block: SemesterDates, semester: SemesterDates, label = 'Block 3') {
@@ -121,7 +122,7 @@ export async function createYearCalendar(body: unknown, actorId: number) {
     }
     await finalizeCalendar(client);
     return snapshot(client, year.id);
-  });
+  }, undefined, 'try');
 }
 
 export async function updateYearCalendar(yearId: number, body: unknown, actorId: number) {
@@ -157,5 +158,5 @@ export async function updateYearCalendar(yearId: number, body: unknown, actorId:
     const after = await snapshot(client, yearId);
     await audit(client, actorId, 'AcademicYears', yearId, 'UPDATE_YEAR_CALENDAR', before, after);
     return after;
-  });
+  }, undefined, 'try');
 }

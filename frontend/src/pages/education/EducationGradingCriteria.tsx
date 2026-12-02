@@ -32,8 +32,11 @@ export default function EducationGradingCriteria() {
   };
   useEffect(() => { void load(); }, []);
   const sum = useMemo(() => Math.round(criteria.reduce((total, item) => total + (Number(item.weight) || 0), 0) * 100) / 100, [criteria]);
+  const invalidCriterion = criteria.findIndex(item => !item.label.trim() || item.label.trim().length > 120 || !Number.isFinite(item.weight) || item.weight <= 0 || item.weight > 100);
+  const criteriaError = !name.trim() ? 'Vui lòng nhập tên bộ tiêu chí.' : invalidCriterion >= 0 ? 'Tiêu chí ' + (invalidCriterion + 1) + ': nhập tên tối đa 120 ký tự và tỷ lệ lớn hơn 0, không quá 100%.' : '';
   const update = (index: number, key: keyof Criterion, value: string) => setCriteria(old => old.map((item, i) => i === index ? { ...item, [key]: key === 'weight' ? Number(value) : value } : item));
   const save = async () => {
+    if (criteriaError) { setError(criteriaError); return; }
     if (sum !== 100) { setError('Tổng tỷ lệ phải bằng đúng 100%.'); return; }
     if (!reason.trim()) { setError('Nhập lý do thay đổi để lưu lịch sử.'); return; }
     setBusy(true); setError(''); setNotice('');
@@ -70,8 +73,9 @@ export default function EducationGradingCriteria() {
             <p className={`text-sm font-semibold ${sum === 100 ? 'text-emerald-700' : 'text-amber-700'}`}>Tổng tỷ lệ: {sum.toFixed(2)}% {sum === 100 ? '✓' : '— cần bằng 100%'}</p>
           </div>
         </div>
+        {criteriaError && <p role="alert" className="text-sm text-red-600">{criteriaError}</p>}
         <label className="block text-sm font-medium text-slate-700">Lý do thay đổi<textarea className="mt-1.5 block w-full rounded-xl border border-slate-200 px-3 py-2.5 leading-6 outline-none transition focus:border-orange-400 focus:ring-4 focus:ring-orange-100" rows={3} maxLength={2000} value={reason} onChange={event => setReason(event.target.value)} placeholder="Nêu lý do ban hành hoặc cập nhật bộ tiêu chí" /></label>
-        <div className="flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between"><p className="text-xs leading-5 text-slate-500">Thời điểm lưu được dùng làm thời điểm hiệu lực của phiên bản.</p><button type="button" onClick={() => void save()} disabled={busy || sum !== 100 || !reason.trim()} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-orange-600 px-5 py-2.5 font-semibold text-white shadow-sm transition hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-50"><Save size={17} />{busy ? 'Đang lưu…' : 'Lưu và áp dụng toàn hệ thống'}</button></div>
+        <div className="flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between"><p className="text-xs leading-5 text-slate-500">Thời điểm lưu được dùng làm thời điểm hiệu lực của phiên bản.</p><button type="button" onClick={() => void save()} disabled={busy || sum !== 100 || !reason.trim() || Boolean(criteriaError)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-orange-600 px-5 py-2.5 font-semibold text-white shadow-sm transition hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-50"><Save size={17} />{busy ? 'Đang lưu…' : 'Lưu và áp dụng toàn hệ thống'}</button></div>
       </div>
     </section>
 

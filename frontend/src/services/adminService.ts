@@ -16,7 +16,7 @@ export const getSummary = () => adminRead(SUMMARY_CACHE_KEY, signal =>
   apiRequest<{ data: { summary: Summary } }>('/admin/dashboard', { method: 'POST', body: JSON.stringify({ section: 'summary' }), signal }), ADMIN_SUMMARY_TTL);
 export const ADMIN_SUMMARY_CACHE_KEY=SUMMARY_CACHE_KEY;
 export const getAuditLogs = (filters: AuditFilters = {}) => apiRequest<{ data: { total: number; items: AuditLog[]; page: number; limit: number; actions?: string[] } }>('/admin/audit-logs/list', { method: 'POST', body: JSON.stringify(filters) });
-export const formatDate = (value?: string | null) => value ? new Date(value).toLocaleString('vi-VN') : '—';
+export const formatDate = (value?: string | null) => value ? new Date(value).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) : '—';
 
 export interface CreateAccountInput { fullName: string; email: string; phone?: string | null; roleId: number }
 export interface UpdateAccountInput { userId: number; fullName?: string; phone?: string | null; email?: string; status?: 'ACTIVE' | 'LOCKED' | 'INACTIVE'; roleId?: number }

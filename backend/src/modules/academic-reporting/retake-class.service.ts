@@ -7,7 +7,7 @@ import type { Row } from './report.repository';
 import { previewBlockCalendar } from './block-calendar';
 
 export async function retakeClassProposals(params:Row){
-  const paging=pagination(params,['blockPeriodId','semesterPeriodId','ojtSemesterId','cohortId','programId','courseId']);
+  const paging=pagination(params,['blockPeriodId','semesterPeriodId','ojtSemesterId','cohortId','programId','majorId','courseId']);
   if((params.blockPeriodId===undefined)===(params.semesterPeriodId===undefined))throw invalid('Provide exactly one of blockPeriodId or semesterPeriodId.',400,'PERIOD_SELECTION_REQUIRED');
   const preview=params.semesterPeriodId!==undefined;
   const periodId=positiveId(preview?params.semesterPeriodId:params.blockPeriodId,preview?'semesterPeriodId':'blockPeriodId');

@@ -47,7 +47,7 @@ export async function findAuditLogPage(params: Row, p: {page:number;limit:number
    where.push(`a."${col}"=$${args.length}`);
   }
  }
- return pageSql(`SELECT a."LogID" AS id,a."UserID" AS "userId",a."EntityType" AS "entityType",a."EntityID" AS "entityId",a."Action" AS action,a."Detail" AS detail,a."ActionAt" AS "createdAt",a."IPAddress" AS "ipAddress",to_jsonb(a) AS "rawLog",
+ return pageSql(`SELECT a."LogID" AS id,a."UserID" AS "userId",a."EntityType" AS "entityType",a."EntityID" AS "entityId",a."Action" AS action,a."Detail" AS detail,(a."ActionAt" AT TIME ZONE 'UTC') AS "createdAt",a."IPAddress" AS "ipAddress",to_jsonb(a) AS "rawLog",
  CASE WHEN u."UserID" IS NULL THEN NULL ELSE jsonb_build_object('id',u."UserID",'username',u."Username",'fullName',u."FullName",'email',u."Email",'status',u."Status",'roleId',u."RoleID",'roleCode',r."RoleCode",'roleName',r."RoleName") END AS "user"
  FROM "AuditLogs" a LEFT JOIN "Users" u ON u."UserID"=a."UserID" LEFT JOIN "Roles" r ON r."RoleID"=u."RoleID"${where.length?' WHERE '+where.join(' AND '):''}`,args,p);
 }
