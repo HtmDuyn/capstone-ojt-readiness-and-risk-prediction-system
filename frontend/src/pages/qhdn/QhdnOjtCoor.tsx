@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { UserPlus, Eye, CircleX, BadgeCheck, Clock3, UserRound, Target, Users, BriefcaseBusiness, TriangleAlert, ChevronDown, Star } from 'lucide-react';
+import { ArrowRightLeft, Eye, CircleX, BadgeCheck, Clock3, UserRound, Target, Users, BriefcaseBusiness, TriangleAlert, ChevronDown, Star } from 'lucide-react';
 import API from '@/services/apiService';
 import { PageBanner } from '@/components/common/PageBanner';
 import { WorkflowModal, workflowInput, workflowPrimary, workflowSecondary } from '@/components/qhdn/StudentWorkflowUi';
 import { Field, Notice, Pager, errorMessage } from '@/components/qhdn/QhdnUi';
 import { StudentProfileModal } from '@/components/qhdn/StudentProfileModal';
-import { acceptedPlacementSource, placementStatus, placementStatuses, placementStatusLabels, placementStatusColors, type PlacementStatus } from '@/utils/qhdn/qhdnPlacement';
+import { isQhdnPlacement, placementStatus, placementStatuses, placementStatusLabels, placementStatusColors, type PlacementStatus } from '@/utils/qhdn/qhdnPlacement';
 import { canSelectForCoordination, coordinateBatch, coordinationStudentKey } from '@/utils/qhdn/qhdnCoordination';
 import { summarizePlacementCompanies } from '@/utils/qhdn/qhdnCompanySummary';
 import { paginateItems, selectPage } from '@/utils/qhdn/qhdnPagination';
@@ -53,7 +53,7 @@ const canSelectForBulkCoordination = (student: Student) =>
   placementStatus(student) === 'REJECTED' && canSelectForCoordination(student);
 const cell = 'px-4 py-4 align-middle';
 const filterInput = workflowInput + ' h-11 min-w-0 truncate';
-const compactAction = 'inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border px-3 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-50';
+const compactAction = 'inline-flex size-9 shrink-0 items-center justify-center rounded-lg border transition disabled:cursor-not-allowed disabled:opacity-50';
 
 const statusIcons = { REJECTED: CircleX, ACCEPTED: BadgeCheck, WAITING_RESPONSE: Clock3, NOT_APPLIED: UserRound };
 const coordinationTabs = [
@@ -316,7 +316,7 @@ export default function QhdnOjtCoordination() {
         <p className="text-sm text-slate-600" aria-live="polite">Đã chọn <strong className="text-orange-700">{selected.length}</strong> sinh viên <span className="text-slate-500">· {selectable.length} hồ sơ có thể điều phối hàng loạt</span></p>
         <div className="flex flex-wrap gap-2">
           {selected.length > 0 && <button type="button" className={workflowSecondary} disabled={busy} onClick={() => setSelectedIds(new Set())}>Bỏ chọn</button>}
-          <button type="button" className={workflowPrimary} disabled={!selected.length || busy || loading} onClick={() => openCoordination(selected,true)}><UserPlus size={16} />Điều phối hàng loạt{selected.length > 0 && ` (${selected.length})`}</button>
+          <button type="button" className={workflowPrimary} disabled={!selected.length || busy || loading} onClick={() => openCoordination(selected,true)}><ArrowRightLeft size={16} className="shrink-0" aria-hidden="true" />Điều phối hàng loạt{selected.length > 0 && ` (${selected.length})`}</button>
         </div>
       </div>
       {loading ? <p className="p-8 text-center text-slate-500">Đang tải danh sách…</p> : !students.length ?
@@ -356,16 +356,16 @@ export default function QhdnOjtCoordination() {
                     <span className={'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-semibold ' + placementStatusColors[status]}>
                       <span className="h-1.5 w-1.5 rounded-full bg-current" />{placementStatusLabels[status]}
                     </span>
-                    {status === 'ACCEPTED' && <p className="mt-2 text-xs font-medium text-slate-700">{acceptedPlacementSource(student)}</p>}
+                    {isQhdnPlacement(student, status) && <p className="mt-1 text-[11px] text-slate-500">QHDN điều phối</p>}
                     {student.receivedAt && <p className="mt-2 text-xs text-slate-500">{new Date(student.receivedAt).toLocaleString('vi-VN')}</p>}
                     {student.needsFollowUp && <p className="mt-2 text-xs font-medium text-red-600">Doanh nghiệp quá hạn phản hồi · Cần QHDN theo dõi điều phối</p>}
                   </td>
                   <td className={cell + ' text-right'}>
                     <div className="flex items-center justify-end gap-1.5">
                     {status !== 'ACCEPTED' &&
-                      <button className={compactAction + ' w-9 px-0 border-slate-200 bg-white text-red-600 hover:border-red-200 hover:bg-red-50 hover:text-red-600'} disabled={!canCoordinate || busy}
+                      <button className={compactAction + ' border-slate-200 bg-white text-red-600 hover:border-red-200 hover:bg-red-50 hover:text-red-600'} disabled={!canCoordinate || busy}
                         aria-label={'Điều phối ' + student.fullName} title={student.coordinationBlockedReason || 'Điều phối sinh viên đến doanh nghiệp'}
-                        onClick={() => openCoordination([student])}><UserPlus size={16} aria-hidden="true" /></button>}
+                        onClick={() => openCoordination([student])}><ArrowRightLeft size={16} className="shrink-0" aria-hidden="true" /></button>}
                     <button type="button" aria-label={'Xem hồ sơ ' + student.fullName} title="Xem hồ sơ sinh viên và CV"
                       disabled={!student.ojtSemesterId}
                       className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:border-orange-200 hover:bg-orange-50 hover:text-orange-700 disabled:cursor-not-allowed disabled:opacity-50"

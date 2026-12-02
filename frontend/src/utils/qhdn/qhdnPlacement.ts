@@ -1,13 +1,13 @@
 import type { QhdnCoordinationHistoryEntry } from '@/types/qhdn/qhdnTypes';
 
-export const placementStatuses = ["REJECTED", "ACCEPTED", "WAITING_RESPONSE", "NOT_APPLIED"] as const;
+export const placementStatuses = ["ACCEPTED", "WAITING_RESPONSE", "NOT_APPLIED", "REJECTED"] as const;
 export type PlacementStatus = typeof placementStatuses[number];
 
 export const placementStatusLabels: Record<PlacementStatus, string> = {
-  REJECTED: "Doanh nghiệp từ chối",
-  ACCEPTED: "Doanh nghiệp đã nhận",
-  WAITING_RESPONSE: "Chờ phản hồi DN",
+  ACCEPTED: "Đã nhận",
+  WAITING_RESPONSE: "Chờ phản hồi",
   NOT_APPLIED: "Chưa ứng tuyển",
+  REJECTED: "Đã từ chối",
 };
 
 export const placementStatusColors: Record<PlacementStatus, string> = {
@@ -30,17 +30,24 @@ export function placementStatus(student: { receivedAt?: string | null; hasAssign
   return "NOT_APPLIED";
 }
 export function placementSourceLabel(source?: string | null, coordinatedByStaff = false): string {
-  if (coordinatedByStaff || source === 'QHDN_COORDINATION' || source === 'QHDN_APPLICATION') return 'QHDN điều phối';
+  if (isQhdnPlacementSource(source, coordinatedByStaff)) return 'QHDN điều phối';
   if (source === 'STUDENT_APPLICATION') return 'Sinh viên tự ứng tuyển';
   return 'Chưa xác định nguồn';
 }
 
-export function acceptedPlacementSource(student: {
+function isQhdnPlacementSource(source?: string | null, coordinatedByStaff = false) {
+  return coordinatedByStaff || source === 'QHDN_COORDINATION' || source === 'QHDN_APPLICATION';
+}
+
+export function isQhdnPlacement(student: {
   source?: string | null;
   decision?: string | null;
   history?: QhdnCoordinationHistoryEntry[];
-}) {
-  const acceptance = student.history?.find(entry => placementStatus({ decision: entry.decision }) === 'ACCEPTED');
-  if (acceptance) return placementSourceLabel(acceptance.source, acceptance.coordinatedByStaff);
-  return placementSourceLabel(placementStatus({ decision: student.decision }) === 'ACCEPTED' ? student.source : null);
+}, status: PlacementStatus) {
+  const entry = status === 'ACCEPTED'
+    ? student.history?.find(item => placementStatus({ decision: item.decision }) === 'ACCEPTED')
+    : student.history?.[0];
+  if (entry) return isQhdnPlacementSource(entry.source, entry.coordinatedByStaff);
+  if (status === 'ACCEPTED' && placementStatus({ decision: student.decision }) !== 'ACCEPTED') return false;
+  return isQhdnPlacementSource(student.source);
 }
