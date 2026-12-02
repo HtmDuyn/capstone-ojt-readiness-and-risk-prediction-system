@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Download, Eye, FileText, GraduationCap, History, LoaderCircle, UserRound } from 'lucide-react';
 import { getCvFile, getQhdnStudentDossier } from '@/services/qhdnService';
 import type { QhdnCoordinationHistoryEntry, QhdnStudentCv, QhdnStudentDossier } from '@/types/qhdn/qhdnTypes';
-import { placementSourceLabel, placementStatus, placementStatusLabels } from '@/utils/qhdn/qhdnPlacement';
+import { placementSourceLabel, placementStatus, placementStatusColors, placementStatusLabels } from '@/utils/qhdn/qhdnPlacement';
 import { downloadFile } from '@/utils/shared/downloadFile';
 import { friendlyErrorMessage } from '@/utils/shared/friendlyError';
 import { Notice, errorMessage } from './QhdnUi';
@@ -111,7 +111,10 @@ export function StudentProfileModal({ studentId, ojtSemesterId, fullName, histor
                 <li key={entry.id} className="space-y-1 break-words py-3 text-sm">
                   <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                     <p className="font-semibold text-slate-800">{placementSourceLabel(entry.source, entry.coordinatedByStaff)}</p>
-                    <span className="text-xs font-medium text-slate-600">{decisionLabel}</span>
+                    <span className={'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ' + placementStatusColors[status]}>
+                      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" aria-hidden="true" />
+                      {decisionLabel}
+                    </span>
                   </div>
                   <p className="text-slate-700">{entry.company} · {entry.position}</p>
                   <p className="text-xs text-slate-500">Ghi nhận {dateTime(entry.at)}{entry.decisionAt && ` · Phản hồi ${dateTime(entry.decisionAt)}`}</p>
@@ -138,7 +141,6 @@ export function StudentProfileModal({ studentId, ojtSemesterId, fullName, histor
             ['Số điện thoại trong hồ sơ', profile.applicationPhone], ['Thời gian nộp hồ sơ', dateTime(profile.registeredAt)],
           ]} />
           {profile.coverLetter && <div className="border-l-2 border-orange-200 pl-3 text-sm"><p className="font-medium text-slate-800">Thư ứng tuyển</p><p className="mt-1 whitespace-pre-wrap break-words leading-relaxed text-slate-600">{profile.coverLetter}</p></div>}
-          {profile.rejectReason && <Notice>Lý do doanh nghiệp từ chối: {profile.rejectReason}</Notice>}
           {!!profile.certificates?.length && <div className="space-y-2 text-sm"><p className="font-medium text-slate-700">Chứng chỉ đính kèm</p>{profile.certificates.map((certificate, index) => {
             const href = certificateUrl(certificate.url);
             return <div key={index} className="break-words">{href ? <a href={href} target="_blank" rel="noopener noreferrer" className="text-blue-700 underline">{certificate.name}</a> : <span className="text-slate-500">{certificate.name} · Liên kết không hợp lệ</span>}</div>;
