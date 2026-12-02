@@ -12,7 +12,7 @@ import { Link } from 'react-router-dom';
 export const EducationDashboard: React.FC = () => {
   const { ref: demandSection, reached: loadCourseDemand } = useNearViewport<HTMLElement>();
 
-  const { academicYears, selectedYear, selectedPeriod, setSelectedPeriod, majors, selectedMajor, setSelectedMajor, exporting, exportError, filtersLoading, dashboardLoading, supportProposalLoading, supportProposalError, supportProposalData, supportPeriod, dashboardWarning, filtersError, dashboardError, filteredPeriods, totalStudents, eligibleStudents, ineligibleStudents, assessedStudents, periodStatistics, handleYearChange, handleExport } = useEducationDashboard(loadCourseDemand);
+  const { academicYears, selectedYear, selectedPeriod, setSelectedPeriod, majors, selectedMajor, setSelectedMajor, exporting, filtersLoading, dashboardLoading, supportProposalLoading, supportProposalError, supportProposalData, supportPeriod, dashboardWarning, filtersError, dashboardError, filteredPeriods, totalStudents, eligibleStudents, ineligibleStudents, assessedStudents, periodStatistics, handleYearChange, handleExport } = useEducationDashboard(loadCourseDemand);
   const cohortResults = periodStatistics.filter(period => period.label !== 'Chưa phân khóa' && period.eligible + period.ineligible > 0);
   const ojtGroups = [
     { label: 'Đủ điều kiện', count: eligibleStudents ?? 0, color: '#22c55e', dotClass: 'bg-green-500' },
@@ -130,7 +130,6 @@ export const EducationDashboard: React.FC = () => {
               <ErrorNotice message={filtersError} />
             </div>
           )}
-          {exportError && <div className="mt-3"><ErrorNotice message={exportError} /></div>}
 
           <div className="mt-4 flex items-start gap-2 rounded-lg bg-blue-50 px-3 py-3 text-xs leading-5 text-blue-600">
             <Info size={15} className="mt-0.5 shrink-0" />

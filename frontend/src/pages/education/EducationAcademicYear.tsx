@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, History, Pencil, Plus, RefreshCw } from 'lucide-react';
+import { History, Pencil, Plus, RefreshCw } from 'lucide-react';
 import { PageBanner } from '@/components/common/PageBanner';
 import { AcademicBlockDates } from '@/components/education/AcademicBlockDates';
 import { AcademicCalendarEditor } from '@/components/education/AcademicCalendarEditor';
@@ -117,7 +117,6 @@ const EducationAcademicYear: React.FC = () => {
     .map(period => [period.parentPeriodId, period]));
   return <div className="space-y-6">
     <PageBanner variant="education" title="Quản lý năm học và học kỳ" description={null} badge="Phòng Đào tạo" />
-    {model.notice && <p role="status" className="flex items-center gap-2 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-800"><CheckCircle2 size={18} />{model.notice}</p>}
     {model.error && !creating && !editing && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{model.error}</p>}
     {model.catalogError && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">Không tải được danh mục: {model.catalogError}</p>}
 

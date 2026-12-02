@@ -7,6 +7,7 @@ import { FirstPasswordChangePage } from '@/pages/auth/FirstPasswordChangePage';
 import type { UserRole } from "@/types/auth.types";
 
 const BaseLayout = lazy(() => import('@/layouts/BaseLayout').then(({ BaseLayout }) => ({ default: BaseLayout })));
+const EducationLayout = lazy(() => import('@/layouts/EducationLayout'));
 
 const StudentLayout = lazy(() => import("@/layouts/StudentLayout"));
 const EnterpriseLayout = lazy(() => import('@/layouts/EnterpriseLayout'));
@@ -133,13 +134,7 @@ const educationRoutes: RouteObject = {
 
   children: [
     {
-      element: (
-        <BaseLayout
-          navItems={getMenuByRole("education")}
-          homePath="/education/dashboard"
-          brandSubtitle="Phòng Đào tạo"
-        />
-      ),
+      element: <EducationLayout />,
 
       children: [
 

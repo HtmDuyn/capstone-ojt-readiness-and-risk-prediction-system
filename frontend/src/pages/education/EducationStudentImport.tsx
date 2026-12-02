@@ -5,9 +5,11 @@ import { loadAcademicCatalogs } from '@/services/educationService';
 import { importService } from '@/services/educationService';
 import type { AcademicCatalogs, ImportCommitResponse, ImportPreviewResponse, StudentImportRow } from '@/types/education/import.types';
 import { STUDENT_STATUS_LABELS } from '@/utils/student/studentAcademicStatus';
+import { notifyEducation } from '@/utils/education/educationToast';
+import { friendlyErrorMessage } from '@/utils/shared/friendlyError';
 import React from "react";
 import { Link } from 'react-router-dom';
-import { FileSpreadsheet, Download, CheckCircle2, AlertCircle } from 'lucide-react';
+import { FileSpreadsheet, Download, AlertCircle } from 'lucide-react';
 import { useRecruitmentFeedback } from '@/components/enterprise/RecruitmentNoticeDialog';
 const EducationStudentImport: React.FC = () => {
   const feedback = useRecruitmentFeedback();
@@ -152,6 +154,15 @@ const EducationStudentImport: React.FC = () => {
       setBusy("commit");
       const imported=await importService.commitStudentImport(importId);
       setResult(imported);
+      const sent = imported.students?.filter(student => student.action === 'CREATED' && student.emailStatus === 'SENT').length ?? 0;
+      const summary = imported.replayed
+        ? `Yêu cầu nhập ${imported.total} sinh viên đã được xử lý trước đó.`
+        : `Đã nhập ${imported.total} sinh viên và bảng điểm.`;
+      if (sent < imported.created) {
+        notifyEducation(`${summary} Đã xác nhận gửi ${sent}/${imported.created} email cấp tài khoản.`, 'warning');
+      } else {
+        notifyEducation(summary, imported.replayed ? 'info' : 'success');
+      }
       setPreview(null);
       setRows([]); setSelected(null); setSearch(''); setSkipped(new Set()); setReviewErrors({}); setPreviewSignature('');
       setSavedRevision(value => value + 1);
@@ -228,8 +239,9 @@ const EducationStudentImport: React.FC = () => {
               try {
                 const { downloadStudentImportTemplate } = await import('@/utils/student/studentImportWorkbook');
                 downloadStudentImportTemplate();
+                notifyEducation('Đã tải file mẫu nhập sinh viên.');
               }
-              catch(e) { setError(e instanceof Error?e.message:'Không tải được mẫu Excel.'); }
+              catch(e) { notifyEducation(friendlyErrorMessage(e, 'Không tải được mẫu Excel. Vui lòng thử lại.'), 'error'); }
               finally { setBusy(""); }
             }}
           >
@@ -358,16 +370,12 @@ const EducationStudentImport: React.FC = () => {
           </p>
         )}
         {result && (
-          <div className="space-y-3 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
-            <p role="status" className="flex items-start gap-2">
-              <CheckCircle2 size={18} className="shrink-0" />
-              <span>Đã nhập {result.total} sinh viên cùng bảng điểm tương ứng{result.replayed ? ' (yêu cầu đã được xử lý trước đó)' : ''}.</span>
-            </p>
+          <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
+            <h3 className="font-semibold text-slate-900">Kết quả nhập {result.total} sinh viên</h3>
             {!!result.students?.some(student => student.ojt202EligibilityAssigned) && <p role="status" className="font-semibold">
               {result.students.filter(student => student.ojt202EligibilityAssigned).length} sinh viên được gán đủ điều kiện OJT vì lần học OJT202 mới nhất đã đạt.
             </p>}
             <StudentImportEmailStatus result={result} />
-            <p>Dữ liệu đã lưu. Chuyển đến trang xét điều kiện OJT khi bạn sẵn sàng.</p>
             <Link to="/education/ojt-conditions" className="inline-flex rounded-lg bg-orange-600 px-4 py-2 font-semibold text-white hover:bg-orange-700">
               Xét điều kiện
             </Link>

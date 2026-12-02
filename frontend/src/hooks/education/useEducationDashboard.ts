@@ -6,6 +6,7 @@ import type { AcademicPeriod, AcademicYear, QueryParams } from '@/types/educatio
 import type { Major } from '@/types/education/curriculum.types';
 import type { RetakeClassReport } from '@/types/education/reporting.types';
 import { downloadCourseDemand } from '@/utils/shared/downloadFile';
+import { notifyEducation } from '@/utils/education/educationToast';
 import { getErrorMessage, isCanceledRequest, parseAcademicPeriods, parseAcademicYears, parseCohortProgress, parsePeriodStatistics, readNumber, toApiId } from '@/utils/education/educationDashboard';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { cleanQuery } from '@/services/educationService';
@@ -44,7 +45,6 @@ export function useEducationDashboard(loadCourseDemand: boolean) {
 
   const [exporting, setExporting] = useState(false);
 
-  const [exportError, setExportError] = useState('');
 
   /* ---------------- BACKEND DATA ---------------- */
 
@@ -328,20 +328,18 @@ export function useEducationDashboard(loadCourseDemand: boolean) {
     setSelectedPeriod("");
   };
 
-  useEffect(() => { setExportError(''); }, [dashboardParams]);
-
   const handleExport = async () => {
     if (exporting) return;
     setExporting(true);
-    setExportError('');
     try {
       downloadCourseDemand(await academicReportingService.exportCourseDemand({
         ...(selectedPeriod ? { academicPeriodId: Number(selectedPeriod) } : {}),
         ...(selectedOjtSemesterId ? { ojtSemesterId: Number(selectedOjtSemesterId) } : {}),
         ...(selectedMajor ? { majorId: Number(selectedMajor) } : {}),
       }, false, true));
-    } catch (error) { setExportError(getErrorMessage(error)); }
+      notifyEducation('Đã tải báo cáo nhu cầu học phần.');
+    } catch (error) { notifyEducation(getErrorMessage(error), 'error'); }
     finally { setExporting(false); }
   };
-  return { academicYears, selectedYear, selectedPeriod, setSelectedPeriod, majors, selectedMajor, setSelectedMajor, exporting, exportError, filtersLoading, dashboardLoading, supportProposalLoading, supportProposalError, supportProposalData, supportPeriod, dashboardWarning, filtersError, dashboardError, filteredPeriods, selectedOjtSemesterId, totalStudents, eligibleStudents, ineligibleStudents, reviewRequiredStudents, assessedStudents, eligiblePercent, ineligiblePercent, periodStatistics, cohortProgress, maxPeriodStudents, insufficientDataStudents, awaitingConfirmationStudents, handleRefresh, handleYearChange, handleExport };
+  return { academicYears, selectedYear, selectedPeriod, setSelectedPeriod, majors, selectedMajor, setSelectedMajor, exporting, filtersLoading, dashboardLoading, supportProposalLoading, supportProposalError, supportProposalData, supportPeriod, dashboardWarning, filtersError, dashboardError, filteredPeriods, selectedOjtSemesterId, totalStudents, eligibleStudents, ineligibleStudents, reviewRequiredStudents, assessedStudents, eligiblePercent, ineligiblePercent, periodStatistics, cohortProgress, maxPeriodStudents, insufficientDataStudents, awaitingConfirmationStudents, handleRefresh, handleYearChange, handleExport };
 }

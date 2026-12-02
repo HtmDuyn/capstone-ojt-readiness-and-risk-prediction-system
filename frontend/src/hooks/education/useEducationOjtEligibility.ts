@@ -9,6 +9,7 @@ import {
 import { educationOjtDisplayStatus, type OjtDisplayStatus } from '@/utils/education/educationOjtReason';
 import { ojtSourceEndpoints, partitionOjtLoad, type OjtLoadIssue, type OjtSourceKey } from '@/utils/education/ojtEligibilityLoad';
 import { friendlyErrorMessage } from '@/utils/shared/friendlyError';
+import { notifyEducation } from '@/utils/education/educationToast';
 import { clearSharedReads, sharedRead } from '@/utils/shared/sharedRead';
 import { useEducationCacheRefresh } from './useEducationCacheRefresh';
 
@@ -27,7 +28,6 @@ export function useEducationOjtEligibility() {
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState('');
   const [savedResults, setSavedResults] = React.useState<Record<number, LocalOjtResult>>({});
-  const [notice, setNotice] = React.useState('');
   const [search, setSearch] = React.useState('');
   const [filter, setFilter] = React.useState('ALL');
   const [cohortFilter, setCohortFilter] = React.useState('ALL');
@@ -57,7 +57,6 @@ export function useEducationOjtEligibility() {
       case 'results': {
         const stored = value as (SavedOjtEligibility & { studentId: number })[];
         setSavedResults(normalizeResults(stored));
-        if (stored.some(result => result.isStale)) setNotice('Có kết quả đã cũ do dữ liệu học vụ hoặc điều kiện OJT thay đổi; hãy xét lại trước khi sử dụng.');
         break;
       }
     }
@@ -104,11 +103,10 @@ export function useEducationOjtEligibility() {
 
   async function runAll() {
     if (running.current || !canCheck) return;
-    running.current = true; setBusy(true); setError(''); setNotice('');
+    running.current = true; setBusy(true); setError('');
     try {
       const result = await runOjtEligibilityAssessment();
-      const summary = `Đã xét ${result.checkedCount} sinh viên; lưu ${result.savedCount} kết quả. QHDN có ${result.eligibleCount} sinh viên đủ điều kiện. `;
-      setNotice(summary);
+      const summary = `Đã xét ${result.checkedCount} sinh viên và lưu ${result.savedCount} kết quả. Có ${result.eligibleCount} sinh viên đủ điều kiện OJT.`;
       const keys = ['results'] as const;
       const refreshed = await Promise.allSettled([loadSavedOjtEligibilityResults()]);
       const { values, issues } = partitionOjtLoad(keys, refreshed);
@@ -120,11 +118,12 @@ export function useEducationOjtEligibility() {
       });
       if (Object.keys(issues).length) {
         setSourceLoaded(previous => ({ ...previous, results: !issues.results }));
-        setError('Đã xét và lưu kết quả, nhưng chưa tải lại được một số dữ liệu. Hãy thử tải lại nguồn lỗi.');
+        notifyEducation(`${summary} Chưa tải lại được kết quả.`, 'warning');
+      } else {
+        notifyEducation(summary);
       }
-      setNotice(summary);
     } catch (assessmentError) {
-      setError(friendlyErrorMessage(assessmentError, 'Chưa xét được điều kiện OJT. Vui lòng thử lại.'));
+      notifyEducation(friendlyErrorMessage(assessmentError, 'Chưa xét được điều kiện OJT. Vui lòng thử lại.'), 'error');
     } finally { running.current = false; setBusy(false); }
   }
 
@@ -151,7 +150,7 @@ export function useEducationOjtEligibility() {
   return {
     runAll, visible, pages, statusByStudent, statusCounts, targets, loading, retrying,
     dataLoaded, sourceLoaded, sourceErrors, retryFailedSources, busy, error,
-    results: savedResults, savedResults, failures, notice, search, setSearch, filter, setFilter, cohortFilter, setCohortFilter,
+    results: savedResults, savedResults, failures, search, setSearch, filter, setFilter, cohortFilter, setCohortFilter,
     setPage, currentPage, selectionLocked,
   };
 }
