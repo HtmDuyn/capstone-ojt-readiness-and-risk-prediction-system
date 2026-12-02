@@ -1,12 +1,7 @@
-import { toast } from 'react-toastify';
+import { showActionToast, type ActionToastType } from '@/utils/shared/actionToast';
 
 export const qhdnToastContainerId = 'qhdn';
 
-export function notifyQhdn(message: string, type: 'success' | 'info' | 'warning' | 'error' = 'success') {
-  toast(message, {
-    containerId: qhdnToastContainerId,
-    type,
-    role: type === 'error' ? 'alert' : 'status',
-    ...(type === 'warning' || type === 'error' ? { autoClose: 7000 } : {}),
-  });
+export function notifyQhdn(message: string, type: ActionToastType = 'success') {
+  showActionToast(qhdnToastContainerId, message, type);
 }

@@ -9,7 +9,7 @@ import type { UserRole } from "@/types/auth.types";
 const BaseLayout = lazy(() => import('@/layouts/BaseLayout').then(({ BaseLayout }) => ({ default: BaseLayout })));
 
 const StudentLayout = lazy(() => import("@/layouts/StudentLayout"));
-const EnterpriseProvider = lazy(() => import("@/contexts/EnterpriseContext").then(({ EnterpriseProvider }) => ({ default: EnterpriseProvider })));
+const EnterpriseLayout = lazy(() => import('@/layouts/EnterpriseLayout'));
 const EnterpriseDashboard = lazy(() => import("@/pages/enterprise/EnterpriseDashboard"));
 const EnterpriseJobs = lazy(() => import("@/pages/enterprise/EnterpriseJobs"));
 const EnterpriseCandidates = lazy(() => import("@/pages/enterprise/EnterpriseCandidates"));
@@ -322,15 +322,7 @@ export const router = createBrowserRouter([
     element: <PrivateRoute allowedRoles={["enterprise"]} />,
     children: [
       {
-        element: (
-          <EnterpriseProvider>
-            <BaseLayout
-              navItems={getMenuByRole("enterprise")}
-              homePath="/enterprise/dashboard"
-              brandSubtitle="Đối tác Doanh nghiệp"
-            />
-          </EnterpriseProvider>
-        ),
+        element: <EnterpriseLayout />,
         children: [
           {
             path: "/enterprise",

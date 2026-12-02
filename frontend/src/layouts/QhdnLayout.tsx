@@ -1,4 +1,4 @@
-import { ToastContainer } from 'react-toastify';
+import { ActionToastContainer } from '@/components/common/ActionToastContainer';
 import { getMenuByRole } from '@/config';
 import { qhdnToastContainerId } from '@/utils/qhdn/qhdnToast';
 import { BaseLayout } from './BaseLayout';
@@ -11,15 +11,7 @@ export default function QhdnLayout() {
         homePath="/qhdn/dashboard"
         brandSubtitle="Phòng Quan hệ Doanh nghiệp"
       />
-      <ToastContainer
-        containerId={qhdnToastContainerId}
-        position="top-right"
-        autoClose={4500}
-        limit={3}
-        newestOnTop
-        aria-label="Thông báo thao tác QHDN"
-        toastClassName="rounded-xl border border-slate-200 text-sm leading-relaxed text-slate-800"
-      />
+      <ActionToastContainer containerId={qhdnToastContainerId} label="Thông báo thao tác QHDN" />
     </>
   );
 }
