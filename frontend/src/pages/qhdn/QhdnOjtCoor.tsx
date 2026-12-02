@@ -353,7 +353,7 @@ export default function QhdnOjtCoordination() {
                     <span className={'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-semibold ' + placementStatusColors[status]}>
                       <span className="h-1.5 w-1.5 rounded-full bg-current" />{placementStatusLabels[status]}
                     </span>
-                    {isQhdnPlacement(student, status) && <p className="mt-1 text-[11px] text-slate-500">QHDN điều phối</p>}
+                    {isQhdnPlacement(student, status) && <p className="mt-1 text-[10px] text-slate-500/90">QHDN điều phối</p>}
                     {student.receivedAt && <p className="mt-2 text-xs text-slate-500">{new Date(student.receivedAt).toLocaleString('vi-VN')}</p>}
                     {student.needsFollowUp && <p className="mt-2 text-xs font-medium text-red-600">Doanh nghiệp quá hạn phản hồi · Cần QHDN theo dõi điều phối</p>}
                   </td>
