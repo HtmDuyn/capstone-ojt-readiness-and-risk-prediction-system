@@ -175,12 +175,12 @@ export async function enterpriseCandidates(params: Row, actor: Actor) {
     if(companyId===null)throw invalid('Enterprise role required.',403,'FORBIDDEN');
     const args: unknown[] = [companyId];
     const where = ['co."EnterpriseID"=$1', visibleEnterpriseSemester('r."OJTSemesterID"')];
-    const add = (sql: string, value: unknown) => { args.push(value); where.push(sql.replace('?', '$'+args.length)); };
+    const bind = (value: unknown) => { args.push(value); return '$' + args.length; };
+    const add = (sql: string, value: unknown) => { where.push(sql.replace('?', bind(value))); };
     // Round options are calendar metadata, not an aggregation of candidates.
     // Empty historical rounds must remain selectable regardless of search/decision.
-    const roundArgs: unknown[] = [];
     const roundWhere = [visibleEnterpriseRecruitmentRoundSql('round')];
-    const addRound = (sql: string, value: unknown) => { roundArgs.push(value); roundWhere.push(sql.replace('?', '$'+roundArgs.length)); };
+    const addRound = (sql: string, value: unknown) => { roundWhere.push(sql.replace('?', bind(value))); };
     if (id) add('co."CoordinationID"=?', id);
     if(params.studentId!==undefined)add('r."StudentID"=?',positiveId(params.studentId,'studentId'));
     if(!id)where.push(`NOT EXISTS(SELECT 1 FROM "StudentEnterpriseCoordination" newer WHERE newer."RegistrationID"=co."RegistrationID" AND newer."EnterpriseID"=co."EnterpriseID" AND newer."CoordinationID">co."CoordinationID")`);
@@ -199,28 +199,45 @@ export async function enterpriseCandidates(params: Row, actor: Actor) {
     if(params.ojtSemesterId!==undefined)addRound('round."OJTSemesterID"=?',positiveId(params.ojtSemesterId,'ojtSemesterId'));
     for (const [key,col] of [['ojtSemesterId','r."OJTSemesterID"'],['positionId','co."PositionID"']]) if (params[key]!==undefined) add(col+'=?',positiveId(params[key],key));
       if (params.decision!==undefined) add(`COALESCE(co."Decision",'PENDING')=?`,enumValue(params.decision,['PENDING','ACCEPTED','REJECTED'],'decision'));
-      if (params.search!==undefined) { args.push('%'+requiredText(params.search,'search',100)+'%'); where.push(`(s."StudentCode" ILIKE $${args.length} OR u."FullName" ILIKE $${args.length})`); }
+      if (params.search!==undefined) {
+        const search = bind('%' + requiredText(params.search, 'search', 100) + '%');
+        where.push(`(s."StudentCode" ILIKE ${search} OR u."FullName" ILIKE ${search})`);
+      }
     if(params.roundId!==undefined){
       if(params.roundId==='unlinked')where.push('review_round."WindowID" IS NULL');
       else add('review_round."WindowID"=?',positiveId(params.roundId,'roundId'));
     }
-    const sql = `SELECT ${candidateFields},COALESCE((SELECT ja."ApplicationSnapshot"->'application' FROM "JobApplications" ja WHERE ja."ApplicationID"=co."ApplicationID"),r."Application")-'cvUrl' AS application,${applicationDetails} AS "jobApplication",
-      COALESCE((SELECT jsonb_agg(jsonb_build_object('name',skill."SkillName",'level',ss."Level") ORDER BY skill."SkillName")
-        FROM "StudentMatchingSkills" ss JOIN "MatchingSkills" skill ON skill."SkillID"=ss."SkillID" WHERE ss."StudentID"=r."StudentID"),'[]'::jsonb) AS skills
-      ${candidateFrom} WHERE ${where.join(' AND ')}`;
-    // Count from the filtered candidate relation only. Running the projection query
-    // for COUNT also evaluates CV/application/skill JSON subqueries for every row.
-    const total = (await c.query(`SELECT count(*)::int AS n ${candidateFrom} WHERE ${where.join(' AND ')}`,args)).rows[0].n;
-    const roundOptions=(await c.query(`SELECT round."WindowID" AS id,round."Name" AS name
-      FROM "RecruitmentWindows" round JOIN "OJTSemesters" term USING("OJTSemesterID")
-      WHERE ${roundWhere.join(' AND ')}
-      ORDER BY round."StartsAt" DESC,round."WindowID" DESC`,roundArgs)).rows;
-    const items = (await c.query(
-      hasPagination
-        ? `${sql} ORDER BY co."CoordinationID" DESC LIMIT $${args.length+1} OFFSET $${args.length+2}`
-        : `${sql} ORDER BY co."CoordinationID" DESC`,
-      hasPagination ? [...args,page.limit,page.offset] : args
-    )).rows;
+    const paging = hasPagination ? `LIMIT ${bind(page.limit)} OFFSET ${bind(page.offset)}` : '';
+    // Share the filtered IDs between the count and the page. Only load candidate
+    // details for the page, and return metadata even when the page is empty.
+    const { rows } = await c.query(`
+      WITH matching AS MATERIALIZED (
+        SELECT co."CoordinationID" AS id ${candidateFrom} WHERE ${where.join(' AND ')}
+      ), page_ids AS (
+        SELECT id FROM matching ORDER BY id DESC ${paging}
+      ), round_options AS (
+        SELECT COALESCE(jsonb_agg(jsonb_build_object('id',round."WindowID"::text,'name',round."Name")
+          ORDER BY round."StartsAt" DESC,round."WindowID" DESC),'[]'::jsonb) AS items
+        FROM "RecruitmentWindows" round JOIN "OJTSemesters" term USING("OJTSemesterID")
+        WHERE ${roundWhere.join(' AND ')}
+      ), page_items AS (
+        SELECT ${candidateFields},
+          COALESCE((SELECT ja."ApplicationSnapshot"->'application' FROM "JobApplications" ja
+            WHERE ja."ApplicationID"=co."ApplicationID"),r."Application")-'cvUrl' AS application,
+          ${applicationDetails} AS "jobApplication",
+          COALESCE((SELECT jsonb_agg(jsonb_build_object('name',skill."SkillName",'level',ss."Level") ORDER BY skill."SkillName")
+            FROM "StudentMatchingSkills" ss JOIN "MatchingSkills" skill ON skill."SkillID"=ss."SkillID"
+            WHERE ss."StudentID"=r."StudentID"),'[]'::jsonb) AS skills
+        ${candidateFrom} JOIN page_ids selected ON selected.id=co."CoordinationID"
+      )
+      SELECT item.*, totals.count AS "matchingTotal",
+        CASE WHEN item.id IS NULL OR item.id=(SELECT max(id) FROM page_ids) THEN round_options.items END AS "roundOptions"
+      FROM (SELECT count(*)::int AS count FROM matching) totals
+      CROSS JOIN round_options LEFT JOIN page_items item ON true
+      ORDER BY item.id DESC
+    `, args);
+    const { matchingTotal: total, roundOptions: rounds } = rows[0];
+    const items = rows.flatMap(({ matchingTotal, roundOptions, ...item }) => item.id === null ? [] : [item]);
     const postIds=[...new Set(items.map(row=>row.jobApplication?.postId).filter(id=>Number.isSafeInteger(id)&&id>0))];
     const posts=postIds.length?(await c.query(postSelect+' WHERE p."PostID"=ANY($1::int[]) AND p."EnterpriseID"=$2',[postIds,companyId])).rows:[];
     const details=await enrichListRows(c,posts.map(postApi));
@@ -231,7 +248,7 @@ export async function enterpriseCandidates(params: Row, actor: Actor) {
       total,
       page:hasPagination?page.page:1,
       limit:hasPagination?page.limit:Math.max(total,1),
-      rounds:roundOptions.map(round=>({id:String(round.id),name:round.name})),
+      rounds,
     };
   });
 }
