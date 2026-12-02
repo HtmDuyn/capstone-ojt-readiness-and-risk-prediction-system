@@ -30,6 +30,7 @@ const AdminUsers = lazy(() => import("@/pages/admin/AdminUsers"));
 const AdminSystemMetrics = lazy(() => import("@/pages/admin/AdminSystemMetrics"));
 const AdminSettings = lazy(() => import("@/pages/admin/AdminSettings"));
 const QhdnNotifications = lazy(() => import("@/pages/qhdn/QhdnNotifications"));
+const QhdnLayout = lazy(() => import("@/layouts/QhdnLayout"));
 const QhdnDashboard = lazy(() => import("@/pages/qhdn/QhdnDashboard"));
 const QhdnEnterpriseManagement = lazy(() => import("@/pages/qhdn/QhdnEnterprise"));
 const QhdnOjtCoordination = lazy(() => import("@/pages/qhdn/QhdnOjtCoor"));
@@ -294,13 +295,7 @@ export const router = createBrowserRouter([
     element: <PrivateRoute allowedRoles={["qhdn"]} />,
     children: [
       {
-        element: (
-          <BaseLayout
-            navItems={getMenuByRole("qhdn")}
-            homePath="/qhdn/dashboard"
-            brandSubtitle="Phòng Quan hệ Doanh nghiệp"
-          />
-        ),
+        element: <QhdnLayout />,
         children: [
           { path: "/qhdn", element: <Navigate to="/qhdn/dashboard" replace /> },
           { path: "/qhdn/dashboard", element: <QhdnDashboard /> },

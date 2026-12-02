@@ -35,6 +35,7 @@ import {
 } from "@/services/qhdnService";
 import { loadAllPages } from "@/utils/shared/loadAllPages";
 import { emailDeliveryMessage } from '@/utils/shared/emailDelivery';
+import { notifyQhdn } from '@/utils/qhdn/qhdnToast';
 import { positionTotals } from "@/utils/qhdn/qhdnEnterprise";
 import type {
   CompanyListItem,
@@ -100,8 +101,7 @@ export default function QhdnEnterpriseManagement() {
   const [loading, setLoading] = useState(true),
     [positionsLoading, setPositionsLoading] = useState(true);
   const [error, setError] = useState(""),
-    [positionsError, setPositionsError] = useState(""),
-    [message, setMessage] = useState("");
+    [positionsError, setPositionsError] = useState("");
   const [revision, setRevision] = useState(0);
   useQhdnCacheRefresh(['/companies:','/positions:'],()=>setRevision(value=>value+1),300);
   const [search, setSearch] = useState(""),
@@ -125,7 +125,7 @@ export default function QhdnEnterpriseManagement() {
     setAccessError('');
     try {
       await setCompanyAccess(accessTask.company.id, accessTask.status);
-      setMessage(`${accessTask.status === 'INACTIVE' ? 'Đã khóa' : 'Đã mở khóa'} tài khoản doanh nghiệp ${accessTask.company.name}.`);
+      notifyQhdn(`${accessTask.status === 'INACTIVE' ? 'Đã khóa' : 'Đã mở khóa'} tài khoản doanh nghiệp ${accessTask.company.name}.`);
       setAccessTask(null);
       setRevision(value => value + 1);
     } catch (error) {
@@ -297,7 +297,6 @@ export default function QhdnEnterpriseManagement() {
           }}
         />
       </div>
-      {message && <Notice>{message}</Notice>}
       {catalog.error && <Notice>{catalog.error}</Notice>}
       {!catalog.loading && catalog.selectedPeriod && !semester && (
         <Notice>Học kỳ chính này chưa liên kết kỳ OJT. Danh mục doanh nghiệp vẫn được giữ; chưa có chỉ tiêu OJT theo kỳ để hiển thị.</Notice>
@@ -564,7 +563,6 @@ export default function QhdnEnterpriseManagement() {
                               onClick={() => {
                                 setAccessTask({ company: c, status: c.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE' });
                                 setAccessError('');
-                                setMessage('');
                               }}
                             >
                               {c.status === 'ACTIVE' ? <LockKeyhole size={16} /> : <UnlockKeyhole size={16} />}
@@ -646,9 +644,11 @@ export default function QhdnEnterpriseManagement() {
           initialAcademicPeriodId={catalog.selectedPeriod?.kind === "SEMESTER" ? catalog.selectedPeriod.id : undefined}
           onClose={() => setImporting(null)}
           onImported={(result) => {
+            setImporting(null);
             setRevision((v) => v + 1);
-            setMessage(
-              'Đã tạo tài khoản doanh nghiệp. ' + emailDeliveryMessage(result.emailDelivery),
+            notifyQhdn(
+              `Đã tạo ${result.created} tài khoản doanh nghiệp. ${emailDeliveryMessage(result.emailDelivery)}`,
+              result.emailDelivery?.status === 'SENT' ? 'success' : 'warning',
             );
           }}
         />

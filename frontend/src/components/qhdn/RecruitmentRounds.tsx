@@ -9,6 +9,7 @@ import { Field, Notice, errorMessage } from './QhdnUi';
 import { RecruitmentDateInput } from './RecruitmentDateInput';
 import { RecruitmentConfirmationContent } from './RecruitmentConfirmation';
 import { qhdnRead, qhdnReadKey } from '@/utils/qhdn/qhdnReadCache';
+import { notifyQhdn } from '@/utils/qhdn/qhdnToast';
 import { useQhdnCacheRefresh } from '@/hooks/qhdn/useQhdnCacheRefresh';
 import { emptySchedule, formatScheduleDate as formatDateTime, newRecruitmentSchedule, updateScheduleDraft, recruitmentScheduleAccess, scheduleFields, validateRecruitmentSchedule, type ScheduleDraft, type ScheduleErrors, type ScheduleField } from '@/utils/qhdn/qhdnRecruitmentSchedule';
 
@@ -23,7 +24,7 @@ function focusScheduleError(form: HTMLFormElement, errors: ScheduleErrors) {
 }
 export function RecruitmentRounds({selection:catalog,createRequest=0,refreshKey=0,onChanged}:{selection:ReturnType<typeof useQhdnAcademicPeriods>;createRequest?:number;refreshKey?:number;onChanged?:()=>void}){
  const [items,setItems]=useState<Round[]>([]),[campaigns,setCampaigns]=useState<Campaign[]>([]);
- const [error,setError]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[loading,setLoading]=useState(false);
+ const [error,setError]=useState(''),[busy,setBusy]=useState(false),[loading,setLoading]=useState(false);
  const [loadError,setLoadError]=useState(''),[roundsLoaded,setRoundsLoaded]=useState(false);
  const [creating,setCreating]=useState(false),[revision,setRevision]=useState(0),[migrationRequired,setMigrationRequired]=useState(false);
  useQhdnCacheRefresh(['/recruitment/windows:'],()=>setRevision(value=>value+1),300);
@@ -142,7 +143,7 @@ export function RecruitmentRounds({selection:catalog,createRequest=0,refreshKey=
     const campaign=response.data.data;
     setCampaigns(previous=>[...previous.filter(item=>item.id!==campaign.id),campaign]);setItems(previous=>[...previous.filter(item=>!campaign.rounds.some(round=>round.id===item.id)),...campaign.rounds].sort((a,b)=>Date.parse(a.startsAt)-Date.parse(b.startsAt)));
    }
-   setPendingSave(null);setCreating(false);setRevision(v=>v+1);onChanged?.();setMessage(editing?'Đã cập nhật lịch đợt tuyển dụng.':'Đã tạo đợt tuyển dụng. Hệ thống sẽ gửi thông báo đến doanh nghiệp đang hoạt động.');setEditing(null);
+   setPendingSave(null);setCreating(false);setRevision(v=>v+1);onChanged?.();notifyQhdn(editing?'Đã cập nhật lịch đợt tuyển dụng.':'Đã tạo đợt tuyển dụng. Hệ thống sẽ gửi thông báo đến doanh nghiệp đang hoạt động.');setEditing(null);
   }catch(e){
    reportScheduleError(e,creationForm.current,scheduleFields);
    if((e as {response?:{data?:{errorCode?:string}}})?.response?.data?.errorCode==='RECRUITMENT_WINDOW_CONFLICT')setRevision(v=>v+1);
@@ -163,7 +164,7 @@ export function RecruitmentRounds({selection:catalog,createRequest=0,refreshKey=
   setBusy(true);
   try{
    await API.patch('/recruitment/windows/'+extending.id,patch);
-   setExtending(null);setRevision(v=>v+1);onChanged?.();setMessage('Đã gia hạn đợt tuyển dụng.');
+   setExtending(null);setRevision(v=>v+1);onChanged?.();notifyQhdn('Đã gia hạn đợt tuyển dụng.');
   }catch(e){reportScheduleError(e,form,extensionFields);}finally{setBusy(false);}
  };
  const openRound=(round:Round)=>{
@@ -174,12 +175,12 @@ export function RecruitmentRounds({selection:catalog,createRequest=0,refreshKey=
   const round=items.find(item=>item.id===pendingOpen?.id);
   if(submission.current||busy||loading||!catalog.canOpenRecruitment||!round?.canOpen)return;
   submission.current=true;
-  setBusy(true);setError('');setMessage('');
+  setBusy(true);setError('');
   try{
    await API.patch(
     `/recruitment/windows/${round.id}`,{status:'OPEN',reason:'QHDN mở đợt tuyển dụng theo lịch đã thiết lập.'});
    setPendingOpen(null);setRevision(v=>v+1);onChanged?.();
-   setMessage('Đã mở đợt tuyển dụng.');
+   notifyQhdn('Đã mở đợt tuyển dụng.');
   }catch(e){setError(errorMessage(e));}finally{submission.current=false;setBusy(false);}
  };
  const confirm=async(e:FormEvent<HTMLFormElement>)=>{
@@ -190,7 +191,7 @@ export function RecruitmentRounds({selection:catalog,createRequest=0,refreshKey=
     const reason=String(new FormData(e.currentTarget).get('reason')??'');
     await API.post(`/recruitment/windows/${action.round.id}/finalize`,{reason});
    }
-   setAction(null);setRevision(v=>v+1);onChanged?.();setMessage('Đã cập nhật đợt tuyển dụng.');
+   setAction(null);setRevision(v=>v+1);onChanged?.();notifyQhdn(action.type==='delete'?'Đã xóa đợt tuyển dụng.':'Đã chốt kết quả đợt tuyển dụng.');
   }catch(e){setError(errorMessage(e));}finally{setBusy(false);}
  };
  return <>
@@ -200,7 +201,7 @@ export function RecruitmentRounds({selection:catalog,createRequest=0,refreshKey=
   {catalog.selectedPeriod?.status==='CLOSED'&&<p className="text-sm text-slate-500">Chỉ tạo và mở đợt tuyển dụng trong học kỳ đang diễn ra.</p>}
   {hasRecruitment&&<p className="text-xs text-slate-500">Có thể tạo và mở thêm đợt bổ sung khi đợt trước đang diễn ra. Lịch các đợt phải không trùng nhau và nằm trong học kỳ đang mở.</p>}
   <p className="text-sm font-medium text-slate-700">{catalog.selectedPeriod?.name||'Chọn học kỳ chính ở bộ lọc phía trên.'}</p>
-  {(loadError||(!creating&&!extending&&!action&&!pendingOpen&&error))&&<Notice>{loadError||error}</Notice>}{message&&<Notice>{message}</Notice>}
+  {(loadError||(!creating&&!extending&&!action&&!pendingOpen&&error))&&<Notice>{loadError||error}</Notice>}
   <p className="text-xs text-slate-500">Giờ bắt đầu xét tuyển được gợi ý theo giờ bắt đầu ứng tuyển và có thể chỉnh tay; hạn phản hồi kết thúc bằng hoặc sau hạn ứng tuyển. Đợt chưa mở được sửa lịch và xóa; đợt đã mở không được xóa. Khi đang mở, chỉ sửa các mốc còn thời gian, không mở lại hạn đã hết.</p>
   {migrationRequired?<button className={workflowSecondary} onClick={()=>setRevision(v=>v+1)}>Kiểm tra lại sau khi cập nhật database</button>:loading?<p className="text-sm text-slate-500">Đang tải…</p>:items.length>0&&<div className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200">{items.map((r,i)=>{
    const canOpen=catalog.canOpenRecruitment&&r.canOpen;

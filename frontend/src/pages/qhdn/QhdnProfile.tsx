@@ -6,6 +6,7 @@ import { useAuth } from '@/hooks/shared/useAuth';
 import { apiRequest } from '@/services/apiService';
 import type { CurrentUserResponse } from '@/services/authService';
 import { friendlyErrorMessage } from '@/utils/shared/friendlyError';
+import { notifyQhdn } from '@/utils/qhdn/qhdnToast';
 
 type AccountProfile = CurrentUserResponse['user'];
 type PasswordField = 'currentPassword' | 'newPassword' | 'confirmation';
@@ -34,7 +35,6 @@ export default function QhdnProfile() {
   const [loadError, setLoadError] = useState('');
   const [profileError, setProfileError] = useState('');
   const [passwordError, setPasswordError] = useState('');
-  const [message, setMessage] = useState('');
   const [revision, setRevision] = useState(0);
 
   useEffect(() => {
@@ -56,7 +56,7 @@ export default function QhdnProfile() {
     event.preventDefault();
     if (busy || loading || !account || loadError) return;
     if (!profile.fullName.trim()) { setProfileError('Vui lòng nhập họ tên.'); return; }
-    setBusy('profile'); setProfileError(''); setMessage('');
+    setBusy('profile'); setProfileError('');
     try {
       const { account: saved } = await apiRequest<{ account: SavedProfile }>('/accounts/me/profile', {
         method: 'PATCH',
@@ -66,7 +66,7 @@ export default function QhdnProfile() {
       setAccount(current => current ? { ...current, fullName: saved.full_name, phone: saved.phone, updatedAt: saved.updated_at ?? current.updatedAt } : current);
       setPhoneEdited(false);
       updateUser({ name: saved.full_name });
-      setMessage('Đã lưu thông tin cá nhân.');
+      notifyQhdn('Đã lưu thông tin cá nhân.');
     } catch (error) { setProfileError(friendlyErrorMessage(error, 'Không lưu được hồ sơ. Vui lòng thử lại.')); }
     finally { setBusy(null); }
   };
@@ -144,7 +144,6 @@ export default function QhdnProfile() {
           </dl>
           <p className="text-xs leading-relaxed text-slate-500">Email và tên đăng nhập do quản trị viên quản lý.</p>
           {profileError && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{profileError}</p>}
-          {message && <p role="status" className="flex items-center gap-2 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700"><CheckCircle2 size={16} className="shrink-0" />{message}</p>}
           <div className="mt-auto flex flex-wrap items-center justify-between gap-3">
             <p className="text-xs text-slate-500">Cập nhật gần nhất: {dateText(account?.updatedAt)}</p>
             <button type="submit" disabled={disabled || !changed} className={buttonClass}>{busy === 'profile' ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}{busy === 'profile' ? 'Đang lưu…' : 'Lưu thay đổi'}</button>

@@ -10,6 +10,7 @@ import { useQhdnAcademicPeriods } from '@/hooks/qhdn/useQhdnAcademicPeriods';
 import { useQhdnCacheRefresh } from '@/hooks/qhdn/useQhdnCacheRefresh';
 import { closeRegistrationWindow, listRegistrationWindows, openRegistrationWindow, updateRegistrationWindow } from '@/services/qhdnService';
 import { loadAllPages } from '@/utils/shared/loadAllPages';
+import { notifyQhdn } from '@/utils/qhdn/qhdnToast';
 import type { RegistrationWindowItem } from '@/types/qhdn/qhdnTypes';
 
 const localDate = (value: string) => new Date(value).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' });
@@ -30,7 +31,7 @@ export default function QhdnRegistrationWindows() {
   const [loading, setLoading] = useState(false), [error, setError] = useState('');
   const [revision, setRevision] = useState(0), [page, setPage] = useState(1);
   useQhdnCacheRefresh(['/ojt-registration-windows:', '/recruitment/windows:'], () => setRevision(value => value + 1), 300);
-  const [message, setMessage] = useState(''), [busy, setBusy] = useState(false), [taskError, setTaskError] = useState('');
+  const [busy, setBusy] = useState(false), [taskError, setTaskError] = useState('');
   const [task, setTask] = useState<{ kind: 'extend' | 'toggle'; window: RegistrationWindowItem } | null>(null);
   const refresh = () => setRevision(value => value + 1);
 
@@ -48,7 +49,7 @@ export default function QhdnRegistrationWindows() {
     return () => controller.abort();
   }, [semester.semesterId, revision]);
 
-  useEffect(() => { setTask(null); setTaskError(''); setPage(1); setMessage(''); }, [semester.periodId]);
+  useEffect(() => { setTask(null); setTaskError(''); setPage(1); }, [semester.periodId]);
 
   const cannotOpen = (window: RegistrationWindowItem) => window.status !== 'OPEN' && !semester.canOpenRecruitment;
   const openTask = (kind: 'extend' | 'toggle', window: RegistrationWindowItem) => {
@@ -66,11 +67,11 @@ export default function QhdnRegistrationWindows() {
         const end = new Date(String(form.get('endsAt') || ''));
         if (!Number.isFinite(end.getTime()) || end <= new Date(task.window.endsAt)) throw new Error('Hạn mới phải sau hạn hiện tại.');
         await updateRegistrationWindow(task.window.id, { endsAt: end.toISOString(), reason });
-        setMessage('Đã gia hạn đợt đăng ký.');
+        notifyQhdn('Đã gia hạn đợt đăng ký.');
       } else {
         if (task.window.status === 'OPEN') await closeRegistrationWindow(task.window.id, reason);
         else await openRegistrationWindow(task.window.id, reason);
-        setMessage(task.window.status === 'OPEN' ? 'Đã đóng đợt đăng ký.' : 'Đã mở đợt đăng ký.');
+        notifyQhdn(task.window.status === 'OPEN' ? 'Đã đóng đợt đăng ký.' : 'Đã mở đợt đăng ký.');
       }
       setTask(null); refresh();
     } catch (error) { setTaskError(errorMessage(error)); refresh(); }
@@ -84,7 +85,6 @@ export default function QhdnRegistrationWindows() {
       <AcademicPeriodFilter selection={semester} disabled={busy} />
     </section>
     {semester.error && <Notice>{semester.error}</Notice>}
-    {message && <Notice>{message}</Notice>}
     <RecruitmentRounds key={semester.periodId} selection={semester} refreshKey={revision} onChanged={refresh} />
     <details className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
       <summary className="cursor-pointer p-5 font-semibold text-slate-700">Các đợt đăng ký cũ <span className="ml-2 rounded-md bg-slate-100 px-2 py-1 text-xs tabular-nums text-slate-500">{windows.length}</span></summary>

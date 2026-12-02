@@ -9,7 +9,7 @@ import { friendlyErrorMessage } from '@/utils/shared/friendlyError';
 const primary = 'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-orange-500 px-3 py-2 text-xs font-semibold text-white hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-50';
 const secondary = 'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50';
 
-export function OjtCertificatePanel({assignmentId,studentName,onClose,disabled=false,readOnly=false,compact=false,onBusyChange}:{assignmentId:number;studentName?:string;onClose?:()=>void;disabled?:boolean;readOnly?:boolean;compact?:boolean;onBusyChange?:(busy:boolean)=>void}) {
+export function OjtCertificatePanel({assignmentId,studentName,onClose,disabled=false,readOnly=false,compact=false,onBusyChange,onSaved}:{assignmentId:number;studentName?:string;onClose?:()=>void;disabled?:boolean;readOnly?:boolean;compact?:boolean;onBusyChange?:(busy:boolean)=>void;onSaved?:(message:string)=>void}) {
   const [certificate,setCertificate] = useState<OjtCertificate|null>(null);
   const [file,setFile] = useState<File|null>(null);
   const [loading,setLoading] = useState(true);
@@ -37,7 +37,8 @@ export function OjtCertificatePanel({assignmentId,studentName,onClose,disabled=f
       const saved = await uploadOjtCertificate(assignmentId,file);
       setCertificate(saved);setFile(null);
       if(input.current)input.current.value='';
-      setMessage('Đã lưu chứng chỉ hoàn thành OJT.');
+      const showSavedMessage = onSaved ?? setMessage;
+      showSavedMessage('Đã lưu chứng chỉ hoàn thành OJT.');
     } catch(e) {setError(friendlyErrorMessage(e,'Không tải được chứng chỉ lên.'));}
     finally {lock.current=false;setBusy(false);onBusyChange?.(false);}
   };
@@ -71,9 +72,9 @@ export function OjtCertificatePanel({assignmentId,studentName,onClose,disabled=f
     </fieldset>;
 }
 
-export function OjtCertificateDialog({assignmentId,studentName,onClose}:{assignmentId:number;studentName:string;onClose:()=>void}) {
+export function OjtCertificateDialog({assignmentId,studentName,onClose,onSaved}:{assignmentId:number;studentName:string;onClose:()=>void;onSaved?:(message:string)=>void}) {
   const [busy,setBusy] = useState(false);
   return <StudentDialog title="Chứng chỉ hoàn thành OJT" onClose={onClose} busy={busy}>
-    <OjtCertificatePanel assignmentId={assignmentId} studentName={studentName} onClose={onClose} onBusyChange={setBusy}/>
+    <OjtCertificatePanel assignmentId={assignmentId} studentName={studentName} onClose={onClose} onBusyChange={setBusy} onSaved={onSaved}/>
   </StudentDialog>;
 }

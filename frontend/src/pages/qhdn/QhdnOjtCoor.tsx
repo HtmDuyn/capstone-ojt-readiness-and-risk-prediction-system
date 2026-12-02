@@ -7,6 +7,7 @@ import { Field, Notice, Pager, errorMessage } from '@/components/qhdn/QhdnUi';
 import { StudentProfileModal } from '@/components/qhdn/StudentProfileModal';
 import { isQhdnPlacement, placementStatus, placementStatuses, placementStatusLabels, placementStatusColors, type PlacementStatus } from '@/utils/qhdn/qhdnPlacement';
 import { canSelectForCoordination, coordinateBatch, coordinationStudentKey } from '@/utils/qhdn/qhdnCoordination';
+import { notifyQhdn } from '@/utils/qhdn/qhdnToast';
 import { summarizePlacementCompanies } from '@/utils/qhdn/qhdnCompanySummary';
 import { paginateItems, selectPage } from '@/utils/qhdn/qhdnPagination';
 import { loadAllPages } from '@/utils/shared/loadAllPages';
@@ -65,7 +66,7 @@ type CoordinationTab = typeof coordinationTabs[number][0];
 export default function QhdnOjtCoordination() {
   const [tab, setTab] = useState<CoordinationTab>('students');
   const [data, setData] = useState<Board | null>(null), [loading, setLoading] = useState(false);
-  const [error, setError] = useState(''), [message, setMessage] = useState(''), [revision, setRevision] = useState(0);
+  const [error, setError] = useState(''), [revision, setRevision] = useState(0);
   useQhdnCacheRefresh(['/qhdn/coordination-students:'],()=>setRevision(value=>value+1),300);
   const [search, setSearch] = useState(''), [filter, setFilter] = useState<PlacementStatus | 'ALL'>('ALL'), [busy, setBusy] = useState(false);
   const [semesterFilter, setSemesterFilter] = useState('ALL');
@@ -157,7 +158,6 @@ export default function QhdnOjtCoordination() {
     if (!task || busy) return;
     setBusy(true);
     setError('');
-    setMessage('');
     setBatchErrors([]);
     setCompleted(0);
     const form = new FormData(e.currentTarget);
@@ -174,13 +174,20 @@ export default function QhdnOjtCoordination() {
           ...(task.bulk?{companyId}:{positionId:Number(form.get('positionId'))}), source: form.get('source'), reason: form.get('reason'),
         }), setCompleted);
         setSelectedIds(previous => new Set([...previous].filter(id => !result.succeeded.some(student => coordinationStudentKey(student) === id))));
-        setMessage(`Đã điều phối ${result.succeeded.length}/${task.students.length} sinh viên đến doanh nghiệp. Hồ sơ đã gửi đang chờ doanh nghiệp phản hồi.`);
+        const sentCount = result.succeeded.length;
+        const failedCount = result.failed.length;
         refresh();
-        if (result.failed.length) {
+        if (failedCount) {
+          if (sentCount) {
+            notifyQhdn(`Đã gửi ${sentCount} hồ sơ đến doanh nghiệp. ${failedCount} hồ sơ chưa gửi được.`, 'warning');
+          } else {
+            notifyQhdn(`Không gửi được ${failedCount} hồ sơ điều phối. Xem lỗi từng hồ sơ để thử lại.`, 'error');
+          }
           setBatchErrors(result.failed.map(({ student, error }) => `${student.fullName} (${student.studentCode}): ${errorMessage(error)}`));
           setTask({ students: result.failed.map(item => item.student),bulk:task.bulk });
           return;
         }
+      notifyQhdn(`Đã điều phối ${sentCount} sinh viên. Hồ sơ đang chờ doanh nghiệp phản hồi.`);
       setTask(null);
     } catch (e) { setError(errorMessage(e)); }
     finally { setBusy(false); }
@@ -237,7 +244,6 @@ export default function QhdnOjtCoordination() {
   return <div className="space-y-5 pb-10">
     <PageBanner variant="qhdn" title="Điều phối sinh viên và quản lý thực nhận" description="Theo dõi hồ sơ và phản hồi doanh nghiệp theo từng kỳ OJT; điều phối sinh viên có kết quả xét OJT hợp lệ." badge="Phòng QHDN" />
     {error && <Notice>{error}</Notice>}
-    {message && <Notice>{message}</Notice>}
     <section aria-label={tab === 'students' ? 'Thống kê trạng thái điều phối' : 'Thống kê chỉ tiêu và thực nhận'}
       className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       {summaryCards.map(({ Icon, label, count, tone }) => (

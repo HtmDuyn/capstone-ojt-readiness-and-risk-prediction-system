@@ -9,6 +9,7 @@ import { AcademicPeriodFilter, WorkflowModal, workflowInput, workflowPrimary, wo
 import { errorMessage, Notice, Pager, Table, usePaged } from '@/components/qhdn/QhdnUi';
 import { linkedOjtSemesterId, preferredAcademicPeriod } from '@/utils/qhdn/qhdnAcademicPeriods';
 import { useQhdnCacheRefresh } from '@/hooks/qhdn/useQhdnCacheRefresh';
+import { notifyQhdn } from '@/utils/qhdn/qhdnToast';
 
 const statusLabels:Record<string,string>={SUBMITTED:'Chờ công bố',PUBLISHED:'Đã công bố'};
 const scoreColumns=[
@@ -30,34 +31,36 @@ export default function QhdnEnterpriseEvaluations(){
  const periodSelection={...catalog,filteredPeriods,selectedPeriod,periodId:selectedPeriod?String(selectedPeriod.id):'',semesterId:linkedSemesterId===null?'':String(linkedSemesterId)};
  const {semesterId}=periodSelection;
  const canPublish=!!semesterId&&selectedPeriod?.status==='ACTIVE';
- const [busy,setBusy]=useState(false),[message,setMessage]=useState(''),[error,setError]=useState('');
+ const [busy,setBusy]=useState(false);
  const [publishBusy,setPublishBusy]=useState(false);
  const [limit,setLimit]=useState(10);
  const results=usePaged((page,signal)=>listOjtResults({ojtSemesterId:Number(semesterId),page,limit},signal).then(r=>r.data),`${semesterId}:${limit}`,!!semesterId&&tab==='results');
  useQhdnCacheRefresh(['/ojt-results:'],results.reload,300);
- useEffect(()=>{setMessage('');setError('');},[periodSelection.periodId,tab,periodStatusFilter]);
  const run=async(work:()=>Promise<unknown>,success:string)=>{
   if(busy||publishBusy||!semesterId)return;
-  setBusy(true);setMessage('');setError('');
-  try{await work();setMessage(success);}catch(e){setError(errorMessage(e));}finally{setBusy(false);}
+  setBusy(true);
+  try{await work();notifyQhdn(success);}catch(e){notifyQhdn(errorMessage(e),'error');}finally{setBusy(false);}
  };
  const exportResults=(format:'csv'|'pdf')=>run(()=>downloadFile(()=>exportOjtResults(Number(semesterId),format),`ojt-results-${semesterId}.${format}`),'Đã tải kết quả OJT.');
  const exportScoreReport=()=>run(()=>downloadFile(()=>exportOjtResults(Number(semesterId),'csv'),`ojt-score-report-${semesterId}.csv`),'Đã tải báo cáo điểm sinh viên.');
  useEffect(()=>{setPublishTarget(null);setCertificateTarget(null);},[semesterId,canPublish]);
- const openPublishAll=()=>{setMessage('');setError('');setPublishTarget({semesterId});};
- const openPublishOne=(evaluationId:number,studentName:string)=>{setMessage('');setError('');setPublishTarget({semesterId,evaluationIds:[evaluationId],studentName});};
+ const openPublishAll=()=>setPublishTarget({semesterId});
+ const openPublishOne=(evaluationId:number,studentName:string)=>setPublishTarget({semesterId,evaluationIds:[evaluationId],studentName});
  const confirmPublish=async()=>{
   if(!publishTarget||!canPublish||publishTarget.semesterId!==semesterId||publishBusy)return;
-  setPublishBusy(true);setMessage('');setError('');
+  setPublishBusy(true);
   try{
    const response=await publishOjtResults({ojtSemesterId:Number(semesterId),reason:'QHDN công bố kết quả đánh giá OJT.',...(publishTarget.evaluationIds?{evaluationIds:publishTarget.evaluationIds}:{})});
    const result=response.data;
-   setMessage(result.published
-    ?`Đã công bố ${result.published} kết quả, tạo thông báo hệ thống và xếp ${result.queuedEmails} email vào hàng đợi.${result.alreadyPublished?` ${result.alreadyPublished} kết quả đã được công bố trước đó.`:''}${result.skipped?` ${result.skipped} hồ sơ có tài khoản hoặc trạng thái sinh viên không hoạt động nên chưa được gửi.`:''}`
-    :`Không có kết quả mới được công bố.${result.alreadyPublished?` ${result.alreadyPublished} kết quả đã được công bố trước đó.`:''}${result.skipped?` ${result.skipped} hồ sơ có tài khoản hoặc trạng thái sinh viên không hoạt động.`:''}`);
+   const summary = result.published
+    ? `Đã công bố ${result.published} kết quả, tạo thông báo hệ thống và xếp ${result.queuedEmails} email vào hàng đợi.`
+    : 'Không có kết quả mới được công bố.';
+   const alreadyPublished = result.alreadyPublished ? ` ${result.alreadyPublished} kết quả đã được công bố trước đó.` : '';
+   const skipped = result.skipped ? ` ${result.skipped} hồ sơ bị bỏ qua do tài khoản hoặc trạng thái sinh viên không hoạt động.` : '';
+   notifyQhdn(summary + alreadyPublished + skipped, result.skipped ? 'warning' : result.published ? 'success' : 'info');
    setPublishTarget(null);
    results.reload();
-  }catch(e){setError(errorMessage(e));setPublishTarget(null);}finally{setPublishBusy(false);}
+  }catch(e){notifyQhdn(errorMessage(e),'error');setPublishTarget(null);}finally{setPublishBusy(false);}
  };
  return <div className="space-y-5 pb-10">
   <PageBanner variant="qhdn" title="Báo cáo OJT" description="Theo dõi điểm đánh giá doanh nghiệp, công bố trực tiếp cho sinh viên và xuất báo cáo điểm sinh viên theo học kỳ." badge="Phòng QHDN"/>
@@ -75,7 +78,7 @@ export default function QhdnEnterpriseEvaluations(){
      </select>
     </label>
    </div>
-   <div className="space-y-3 px-5 empty:hidden">{(catalog.error||error)&&<div className="pt-4"><Notice>{catalog.error||error}</Notice></div>}{message&&<p role="status" className="pt-4 text-sm font-medium text-emerald-700">{message}</p>}</div>
+   {catalog.error&&<div className="px-5 pt-4"><Notice>{catalog.error}</Notice></div>}
    <div id={`report-panel-${tab}`} role="tabpanel" aria-labelledby={`report-tab-${tab}`}>
     {tab==='results'?<>
      <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4"><div><h2 className="font-semibold text-slate-900">Kết quả OJT</h2><p className="mt-1 text-xs text-slate-500">{results.busy?'Đang tải dữ liệu…':`${results.data.total} kết quả trong học kỳ đã chọn`}</p></div><div className="flex flex-wrap gap-2"><button type="button" className={workflowPrimary+' !py-2'} disabled={busy||publishBusy||results.busy||!canPublish||!results.data.total} onClick={openPublishAll}><Send size={14}/>{publishBusy?'Đang công bố…':'Công bố hàng loạt'}</button>{(['csv','pdf'] as const).map(format=><button key={format} type="button" className={workflowSecondary+' !py-2'} disabled={busy||publishBusy||results.busy||!semesterId} onClick={()=>exportResults(format)}><Download size={14}/>{format.toUpperCase()}</button>)}</div></div>
@@ -90,7 +93,7 @@ export default function QhdnEnterpriseEvaluations(){
     </div>}
    </div>
   </section>
-  {certificateTarget&&<OjtCertificateDialog assignmentId={certificateTarget.id} studentName={certificateTarget.name} onClose={()=>setCertificateTarget(null)}/>}
+  {certificateTarget&&<OjtCertificateDialog assignmentId={certificateTarget.id} studentName={certificateTarget.name} onClose={()=>setCertificateTarget(null)} onSaved={notifyQhdn}/>}
   {publishTarget&&<WorkflowModal title="Xác nhận công bố điểm OJT" subtitle="Kiểm tra thông tin trước khi công bố cho sinh viên." busy={publishBusy} onClose={()=>setPublishTarget(null)}>
    <div className="space-y-5" aria-busy={publishBusy}>
     <div className="flex items-start gap-3">
