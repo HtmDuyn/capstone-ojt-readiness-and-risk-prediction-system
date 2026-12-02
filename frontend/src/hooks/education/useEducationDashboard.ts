@@ -9,7 +9,7 @@ import { downloadCourseDemand } from '@/utils/shared/downloadFile';
 import { getErrorMessage, isCanceledRequest, parseAcademicPeriods, parseAcademicYears, parseCohortProgress, parsePeriodStatistics, readNumber, toApiId } from '@/utils/education/educationDashboard';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { cleanQuery } from '@/services/educationService';
-import { educationReadKey } from '@/utils/education/educationReadCache';
+import { educationReadKey, invalidateEducationReadCache } from '@/utils/education/educationReadCache';
 import { useEducationCacheRefresh } from './useEducationCacheRefresh';
 
 /* =========================================================
@@ -25,7 +25,7 @@ const API_PATHS = {
    EDUCATION DASHBOARD
    ========================================================= */
 
-export function useEducationDashboard(loadCourseDemand: boolean) {
+export function useEducationDashboard() {
 
   /* ---------------- FILTER DATA ---------------- */
 
@@ -41,6 +41,7 @@ export function useEducationDashboard(loadCourseDemand: boolean) {
   const [majors, setMajors] = useState<Major[]>([]);
 
   const [selectedMajor, setSelectedMajor] = useState('');
+  const [supportPeriodId, setSupportPeriodId] = useState('');
 
   const [exporting, setExporting] = useState(false);
 
@@ -148,15 +149,13 @@ export function useEducationDashboard(loadCourseDemand: boolean) {
   }, [academicPeriods, selectedPeriod]);
 
   const selectedOjtSemesterId = selectedPeriodInfo?.ojtSemesterId ?? null;
-  const supportPeriod = useMemo(() => {
+  const supportPeriods = useMemo(() => {
     const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' });
     const isUpcoming = (period: AcademicPeriod) => period.kind === 'SEMESTER'
       && period.status === 'PLANNED' && Boolean(period.startDate && period.startDate.slice(0, 10) > today);
-    const selected = academicPeriods.find(period => period.id === selectedPeriod);
-    return (selected && isUpcoming(selected) ? selected : null)
-      ?? filteredPeriods.filter(isUpcoming).sort((a, b) => (a.startDate ?? '').localeCompare(b.startDate ?? '') || a.id.localeCompare(b.id))[0]
-      ?? null;
-  }, [academicPeriods, filteredPeriods, selectedPeriod]);
+    return academicPeriods.filter(isUpcoming).sort((a, b) => (a.startDate ?? '').localeCompare(b.startDate ?? '') || a.id.localeCompare(b.id));
+  }, [academicPeriods]);
+  const supportPeriod = supportPeriods.find(period => period.id === supportPeriodId) ?? supportPeriods[0] ?? null;
 
   const dashboardParams = useMemo<QueryParams>(() => {
     const params: QueryParams = {};
@@ -217,7 +216,6 @@ export function useEducationDashboard(loadCourseDemand: boolean) {
   },[overviewParams]);
 
   useEffect(() => {
-    if (!loadCourseDemand) return;
     if (!supportPeriod) {
       setSupportProposalData(null);
       setSupportProposalError('');
@@ -231,7 +229,7 @@ export function useEducationDashboard(loadCourseDemand: boolean) {
       .catch(error => { if (!controller.signal.aborted && !isCanceledRequest(error)) setSupportProposalError(getErrorMessage(error)); })
       .finally(() => { if (!controller.signal.aborted) setSupportProposalLoading(false); });
     return () => controller.abort();
-  }, [refreshKey, loadCourseDemand, selectedMajor, supportPeriod]);
+  }, [refreshKey, selectedMajor, supportPeriod]);
 
   /* =====================================================
      STATISTICS FROM BACKEND
@@ -319,6 +317,7 @@ export function useEducationDashboard(loadCourseDemand: boolean) {
      ===================================================== */
 
   const handleRefresh = () => {
+    invalidateEducationReadCache();
     clearSharedReads();
     setRefreshKey((current) => current + 1);
   };
@@ -343,5 +342,5 @@ export function useEducationDashboard(loadCourseDemand: boolean) {
     } catch (error) { setExportError(getErrorMessage(error)); }
     finally { setExporting(false); }
   };
-  return { academicYears, selectedYear, selectedPeriod, setSelectedPeriod, majors, selectedMajor, setSelectedMajor, exporting, exportError, filtersLoading, dashboardLoading, supportProposalLoading, supportProposalError, supportProposalData, supportPeriod, dashboardWarning, filtersError, dashboardError, filteredPeriods, selectedOjtSemesterId, totalStudents, eligibleStudents, ineligibleStudents, reviewRequiredStudents, assessedStudents, eligiblePercent, ineligiblePercent, periodStatistics, cohortProgress, maxPeriodStudents, insufficientDataStudents, awaitingConfirmationStudents, handleRefresh, handleYearChange, handleExport };
+  return { academicYears, selectedYear, selectedPeriod, setSelectedPeriod, majors, selectedMajor, setSelectedMajor, exporting, exportError, filtersLoading, dashboardLoading, supportProposalLoading, supportProposalError, supportProposalData, supportPeriod, supportPeriods, setSupportPeriodId, dashboardWarning, filtersError, dashboardError, filteredPeriods, selectedOjtSemesterId, totalStudents, eligibleStudents, ineligibleStudents, reviewRequiredStudents, assessedStudents, eligiblePercent, ineligiblePercent, periodStatistics, cohortProgress, maxPeriodStudents, insufficientDataStudents, awaitingConfirmationStudents, handleRefresh, handleYearChange, handleExport };
 }
