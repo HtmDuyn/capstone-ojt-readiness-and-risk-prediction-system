@@ -332,16 +332,10 @@ export const EnterpriseCandidates: React.FC = () => {
             id="candidate-search"
             type="search"
             placeholder="Họ tên hoặc MSSV..."
-            className={candidateFilterInput + ' pl-10 pr-10'}
+            className={candidateFilterInput + ' pl-10'}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />
-          {loading && candidates.length > 0 && (
-            <span role="status" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-500">
-              <Loader2 size={15} className="motion-safe:animate-spin" aria-hidden="true" />
-              <span className="sr-only">Đang tải kết quả…</span>
-            </span>
-          )}
           </div>
         </div>
 
@@ -467,6 +461,12 @@ export const EnterpriseCandidates: React.FC = () => {
             {loading ? 'Đang tải lại…' : 'Thử lại'}
           </button>
         </div>
+      )}
+
+      {loading && candidates.length > 0 && (
+        <p role="status" className="border-b border-slate-100 bg-orange-50/70 px-4 py-2 text-xs text-orange-800">
+          Đang cập nhật danh sách; dữ liệu đã tải vẫn được giữ trên màn hình.
+        </p>
       )}
 
       {/* Empty State */}
