@@ -1,0 +1,20 @@
+import { academicTransaction } from '../academic/academic.repository';
+import { ids } from '../combo-registration/combo.validation';
+import type { Actor } from '../ojt-registration/window.service';
+import { decision } from '../qhdn/workflow.service';
+import { inputObject, invalid, requiredText } from '../students/student.validation';
+
+export async function bulkRejection(body: unknown, actor: Actor) {
+  if (actor.roleCode !== 'ENTERPRISE') throw invalid('Chức năng dành cho doanh nghiệp.', 403, 'FORBIDDEN');
+  const input = inputObject(body, ['candidateIds', 'reason']);
+  const candidateIds = ids(input.candidateIds, 'candidateIds', 200);
+  if (!candidateIds.length) throw invalid('Chọn ít nhất một sinh viên.');
+  const reason = requiredText(input.reason, 'reason', 300);
+
+  return academicTransaction(async client => {
+    for (const id of candidateIds) {
+      await decision(id, { decision: 'REJECTED', reason }, actor, client);
+    }
+    return { candidateIds, rejectedCount: candidateIds.length };
+  });
+}

@@ -6,6 +6,7 @@ import { positiveId } from '../students/student.validation';
 import { dashboardCandidates, enterpriseProfile, enterpriseCandidates, enterpriseCandidatePeriods, enterpriseInternships, enterpriseCandidateCV } from './enterprise.service';
 import { decision, evaluate } from '../qhdn/workflow.service';
 import { bulkAcceptance } from './bulk-acceptance.service';
+import { bulkRejection } from './bulk-rejection.service';
 import { bulkEvaluate } from './bulk-evaluation.service';
 import { enterpriseWindows, enterprisePosts, saveEnterprisePost, deleteEnterprisePost } from './enterprise-recruitment.service';
 import { startEnterpriseRecruitmentWorker } from './enterprise-recruitment.worker';
@@ -44,6 +45,7 @@ router.get('/candidates/:id/cv', async (req,res,next) => {
 });
 router.post('/candidates/acceptance-preview',handle(req=>bulkAcceptance(req.body,req.user)));
 router.post('/candidates/accept-bulk',handle(req=>bulkAcceptance(req.body,req.user,true)));
+router.post('/candidates/reject-bulk',handle(req=>bulkRejection(req.body,req.user)));
 router.patch('/candidates/:id/decision',handle(req=>decision(positiveId(req.params.id),req.body,req.user)));
 router.get('/internships',handle(req=>enterpriseInternships(req.query,req.user)));
 router.get('/internships/grading-criteria',handle(req=>getEnterpriseGradingCriteria(req.query,req.user)));

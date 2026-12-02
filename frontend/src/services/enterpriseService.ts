@@ -472,6 +472,9 @@ export const enterpriseService = {
       allowOverCapacity,
       reason,
     })).data.data,
+  rejectCandidates: async (candidateIds: number[], reason: string): Promise<void> => {
+    await API.post('/enterprise/candidates/reject-bulk', { candidateIds, reason });
+  },
   // ── Profile ──────────────────────────────────────────────────────────────
   // Gọi GET /api/enterprise/profile — không cần companyId vì backend lấy từ JWT
   getProfile: async (signal?: AbortSignal): Promise<EnterpriseProfileResponse> => {

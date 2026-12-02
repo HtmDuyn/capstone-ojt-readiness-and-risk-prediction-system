@@ -110,6 +110,7 @@ export async function decision(id:number,body:unknown,actor:Actor,client?:PoolCl
       return {...api('coordinations',before),replayed:true};
     }
     if(accepted(before.Decision)||rejected(before.Decision))throw invalid('The enterprise decision is already final.',409,'DECISION_FINAL');
+    if(value==='REJECTED'&&before.Decision!=='PENDING')throw invalid('Chỉ từ chối hồ sơ đang chờ duyệt.',409,'CANDIDATE_NOT_PENDING');
     if(before.HasAssignment)throw invalid('Coordination already has an assignment.',409);
     if(value==='ACCEPTED'){
       const position=(await c.query(`SELECT p.*,company."Status" AS "CompanyStatus",

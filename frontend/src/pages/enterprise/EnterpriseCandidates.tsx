@@ -5,7 +5,7 @@ import { Users, Search, CheckCircle2, XCircle, Eye, Check, X, Loader2, AlertCirc
 import { enterpriseService, type EnterpriseCandidateItem, type EnterpriseCandidatePeriod, type EnterpriseAcceptancePreview } from '@/services/enterpriseService';
 import { describeApiError } from '@/services/apiService';
 import { useEnterprise } from '@/contexts/EnterpriseContext';
-import { WorkflowModal,workflowPrimary,workflowSecondary } from '@/components/qhdn/StudentWorkflowUi';
+import { WorkflowModal, workflowInput, workflowPrimary, workflowSecondary } from '@/components/qhdn/StudentWorkflowUi';
 import { enterprisePeriodLabels, formatRecruitmentDateTime } from '@/utils/enterprise/recruitment';
 import { friendlyErrorMessage } from '@/utils/shared/friendlyError';
 import { useEnterpriseCacheRefresh } from '@/hooks/enterprise/useEnterpriseCacheRefresh';
@@ -14,6 +14,8 @@ import { candidateFilterMetadata } from '@/utils/enterprise/candidateFilterMetad
 
 const candidateFilterInput = 'h-10 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 outline-none transition focus:border-orange-400 focus:ring-2 focus:ring-orange-100 disabled:bg-slate-50 disabled:text-slate-400';
 const candidateFilterLabel = 'mb-1.5 block text-xs font-semibold text-slate-600';
+const eligible = (candidate: EnterpriseCandidateItem) =>
+  candidate.decision === 'PENDING' && candidate.isLatestCoordination && candidate.canRespond !== false;
 
 export const EnterpriseCandidates: React.FC = () => {
   const { error: profileError } = useEnterprise();
@@ -36,7 +38,10 @@ export const EnterpriseCandidates: React.FC = () => {
   const [debouncedSearchTerm,setDebouncedSearchTerm]=useState('');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [page, setPage] = useState(1);
-  const [actionLoading, setActionLoading] = useState<number | null>(null);
+  const [rejection, setRejection] = useState<{ candidateIds: number[]; studentName?: string } | null>(null);
+  const [rejectionReason, setRejectionReason] = useState('');
+  const [rejectionError, setRejectionError] = useState('');
+  const [rejectionBusy, setRejectionBusy] = useState(false);
   const limit = 10;
   const [selectedIds,setSelectedIds]=useState<Set<number>>(new Set());
   const [acceptance,setAcceptance]=useState<EnterpriseAcceptancePreview|null>(null);
@@ -47,14 +52,13 @@ export const EnterpriseCandidates: React.FC = () => {
   useEnterpriseCacheRefresh(['/enterprise/candidate-periods:', '/enterprise/candidates:'],()=>setCacheRevision(value=>value+1),300);
   const [acceptanceBusy,setAcceptanceBusy]=useState(false);
   const [acceptanceError,setAcceptanceError]=useState('');
+  const decisionBusy = bulkLoading || singleLoadingId !== null || acceptanceBusy || rejectionBusy;
   const pauseAutoRefresh = useRef(false);
-  pauseAutoRefresh.current = periodsLoading || loading || bulkLoading || singleLoadingId !== null
-    || acceptanceBusy || actionLoading !== null || acceptance !== null;
+  pauseAutoRefresh.current = periodsLoading || loading || decisionBusy || acceptance !== null || rejection !== null;
   useEffect(() => subscribeVisibleRefresh(() => setCacheRevision(value => value + 1), {
     interval: 60_000, canRefresh: () => !pauseAutoRefresh.current,
   }), []);
-  const eligible=(candidate:EnterpriseCandidateItem)=>candidate.decision==='PENDING'&&candidate.isLatestCoordination&&candidate.canRespond!==false;
-  const applyCompletedDecision=(ids:number[],decision:'ACCEPTED'|'REJECTED')=>{
+  const applyCompletedDecision=(ids:number[],decision:'ACCEPTED'|'REJECTED',reason?:string)=>{
     const completedIds=new Set(ids);
     const removeFromList=filterStatus!=='ALL'&&filterStatus!==decision;
     if(removeFromList)setCandidateTotal(total=>Math.max(0,total-candidates.filter(candidate=>completedIds.has(candidate.id)).length));
@@ -62,15 +66,16 @@ export const EnterpriseCandidates: React.FC = () => {
       ?previous.filter(candidate=>!completedIds.has(candidate.id))
       :previous.map(candidate=>completedIds.has(candidate.id)?{
         ...candidate,decision,canRespond:false,
+        ...(decision==='REJECTED'?{rejectReason:reason}:{}),
         jobApplication:candidate.jobApplication?{...candidate.jobApplication,status:decision}:candidate.jobApplication,
       }:candidate));
     setSelectedIds(previous=>new Set([...previous].filter(id=>!completedIds.has(id))));
     setSelectedCandidate(previous=>previous&&completedIds.has(previous.id)?null:previous);
   };
-  useEffect(()=>{setSelectedIds(new Set());setPage(1);},[selectedYearId,selectedPeriodStatus,selectedRoundId,filterStatus]);
+  useEffect(()=>{setSelectedIds(new Set());setPage(1);},[selectedYearId,selectedPeriodStatus,selectedRoundId,filterStatus,debouncedSearchTerm]);
   useEffect(()=>{const timer=window.setTimeout(()=>{setDebouncedSearchTerm(searchTerm);setPage(1);},250);return()=>window.clearTimeout(timer);},[searchTerm]);
   const previewAcceptance=async(ids:number[],mode:'single'|'bulk'='bulk')=>{
-    if(bulkLoading||singleLoadingId!==null||acceptanceBusy||actionLoading!==null||!ids.length)return;
+    if(decisionBusy||acceptance||rejection||!ids.length)return;
     if(mode==='bulk')setBulkLoading(true);else setSingleLoadingId(ids[0]);
     setAcceptanceError('');setAllowOverCapacity(false);
     setAcceptanceMode(mode);
@@ -168,7 +173,12 @@ export const EnterpriseCandidates: React.FC = () => {
         ojtSemesterIds:availablePeriods.map(period=>period.ojtSemesterId).join(','),
       }, controller.signal);
       if (!controller.signal.aborted && res?.success && res.data) {
-        setCandidates(res.data.items || []);
+        const items = res.data.items || [];
+        setCandidates(items);
+        const noLongerEligible = new Set(items.filter(candidate => !eligible(candidate)).map(candidate => candidate.id));
+        if (noLongerEligible.size) {
+          setSelectedIds(previous => new Set([...previous].filter(id => !noLongerEligible.has(id))));
+        }
         setCandidateTotal(res.data.total||0);
         setCandidateRounds((res.data.rounds||[]).map(round=>[round.id,round.name] as [string,string]));
       }
@@ -206,33 +216,44 @@ export const EnterpriseCandidates: React.FC = () => {
   const selectable=filteredCandidates.filter(eligible);
   const selected=selectable.filter(candidate=>selectedIds.has(candidate.id));
 
-  const handleDecision = async (candidateId: number, decision: 'ACCEPTED' | 'REJECTED') => {
-    if(decision==='ACCEPTED'){await previewAcceptance([candidateId],'single');return;}
-    if(actionLoading!==null||bulkLoading||singleLoadingId!==null||acceptanceBusy)return;
-    setActionLoading(candidateId);
+  const openRejection = (candidateIds: number[], studentName?: string) => {
+    if (decisionBusy || acceptance || rejection || !candidateIds.length) return;
+    setRejectionReason('');
+    setRejectionError('');
+    setSelectedCandidate(null);
+    setRejection({ candidateIds, studentName });
+  };
+
+  const handleDecision = (candidateId: number, decision: 'ACCEPTED' | 'REJECTED') => {
+    if (decision === 'ACCEPTED') {
+      void previewAcceptance([candidateId], 'single');
+    } else {
+      const candidate = selectedCandidate ?? candidates.find(item => item.id === candidateId);
+      openRejection([candidateId], candidate?.student.fullName);
+    }
+  };
+
+  const submitRejection = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const reason = rejectionReason.trim();
+    if (!rejection || decisionBusy || !reason) return;
+    setRejectionBusy(true);
+    setRejectionError('');
+    const { candidateIds } = rejection;
     try {
-      await enterpriseService.decideCandidate(
-        candidateId,
-        decision,
-        'Từ chối sinh viên'
-      );
-      applyCompletedDecision([candidateId],'REJECTED');
-      const statusText = 'từ chối';
-      setToastMessage(`Đã ${statusText} ứng viên thành công!`);
-      setTimeout(() => setToastMessage(null), 4000);
-      // Refresh in the background; the completed decision is already visible locally.
-      void fetchCandidates(true);
-    } catch (err: any) {
-      const errorCode = err?.response?.data?.errorCode;
-      let displayMessage = friendlyErrorMessage(err, 'Không thể cập nhật quyết định. Vui lòng thử lại.');
-      if (errorCode === 'INVALID_TOKEN' || errorCode === 'TOKEN_EXPIRED') {
-        displayMessage = 'Phiên đăng nhập đã hết hạn hoặc không hợp lệ. Vui lòng đăng nhập lại!';
+      if (candidateIds.length === 1) {
+        await enterpriseService.decideCandidate(candidateIds[0], 'REJECTED', reason);
+      } else {
+        await enterpriseService.rejectCandidates(candidateIds, reason);
       }
-      setToastMessage(`Lỗi: ${displayMessage}`);
-      setTimeout(() => setToastMessage(null), 5000);
-      console.error('Failed to update candidate decision:', err);
+      applyCompletedDecision(candidateIds, 'REJECTED', reason);
+      setRejection(null);
+      setToastMessage(`Đã từ chối ${candidateIds.length} hồ sơ.`);
+      void fetchCandidates(true);
+    } catch (error) {
+      setRejectionError(friendlyErrorMessage(error, 'Không thể từ chối hồ sơ. Vui lòng thử lại.'));
     } finally {
-      setActionLoading(null);
+      setRejectionBusy(false);
     }
   };
 
@@ -287,8 +308,19 @@ export const EnterpriseCandidates: React.FC = () => {
 
       <section aria-label="Danh sách hồ sơ ứng tuyển" className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
       {(selectable.length>0||selectedIds.size>0)&&<div className="flex flex-wrap items-center justify-between gap-3 border-b border-orange-100 bg-orange-50/70 px-4 py-3">
-        <p className="text-sm text-slate-600">Đã chọn <strong>{selectedIds.size}</strong> hồ sơ có thể tiếp nhận</p>
-        <button type="button" className={workflowPrimary} disabled={!selectedIds.size||bulkLoading||singleLoadingId!==null||acceptanceBusy||actionLoading!==null||loading} onClick={()=>previewAcceptance([...selectedIds])}><CheckCircle2 size={16}/>{bulkLoading?'Đang kiểm tra…':`Nhận sinh viên đã chọn (${selectedIds.size})`}</button>
+        <p className="text-sm text-slate-600">Đã chọn <strong>{selectedIds.size}</strong> hồ sơ</p>
+        <div className="flex flex-wrap gap-2">
+          {selectedIds.size > 0 && <button type="button" className={workflowSecondary} disabled={decisionBusy}
+            onClick={() => setSelectedIds(new Set())}>Bỏ chọn</button>}
+          <button type="button" className={workflowSecondary + ' !border-rose-200 !text-rose-700 hover:!bg-rose-50'}
+            disabled={!selectedIds.size || decisionBusy || loading} onClick={() => openRejection([...selectedIds])}>
+            <XCircle size={16} aria-hidden="true" />Từ chối đã chọn
+          </button>
+          <button type="button" className={workflowPrimary} disabled={!selectedIds.size || decisionBusy || loading}
+            onClick={() => previewAcceptance([...selectedIds])}>
+            <CheckCircle2 size={16} aria-hidden="true" />{bulkLoading ? 'Đang kiểm tra…' : 'Nhận đã chọn'}
+          </button>
+        </div>
       </div>}
       {/* Filter and Search Bar */}
       <div role="search" aria-label="Bộ lọc hồ sơ ứng tuyển" className="grid min-w-0 grid-cols-1 gap-3 border-b border-slate-100 bg-slate-50/60 p-4 sm:grid-cols-2 xl:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,1.2fr)]">
@@ -300,10 +332,16 @@ export const EnterpriseCandidates: React.FC = () => {
             id="candidate-search"
             type="search"
             placeholder="Họ tên hoặc MSSV..."
-            className={candidateFilterInput + ' pl-10'}
+            className={candidateFilterInput + ' pl-10 pr-10'}
             value={searchTerm}
-            onChange={(e) => { setSearchTerm(e.target.value); setPage(1); }}
+            onChange={(e) => setSearchTerm(e.target.value)}
           />
+          {loading && candidates.length > 0 && (
+            <span role="status" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-500">
+              <Loader2 size={15} className="motion-safe:animate-spin" aria-hidden="true" />
+              <span className="sr-only">Đang tải kết quả…</span>
+            </span>
+          )}
           </div>
         </div>
 
@@ -378,7 +416,7 @@ export const EnterpriseCandidates: React.FC = () => {
             onChange={(e) => { setFilterStatus(e.target.value); setPage(1); }}
           >
             <option value="ALL">Tất cả trạng thái</option>
-            <option value="PENDING">Chờ xét duyệt</option>
+            <option value="PENDING">Chờ duyệt</option>
             <option value="ACCEPTED">Đã nhận</option>
             <option value="REJECTED">Đã từ chối</option>
           </select>
@@ -431,12 +469,6 @@ export const EnterpriseCandidates: React.FC = () => {
         </div>
       )}
 
-      {loading && candidates.length > 0 && (
-        <p role="status" className="border-b border-slate-100 bg-orange-50/70 px-4 py-2 text-xs text-orange-800">
-          Đang cập nhật danh sách; dữ liệu đã tải vẫn được giữ trên màn hình.
-        </p>
-      )}
-
       {/* Empty State */}
       {!loading && !error && candidateTotal === 0 && (
         <div className="p-12 text-center">
@@ -452,11 +484,11 @@ export const EnterpriseCandidates: React.FC = () => {
 
       {/* Candidates Table List */}
       {filteredCandidates.length > 0 && (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" aria-busy={loading}>
             <table className="w-full min-w-[900px] table-fixed text-left text-xs">
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider">
                 <tr>
-                  <th className="w-10 px-2 py-3.5 text-center"><input type="checkbox" aria-label="Chọn tất cả hồ sơ có thể tiếp nhận" disabled={!selectable.length||bulkLoading||singleLoadingId!==null||acceptanceBusy||actionLoading!==null} checked={selectable.length>0&&selected.length===selectable.length} ref={node=>{if(node)node.indeterminate=selected.length>0&&selected.length<selectable.length;}} onChange={event=>setSelectedIds(previous=>{const next=new Set(previous);for(const candidate of selectable){if(event.target.checked)next.add(candidate.id);else next.delete(candidate.id);}return next;})}/></th>
+                  <th className="w-10 px-2 py-3.5 text-center"><input type="checkbox" aria-label="Chọn tất cả hồ sơ có thể duyệt trên trang này" disabled={!selectable.length||decisionBusy||loading} checked={selectable.length>0&&selected.length===selectable.length} ref={node=>{if(node)node.indeterminate=selected.length>0&&selected.length<selectable.length;}} onChange={event=>{const checked=event.target.checked;setSelectedIds(previous=>{const next=new Set(previous);for(const candidate of selectable){if(checked)next.add(candidate.id);else next.delete(candidate.id);}return next;});}}/></th>
                   <th className="w-16 px-3 py-3.5 text-center">STT</th>
                   <th className="w-[25%] px-4 py-3.5">Sinh viên</th>
                   <th className="w-[22%] px-4 py-3.5">Vị trí</th>
@@ -468,7 +500,7 @@ export const EnterpriseCandidates: React.FC = () => {
               <tbody className="divide-y divide-slate-100 font-medium">
                 {visibleCandidates.map((c, index) => (
                   <tr key={c.id} className="hover:bg-slate-50/70 transition-colors">
-                    <td className="px-2 py-4 text-center"><input type="checkbox" aria-label={'Chọn tiếp nhận '+c.student.fullName} disabled={!eligible(c)||bulkLoading||singleLoadingId!==null||acceptanceBusy||actionLoading!==null} checked={selectedIds.has(c.id)} onChange={event=>{const checked=event.target.checked;setSelectedIds(previous=>{const next=new Set(previous);if(checked)next.add(c.id);else next.delete(c.id);return next;});}}/></td>
+                    <td className="px-2 py-4 text-center"><input type="checkbox" aria-label={'Chọn hồ sơ '+c.student.fullName} disabled={!eligible(c)||decisionBusy||loading} checked={eligible(c)&&selectedIds.has(c.id)} onChange={event=>{const checked=event.target.checked;setSelectedIds(previous=>{const next=new Set(previous);if(checked)next.add(c.id);else next.delete(c.id);return next;});}}/></td>
                     <td className="px-3 py-4 text-center text-slate-400">
                       {(page - 1) * limit + index + 1}
                     </td>
@@ -494,7 +526,7 @@ export const EnterpriseCandidates: React.FC = () => {
                       <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold ${decisionColor(c.decision)}`}>
                         {decisionLabel(c.decision)}
                       </span>
-                      {c.source?.startsWith('QHDN_')&&<p className="mt-1 text-[11px] text-slate-500">{c.source==='QHDN_APPLICATION'?'QHDN bổ sung ứng tuyển':'QHDN điều phối'}</p>}
+                      {c.source?.startsWith('QHDN_')&&<p className="mt-1 text-[10px] text-slate-500/90">{c.source==='QHDN_APPLICATION'?'QHDN bổ sung ứng tuyển':'QHDN điều phối'}</p>}
                     </td>
 
                     <td className="px-3 py-4">
@@ -513,22 +545,22 @@ export const EnterpriseCandidates: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => handleDecision(c.id, 'ACCEPTED')}
-                              disabled={actionLoading !== null || bulkLoading || singleLoadingId !== null || acceptanceBusy}
+                              disabled={decisionBusy || loading}
                               aria-label={`Tiếp nhận ${c.student.fullName}`}
                               title="Tiếp nhận"
                               className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-600 text-white transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
                             >
-                              {actionLoading === c.id || singleLoadingId === c.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+                              {singleLoadingId === c.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
                             </button>
                             <button
                               type="button"
                               onClick={() => handleDecision(c.id, 'REJECTED')}
-                              disabled={actionLoading !== null || bulkLoading || singleLoadingId !== null || acceptanceBusy}
+                              disabled={decisionBusy || loading}
                               aria-label={`Từ chối ${c.student.fullName}`}
                               title="Từ chối"
                               className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-rose-200 bg-rose-50 text-rose-600 transition-colors hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-50"
                             >
-                              {actionLoading === c.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <X className="h-4 w-4" />}
+                              <X className="h-4 w-4" />
                             </button>
                           </>
                         )}
@@ -625,10 +657,32 @@ export const EnterpriseCandidates: React.FC = () => {
           <div className="flex justify-end gap-2"><button type="button" className={workflowSecondary} disabled={bulkLoading} onClick={()=>setAcceptance(null)}>Hủy</button><button type="submit" className={workflowPrimary} disabled={bulkLoading||(acceptance.overCapacity&&!allowOverCapacity)}>{bulkLoading?'Đang tiếp nhận…':acceptance.overCapacity?'Đồng ý nhận vượt chỉ tiêu':'Xác nhận tiếp nhận'}</button></div>
         </form>
       </WorkflowModal>}
+      {rejection && <WorkflowModal scrollable
+        title={`Từ chối ${rejection.candidateIds.length} hồ sơ`}
+        subtitle={rejection.studentName}
+        busy={rejectionBusy}
+        onClose={() => setRejection(null)}>
+        <form onSubmit={submitRejection} className="min-h-0 space-y-4 overflow-y-auto overscroll-contain">
+          {rejection.candidateIds.length > 1 && <p className="text-sm text-slate-600">Lý do này áp dụng cho tất cả hồ sơ đã chọn.</p>}
+          <label className="block space-y-1.5 text-sm font-semibold text-slate-800">
+            <span>Lý do từ chối</span>
+            <textarea className={workflowInput} rows={4} required maxLength={300} disabled={rejectionBusy}
+              placeholder="Nhập lý do từ chối…" value={rejectionReason} onChange={event => setRejectionReason(event.target.value)} />
+            <span className="block text-right text-xs font-normal tabular-nums text-slate-500">{rejectionReason.length}/300</span>
+          </label>
+          {rejectionError && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{rejectionError}</p>}
+          <div className="flex flex-wrap justify-end gap-2">
+            <button type="button" className={workflowSecondary} disabled={rejectionBusy} onClick={() => setRejection(null)}>Hủy</button>
+            <button type="submit" className={workflowPrimary + ' !bg-rose-600 hover:!bg-rose-700'} disabled={rejectionBusy || !rejectionReason.trim()}>
+              {rejectionBusy ? 'Đang từ chối…' : 'Xác nhận từ chối'}
+            </button>
+          </div>
+        </form>
+      </WorkflowModal>}
       {selectedCandidate && <CandidateDetailModal
         key={selectedCandidate.id}
         candidate={selectedCandidate}
-        busy={actionLoading !== null || bulkLoading || singleLoadingId !== null || acceptanceBusy}
+        busy={decisionBusy}
         decisionLabel={decisionLabel(selectedCandidate.decision)}
         onClose={() => setSelectedCandidate(null)}
         onDecision={decision => handleDecision(selectedCandidate.id, decision)}
