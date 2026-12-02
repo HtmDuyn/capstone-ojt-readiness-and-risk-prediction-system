@@ -202,7 +202,13 @@ function ProgressContent({ semesterId }: { semesterId?: number }) {
 
           <div className="mt-auto border-t border-slate-100 px-4 py-3">
             <div className="flex items-center justify-between gap-3">
-              <Pagination page={page} total={taskPage.total} onChange={setPage} disabled={tasks.loading} />
+              <Pagination
+                page={page}
+                total={taskPage.total}
+                visibleCount={search.trim() || filter !== 'ALL' ? visibleTasks.length : undefined}
+                onChange={setPage}
+                disabled={tasks.loading}
+              />
               <button
                 type="button"
                 disabled={tasks.loading}

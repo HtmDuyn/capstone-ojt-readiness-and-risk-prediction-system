@@ -8,6 +8,7 @@ import { ownStudent, type Actor, type Row } from './shared';
 import { jobSourceCte } from '../recruitment/job-extraction.service';
 import { JOB_SCHEMA_VERSION } from '../recruitment/job-extraction.schema';
 import { rerankConfig, rerankJobs } from './cohere-rerank';
+import { AI_MAINTENANCE_MESSAGE, isAiMaintenance } from '../../shared/ai-maintenance';
 
 const normalize = (value: string) => value.trim().toLowerCase().replace(/\s+/g,' ');
 const aliases: Record<string,string> = { js:'javascript',ts:'typescript',reactjs:'react',nodejs:'node.js',postgres:'postgresql' };
@@ -61,6 +62,12 @@ async function snapshot(windowId:number, actor:Actor) {
       const job = extraction?.profile?.positions?.find((p:Row)=>p.positionId===o.id);
       if (!job || seen.has(o.id)) continue;
       seen.add(o.id); candidates.push({...o,job,sourceHash:extraction.hash,extractionId:extraction.extractionId});
+    }
+    if (!candidates.length && eligible.length) {
+      const provider = (await c.query(`SELECT "LastError" FROM "RecruitmentPostExtractions"
+        WHERE "Model"=$1 AND "SchemaVersion"=$2 AND "Status" IN ('READY','FAILED')
+        ORDER BY "UpdatedAt" DESC,"ExtractionID" DESC LIMIT 1`, [model,JOB_SCHEMA_VERSION])).rows[0];
+      if (isAiMaintenance(provider?.LastError)) throw invalid(AI_MAINTENANCE_MESSAGE,503,'AI_SERVICE_MAINTENANCE');
     }
     return {studentId:student.StudentID,cvFileId:cv.id,analysisId:analysis.AnalysisID,revision:analysis.Revision,professional,candidates,blockers,
       status:candidates.length?'READY':'NO_READY_POSITIONS',fingerprint:digest({cv:cv.id,analysis:analysis.AnalysisID,revision:analysis.Revision,

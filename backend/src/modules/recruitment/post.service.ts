@@ -64,7 +64,8 @@ export async function expireRecruitment() {
  },undefined,'try'); }
  catch(error) {
   // A foreground import or another worker owns the calendar. Retry next tick.
-  if((error as {code?:string}).code==='55P03')return 0;
+  const failure = error as {code?:string;errorCode?:string};
+  if(failure.code==='55P03'||failure.errorCode==='ACADEMIC_CALENDAR_BUSY')return 0;
   throw error;
  }
 }

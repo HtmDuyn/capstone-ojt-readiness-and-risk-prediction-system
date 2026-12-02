@@ -120,7 +120,7 @@ export async function academicTransaction<T>(work: (client: PoolClient) => Promi
     try { await client.query('ROLLBACK'); }
     catch { discardClient = true; throw error; }
     const code = (error as { code?: string }).code;
-    if (code === '55P03') throw academicError('Dữ liệu học vụ đang được cập nhật. Vui lòng đợi thao tác nhập dữ liệu hoàn tất rồi thử lại.', 409, 'ACADEMIC_CALENDAR_BUSY');
+    if (code === '55P03') throw Object.assign(academicError('Dữ liệu học vụ đang được cập nhật. Vui lòng đợi thao tác nhập dữ liệu hoàn tất rồi thử lại.', 409, 'ACADEMIC_CALENDAR_BUSY'), { code });
     if (code === '23505') throw academicError('Academic code or group already exists.', 409, 'ACADEMIC_DUPLICATE');
     if (code === '23503') throw academicError('Referenced data is missing or the change conflicts with existing academic history.', 409, 'ACADEMIC_REFERENCE_CONFLICT');
     if (code === '23514') throw academicError('Academic data violates a database constraint.');

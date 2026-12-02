@@ -9,6 +9,7 @@ import { ownStudent,type Actor,type Row } from './shared';
 import { CV_SCHEMA_VERSION,validateCvProfile } from './cv-profile.schema';
 import { cvProviderConfig,CvProviderError,extractCvWithClaude } from './claude-cv';
 import { cvReviewMessage } from './cv-review-message';
+import { AI_MAINTENANCE_MESSAGE, isAiMaintenance } from '../../shared/ai-maintenance';
 
 async function migrationGuard<T>(work:()=>Promise<T>) {
  try{return await work();}catch(e:any){if(e.code==='42P01')throw invalid('Cần chạy migration CV extraction trước khi dùng tính năng này.',503,'CV_MIGRATION_REQUIRED');throw e;}
@@ -17,7 +18,7 @@ function analysisApi(r:Row|null) {
  if(!r)return null;
  return {id:r.AnalysisID,cvFileId:r.CVFileID,status:r.Status,revision:r.Revision,schemaVersion:r.SchemaVersion,
   modelVersion:r.Model,profile:r.Profile,extractedProfile:r.ExtractedProfile,confirmedAt:r.ConfirmedAt,
-  updatedAt:r.UpdatedAt,error:r.Failure,evidenceVerified:false,
+  updatedAt:r.UpdatedAt,error:r.Failure ? {...r.Failure,message:isAiMaintenance(r.Failure.code)?AI_MAINTENANCE_MESSAGE:r.Failure.message} : null,evidenceVerified:false,
   reviewMessage:'Hãy đối chiếu kết quả với CV gốc trước khi xác nhận. Thông tin trống có thể chưa được cung cấp hoặc chưa đọc rõ; bạn có thể bổ sung, chỉnh sửa.',
   confirmationRequired:r.Status!=='CONFIRMED',canRetry:r.Status==='FAILED'||(r.Status==='PROCESSING'&&Date.now()-new Date(r.StartedAt).getTime()>120000)};
 }

@@ -37,7 +37,24 @@ export async function extractJob(source: JobSource, config: ReturnType<typeof jo
       }),
     });
     if (!response.ok) {
-      await response.body?.cancel();
+      // Read bounded diagnostics, never log provider bodies or credentials.
+      let providerMessage = '';
+      const reader = response.body?.getReader();
+      try {
+        if (reader) {
+          const chunks: Uint8Array[] = []; let size = 0;
+          for (;;) {
+            const part = await reader.read(); if (part.done) break;
+            size += part.value.byteLength;
+            if (size > 16384) break;
+            chunks.push(part.value);
+          }
+          if (size <= 16384) providerMessage = String(JSON.parse(Buffer.concat(chunks).toString('utf8'))?.error?.message ?? '').toLowerCase();
+        }
+      } catch { /* Retain HTTP status classification when diagnostics are unavailable. */ }
+      finally { await reader?.cancel().catch(() => {}); }
+      if (response.status === 400 && /credit balance|insufficient.*credit|billing/.test(providerMessage)) throw new JobExtractionError('JOB_BILLING_REQUIRED');
+      if (response.status === 400 && /schema|output_config|union types/.test(providerMessage)) throw new JobExtractionError('JOB_SCHEMA_REJECTED');
       throw new JobExtractionError([401, 403].includes(response.status) ? 'JOB_AUTH_FAILED' : response.status === 429 ? 'JOB_RATE_LIMITED' : response.status === 400 ? 'JOB_REQUEST_REJECTED' : response.status === 404 ? 'JOB_MODEL_NOT_FOUND' : 'JOB_PROVIDER_UNAVAILABLE');
     }
     const reader = response.body?.getReader();

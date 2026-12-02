@@ -322,16 +322,18 @@ export function Pagination({
   total,
   onChange,
   disabled = false,
+  visibleCount,
 }: {
   page: number;
   total: number;
   onChange: (page: number) => void;
   disabled?: boolean;
+  visibleCount?: number;
 }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
       <span>
-        {total} bản ghi · Trang {page}/{Math.max(1, Math.ceil(total / 20))}
+        {visibleCount === undefined ? `${total} bản ghi` : `${visibleCount} bản ghi phù hợp trên trang`} · Trang {page}/{Math.max(1, Math.ceil(total / 20))}
       </span>
       <div className="flex gap-3">
         <button

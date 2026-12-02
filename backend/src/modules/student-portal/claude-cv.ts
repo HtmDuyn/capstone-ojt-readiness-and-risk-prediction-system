@@ -1,11 +1,12 @@
+import { AI_MAINTENANCE_MESSAGE } from '../../shared/ai-maintenance';
 import { cvExtractionSchema,validateCvProfile } from './cv-profile.schema';
 export class CvProviderError extends Error {
  constructor(public readonly code:string,message:string,public readonly httpStatus?:number,public readonly requestId?:string){super(message);}
 }
 export function cvProviderConfig() {
- if(process.env.CV_CLAUDE_ENABLED!=='true')throw new CvProviderError('CV_AI_DISABLED','Chức năng đọc CV bằng Claude đang tắt.');
+ if(process.env.CV_CLAUDE_ENABLED!=='true')throw new CvProviderError('CV_AI_DISABLED',AI_MAINTENANCE_MESSAGE);
  const apiKey=process.env.ANTHROPIC_API_KEY?.trim(),model=process.env.CLAUDE_CV_MODEL?.trim();
- if(!apiKey||!model||!/^claude-[a-zA-Z0-9._-]+$/.test(model))throw new CvProviderError('CV_AI_NOT_CONFIGURED','Cần cấu hình ANTHROPIC_API_KEY và CLAUDE_CV_MODEL ở backend.');
+ if(!apiKey||!model||!/^claude-[a-zA-Z0-9._-]+$/.test(model))throw new CvProviderError('CV_AI_NOT_CONFIGURED',AI_MAINTENANCE_MESSAGE);
  return {apiKey,model};
 }
 export async function prepareCvPdf(pdf:Buffer):Promise<Buffer>{
@@ -53,7 +54,7 @@ export async function extractCvWithClaude(pdf:Buffer,config:{apiKey:string;model
    let providerMessage='';
    try{const reader=response.body?.getReader();if(reader){const chunks:Uint8Array[]=[];let size=0;for(;;){const part=await reader.read();if(part.done)break;size+=part.value.length;if(size>16384){await reader.cancel();break;}chunks.push(part.value);}if(size<=16384)providerMessage=String(JSON.parse(Buffer.concat(chunks).toString('utf8'))?.error?.message??'').toLowerCase();}}catch{/* Keep the HTTP status classification if diagnostics cannot be parsed. */}
    const rawId=response.headers.get('request-id');const requestId=rawId&&/^req_[a-zA-Z0-9_-]{1,100}$/.test(rawId)?rawId:undefined;
-   if(status===400&&/credit balance|insufficient.*credit|billing/.test(providerMessage))throw new CvProviderError('CV_BILLING_REQUIRED','Tài khoản Claude API chưa đủ hạn mức hoặc số dư để đọc CV.',status,requestId);
+   if(status===400&&/credit balance|insufficient.*credit|billing/.test(providerMessage))throw new CvProviderError('CV_BILLING_REQUIRED',AI_MAINTENANCE_MESSAGE,status,requestId);
    if(status===400&&/schema|output_config|union types/.test(providerMessage))throw new CvProviderError('CV_SCHEMA_REJECTED','Claude từ chối cấu trúc JSON trích xuất. Cần kiểm tra schema đầu ra ở backend.',status,requestId);
    if(status===400&&/pdf|document|password|encrypted/.test(providerMessage))throw new CvProviderError('CV_DOCUMENT_REJECTED','Claude không đọc được tài liệu PDF. Kiểm tra file không khóa mật khẩu và có thể mở đầy đủ.',status,requestId);
    throw new CvProviderError(status===429?'CV_RATE_LIMITED':[401,403].includes(status)?'CV_AUTH_FAILED':status===404?'CV_MODEL_NOT_FOUND':status===400?'CV_INVALID_DOCUMENT_OR_REQUEST':'CV_PROVIDER_UNAVAILABLE',
