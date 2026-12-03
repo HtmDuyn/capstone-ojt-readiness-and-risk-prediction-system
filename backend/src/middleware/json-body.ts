@@ -1,5 +1,5 @@
 import type { RequestHandler } from 'express';
-import { invalid } from '../modules/students/student.validation';
+import { inputError as invalid } from '../shared/errors';
 
 export const requireJsonBody: RequestHandler = (req, _res, next) => {
   try {

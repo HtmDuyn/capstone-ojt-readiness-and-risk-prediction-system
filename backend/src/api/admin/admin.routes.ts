@@ -1,13 +1,10 @@
 import { Router } from 'express';
-import { authenticate } from '../../middleware/authenticate';
-import { authorizeRoles } from '../../middleware/authorize';
-import { getDashboard, getAuditLogs, updateCompany } from './controllers/admin.controller';
 import accountRoutes from './routes/account.routes';
+import accountEmailRoutes from './routes/account-email.routes';
+import adminRoutes from './routes/admin.routes';
 
-const router=Router();
+const router = Router();
 router.use(accountRoutes);
-const admin=[authenticate,authorizeRoles('ADMIN')];
-router.post('/admin/dashboard',...admin,getDashboard);
-router.patch('/companies/:id',...admin,updateCompany);
-router.post('/admin/audit-logs/list',...admin,getAuditLogs);
+router.use(accountEmailRoutes);
+router.use(adminRoutes);
 export default router;

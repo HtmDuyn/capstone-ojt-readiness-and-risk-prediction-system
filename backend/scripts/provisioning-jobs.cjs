@@ -1,6 +1,6 @@
 require('../dist/config/env');
 const { deliverEmails } = require('../dist/jobs/provisioning');
-const { queueDueDeadlineNotices } = require('../dist/modules/recruitment/notification.service');
+const { queueDueDeadlineNotices } = require('../dist/modules/recruitment/notifications/notification.service');
 const { pool } = require('../dist/config/database');
 (async () => {
   console.log('Deadline notifications created:', await queueDueDeadlineNotices());

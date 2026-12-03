@@ -1,12 +1,13 @@
 import type { RequestHandler } from 'express';
-import { listAcademicRecords, type Resource } from '../services/academic-read.service';
-import { saveResource } from '../../../modules/academic/academic.service';
-import { positiveId } from '../../../modules/academic/academic.schema';
-import { savePeriodResource } from '../../../modules/academic/period-resource.service';
-import { createYearCalendar, getYearCalendar, updateYearCalendar } from '../../../modules/academic/calendar.service';
+import { createYearCalendar,getYearCalendar,updateYearCalendar } from '../../../modules/academic/calendar/calendar.service';
+import { savePeriodResource } from '../../../modules/academic/calendar/period-resource.service';
+import { listAcademicRecords,type Resource } from '../../../modules/academic/resources/academic-read.service';
+import { saveResource } from '../../../modules/academic/resources/academic.service';
+import { positiveId } from '../../../shared/validation/primitives';
 import { respond } from './response';
 
 export const getCalendar = respond(req => getYearCalendar(positiveId(req.params.id)));
+
 export const putCalendar = respond(req => updateYearCalendar(positiveId(req.params.id), req.body, req.user!.userId));
 
 export const listAcademicResource = (resource: Resource): RequestHandler => async (req, res, next) => {

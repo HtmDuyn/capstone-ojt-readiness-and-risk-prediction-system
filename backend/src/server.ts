@@ -1,20 +1,13 @@
-import "./config/env";
-import { startRecruitmentExtractionWorker } from './jobs/recruitment-extraction';
-import { startAdvisoryWorker } from './modules/student-portal/advisory.service';
-import { startRecruitmentWorker } from './jobs/recruitment';
+import app from './app';
+import { closeDatabaseConnection,testDatabaseConnection } from './config/database';
+import './config/env';
+import { logger } from './config/logger';
 import { startEligibilityWorker } from './jobs/eligibility';
 import { startProvisioningJobs } from './jobs/provisioning';
-
-import app from "./app";
-
-import {
-  closeDatabaseConnection,
-  testDatabaseConnection,
-} from "./config/database";
-
-import {
-  logger,
-} from "./config/logger";
+import { startRecruitmentWorker } from './jobs/recruitment';
+import { startRecruitmentExtractionWorker } from './jobs/recruitment-extraction';
+import { startEnterpriseRecruitmentWorker } from './modules/enterprise/recruitment/enterprise-recruitment.worker';
+import { startAdvisoryWorker } from './modules/student-portal/advisory/advisory.service';
 
 const port =
   Number(
@@ -33,6 +26,7 @@ const startServer =
       const databaseCheckMs = Math.round(performance.now() - databaseCheckStartedAt);
       const stopExtraction = startRecruitmentExtractionWorker();
       const stopRecruitment = startRecruitmentWorker();
+      const stopEnterpriseRecruitment = startEnterpriseRecruitmentWorker();
       const stopAdvisories = process.env.ADVISORY_WORKER_ENABLED !== 'false' ? startAdvisoryWorker() : () => {};
       const stopEligibility = process.env.ELIGIBILITY_WORKER_ENABLED !== 'false' ? startEligibilityWorker() : () => {};
       const stopJobs = process.env.PROVISIONING_JOBS_ENABLED !== 'false' ? startProvisioningJobs() : () => {};
@@ -71,6 +65,7 @@ const startServer =
           stopJobs();
           stopExtraction();
           stopRecruitment();
+          stopEnterpriseRecruitment();
           stopAdvisories();
           stopEligibility();
           logger.info(

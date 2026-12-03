@@ -33,9 +33,8 @@ export function describeListDisplayFields(item:Schema,keys:string[]) {
 // Optional display context is additive; keep every existing field and envelope.
 const listContexts:Record<string,string[]>={
  '/api/academic-years':[], '/api/academic-periods':['academicYear','semester'], '/api/cohorts':[],
- '/api/academic/alerts':['student','program','cohort'], '/api/accounts':['student','company'],
+ '/api/accounts':['student','company'],
  '/api/curricula':['createdByUser','publishedByUser'],
- '/api/students/{id}/eligibility-checks':['student','semester','ruleSet','checkedByUser'],
  '/api/ojt-registration-windows':['semester','academicPeriod','createdByUser'],
  '/api/ojt-registrations':['student','program','currentProgram','cohort','semester','submittedByUser'],
  '/api/ojt-semesters/{id}/eligible-student-handoffs':['semester','createdByUser'],
@@ -43,7 +42,6 @@ const listContexts:Record<string,string[]>={
  '/api/ojt-results':['student','program','company','position','semester','transferredByUser','confirmedByUser'],
  '/api/positions':['company','semester'], '/api/ojt-coordinations':['student','company','position','semester','coordinatedByUser'],
  '/api/assignments':['student','company','position','semester'], '/api/internship-evaluations':['student','company','position','semester','evaluatedByUser'],
- '/api/qhdn/registered-students':['student','program','cohort'],
 
  '/api/enterprise/candidates':['student','company','position','semester'], '/api/enterprise/internships':['student','company','position','semester'],
  '/api/recruitment/posts':['company','semester','academicPeriod'],

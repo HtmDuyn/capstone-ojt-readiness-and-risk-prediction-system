@@ -1,19 +1,11 @@
-import { recruitmentRosterSql } from '../eligibility/recruitment-roster.repository';
 import type { PoolClient } from 'pg';
-import { calculatedEligibilitySql, latestOjt202PassedSql } from '../eligibility/frontend-results.service';
-import { officialEligibilityWithClient } from '../eligibility/eligibility.service';
-import { invalid } from '../students/student.validation';
-import type { Row } from './shared';
+import { inputError as invalid } from '../../shared/errors';
+import { officialEligibilityWithClient } from '../eligibility/checks/eligibility.service';
+import { findCalculatedEligibility,findCurrentEligibility,findDirectEligibility,findEligibilityHandoff,findOpenRecruitmentRound,studentPassedOjt202 } from './admission.repository';
+import type { Row } from './student-context.service';
 
 async function currentOpenRound(client: PoolClient, semesterId: number) {
-  return (await client.query(`SELECT w."WindowID"
-    FROM "RecruitmentWindows" w JOIN "OJTSemesters" term USING ("OJTSemesterID")
-    WHERE w."OJTSemesterID"=$1 AND term."Status" NOT IN ('CLOSED','ARCHIVED')
-      AND w."Status"='OPEN' AND w."ResultsFinalizedAt" IS NULL
-      AND COALESCE(w."ApplicationStartsAt",w."StartsAt")<=clock_timestamp()
-      AND w."EndsAt">clock_timestamp()
-      AND COALESCE(w."ApplicationEndsAt",w."EndsAt")>clock_timestamp()
-    ORDER BY COALESCE(w."ApplicationStartsAt",w."StartsAt"),w."WindowID" LIMIT 1`, [semesterId])).rows[0]?.WindowID as number | undefined;
+  return (await findOpenRecruitmentRound(client, [semesterId])).rows[0]?.WindowID as number | undefined;
 }
 
 // Use the live recruitment roster first, then check historical eligibility records.
@@ -21,12 +13,9 @@ export async function studentAdmission(client: PoolClient, studentId: number, se
   options: { lockSource?: boolean; official?: Row | null } = {}) {
   // Match QHDN's roster rule: only the latest OJT202 attempt determines whether
   // a student has already passed, regardless of older attempts.
-  if ((await client.query(`SELECT ${latestOjt202PassedSql('s')} AS passed
-    FROM "Students" s WHERE s."StudentID"=$1 AND s."DeletedAt" IS NULL`, [studentId])).rows[0]?.passed) return null;
+  if ((await studentPassedOjt202(client, [studentId])).rows[0]?.passed) return null;
 
-  const direct = (await client.query(`SELECT ${calculatedEligibilitySql('s')} AS result, roster."BatchID", roster."RoundID"
-    FROM (${recruitmentRosterSql}) roster JOIN "Students" s USING ("StudentID")
-    WHERE roster."StudentID"=$1 AND roster."OJTSemesterID"=$2`, [studentId, semesterId])).rows[0];
+  const direct = (await findDirectEligibility(client, [studentId, semesterId])).rows[0];
   if (direct) {
     const { result } = direct;
     if (result?.status !== 'ELIGIBLE' || result?.isStale) return null;
@@ -43,10 +32,7 @@ export async function studentAdmission(client: PoolClient, studentId: number, se
 
   // Students with a current calculated ELIGIBLE result must be able to see an
   // open campaign even before QHDN has created a roster/handoff for them.
-  const calculated = (await client.query(`SELECT ${calculatedEligibilitySql('s')} AS result
-    FROM "Students" s JOIN "Users" u ON u."UserID"=s."UserID"
-    WHERE s."StudentID"=$1 AND s."DeletedAt" IS NULL
-      AND s."Status"='ACTIVE' AND u."Status"='ACTIVE'`, [studentId])).rows[0]?.result;
+  const calculated = (await findCalculatedEligibility(client, [studentId])).rows[0]?.result;
   if (calculated?.status === 'ELIGIBLE' && calculated?.isStale === false) {
     const roundId = await currentOpenRound(client, semesterId) ?? null;
     return {
@@ -59,16 +45,13 @@ export async function studentAdmission(client: PoolClient, studentId: number, se
       roundId, checkId: null,
     };
   }
-  const handoff = (await client.query(`SELECT i."HandoffID",i."CheckID",i."CalculatedBatchID",i."Snapshot",h."CreatedAt"
-    FROM ojt_history."StudentEligibilityItems" i JOIN ojt_history."EligibilityBatches" h ON h."HandoffID"=i."HandoffID"
-    WHERE i."StudentID"=$1 AND i."OJTSemesterID"=$2 ORDER BY i."HandoffID" DESC LIMIT 1`, [studentId, semesterId])).rows[0];
+  const handoff = (await findEligibilityHandoff(client, [studentId, semesterId])).rows[0];
   if (!handoff) return null;
   let result: Row | null;
   let isStale: boolean;
   const saved = handoff.CalculatedBatchID != null;
   if (saved) {
-    result = (await client.query(`SELECT ${calculatedEligibilitySql()} AS result FROM "Students" s
-      WHERE s."StudentID"=$1 AND s."DeletedAt" IS NULL`, [studentId])).rows[0]?.result ?? null;
+    result = (await findCurrentEligibility(client, [studentId])).rows[0]?.result ?? null;
     isStale = !result || result.batchId !== handoff.CalculatedBatchID || result.isStale === true;
     if (isStale) result = handoff.Snapshot?.calculatedEligibility ?? result;
   } else {

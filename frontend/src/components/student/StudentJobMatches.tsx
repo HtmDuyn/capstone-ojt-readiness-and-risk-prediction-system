@@ -3,7 +3,7 @@ import { Sparkles, LoaderCircle, RefreshCw, MapPin } from 'lucide-react';
 import { matchStudentJobs, type JobMatchingResult } from '@/services/studentService';
 import { buttonClass, dateText } from './PortalUI';
 import { explainOjtBlockers, workModeText, type Opportunity } from './ojt';
-import { friendlyErrorMessage } from '@/utils/shared/friendlyError';
+import { AI_MAINTENANCE_MESSAGE, friendlyErrorMessage } from '@/utils/shared/friendlyError';
 
 export function StudentJobMatches({windowId,cvFileId,opportunities,onApply,onBusyChange}:{
   windowId:number;cvFileId:number|null;opportunities:Opportunity[];onApply:(opportunity:Opportunity)=>void;
@@ -41,7 +41,7 @@ export function StudentJobMatches({windowId,cvFileId,opportunities,onApply,onBus
     <button type="button" onClick={()=>void run()} disabled={busy||!consent||!cvFileId} className={buttonClass+' inline-flex items-center gap-2'}>
       {busy?<LoaderCircle size={17} className="animate-spin"/>:result?<RefreshCw size={17}/>:<Sparkles size={17}/>}{busy?'Đang tìm vị trí phù hợp…':result?'Cập nhật gợi ý':'Tìm vị trí phù hợp'}
     </button>
-    {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+    {error && <div role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800"><p>{error}</p>{error === AI_MAINTENANCE_MESSAGE && <p className="mt-1">Bạn vẫn có thể xem danh sách tuyển dụng và ứng tuyển trực tiếp bên dưới.</p>}</div>}
     {result && <div className="space-y-3" aria-live="polite">
       <p className="text-xs text-slate-500">{result.scoreMeaning}{result.generatedAt?` Kết quả tại ${dateText(result.generatedAt)}.`:''}</p>
       {result.status==='WINDOW_UNAVAILABLE' && <p className="text-sm text-amber-800">{explainOjtBlockers(result.blockers)}</p>}

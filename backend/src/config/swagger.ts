@@ -1,34 +1,32 @@
-import { describeAcademicRest } from './swagger-academic-rest';
-import { describeCvExtraction } from '../modules/student-portal/cv-extraction.openapi';
-import { describeJobMatching } from '../modules/student-portal/job-matching.openapi';
-import { addStudentTaskOperations, describeStudentTaskResponses } from '../modules/student-portal/task.openapi';
-import { describeOjtEligibilityResults } from '../modules/eligibility/frontend-results.openapi';
-import { describeHandoffWorkflow } from './swagger-handoff-workflow';
-import { describeAcademicContracts, describeAcademicOperationContracts } from './swagger-academic-contracts';
-import { describeOfficialResults } from '../modules/ojt-results/result.openapi';
-import { describeOjtCertificates } from '../modules/ojt-results/certificate.openapi';
-import { describeListBaseFields } from './swagger-list-base-fields';
 import {
-  readdirSync,
+readdirSync,
 } from "node:fs";
-
 import path from "node:path";
-
 import swaggerJSDoc from "swagger-jsdoc";
-import { describeManualInputs } from './swagger-inputs';
 import { addAdminOperations } from '../api/admin/admin.openapi';
-import { addPortalOperations } from '../modules/student-portal/portal.openapi';
-import { addEnterpriseOperations } from '../modules/enterprise/enterprise.openapi';
-import { addRecruitmentOperations } from '../modules/recruitment/recruitment.openapi';
+import { describeOjtEligibilityResults } from '../modules/eligibility/openapi/frontend-results.openapi';
+import { addEnterpriseOperations } from '../modules/enterprise/openapi/enterprise.openapi';
+import { describeOjtCertificates } from '../modules/ojt-results/openapi/certificate.openapi';
+import { describeOfficialResults } from '../modules/ojt-results/openapi/result.openapi';
+import { addRecruitmentOperations } from '../modules/recruitment/openapi/recruitment.openapi';
+import { describeCvExtraction } from '../modules/student-portal/openapi/cv-extraction.openapi';
+import { describeJobMatching } from '../modules/student-portal/openapi/job-matching.openapi';
+import { addPortalOperations } from '../modules/student-portal/openapi/portal.openapi';
+import { addStudentTaskOperations,describeStudentTaskResponses } from '../modules/student-portal/openapi/task.openapi';
+import { describeStudentWorkflow } from '../modules/students/openapi/student-workflow.openapi';
+import { describeImportWorkflow } from './import-workflow-contracts';
 import { describeRestOperations } from './rest-operations';
-import { describeStudentRest } from './swagger-student-rest';
+import { describeAcademicContracts,describeAcademicOperationContracts } from './swagger-academic-contracts';
+import { describeAcademicRest } from './swagger-academic-rest';
+import { describeFeResponses } from './swagger-fe-contracts';
+import { describeHandoffWorkflow } from './swagger-handoff-workflow';
+import { describeManualInputs } from './swagger-inputs';
+import { describeListBaseFields } from './swagger-list-base-fields';
+import { describeAdditionalListResponses,describeListResponses } from './swagger-list-contracts';
+import { describeMergedDetailLists } from './swagger-merged-details';
 import { groupSwaggerByRole } from './swagger-role-groups';
 import { describeMergedSearchResponses } from './swagger-search-contracts';
-import { describeFeResponses } from './swagger-fe-contracts';
-import { describeStudentWorkflow } from '../modules/students/student-workflow.openapi';
-import { describeListResponses, describeAdditionalListResponses } from './swagger-list-contracts';
-import { describeMergedDetailLists } from './swagger-merged-details';
-import { describeImportWorkflow } from './import-workflow-contracts';
+import { describeStudentRest } from './swagger-student-rest';
 
 const modulesDirectory =
   path.resolve(
@@ -381,30 +379,47 @@ const options: swaggerJSDoc.Options =
   };
 
 const swaggerWithQhdn = swaggerJSDoc(options);
+
 addAdminOperations(swaggerWithQhdn);
+
 addEnterpriseOperations(swaggerWithQhdn as Record<string, any>);
+
 addRecruitmentOperations(swaggerWithQhdn as Record<string, any>);
+
 describeOfficialResults(swaggerWithQhdn as Record<string, any>);
+
 describeMergedSearchResponses(swaggerWithQhdn);
+
 describeFeResponses(swaggerWithQhdn);
+
 const describedSpec = describeManualInputs(addPortalOperations(swaggerWithQhdn));
+
 describeOjtEligibilityResults(describedSpec);
+
 describeStudentWorkflow(describedSpec);
+
 describeListResponses(describedSpec);
+
 describeMergedDetailLists(describedSpec);
+
 describeImportWorkflow(describedSpec);
+
 describeAdditionalListResponses(describedSpec);
+
 describeListBaseFields(describedSpec);
+
 describeHandoffWorkflow(describedSpec);
+
 describeAcademicContracts(describedSpec);
+
 addStudentTaskOperations(describedSpec);
+
 export const swaggerSpec = describeOjtCertificates(describeJobMatching(describeCvExtraction(describeStudentTaskResponses(describeAcademicOperationContracts(describeStudentRest(describeRestOperations(describeAcademicRest(groupSwaggerByRole(describedSpec)))))))));
 
 // Keep retired endpoints out of the published OpenAPI document even when
 // legacy module annotations still describe their historical behavior.
 for (const path of [
   '/api/recruitment/posts',
-  '/api/qhdn/registered-students',
   '/api/ojt-semesters/{id}/eligible-student-handoffs',
   '/api/ojt-semesters/{id}/students',
   '/api/ojt-registration-windows/{id}/semester-exceptions',
@@ -414,4 +429,5 @@ for (const path of [
   '/api/academic-notifications',
   '/api/academic-notifications/{id}',
   '/api/student-imports/{id}/email-retries',
+  '/api/ojt-coordinations/{id}/decision',
 ]) delete swaggerSpec.paths[path];

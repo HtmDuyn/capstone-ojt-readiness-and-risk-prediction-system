@@ -1,12 +1,17 @@
+import { academicOperations } from '../modules/academic/resources/academic-api-contract';
 import { describeListDisplayFields } from './swagger-list-contracts';
-import { academicOperations } from '../shared/academic-api-contract';
+
 type Spec=Record<string,any>;
+
 const id={type:'integer',minimum:1},text={type:'string'},time={type:'string',format:'date-time'},object={type:'object',additionalProperties:true};
+
 const array=(items:Spec)=>({type:'array',items});
+
 const item=(spec:Spec,path:string,root=false)=>{
   const schema=spec.paths['/api'+path].get.responses['200'].content['application/json'].schema;
   return (root?schema:schema.properties.data).properties.items.items;
 };
+
 export function describeAcademicContracts(spec:Spec) {
   const yearUpdate=spec.paths['/api/academic-years/{id}'].patch;
   const cohortUpdate=spec.paths['/api/cohorts/{id}'].patch;
@@ -49,13 +54,15 @@ export function describeAcademicContracts(spec:Spec) {
     data.additionalProperties=true;
     for(const key of keys)if(!data.properties[key])data.properties[key]={...object,nullable:true};
   }
-  const eligibility=spec.paths['/api/students/{id}/eligibility'].get;
+  const eligibility=spec.paths['/api/students/{id}/eligibility']?.get;
+  if (eligibility) {
   const response=eligibility.responses['200'];
   response.content??={};
   const single=response.content['application/json']?.schema?.properties?.data??{type:'object',properties:{studentId:id,ojtSemesterId:id,current:object,latest:{...object,nullable:true},official:{...object,nullable:true}}};
   describeListDisplayFields(single,['student','semester']);
   response.content['application/json']={schema:{type:'object',properties:{success:{type:'boolean'},data:{oneOf:[single,{type:'object',properties:{studentId:id,total:{type:'integer'},items:array(single)}}]}}}};
   eligibility.description+=' Không truyền ojtSemesterId: trả items theo từng kỳ OJT; có truyền: trả một kết quả như trước.';
+  }
 }
 
 // Validate the final public contract after REST replacements and role transformations.

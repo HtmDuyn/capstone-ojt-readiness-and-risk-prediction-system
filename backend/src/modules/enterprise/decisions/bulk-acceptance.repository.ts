@@ -1,0 +1,21 @@
+import type { PoolClient } from 'pg';
+
+export const findBulkCandidates = (c:PoolClient, params:any[]) => c.query(`SELECT co.*,r."StudentID",application."PostID" AS "ApplicationPostID",
+  EXISTS(SELECT 1 FROM "StudentEnterpriseCoordination" newer WHERE newer."RegistrationID"=co."RegistrationID" AND newer."CoordinationID">co."CoordinationID") AS "IsSuperseded"
+  FROM "StudentEnterpriseCoordination" co JOIN "OJTRegistrations" r USING("RegistrationID")
+  LEFT JOIN "JobApplications" application ON application."ApplicationID"=co."ApplicationID"
+  WHERE co."CoordinationID"=ANY($1::int[]) AND co."EnterpriseID"=$2 ORDER BY co."CoordinationID" FOR UPDATE OF co`, params);
+
+export const findBulkSemester = (c:PoolClient, params:any[]) => c.query(`SELECT term."OJTSemesterID" AS "semesterId",term."Name" AS name,
+   (SELECT COALESCE(sum(p."Capacity"),0)::int FROM "InternshipPositions" p WHERE p."EnterpriseID"=$1 AND p."OJTSemesterID"=term."OJTSemesterID" AND p."DeletedAt" IS NULL AND p."ArchivedAt" IS NULL) AS capacity,
+   (SELECT count(DISTINCT placed.student)::int FROM (
+    SELECT r."StudentID" AS student FROM "StudentEnterpriseCoordination" co JOIN "OJTRegistrations" r USING("RegistrationID") WHERE co."EnterpriseID"=$1 AND co."OJTSemesterID"=term."OJTSemesterID" AND co."Decision"='ACCEPTED'
+    UNION SELECT a."StudentID" FROM "InternshipAssignments" a JOIN "StudentEnterpriseCoordination" co USING("CoordinationID") WHERE a."EnterpriseID"=$1 AND co."OJTSemesterID"=term."OJTSemesterID" AND COALESCE(upper(a."Status"),'ASSIGNED') NOT IN ('CANCELLED','CANCELED')
+    UNION SELECT receipt."StudentID" FROM "OJTActualReceipts" receipt JOIN "StudentEnterpriseCoordination" co USING("CoordinationID") WHERE co."EnterpriseID"=$1 AND receipt."OJTSemesterID"=term."OJTSemesterID"
+   ) placed) AS "currentCount" FROM "OJTSemesters" term WHERE term."OJTSemesterID"=ANY($2::int[]) ORDER BY term."OJTSemesterID"`, params);
+
+export const findBulkAcceptanceReplay = (c:PoolClient, params:any[]) => c.query(`SELECT "Detail"::jsonb->'after' AS result FROM "AuditLogs" WHERE "UserID"=$1 AND "Action"='ENTERPRISE_BULK_ACCEPT' AND "EntityID"=$2 AND "Detail"::jsonb->'after'->>'confirmationToken'=$3 ORDER BY "LogID" DESC LIMIT 1`, params);
+
+export const bulkAcceptanceSchemaReady = (c:PoolClient) => c.query(`SELECT EXISTS(SELECT 1 FROM "SchemaMigrations" WHERE "Version"='20261116_enterprise_bulk_acceptance') AS ready`);
+
+export const setBulkCompanyContext = (c:PoolClient, params:any[]) => c.query(`SELECT set_config('app.enterprise_bulk_company_id',$1,true)`, params);

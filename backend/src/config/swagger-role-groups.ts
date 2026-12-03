@@ -105,7 +105,6 @@ const accessGroups: { roles: RoleCode[]; operations: string[] }[] = [
     "POST /api/qhdn/placements",
     "POST /api/qhdn/placements/{id}/receive",
     "GET /api/qhdn/dashboard",
-    "GET /api/qhdn/registered-students",
     "GET /api/qhdn/eligible-students",
     "GET /api/qhdn/students/{id}",
     "PATCH /api/qhdn/companies/{id}/access",
@@ -126,8 +125,6 @@ const accessGroups: { roles: RoleCode[]; operations: string[] }[] = [
     "GET /api/ojt-registration-windows",
     "GET /api/students/{id}",
     "GET /api/students/{id}/course-results",
-    "GET /api/students/{id}/eligibility",
-    "GET /api/students/{id}/eligibility-checks",
     "POST /api/ojt-registrations",
   ] },
   { roles: [], operations: [
@@ -172,13 +169,23 @@ export function groupSwaggerByRole(spec: Spec): Spec {
   }
   for (const key of ['GET /api/academic-years/{id}/calendar', 'PUT /api/academic-years/{id}/calendar']) access.set(key, ['ADMIN', 'ACADEMIC']);
   for(const key of ['POST /api/ojt-registration-windows','PATCH /api/ojt-registration-windows/{id}','POST /api/ojt-results/publish'])access.set(key,['ADMIN','OJT_COORD']);
-  for(const key of ['POST /api/ojt-coordinations','POST /api/ojt-coordinations/{id}/decision','POST /api/ojt-coordinations/{id}/reassign'])access.set(key,['ADMIN']);
+  for(const key of ['POST /api/ojt-coordinations','POST /api/ojt-coordinations/{id}/reassign'])access.set(key,['ADMIN','OJT_COORD']);
   access.set('PATCH /api/companies/{id}', ['ADMIN']);
   access.set('PATCH /api/qhdn/companies/{id}/access', ['ADMIN', 'OJT_COORD']);
+  access.set('GET /api/qhdn/companies/{id}/profile', ['ADMIN', 'OJT_COORD']);
+  access.set('GET /api/qhdn/coordination-students', ['ADMIN', 'OJT_COORD']);
+  access.set('GET /api/students/me/recruitment-assignment', ['STUDENT']);
   access.set('GET /api/qhdn/students/{id}', ['ADMIN', 'OJT_COORD']);
   access.set('POST /api/ojt-registrations',['ADMIN','STUDENT']);
   for(const key of ['GET /api/ojt-registration-windows','GET /api/ojt-registrations'])access.set(key,['ADMIN','OJT_COORD','STUDENT']);
   access.set('POST /api/auth/logout', ['ADMIN', 'ACADEMIC', 'OJT_COORD', 'ENTERPRISE', 'STUDENT']);
+  const missing: string[] = [];
+  for (const [path, item] of Object.entries(spec.paths ?? {}) as [string, Spec][]) {
+    for (const method of ['get', 'post', 'put', 'patch', 'delete']) {
+      if (item[method] && !access.has(method.toUpperCase() + ' ' + path)) missing.push(method.toUpperCase() + ' ' + path);
+    }
+  }
+  if (missing.length) throw new Error('Missing Swagger role assignments: ' + missing.join(', '));
   const used = new Set<string>();
   for (const [path, item] of Object.entries(spec.paths ?? {}) as [string, Spec][]) {
     for (const method of ['get', 'post', 'put', 'patch', 'delete']) {
@@ -197,7 +204,8 @@ export function groupSwaggerByRole(spec: Spec): Spec {
         ? ['Auth'] : displayRoles.length ? displayRoles.map(role => roleNames[role]) : ['Admin'];
     }
   }
-  for (const key of access.keys()) if (!used.has(key)) throw new Error('Stale Swagger role assignment: ' + key);
+  const stale = [...access.keys()].filter(key => !used.has(key));
+  if (stale.length) throw new Error('Stale Swagger role assignments: ' + stale.join(', '));
   spec.tags = [
     { name: 'Admin', description: 'Chức năng quản trị và theo dõi hệ thống. API nghiệp vụ dùng chung hiển thị ở nhóm phụ trách; quyền Admin vẫn giữ nguyên.' },
     { name: 'Phòng đào tạo', description: 'Quản lý học vụ và xét điều kiện OJT.' },

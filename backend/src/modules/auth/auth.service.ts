@@ -2,11 +2,11 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 
 import { authConfig } from "../../config/auth";
-import { query } from "../../config/database";
 
 import {
   findByEmail,
   findById,
+  replacePassword,
 } from "./auth.repository";
 
 import type { AuthError, AuthUserRecord } from "./auth.types";
@@ -204,12 +204,6 @@ export async function changePassword(userId: number, currentPassword: unknown, n
   if (!user || !await verifyPassword(currentPassword, user.password_hash)) throw createAuthError('Current password is incorrect.', 401, 'INVALID_CREDENTIALS');
   if (await verifyPassword(newPassword, user.password_hash)) throw createAuthError('New password must differ from current password.', 400, 'PASSWORD_UNCHANGED');
   const hash = await bcrypt.hash(newPassword, 12);
-  const result = await query(`WITH changed AS (UPDATE "Users" SET "PasswordHash"=$2,"MustChangePassword"=false,
-    "TemporaryPasswordExpiresAt"=NULL,"PasswordChangedAt"=now(),"UpdatedAt"=now(),"AuthVersion"="AuthVersion"+1
-    WHERE "UserID"=$1 AND "PasswordHash"=$3 AND "Status"='ACTIVE'
-    AND (NOT "MustChangePassword" OR "TemporaryPasswordExpiresAt">now()) RETURNING "UserID"),
-    cancelled AS (UPDATE "EmailOutbox" SET "Status"='CANCELLED',"EncryptedPayload"=NULL,"LeaseUntil"=NULL
-      WHERE "UserID" IN (SELECT "UserID" FROM changed) AND "Status"<>'SENT')
-    SELECT "UserID" FROM changed`, [userId, hash, user.password_hash]);
+  const result = await replacePassword(userId, hash, user.password_hash);
   if (!result.rowCount) throw createAuthError('Account changed or temporary password expired. Please login again.', 409, 'ACCOUNT_CHANGED');
 }

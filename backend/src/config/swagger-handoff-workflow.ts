@@ -7,7 +7,6 @@ export function describeHandoffWorkflow(spec:Record<string,any>){
  const descriptions:Record<string,string>={
   '/api/ojt-semesters/{id}/eligible-student-handoffs':'Lịch sử bàn giao từ quy trình cũ; danh sách xét hiện tại lấy trực tiếp từ kết quả đủ điều kiện và roster tuyển dụng.',
   '/api/ojt-semesters/{id}/students':'Danh sách theo kỳ: QHDN thấy roster đủ điều kiện hiện hành và hồ sơ lịch sử của kỳ. Sinh viên đủ điều kiện được vào đợt tuyển dụng đang mở hoặc ở trạng thái chờ; registration, handoff cũ, officialEligibility và assignment được trả riêng.',
-  '/api/qhdn/registered-students':'Danh sách hồ sơ đã đăng ký. Roster đủ điều kiện trước khi ứng tuyển lấy từ /api/qhdn/eligible-students; trạng thái truy cập hiện hành được cấp từ kết quả ELIGIBLE đã lưu, các handoff trong lịch sử chỉ phục vụ hồ sơ cũ.',
   '/api/ojt-registrations':'Hồ sơ đăng ký: QHDN xem hồ sơ thuộc roster hiện hành hoặc hồ sơ lịch sử, STUDENT chỉ xem hồ sơ của mình. status/registrationStatus trả LEGACY_REVIEW_REQUIRED cho HANDED_OFF cũ; legacyStatus giữ nguyên giá trị lịch sử.',
   '/api/students/{id}/cv':'QHDN được xem CV sinh viên đủ điều kiện trong roster hiện hành hoặc có hồ sơ lịch sử; không yêu cầu sinh viên phải đăng ký trước.'
  };
@@ -49,5 +48,5 @@ export function describeHandoffWorkflow(spec:Record<string,any>){
   }
   for(const value of Object.values(node))if(value&&typeof value==='object')describeStates(value);
  };
- for(const path of ['/api/qhdn/registered-students','/api/ojt-registrations','/api/ojt-semesters/{id}/students'])describeStates(spec.paths[path]?.get?.responses);
+ for(const path of ['/api/ojt-registrations','/api/ojt-semesters/{id}/students'])describeStates(spec.paths[path]?.get?.responses);
 }

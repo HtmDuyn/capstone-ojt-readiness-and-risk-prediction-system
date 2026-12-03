@@ -1,6 +1,6 @@
 import { logger } from '../config/logger';
+import { processEligibilityRunItems } from '../modules/eligibility/runs/eligibility-run.service';
 import { startAutomaticOjtScheduler } from './automatic-ojt';
-import { processEligibilityRunItems } from '../modules/eligibility/eligibility-run.service';
 
 export function startEligibilityWorker() {
   let stopped = false;

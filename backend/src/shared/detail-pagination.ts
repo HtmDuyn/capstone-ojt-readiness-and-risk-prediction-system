@@ -1,4 +1,5 @@
-import { invalid, pagination } from '../modules/students/student.validation';
+import { inputError as invalid } from './errors';
+import { pagination } from './validation/pagination';
 
 export function detailPagination(params:Record<string,unknown>,selector:string,prefix:string) {
   const pageKey=prefix+'Page',limitKey=prefix+'Limit';
