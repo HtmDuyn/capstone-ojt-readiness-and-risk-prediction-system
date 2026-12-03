@@ -1,13 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
-import { query } from '../../config/database';
-import { academicTransaction } from '../academic/academic.repository';
+import { academicTransaction } from '../academic/academic-transaction.service';
 import { loadAcademicProgress, progressFromData } from '../students/academic-progress';
 import { evaluateEligibility } from './eligibility.service';
-import { latestOjt202PassedSql, PASSED_OJT202_REASON, saveOjtEligibilityResults } from './frontend-results.service';
+import { PASSED_OJT202_REASON, saveOjtEligibilityResults } from './frontend-results.service';
+import * as assessmentRepo from './automatic-assessment.repository';
 
 type Milestone = 'BLOCK10' | 'BLOCK3' | 'SEMESTER';
-type Period = { id: number; end: string; block10End: string | null; block3End: string | null; completed: Milestone[] };
 type AssessmentSource = 'AUTOMATIC' | 'IMPORT' | 'MANUAL';
 export type OjtAssessmentSummary = {
   checkedCount: number;
@@ -23,22 +22,7 @@ export type OjtAssessmentSummary = {
 const endOfDay = (date: string) => Date.parse(date + 'T00:00:00+07:00') + 86_400_000;
 
 export async function nextOjtAssessment(client?: PoolClient) {
-  const read = client ? client.query.bind(client) : query;
-  const { rows: periods } = await read<Period>(`
-    SELECT p."AcademicPeriodID" AS id, to_char(p."EndDate",'YYYY-MM-DD') AS end,
-      to_char(p."Block10EndDate",'YYYY-MM-DD') AS "block10End", to_char(block."EndDate",'YYYY-MM-DD') AS "block3End",
-      ARRAY(SELECT a."Milestone" FROM "OJTAutomaticAssessments" a WHERE a."AcademicPeriodID"=p."AcademicPeriodID") AS completed
-    FROM "AcademicPeriods" p
-    LEFT JOIN "AcademicPeriods" block ON block."ParentPeriodID"=p."AcademicPeriodID" AND block."Kind"='BLOCK3'
-      AND block."Status"<>'ARCHIVED'
-    WHERE p."Kind"='SEMESTER' AND p."Status"<>'ARCHIVED' AND EXISTS (
-      SELECT 1 FROM "StudentAcademicPlacements" placement
-      JOIN "AcademicPeriods" current_period ON current_period."AcademicPeriodID"=placement."CurrentAcademicPeriodID"
-      JOIN "Students" s ON s."StudentID"=placement."StudentID"
-      JOIN "Users" u USING ("UserID")
-      WHERE COALESCE(current_period."ParentPeriodID",current_period."AcademicPeriodID")=p."AcademicPeriodID"
-        AND s."DeletedAt" IS NULL AND s."Status"='ACTIVE' AND u."Status"='ACTIVE'
-    )`);
+  const periods = await assessmentRepo.pendingAssessmentPeriods(client);
   const milestones = periods.flatMap(period => {
     const milestones: { milestone: Milestone; date: string | null }[] = [
       { milestone: 'BLOCK10', date: period.block10End },
@@ -53,22 +37,17 @@ export async function nextOjtAssessment(client?: PoolClient) {
 
 export async function processDueOjtAssessment(calendarLock: 'try' | 'wait' = 'try') {
   return academicTransaction(async client => {
-    const { rows: [clock] } = await client.query('SELECT clock_timestamp() AS now');
-    const now = new Date(clock.now).getTime();
+    const now = new Date(await assessmentRepo.databaseClock(client)).getTime();
     const next = await nextOjtAssessment(client);
     if (!next || next.dueAt > now) return false;
 
-    const { rows: [actor] } = await client.query(`
-      SELECT u."UserID" FROM "Users" u JOIN "Roles" r USING ("RoleID")
-      WHERE u."Status"='ACTIVE' AND r."RoleCode" IN ('ACADEMIC','ADMIN')
-      ORDER BY (r."RoleCode"='ACADEMIC') DESC, u."UserID" LIMIT 1`);
+    const actor = await assessmentRepo.assessmentActor(client);
     if (!actor) return false;
 
     const { periodId, milestone, dueAt } = next;
     await assessOjtStudents(client, actor.UserID,
       `auto-ojt:${periodId}:${milestone}:program-credits`, 'AUTOMATIC');
-    await client.query(`INSERT INTO "OJTAutomaticAssessments" ("AcademicPeriodID","Milestone","DueAt")
-      VALUES ($1,$2,$3)`, [periodId, milestone, new Date(dueAt)]);
+    await assessmentRepo.markMilestoneAssessed(client,periodId,milestone,new Date(dueAt));
     return true;
   }, undefined, calendarLock);
 }
@@ -87,41 +66,14 @@ export async function assessOjtStudents(
 ): Promise<OjtAssessmentSummary> {
   // Serialize every entry point so import, cron, and manual runs cannot overwrite
   // each other's result snapshots while reading the same academic history.
-  await client.query("SELECT pg_advisory_xact_lock(hashtext('ojt-eligibility-assessment'))");
+  await assessmentRepo.lockEligibilityAssessment(client);
 
-  const excludedPassedOjt202Count = Number((await client.query(`SELECT count(*)::int AS count
-    FROM "Students" s JOIN "Users" u USING ("UserID")
-    WHERE s."DeletedAt" IS NULL AND s."Status"='ACTIVE' AND u."Status"='ACTIVE'
-      AND ${latestOjt202PassedSql('s')}`)).rows[0].count);
+  const excludedPassedOjt202Count = await assessmentRepo.passedOjt202StudentCount(client);
   const passedReason = PASSED_OJT202_REASON;
   const rule = { version: 0, minCredits: 0, defaultRule: true };
-  await client.query(`UPDATE "StudentOJTCalculatedResults" saved
-    SET "Status"='ELIGIBLE',"ProgramID"=s."ProgramID",
-      "CheckedAt"=clock_timestamp(),"SavedAt"=clock_timestamp(),"SavedBy"=$2,
-      "Result"=jsonb_set(
-        jsonb_set(
-          jsonb_set(
-            jsonb_set(
-              jsonb_set(COALESCE(saved."Result",'{}'::jsonb),'{status}','"ELIGIBLE"'::jsonb,true),
-              '{checkedAt}',to_jsonb(clock_timestamp()),true),
-            '{rule}',$3::jsonb || jsonb_build_object('minCredits',eligibility."Credits",'ruleSource','PROGRAM_ELIGIBILITY_CREDITS'),true),
-          '{source}','"BACKEND"'::jsonb,true),
-        '{reasons}',
-        CASE WHEN COALESCE(saved."Result"->'reasons','[]'::jsonb) @> jsonb_build_array($1::text)
-          THEN COALESCE(saved."Result"->'reasons','[]'::jsonb)
-          ELSE COALESCE(saved."Result"->'reasons','[]'::jsonb) || jsonb_build_array($1::text) END,
-        true
-      )
-    FROM "Students" s LEFT JOIN "ProgramEligibilityCredits" eligibility ON eligibility."ProgramID"=s."ProgramID"
-    WHERE s."StudentID"=saved."StudentID" AND ${latestOjt202PassedSql('s')}`,
-    [passedReason, actorId, JSON.stringify(rule)]);
+  await assessmentRepo.markPassedOjt202Eligible(client,passedReason,actorId,rule);
 
-  const { rows: students } = await client.query(`
-    SELECT s."StudentID",s."ProgramID",s."Status",u."Status" AS "AccountStatus",eligibility."Credits"::float8 AS "ProgramMinCredits"
-    FROM "Students" s JOIN "Users" u USING ("UserID") LEFT JOIN "ProgramEligibilityCredits" eligibility ON eligibility."ProgramID"=s."ProgramID"
-    WHERE s."DeletedAt" IS NULL AND s."Status"='ACTIVE' AND u."Status"='ACTIVE'
-      AND NOT ${latestOjt202PassedSql('s')}
-    ORDER BY s."StudentID" FOR UPDATE OF s`);
+  const students = await assessmentRepo.lockAssessmentStudents(client);
 
   const summary: OjtAssessmentSummary = {
     checkedCount: students.length, savedCount: 0, eligibleCount: 0, notEligibleCount: 0,

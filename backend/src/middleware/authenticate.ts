@@ -11,8 +11,8 @@ import {
 } from "../config/auth";
 
 import {
-  findById,
-} from "../modules/auth/auth.repository";
+  getUserById,
+} from "../modules/auth/auth.service";
 
 import type {
   AuthTokenPayload,
@@ -137,7 +137,7 @@ export const authenticate = async (
      * sau khi token được tạo.
      */
     const currentUser =
-      await findById(
+      await getUserById(
         payload.userId,
       );
 

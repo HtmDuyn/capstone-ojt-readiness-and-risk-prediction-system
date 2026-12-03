@@ -1,11 +1,11 @@
+import { findConfirmedStudentCvExtraction, findPostExtractionsForMatches, findPostExtractionError } from './job-matching.repository';
 import { createHash } from 'node:crypto';
-import { readTransaction } from '../qhdn/read.repository';
+import { readTransaction } from '../../database/read-transaction';
 import { studentOpportunities } from '../students/job-application.service';
 import { currentCV } from '../students/cv.service';
 import { inputObject, invalid, positiveId } from '../students/student.validation';
 import { CV_SCHEMA_VERSION, validateCvProfile } from './cv-profile.schema';
 import { ownStudent, type Actor, type Row } from './shared';
-import { jobSourceCte } from '../recruitment/job-extraction.service';
 import { JOB_SCHEMA_VERSION } from '../recruitment/job-extraction.schema';
 import { rerankConfig, rerankJobs } from './cohere-rerank';
 import { AI_MAINTENANCE_MESSAGE, isAiMaintenance } from '../../shared/ai-maintenance';
@@ -20,9 +20,7 @@ async function snapshot(windowId:number, actor:Actor) {
     const freshActor = {...actor};
     const student = await ownStudent(c,freshActor), cv = await currentCV(c,student.StudentID);
     if (!cv) throw invalid('Hãy tải CV lên trước khi tìm vị trí phù hợp.',409,'MATCHING_CV_REQUIRED');
-    const analysis = (await c.query(`SELECT * FROM "StudentCVExtractions" WHERE "StudentID"=$1 AND "CVFileID"=$2
-      AND "SchemaVersion"=$3 AND ($4::text IS NULL OR "Model"=$4) ORDER BY "AnalysisID" DESC LIMIT 1`,
-    [student.StudentID,cv.id,CV_SCHEMA_VERSION,process.env.CLAUDE_CV_MODEL?.trim()||null])).rows[0];
+    const analysis = (await findConfirmedStudentCvExtraction(c, [student.StudentID,cv.id,CV_SCHEMA_VERSION,process.env.CLAUDE_CV_MODEL?.trim()||null])).rows[0];
     if (!analysis || analysis.Status !== 'CONFIRMED') throw invalid('Hãy đọc, kiểm tra và xác nhận CV hiện tại trước khi matching.',409,'MATCHING_CV_CONFIRMATION_REQUIRED');
     const profile = validateCvProfile(analysis.Profile);
     // Send professional fields only, never the PDF, contact fields, institutions,
@@ -51,11 +49,7 @@ async function snapshot(windowId:number, actor:Actor) {
     const eligible = opportunities.filter(o=>o.remainingSlots>0 && !o.applicationId);
     const postIds = [...new Set(eligible.map(o=>o.postId))];
     const model = (process.env.CLAUDE_RECRUITMENT_MODEL||process.env.CLAUDE_CV_MODEL)?.trim()||'';
-    const extractions = postIds.length ? (await c.query(`${jobSourceCte}
-      SELECT s."PostID" AS "postId",s.hash,x."ExtractionID"::text AS "extractionId",x."Profile" AS profile
-      FROM current_sources s JOIN "RecruitmentPostExtractions" x ON x."PostID"=s."PostID" AND x."SourceHash"=s.hash
-      WHERE s."PostID"=ANY($1::int[]) AND x."Status"='READY' AND x."SchemaVersion"=$2 AND x."Model"=$3`,
-    [postIds,JOB_SCHEMA_VERSION,model])).rows : [];
+    const extractions = postIds.length ? (await findPostExtractionsForMatches(c, [postIds,JOB_SCHEMA_VERSION,model])).rows : [];
     const candidates: Row[] = [], seen = new Set<number>();
     for (const o of eligible.sort((a,b)=>a.id-b.id||b.postId-a.postId)) {
       const extraction = extractions.find(x=>x.postId===o.postId);
@@ -64,9 +58,7 @@ async function snapshot(windowId:number, actor:Actor) {
       seen.add(o.id); candidates.push({...o,job,sourceHash:extraction.hash,extractionId:extraction.extractionId});
     }
     if (!candidates.length && eligible.length) {
-      const provider = (await c.query(`SELECT "LastError" FROM "RecruitmentPostExtractions"
-        WHERE "Model"=$1 AND "SchemaVersion"=$2 AND "Status" IN ('READY','FAILED')
-        ORDER BY "UpdatedAt" DESC,"ExtractionID" DESC LIMIT 1`, [model,JOB_SCHEMA_VERSION])).rows[0];
+      const provider = (await findPostExtractionError(c, [model,JOB_SCHEMA_VERSION])).rows[0];
       if (isAiMaintenance(provider?.LastError)) throw invalid(AI_MAINTENANCE_MESSAGE,503,'AI_SERVICE_MAINTENANCE');
     }
     return {studentId:student.StudentID,cvFileId:cv.id,analysisId:analysis.AnalysisID,revision:analysis.Revision,professional,candidates,blockers,

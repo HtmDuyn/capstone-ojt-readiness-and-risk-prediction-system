@@ -1,4 +1,4 @@
-import { latestOjt202PassedSql } from '../eligibility/frontend-results.service';
+import * as applicationRepo from './ojt-application.repository';
 import type { PoolClient } from 'pg';
 import { studentAdmission } from '../student-portal/admission.service';
 import { assertOjtPathway } from '../academic/workflow-policy';
@@ -31,7 +31,7 @@ export function throwApplicationBlocker(code: string): never {
 
 // Use the same academic checks before enabling an application and before saving it.
 export async function applicationAcademicEligibility(c: PoolClient, studentId: number, semesterId: number, lockSource = false) {
-  const outcome = (await c.query(`SELECT ${latestOjt202PassedSql('s')} AS "hasPassedOjt" FROM "Students" s WHERE s."StudentID"=$1`, [studentId])).rows[0];
+  const outcome = await applicationRepo.ojtPassed(c,studentId);
   const blockers: string[] = [];
   if (outcome?.hasPassedOjt) blockers.push('OJT202_ALREADY_PASSED');
   const admission = await studentAdmission(c, studentId, semesterId, { lockSource });
@@ -48,15 +48,7 @@ export async function applicationAcademicEligibility(c: PoolClient, studentId: n
 }
 
 export async function applicationProgressBlockers(c: PoolClient, studentId: number, semesterId: number) {
-  const state = (await c.query(`SELECT
-    EXISTS(SELECT 1 FROM "StudentEnterpriseCoordination" co JOIN "OJTRegistrations" r USING("RegistrationID")
-      WHERE r."StudentID"=$1 AND co."OJTSemesterID"=$2 AND co."Decision"='ACCEPTED') AS "hasAcceptedApplication",
-    EXISTS(SELECT 1 FROM "InternshipAssignments" a JOIN "StudentEnterpriseCoordination" co USING("CoordinationID")
-      WHERE a."StudentID"=$1 AND co."OJTSemesterID"=$2 AND COALESCE(upper(a."Status"),'ASSIGNED') NOT IN ('CANCELLED','CANCELED')) AS "hasAssignment",
-    (EXISTS(SELECT 1 FROM "JobApplications" app JOIN "OJTRegistrations" r USING("RegistrationID")
-      WHERE r."StudentID"=$1 AND app."OJTSemesterID"=$2 AND app."Status"<>'REJECTED')
-     OR EXISTS(SELECT 1 FROM "StudentEnterpriseCoordination" co JOIN "OJTRegistrations" r USING("RegistrationID")
-      WHERE r."StudentID"=$1 AND co."OJTSemesterID"=$2 AND COALESCE(co."Decision",'PENDING')<>'REJECTED')) AS "hasPendingApplication"`, [studentId, semesterId])).rows[0];
+  const state = await applicationRepo.applicationProgress(c,studentId,semesterId);
   if (state.hasAcceptedApplication) return ['STUDENT_ALREADY_CONFIRMED'];
   if (state.hasAssignment) return ['ASSIGNMENT_EXISTS'];
   return state.hasPendingApplication ? ['APPLICATION_ALREADY_IN_PROCESS'] : [];
@@ -64,10 +56,7 @@ export async function applicationProgressBlockers(c: PoolClient, studentId: numb
 
 export async function applicationRoundBlockers(c: PoolClient, roundId: number | null | undefined) {
   if (!roundId) return [];
-  const round = (await c.query(`SELECT w.*,ap."Kind",ap."Status" AS "PeriodStatus",o."AcademicPeriodID" AS "LinkedPeriodID",
-    clock_timestamp() AS "DatabaseNow" FROM "RecruitmentWindows" w
-    JOIN "AcademicPeriods" ap ON ap."AcademicPeriodID"=w."AcademicPeriodID"
-    JOIN "OJTSemesters" o ON o."OJTSemesterID"=w."OJTSemesterID" WHERE w."WindowID"=$1`, [roundId])).rows[0];
+  const round = await applicationRepo.applicationRound(c,roundId);
   if (!round) return ['RECRUITMENT_WINDOW_CLOSED'];
   try { assertRoundPhase(round, 'APPLICATION'); return []; }
   catch (error: any) {

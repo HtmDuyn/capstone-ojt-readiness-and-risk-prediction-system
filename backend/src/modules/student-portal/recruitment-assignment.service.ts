@@ -1,5 +1,5 @@
 import { studentRecruitmentAssignment } from '../students/recruitment-assignment.service';
-import { readTransaction } from '../qhdn/read.repository';
+import { readTransaction } from '../../database/read-transaction';
 import { ownStudent } from './shared';
 
 export const ownRecruitmentAssignment = (actor: Parameters<typeof ownStudent>[1]) =>

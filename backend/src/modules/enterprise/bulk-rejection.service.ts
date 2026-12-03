@@ -1,7 +1,7 @@
-import { academicTransaction } from '../academic/academic.repository';
+import { writeTransaction } from '../../database/write-transaction';
 import { ids } from '../combo-registration/combo.validation';
 import type { Actor } from '../ojt-registration/window.service';
-import { decision } from '../qhdn/workflow.service';
+import { decision } from '../ojt-coordination/workflow.service';
 import { inputObject, invalid, requiredText } from '../students/student.validation';
 
 export async function bulkRejection(body: unknown, actor: Actor) {
@@ -11,10 +11,10 @@ export async function bulkRejection(body: unknown, actor: Actor) {
   if (!candidateIds.length) throw invalid('Chọn ít nhất một sinh viên.');
   const reason = requiredText(input.reason, 'reason', 300);
 
-  return academicTransaction(async client => {
+  return writeTransaction(async client => {
     for (const id of candidateIds) {
       await decision(id, { decision: 'REJECTED', reason }, actor, client);
     }
     return { candidateIds, rejectedCount: candidateIds.length };
-  });
+  },undefined,{advisoryLock:'academic-calendar'});
 }

@@ -1,0 +1,5 @@
+import type { PoolClient } from 'pg';
+
+export const studentForActor = async (c:PoolClient,studentId:number|null|undefined,userId:number) => (await c.query('SELECT s.*,u."Status" AS "AccountStatus",p."CohortID",p."GroupCode",p."ActualSemester",t."SpecializationID" FROM "Students" s JOIN "Users" u ON u."UserID"=s."UserID" LEFT JOIN "StudentAcademicPlacements" p ON p."StudentID"=s."StudentID" LEFT JOIN "TrainingPrograms" t ON t."ProgramID"=s."ProgramID" WHERE '+(studentId!=null?'s."StudentID"=$1 AND s."UserID"=$2':'s."UserID"=$1')+' AND s."DeletedAt" IS NULL',studentId!=null?[studentId,userId]:[userId])).rows[0];
+
+export const pagedQuery = async (c:PoolClient,sql:string,args:unknown[],limit:number,offset:number) => (await c.query(`WITH filtered AS (${sql}), paged AS (SELECT * FROM filtered ORDER BY id DESC LIMIT $${args.length+1} OFFSET $${args.length+2}) SELECT (SELECT count(*)::int FROM filtered) AS total,COALESCE(jsonb_agg(to_jsonb(paged) ORDER BY id DESC) FILTER (WHERE id IS NOT NULL),'[]'::jsonb) AS items FROM paged`,[...args,limit,offset])).rows[0];

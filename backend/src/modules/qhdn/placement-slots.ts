@@ -1,8 +1,6 @@
 // Prefer positions with fewer confirmed/pending referrals. This is a sorting
 // preference, not a limit: QHDN may coordinate beyond the advertised capacity.
-export const coordinationSlotsSql = `GREATEST(0,COALESCE(p."Capacity",0)-public."RecruitmentOccupiedSlots"(p."PositionID")-
- (SELECT count(*)::int FROM "StudentEnterpriseCoordination" pending WHERE pending."PositionID"=p."PositionID"
-  AND pending."Decision"='PENDING' AND pending."Source" IN ('QHDN_COORDINATION','QHDN_APPLICATION')))`;
+
 
 export function coordinationCompanies(positions:{companyId:number;companyName:string;isPriorityPartner?:boolean;capacity:number|null;actualCount:number}[],confirmedCounts?:{id:number;name:string;isPriorityPartner?:boolean;actualCount:number}[]) {
  const companies=new Map<number,{id:number;name:string;isPriorityPartner:boolean;capacity:number;actualCount:number;availableSlots:number}>();

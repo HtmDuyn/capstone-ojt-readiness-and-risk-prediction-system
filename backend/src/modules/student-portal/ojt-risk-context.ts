@@ -1,6 +1,7 @@
 ﻿import type { PoolClient } from 'pg';
 import { OJT_ROADMAP_TARGET_SEMESTER } from './course-plan';
 import type { Row } from './shared';
+import * as riskRepo from './ojt-risk.repository';
 
 export type RiskPeriod={id:number;semester:number;startDate:string;endDate:string};
 export type RiskContext={referenceDate:string;ojtSemesterId:number|null;rule:Row|null;curriculumSemester:number|null;
@@ -9,21 +10,7 @@ export type RiskContext={referenceDate:string;ojtSemesterId:number|null;rule:Row
   remainingByCurriculum:number|null;remainingByDeadline:number|null;periods:RiskPeriod[];issues:string[]};
 
 export async function loadRiskContext(c:PoolClient,studentId:number,target:number|null,now:Date):Promise<RiskContext>{
-  const row=(await c.query(`SELECT p."ActualSemester" AS actual,
-    "StudentCurriculumSemester"(s."StudentID",p."CurrentAcademicPeriodID") AS stage,
-    (SELECT count(*)::int FROM "AcademicPeriods" t WHERE t."Kind"='SEMESTER'
-      AND t."StartDate">entry."StartDate" AND t."StartDate"<=COALESCE(parent."StartDate",current."StartDate")) AS expected,
-    s."ProgramID" AS program,
-    (SELECT jsonb_agg(jsonb_build_object('id',a."AcademicPeriodID",'semester',m."CurriculumSemester",
-      'startDate',a."StartDate",'endDate',a."EndDate") ORDER BY a."StartDate")
-     FROM "CohortCurriculumPeriods" m JOIN "AcademicPeriods" a USING("AcademicPeriodID")
-     WHERE m."CohortID"=p."CohortID" AND m."GroupCode"=p."GroupCode" AND a."Kind"='SEMESTER') AS periods,
-    entry."StartDate" AS entry_date,current."StartDate" AS current_date
-    FROM "Students" s LEFT JOIN "StudentAcademicPlacements" p USING("StudentID")
-    LEFT JOIN "AcademicPeriods" entry ON entry."AcademicPeriodID"=p."EntryAcademicPeriodID"
-    LEFT JOIN "AcademicPeriods" current ON current."AcademicPeriodID"=p."CurrentAcademicPeriodID"
-    LEFT JOIN "AcademicPeriods" parent ON parent."AcademicPeriodID"=current."ParentPeriodID"
-    WHERE s."StudentID"=$1`,[studentId])).rows[0];
+  const row=await riskRepo.riskPlacement(c,studentId);
   const issues:string[]=[];
   const stage=Number.isInteger(row?.stage)?row.stage:null;
   const actual=Number.isInteger(row?.actual)&&row.actual>=0?row.actual:null;
@@ -33,13 +20,11 @@ export async function loadRiskContext(c:PoolClient,studentId:number,target:numbe
   else if(actual!==expected)issues.push('ACTUAL_SEMESTER_STALE');
   const delay=stage!==null&&actual!==null&&actual===expected?actual-stage:null;
   const periods:RiskPeriod[]=row?.periods??[];
-  const window=target===null?null:(await c.query(`SELECT w."ClosesAt" AS deadline,w."Status" AS status,
-    term."StartDate" AS "ojtStartDate" FROM "OJTSemesters" term
-    LEFT JOIN "OJTAssessmentWindows" w USING("OJTSemesterID") WHERE term."OJTSemesterID"=$1`,[target])).rows[0];
+  const window=target===null?null:await riskRepo.riskWindow(c,target);
   const rawDeadline=window?.deadline?new Date(window.deadline):null;
   const deadline=window?.status!=='DRAFT'&&rawDeadline&&Number.isFinite(rawDeadline.getTime())?rawDeadline.toISOString():null;
   if(target===null)issues.push('OJT_TARGET_UNAVAILABLE');
-  const condition=stage!==null&&stage<6?(await c.query('SELECT "Credits" FROM "ProgramEligibilityCredits" WHERE "ProgramID"=$1',[row?.program])).rows[0]:null;
+  const condition=stage!==null&&stage<6?await riskRepo.programEligibilityCredits(c,row?.program):null;
   const rule=condition?{
     RuleSetID:null,ProgramID:row?.program,OJTSemesterID:null,
     Version:0,Name:'Ngưỡng OJT theo khung chương trình',

@@ -1,13 +1,16 @@
 import type { PoolClient } from 'pg';
-import { academicTransaction,audit } from '../academic/academic.repository';
+import { academicTransaction } from '../academic/academic-transaction.service';
+import { audit } from '../system/audit.repository';
 import { actualPeriod } from '../academic/workflow-policy';
 import { inputObject,invalid,requiredText } from '../students/student.validation';
-import { windowRecord,windowApi } from './recruitment.repository';
+import { windowRecord } from './recruitment-record.service';
+import { windowApi } from './recruitment.mapper';
 import { editedSchedule,scheduleColumns,schedulePermissions } from './schedule-policy';
 import { assertNoRoundOverlap, assertRoundWithinSemester, assertRecruitmentPeriodActive } from './round-schedule.policy';
+import * as scheduleRepo from './schedule.repository';
 
 export async function requireScheduleEditingSchema(c:PoolClient) {
- if(!(await c.query(`SELECT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='RecruitmentWindows' AND column_name='OpenedAt') AS ready`)).rows[0].ready)
+ if(!(await scheduleRepo.scheduleSchemaReady(c)))
   throw invalid('Database chưa đồng bộ schema lịch QHDN. Script chuẩn nằm tại db/database; chạy script sẽ khởi tạo lại các bảng ứng dụng.',503,'RECRUITMENT_MIGRATION_REQUIRED');
 }
 
@@ -21,15 +24,12 @@ export async function editWindowSchedule(id:number,body:unknown,actor:number) {
   assertRecruitmentPeriodActive(period);
   assertRoundWithinSemester(period,new Date(after.StartsAt),new Date(after.EndsAt));
   await assertNoRoundOverlap(c,before.AcademicPeriodID,before.OJTSemesterID,new Date(after.StartsAt),new Date(after.EndsAt),id);
-  await c.query(`SELECT set_config('app.qhdn_schedule_edit','on',true)`);
-  await c.query(`UPDATE "RecruitmentCampaigns" SET "StartsAt"=LEAST("StartsAt",$2::timestamptz),"EndsAt"=GREATEST("EndsAt",$3::timestamptz) WHERE "CampaignID"=$1`,[before.CampaignID,after.StartsAt,after.EndsAt]);
-  await c.query(`UPDATE "RecruitmentWindows" SET "Name"=$2,"StartsAt"=$3,"EndsAt"=$4,
-   "PostingStartsAt"=$5,"PostingEndsAt"=$6,"ApplicationStartsAt"=$7,"ApplicationEndsAt"=$8,
-   "ResultsStartsAt"=$9,"ResultsEndsAt"=$10,"UpdatedBy"=$11,"UpdatedAt"=now() WHERE "WindowID"=$1`,
-   [id,name,after.StartsAt,after.EndsAt,...Object.values(scheduleColumns).map(col=>after[col]),actor]);
-  await c.query(`UPDATE "OJTRegistrationWindows" SET "Name"=$2,"StartsAt"=$3,"EndsAt"=$4,"UpdatedAt"=now() WHERE "RecruitmentRoundID"=$1`,[id,name,after.ApplicationStartsAt,after.ApplicationEndsAt]);
-  await c.query(`UPDATE "RecruitmentPosts" SET "DeadlineAt"=$2,"UpdatedAt"=now() WHERE "WindowID"=$1 AND "Status" IN ('PUBLISHED','DRAFT','PENDING_REVIEW')`,[id,after.ApplicationEndsAt]);
-  await c.query(`UPDATE "RecruitmentCampaigns" SET "StartsAt"=(SELECT min("StartsAt") FROM "RecruitmentWindows" WHERE "CampaignID"=$1),"EndsAt"=(SELECT max("EndsAt") FROM "RecruitmentWindows" WHERE "CampaignID"=$1) WHERE "CampaignID"=$1`,[before.CampaignID]);
+  await scheduleRepo.enableScheduleEdit(c);
+  await scheduleRepo.expandCampaignWindow(c,before.CampaignID,after.StartsAt,after.EndsAt);
+  await scheduleRepo.updateRecruitmentWindow(c,id,name,after,actor);
+  await scheduleRepo.updateIntakeWindow(c,id,name,after.ApplicationStartsAt,after.ApplicationEndsAt);
+  await scheduleRepo.updatePostDeadline(c,id,after.ApplicationEndsAt);
+  await scheduleRepo.syncCampaignWindow(c,before.CampaignID);
   const updated=await windowRecord(c,id);
   await audit(c,actor,'RecruitmentWindows',id,'EDIT_SCHEDULE',before,updated,reason);
   return {...windowApi(updated),...schedulePermissions(updated)};
@@ -42,16 +42,14 @@ export async function deleteDraftWindow(id:number,actor:number) {
   await requireScheduleEditingSchema(c);
   const before=await windowRecord(c,id);
   if(!schedulePermissions(before).canDelete)throw invalid('Chỉ xóa đợt chưa từng mở. Đợt đang mở hoặc đã mở không được xóa.',409,'RECRUITMENT_DELETE_LOCKED');
-  const linked=(await c.query(`SELECT EXISTS(SELECT 1 FROM "RecruitmentPosts" WHERE "WindowID"=$1)
-   OR EXISTS(SELECT 1 FROM "AccountImportBatches" WHERE "RecruitmentWindowID"=$1)
-   OR EXISTS(SELECT 1 FROM "OJTRegistrations" r JOIN "OJTRegistrationWindows" w ON w."WindowID"=r."WindowID" WHERE w."RecruitmentRoundID"=$1) AS used`,[id])).rows[0].used;
+  const linked=await scheduleRepo.draftWindowUsed(c,id);
   if(linked)throw invalid('Đợt đã có dữ liệu liên quan, không được xóa.',409,'RECRUITMENT_WINDOW_IN_USE');
-  await c.query(`SELECT set_config('app.qhdn_schedule_edit','on',true)`);
-  await c.query('DELETE FROM "OJTRegistrationWindows" WHERE "RecruitmentRoundID"=$1',[id]);
-  await c.query('DELETE FROM "RecruitmentWindows" WHERE "WindowID"=$1',[id]);
-  const remaining=(await c.query('SELECT min("StartsAt") AS start,max("EndsAt") AS "end" FROM "RecruitmentWindows" WHERE "CampaignID"=$1',[before.CampaignID])).rows[0];
-  if(remaining.start)await c.query('UPDATE "RecruitmentCampaigns" SET "StartsAt"=$2,"EndsAt"=$3 WHERE "CampaignID"=$1',[before.CampaignID,remaining.start,remaining.end]);
-  else await c.query('DELETE FROM "RecruitmentCampaigns" WHERE "CampaignID"=$1',[before.CampaignID]);
+  await scheduleRepo.enableScheduleEdit(c);
+  await scheduleRepo.deleteIntakeWindow(c,id);
+  await scheduleRepo.deleteRecruitmentWindow(c,id);
+  const remaining=await scheduleRepo.remainingCampaignDates(c,before.CampaignID);
+  if(remaining.start)await scheduleRepo.setCampaignDates(c,before.CampaignID,remaining.start,remaining.end);
+  else await scheduleRepo.deleteCampaign(c,before.CampaignID);
   await audit(c,actor,'RecruitmentWindows',id,'DELETE_DRAFT',before,null,reason);
   return {id,deleted:true};
  });

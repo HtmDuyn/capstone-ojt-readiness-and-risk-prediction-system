@@ -1,9 +1,13 @@
+import { findSemesterPeriodForYear } from './calendar.repository';
 import { createHash } from 'node:crypto';
 import type { PoolClient } from 'pg';
-import { academicTransaction, audit, findRecord, type AcademicRecord } from './academic.repository';
+import { type AcademicRecord } from './academic.repository';
+import { academicTransaction } from './academic-transaction.service';
+import { audit } from '../system/audit.repository';
+import { findRecord } from './academic-read.service';
 import { academicError, dateInput, inputObject, positiveId, requiredText } from './academic.schema';
 import { finalizeCalendar, saveResourceWithClient } from './academic.service';
-import { readTransaction } from '../qhdn/read.repository';
+import { readTransaction } from '../../database/read-transaction';
 
 export const calendarTerms = ['SPRING', 'SUMMER', 'FALL'] as const;
 type Term = typeof calendarTerms[number];
@@ -49,7 +53,7 @@ export function validateSemesterDates(yearCode: string, value: unknown): Semeste
 
 async function snapshot(client: PoolClient, yearId: number, lock = true) {
   const year = await findRecord(client, 'academic-years', yearId, lock);
-  const records = (await client.query('SELECT "AcademicPeriodID" FROM "AcademicPeriods" WHERE "AcademicYearID"=$1 AND "Kind"=\'SEMESTER\' ORDER BY "StartDate","AcademicPeriodID"', [yearId])).rows;
+  const records = (await findSemesterPeriodForYear(client, [yearId])).rows;
   const semesters: AcademicRecord[] = [];
   for (const row of records) semesters.push(await findRecord(client, 'academic-periods', row.AcademicPeriodID, lock));
   const revision = createHash('sha256').update(JSON.stringify({ year, semesters })).digest('hex');

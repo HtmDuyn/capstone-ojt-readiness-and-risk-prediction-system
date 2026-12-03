@@ -1,7 +1,7 @@
-import { latestOjt202PassedSql } from '../eligibility/frontend-results.service';
 import type { PoolClient } from 'pg';
 import { invalid } from '../students/student.validation';
-import { audit } from './academic.repository';
+import { audit } from '../system/audit.repository';
+import * as enrollmentRepo from './ojt-course-enrollment.repository';
 
 /** Record curriculum OJT202 only after a successful OJT registration. */
 export async function recordOjt202InProgress(
@@ -10,81 +10,35 @@ export async function recordOjt202InProgress(
   ojtSemesterId: number,
   actorId: number,
 ) {
-  const target = (await client.query(`
-    SELECT period."AcademicPeriodID",period."AcademicYearID",period."Kind",
-      COALESCE(period."ParentPeriodID",period."AcademicPeriodID") AS "RootPeriodID"
-    FROM "OJTSemesters" term
-    JOIN "AcademicPeriods" period ON period."AcademicPeriodID"=term."AcademicPeriodID"
-    WHERE term."OJTSemesterID"=$1 FOR SHARE OF term,period`, [ojtSemesterId])).rows[0];
+  const target = await enrollmentRepo.enrollmentPeriod(client,ojtSemesterId);
   if (!target || target.Kind !== 'SEMESTER')
     throw invalid('Kỳ OJT phải gắn với một học kỳ thực tế.', 409, 'OJT_PERIOD_REQUIRED');
 
-  const relativeSemester = (await client.query(
-    'SELECT "StudentCurriculumSemester"($1,$2) AS relative',[studentId,target.AcademicPeriodID],
-  )).rows[0]?.relative;
+  const relativeSemester = await enrollmentRepo.relativeSemester(client,studentId,target.AcademicPeriodID);
   if (!Number.isInteger(relativeSemester))
     throw invalid('Chưa ánh xạ kỳ học trong khung chương trình cho kỳ OJT.',409,'ACTUAL_PATHWAY_REQUIRED');
 
-  const { rows: [student] } = await client.query(`
-    SELECT s."ProgramID" FROM "Students" s
-    WHERE s."StudentID"=$1 AND s."DeletedAt" IS NULL AND s."Status"='ACTIVE' FOR UPDATE`, [studentId]);
+  const student = await enrollmentRepo.activeStudentForUpdate(client,studentId);
   if (!student) throw invalid('Không tìm thấy sinh viên đang hoạt động.', 409, 'REGISTRATION_STUDENT_INACTIVE');
 
-  const { rows: [course] } = await client.query(`
-    SELECT pc."CourseID" FROM "ProgramCourses" pc
-    JOIN "Courses" c USING ("CourseID")
-    WHERE pc."ProgramID"=$1 AND pc."EntryKind"='COURSE'
-      AND pc."RecommendedSemester"=6 AND upper(btrim(c."CourseCode"))='OJT202'
-    ORDER BY pc."CourseID" LIMIT 1`, [student.ProgramID]);
+  const course = await enrollmentRepo.ojt202Course(client,student.ProgramID);
   if (!course)
     throw invalid('Khung chương trình chưa ánh xạ môn OJT202 ở học kỳ 6.', 409, 'OJT202_CURRICULUM_MAPPING_REQUIRED');
 
-  await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`ojt202-enrollment:${studentId}:${target.AcademicPeriodID}`]);
+  await enrollmentRepo.lockEnrollment(client,studentId,target.AcademicPeriodID);
 
-  if ((await client.query(`SELECT ${latestOjt202PassedSql('s')} AS passed FROM "Students" s WHERE s."StudentID"=$1`, [studentId])).rows[0]?.passed)
+  if (await enrollmentRepo.hasPassedOjt202(client,studentId))
     throw invalid('Lần học OJT202 mới nhất đã đạt nên không thể đăng ký đi OJT.', 409, 'OJT202_ALREADY_PASSED');
 
-  const { rows: [existing] } = await client.query(`SELECT history."ResultID"
-    FROM "StudentCourseResults" history
-    JOIN "AcademicPeriods" period ON period."AcademicPeriodID"=history."AcademicPeriodID"
-    JOIN "Courses" existing_course ON existing_course."CourseID"=history."CourseID"
-    WHERE history."StudentID"=$1 AND upper(btrim(existing_course."CourseCode"))='OJT202'
-      AND COALESCE(period."ParentPeriodID",period."AcademicPeriodID")=$2
-      AND history."Status"='IN_PROGRESS'
-    ORDER BY history."AttemptNumber" DESC LIMIT 1`, [studentId, target.RootPeriodID]);
+  const existing = await enrollmentRepo.existingEnrollment(client,studentId,target.RootPeriodID);
   if (existing) return { resultId: existing.ResultID, inserted: false };
 
-  const { rows: [inserted] } = await client.query(`
-    INSERT INTO "StudentCourseResults"
-      ("StudentID","CourseID","SemesterTaken","AcademicYearID","Status","AcademicPeriodID","AttemptNumber","SourceReference","RecordedBy")
-    SELECT $1,$2,$7,$3,'IN_PROGRESS',$4,
-      COALESCE((SELECT max(history."AttemptNumber") FROM "StudentCourseResults" history
-        JOIN "AcademicPeriods" previous_period ON previous_period."AcademicPeriodID"=history."AcademicPeriodID"
-        JOIN "Courses" previous_course ON previous_course."CourseID"=history."CourseID"
-        WHERE history."StudentID"=$1 AND upper(btrim(previous_course."CourseCode"))='OJT202'
-          AND COALESCE(previous_period."ParentPeriodID",previous_period."AcademicPeriodID")=$5),0)+1,
-      'AUTO_OJT_ENROLLMENT',$6
-    WHERE NOT EXISTS (
-      SELECT 1 FROM "StudentCourseResults" history
-      JOIN "AcademicPeriods" period ON period."AcademicPeriodID"=history."AcademicPeriodID"
-      JOIN "Courses" existing_course ON existing_course."CourseID"=history."CourseID"
-      WHERE history."StudentID"=$1 AND upper(btrim(existing_course."CourseCode"))='OJT202'
-        AND COALESCE(period."ParentPeriodID",period."AcademicPeriodID")=$5
-        AND history."Status"='IN_PROGRESS'
-    )
-    AND NOT (SELECT ${latestOjt202PassedSql('s')} FROM "Students" s WHERE s."StudentID"=$1)
-    ON CONFLICT ("StudentID","CourseID","AcademicPeriodID","AttemptNumber")
-      WHERE "AcademicPeriodID" IS NOT NULL DO NOTHING
-    RETURNING "ResultID","AttemptNumber"`, [studentId, course.CourseID, target.AcademicYearID, target.AcademicPeriodID, target.RootPeriodID, actorId, relativeSemester]);
+  const inserted = await enrollmentRepo.insertEnrollment(client,studentId,course.CourseID,target.AcademicYearID,target.AcademicPeriodID,target.RootPeriodID,actorId,relativeSemester);
 
   if (!inserted) {
-    if ((await client.query(`SELECT ${latestOjt202PassedSql('s')} AS passed FROM "Students" s WHERE s."StudentID"=$1`, [studentId])).rows[0]?.passed)
+    if (await enrollmentRepo.hasPassedOjt202(client,studentId))
     throw invalid('Lần học OJT202 mới nhất đã đạt nên không thể đăng ký đi OJT.', 409, 'OJT202_ALREADY_PASSED');
-    const { rows: [replayed] } = await client.query(`SELECT history."ResultID"
-      FROM "StudentCourseResults" history JOIN "Courses" existing_course USING ("CourseID")
-      WHERE history."StudentID"=$1 AND upper(btrim(existing_course."CourseCode"))='OJT202'
-        AND history."AcademicPeriodID"=$2 AND history."Status"='IN_PROGRESS'
-      ORDER BY history."AttemptNumber" DESC LIMIT 1`, [studentId, target.AcademicPeriodID]);
+    const replayed = await enrollmentRepo.replayedEnrollment(client,studentId,target.AcademicPeriodID);
     return { resultId: replayed?.ResultID ?? null, inserted: false };
   }
 

@@ -1,20 +1,22 @@
+import { curriculumCodeExists, curriculumSpecializationExists, findCurriculumImportBatch, saveCurriculumEligibilityCredits, deleteCurriculumSlotOptions, publishImportedCurriculum } from './curriculum-import.repository';
 import { createHash } from 'node:crypto';
 import type { PoolClient } from 'pg';
-import { academicTransaction, audit } from '../academic/academic.repository';
+import { academicTransaction } from '../academic/academic-transaction.service';
+import { audit } from '../system/audit.repository';
 import { recordRejected, saveHistory } from '../students/academic-import.service';
 import { array, inputObject, requiredText, optionalText, metadata, unique, invalid, loadCourseLookup } from './curriculum.validation';
 import { normalizeCourses, normalizeCombo, normalizePrerequisites, normalizeEquivalences, writeCourses, writeComboCourses, writePrerequisites, writeEquivalences, type Row } from './curriculum.structure';
 import { comboMetadata, insertCombo, writeMetadata, publicationIssues, publicationIssuesForData } from './curriculum.service';
-import { detail } from './curriculum.repository';
+import { detail } from './curriculum-record.service';
 import type { ImportCommitHook } from '../imports/import.service';
 
 async function prepare(client:PoolClient,body:unknown) {
   const b=inputObject(body,['idempotencyKey','sourceName','courseRefs','curriculum','courses','prerequisites','combos','equivalences']);
   const key=requiredText(b.idempotencyKey,'idempotencyKey',100),sourceName=optionalText(b.sourceName,'sourceName',150),meta=metadata(b.curriculum,false,true);
-  const existing=(await client.query('SELECT 1 FROM "TrainingPrograms" WHERE upper("ProgramCode")=upper($1) LIMIT 1',[meta.fields.ProgramCode])).rowCount;
+  const existing=(await curriculumCodeExists(client, [meta.fields.ProgramCode])).rowCount;
   if(existing)throw invalid('Mã khung chương trình đã tồn tại.',409,'CURRICULUM_CODE_EXISTS');
   if(meta.eligibilityCredits===undefined)throw invalid('eligibilityCredits is required for curriculum import.');
-  if(!(await client.query('SELECT 1 FROM "Specializations" WHERE "SpecializationID"=$1',[meta.fields.SpecializationID])).rowCount)throw invalid('Unknown curriculum majorId.');
+  if(!(await curriculumSpecializationExists(client, [meta.fields.SpecializationID])).rowCount)throw invalid('Unknown curriculum majorId.');
   const rawCourses=array(b.courses,'courses'),rawCombos=array(b.combos,'combos',100),rawEquivalences=array(b.equivalences,'equivalences');
   const refs=b.courseRefs;
   if(refs!==undefined && (!refs || typeof refs!=='object' || Array.isArray(refs)))throw invalid('Danh sách mã môn trong file không hợp lệ.');
@@ -57,13 +59,13 @@ export async function importCurriculum(body:unknown,actorId:number,preview:boole
     const b=inputObject(body,['idempotencyKey','sourceName','courseRefs','curriculum','courses','prerequisites','combos','equivalences']);
     const key=requiredText(b.idempotencyKey,'idempotencyKey',100),hash=createHash('sha256').update(JSON.stringify({sourceName:b.sourceName??null,courseRefs:b.courseRefs??null,curriculum:b.curriculum,courses:b.courses,prerequisites:b.prerequisites,combos:b.combos,equivalences:b.equivalences})).digest('hex');
     return await academicTransaction(async client=>{
-      if(!preview){const old=(await client.query(`SELECT * FROM "AcademicImportBatches" WHERE "Kind"='CURRICULUM' AND "Status"='COMPLETED' AND "IdempotencyKey"=$1`,[key])).rows[0];if(old){if(old.PayloadHash!==hash||old.ImportedBy!==actorId)throw invalid('Idempotency key belongs to another payload or actor.',409,'IMPORT_CONFLICT');const result={...old.Summary,batchId:old.BatchID,replayed:true};if(onCommit)await onCommit(client,result);return result;}}
+      if(!preview){const old=(await findCurriculumImportBatch(client, [key])).rows[0];if(old){if(old.PayloadHash!==hash||old.ImportedBy!==actorId)throw invalid('Idempotency key belongs to another payload or actor.',409,'IMPORT_CONFLICT');const result={...old.Summary,batchId:old.BatchID,replayed:true};if(onCommit)await onCommit(client,result);return result;}}
       const p=await prepare(client,body);
       const summary={courseCount:p.courses.length,comboCount:p.combos.length,prerequisiteGroupCount:p.prerequisites.length,equivalenceCount:p.equivalences.length,canCommit:true,action:'CREATE',curriculumId:null,status:'PUBLISHED'};
       if(preview)return {...summary,preview:true,normalized:p};
       const id=await writeMetadata(client,p.curriculum,actorId,undefined,true);
-      await client.query(`INSERT INTO "ProgramEligibilityCredits" ("ProgramID","Credits") VALUES ($1,$2) ON CONFLICT ("ProgramID") DO UPDATE SET "Credits"=EXCLUDED."Credits"`,[id,p.eligibilityCredits]);
-      await client.query('DELETE FROM "ProgramSlotOptions" WHERE "ProgramID"=$1',[id]);
+      await saveCurriculumEligibilityCredits(client, [id,p.eligibilityCredits]);
+      await deleteCurriculumSlotOptions(client, [id]);
       await writePrerequisites(client,id,[]);
       await writeCourses(client,id,p.courses);
       for(const c of p.combos){
@@ -73,7 +75,7 @@ export async function importCurriculum(body:unknown,actorId:number,preview:boole
       await writePrerequisites(client,id,p.prerequisites);await writeEquivalences(client,id,p.equivalences,actorId);
       const publication=await publicationIssues(client,id,true);
       if(publication.issues.length)throw Object.assign(invalid('Khung chương trình chưa đủ điều kiện công bố: '+publication.issues.join('; '),422,'CURRICULUM_PUBLICATION_INVALID'),{issues:publication.issues});
-      await client.query(`UPDATE "TrainingPrograms" SET "Status"='PUBLISHED',"PublishedBy"=$2,"PublishedAt"=now(),"UpdatedAt"=now() WHERE "ProgramID"=$1`,[id,actorId]);
+      await publishImportedCurriculum(client, [id,actorId]);
       const after=await detail(client,id);await audit(client,actorId,'TrainingPrograms',id,'IMPORT_CURRICULUM',null,after);
       const result={...summary,curriculumId:id,status:'PUBLISHED'};
       const batchId=await saveHistory(client,{kind:'CURRICULUM',key,hash,sourceName:p.sourceName,status:'COMPLETED',summary:result,curriculumId:id},actorId,[{raw:p,normalized:{curriculumId:id},status:'IMPORTED'}]);

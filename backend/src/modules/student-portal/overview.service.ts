@@ -1,6 +1,7 @@
+import { findStudentCurriculumSemester, findEligibilityCredits, ojtSemesterExistsForOverview, findAssignmentSemester, findAssessmentDeadline } from './overview.repository';
 import type { PoolClient } from 'pg';
-import { readTransaction } from '../qhdn/read.repository';
-import { listTasks } from '../qhdn/task.service';
+import { readTransaction } from '../../database/read-transaction';
+import { listTasks } from '../internship-tasks/task.service';
 import { studentWindows } from '../students/registration-options.service';
 import { listApplications } from '../students/job-application.service';
 import { list as listResults } from '../ojt-results/result.service';
@@ -13,9 +14,8 @@ import { enrichStudentTasks, studentTaskProgress } from './task.service';
 import { studentAdmission } from './admission.service';
 
 async function currentConditionDecision(c:PoolClient,s:Row,term:number,source:Awaited<ReturnType<typeof loadAcademicProgress>>) {
-  const stage=(await c.query(`SELECT "StudentCurriculumSemester"($1,p."CurrentAcademicPeriodID") AS stage
-    FROM "StudentAcademicPlacements" p WHERE p."StudentID"=$1`,[s.StudentID])).rows[0]?.stage??null;
-  const condition=stage!==null&&stage<6?(await c.query('SELECT "Credits" FROM "ProgramEligibilityCredits" WHERE "ProgramID"=$1',[s.ProgramID])).rows[0]:null;
+  const stage=(await findStudentCurriculumSemester(c, [s.StudentID])).rows[0]?.stage??null;
+  const condition=stage!==null&&stage<6?(await findEligibilityCredits(c, [s.ProgramID])).rows[0]:null;
   const rule=condition?{
     RuleSetID:null,ProgramID:s.ProgramID,OJTSemesterID:null,
     Version:0,Name:'Ngưỡng OJT theo khung chương trình',
@@ -42,13 +42,11 @@ export async function internships(params:Row,actor:Actor,existingClient?:PoolCli
   if([tasksPage,resultsPage].some(p=>p.offset>2147483647))throw invalid('Pagination exceeds allowed range.');
   return readTransaction(async c=>{
     const student=await ownStudent(c,actor);
-    if(term&&!(await c.query('SELECT 1 FROM "OJTSemesters" WHERE "OJTSemesterID"=$1',[term])).rowCount)throw invalid('OJT semester not found.',404);
+    if(term&&!(await ojtSemesterExistsForOverview(c, [term])).rowCount)throw invalid('OJT semester not found.',404);
     if(include==='identity')return {studentId:student.StudentID,ojtSemesterId:term??null};
     let selectedTerm=term;
     if(assignmentId){
-      const selected=(await c.query(`SELECT co."OJTSemesterID" AS id FROM "InternshipAssignments" a
-        JOIN "StudentEnterpriseCoordination" co ON co."CoordinationID"=a."CoordinationID"
-        WHERE a."AssignmentID"=$1 AND a."StudentID"=$2`,[assignmentId,student.StudentID])).rows[0];
+      const selected=(await findAssignmentSemester(c, [assignmentId,student.StudentID])).rows[0];
       if(!selected||(term&&term!==selected.id))throw invalid('Assignment not found.',404);
       selectedTerm=selected.id;
     }
@@ -97,7 +95,7 @@ export async function dashboard(params:Row,actor:Actor) {
       const progress=progressFromData(source,false,false);
       const decision=await eligibility(s.StudentID,{ojtSemesterId:term},c,progress,source);
       const conditionDecision=await currentConditionDecision(c,s,term,source);
-      const deadline=(await c.query('SELECT "ClosesAt" AS "assessmentDeadline","AssessmentAcademicPeriodID" AS "assessmentAcademicPeriodId" FROM "OJTAssessmentWindows" WHERE "OJTSemesterID"=$1',[term])).rows[0]??null;
+      const deadline=(await findAssessmentDeadline(c, [term])).rows[0]??null;
       return {
         academic:{studentId:s.StudentID,academicProgress:progress,
           earnedCredits:conditionDecision.current.earnedCredits,missingCredits:conditionDecision.current.missingCredits,

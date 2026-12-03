@@ -1,60 +1,129 @@
-import type { PoolClient } from 'pg';
-import { invalid,positiveId,enumValue,pagination } from '../students/student.validation';
-import { timestamp } from '../combo-registration/combo.validation';
-import { calculateProgress, isExcludedFromOjtCredits } from '../students/academic-progress';
-import { resultSelect } from '../students/student.service';
-import { evaluateEligibility,fingerprint } from '../eligibility/eligibility.service';
+import type { PoolClient, QueryResult } from 'pg';
+import { resultSelect } from '../students/student.repository';
 export type Row=Record<string,any>;
-export const scopeKeys=['ojtSemesterId','programId','cohortId','majorId','comboId','groupCode','academicPeriodId','assessmentDeadline'];
-export function filters(params:Row,extra:string[]=[],requireSemester=true) {pagination(params,[...scopeKeys,...extra]);const scope:Row={};for(const k of ['ojtSemesterId','programId','cohortId','majorId','comboId','academicPeriodId'])if(params[k]!==undefined)scope[k]=positiveId(params[k],k);if(requireSemester&&!scope.ojtSemesterId)throw invalid('ojtSemesterId is required.');if(params.groupCode!==undefined)scope.groupCode=enumValue(params.groupCode,['A','B','C','D'],'groupCode');if(params.assessmentDeadline!==undefined)scope.assessmentDeadline=timestamp(params.assessmentDeadline,'assessmentDeadline');return scope;}
-export function requirePeriod(scope:Row,deadline=false) {if(!scope.academicPeriodId)throw invalid('academicPeriodId is required to determine courses due for the actual student pathway.');if(deadline&&!scope.assessmentDeadline)throw invalid('assessmentDeadline is required; a registration deadline is not assumed to be an assessment deadline.');}
-export function academicAlertTypes(evaluation:Row,creditComplete:boolean,due:Row[],alternatives:Row[]) {
- const types:string[]=[];if(evaluation.missingCredits!==null&&evaluation.missingCredits>0&&creditComplete)types.push('CREDIT_SHORTFALL');
- if(due.some(r=>r.needsEnrollment)||alternatives.length)types.push('MISSING_REQUIRED_COURSES');return types;
+
+// Shared projections keep the single-scope and batched readers identical.
+const sourceSql = {
+ term: () => 'SELECT * FROM "OJTSemesters" WHERE "OJTSemesterID"=$1',
+ periods: () => 'SELECT * FROM "AcademicPeriods" ORDER BY "AcademicPeriodID"',
+ students: (lockSource: boolean) => `SELECT s."StudentID",s."ProgramID",s."Status",u."Status" AS "AccountStatus",s."StudentCode",s."UserID",u."FullName",u."Email",p."CohortID",p."GroupCode",t."SpecializationID" AS "MajorID" FROM "Students" s JOIN "Users" u ON u."UserID"=s."UserID" LEFT JOIN "StudentAcademicPlacements" p ON p."StudentID"=s."StudentID" LEFT JOIN "TrainingPrograms" t ON t."ProgramID"=s."ProgramID" WHERE s."Status"='ACTIVE' AND u."Status"='ACTIVE' AND ($1::int IS NULL OR s."ProgramID"=$1) AND ($2::int IS NULL OR p."CohortID"=$2) AND ($3::int IS NULL OR t."SpecializationID"=$3) AND ($4::text IS NULL OR p."GroupCode"=$4) AND ($5::int IS NULL OR EXISTS(SELECT 1 FROM "StudentComboSelections" cs WHERE cs."StudentID"=s."StudentID" AND cs."ProgramID"=s."ProgramID" AND cs."ProgramComboID"=$5 AND cs."ConfirmedAt" IS NOT NULL)) AND ($6::int[] IS NULL OR s."StudentID"=ANY($6)) ORDER BY s."StudentID" LIMIT 20001${lockSource?' FOR SHARE OF s,u':''}`,
+ programs: () => 'SELECT * FROM "TrainingPrograms" WHERE "ProgramID"=ANY($1::int[])',
+ courses: () => `SELECT pc.*,co."CourseCode" FROM "ProgramCourses" pc JOIN "Courses" co ON co."CourseID"=pc."CourseID" WHERE pc."ProgramID"=ANY($1::int[]) ORDER BY pc."ProgramCourseID"`,
+ attempts: () => `${resultSelect} WHERE r."StudentID"=ANY($1::int[]) ORDER BY r."ResultID"`,
+ aliases: () => 'SELECT * FROM "ProgramCourseEquivalences" WHERE "ProgramID"=ANY($1::int[]) ORDER BY "SourceCourseID"',
+ policies: () => 'SELECT * FROM "AcademicGradingPolicies" WHERE "ProgramID"=ANY($1::int[])',
+ placements: () => 'SELECT * FROM "StudentAcademicPlacements" WHERE "StudentID"=ANY($1::int[])',
+ selections: () => `SELECT sc.*,COALESCE((SELECT jsonb_agg(choice."ComboCourseID" ORDER BY choice."ComboCourseID") FROM "StudentComboCourseSelections" choice WHERE choice."SelectionID"=sc."SelectionID"),'[]'::jsonb) AS choices FROM "StudentComboSelections" sc WHERE sc."StudentID"=ANY($1::int[]) ORDER BY sc."SelectionID"`,
+ options: () => `SELECT sc."StudentID",sc."ProgramID",opt."ProgramCourseID",cc."CourseID",cc."Credits" FROM "StudentComboSelections" sc JOIN "StudentComboCourseSelections" choice ON choice."SelectionID"=sc."SelectionID" JOIN "ComboCourses" cc ON cc."ComboCourseID"=choice."ComboCourseID" JOIN "ProgramSlotOptions" opt ON opt."ProgramID"=sc."ProgramID" AND opt."ProgramComboID"=sc."ProgramComboID" AND opt."ComboCourseID"=cc."ComboCourseID" WHERE sc."StudentID"=ANY($1::int[]) AND sc."ConfirmedAt" IS NOT NULL`,
+ invalidGroups: () => `SELECT sc."StudentID",g."ChoiceGroupID" FROM "StudentComboSelections" sc JOIN "ComboCourseChoiceGroups" g ON g."ProgramComboID"=sc."ProgramComboID" LEFT JOIN "ComboCourseChoiceMembers" m ON m."ChoiceGroupID"=g."ChoiceGroupID" LEFT JOIN "StudentComboCourseSelections" ch ON ch."SelectionID"=sc."SelectionID" AND ch."ComboCourseID"=m."ComboCourseID" WHERE sc."StudentID"=ANY($1::int[]) AND sc."ConfirmedAt" IS NOT NULL GROUP BY sc."StudentID",g."ChoiceGroupID",g."MinCourses",g."MaxCourses" HAVING count(ch."ComboCourseID")<g."MinCourses" OR count(ch."ComboCourseID")>g."MaxCourses"`,
+ weights: () => `SELECT co."ProgramID",co."ComboCode",cc."CourseID",cc."Credits" FROM "ComboCourses" cc JOIN "ProgramCombos" co ON co."ProgramComboID"=cc."ProgramComboID" WHERE co."ProgramID"=ANY($1::int[]) AND co."CoursesReviewed"=true`,
+ rules: () => `SELECT r.* FROM "OJTActiveRuleSets" a JOIN "OJTRuleSets" r ON r."RuleSetID"=a."RuleSetID" WHERE a."ProgramID"=ANY($1::int[]) AND a."ScopeSemesterID" IN (0,$2) ORDER BY a."ScopeSemesterID" DESC`,
+ official: () => `SELECT DISTINCT ON (e."StudentID") e.*,f."ConfirmedAt" FROM "EligibilityChecks" e JOIN "EligibilityConfirmations" f ON f."CheckID"=e."CheckID" WHERE e."StudentID"=ANY($1::int[]) AND e."OJTSemesterID"=$2 ORDER BY e."StudentID",f."ConfirmedAt" DESC,e."CheckID" DESC`,
+ catalog: () => 'SELECT "CourseID","CourseCode","CourseName" FROM "Courses"',
+ combos: () => 'SELECT "ProgramComboID","ComboCode","ComboName" FROM "ProgramCombos" WHERE "ProgramID"=ANY($1::int[])',
+ names: () => 'SELECT "CohortID","CohortCode","Name" FROM "Cohorts"',
+ majors: () => 'SELECT "SpecializationID","SpecializationCode","SpecializationName" FROM "Specializations"',
+};
+
+export type ReportSource = {term:Row;period:Row|null|undefined;periods:Row[];students:Row[];programs:Row[];courses:Row[];attempts:Row[];aliases:Row[];policies:Row[];placements:Row[];selections:Row[];options:Row[];invalidGroups:Row[];weights:Row[];rules:Row[];official:Row[];catalog:Row[];combos:Row[];names:Row[];majors:Row[]};
+
+
+
+
+
+type ReadValue = number | null | readonly number[] | 'A' | 'B' | 'C' | 'D';
+type ReadStatement = { name: string; text: string; values: ReadValue[] };
+
+// Simple-query batches preserve pg's native type parsers and avoid a network
+// round trip per SELECT. Only the fixed report templates may use this helper.
+// Values have a closed grammar: int4 IDs, int4 arrays, NULL and groups A-D.
+// Arbitrary text, dates, JSON and caller-supplied SQL are never accepted here.
+function readLiteral(value: ReadValue): string {
+ const integer = (id: number) => {
+  if (!Number.isInteger(id) || id < 0 || id > 2147483647) throw new Error('Invalid report query ID.');
+  return String(id);
+ };
+ if (value === null) return 'NULL';
+ if (Array.isArray(value)) return 'ARRAY['+value.map(integer).join(',')+']::int[]';
+ if (typeof value === 'number') return integer(value);
+ switch (value) {
+  case 'A': return "'A'";
+  case 'B': return "'B'";
+  case 'C': return "'C'";
+  case 'D': return "'D'";
+  default: throw new Error('Unsupported report query value.');
+ }
 }
-// Fetch each relation once for the whole scope. The calculation and source fingerprint are shared with eligibility checks.
-export async function report(c:PoolClient,scope:Row,selectedIds?:number[],lockSource=true) {
- const term=(await c.query('SELECT * FROM "OJTSemesters" WHERE "OJTSemesterID"=$1',[scope.ojtSemesterId])).rows[0];if(!term)throw invalid('OJT semester not found.',404);
- for(const [key,table,col] of [['programId','TrainingPrograms','ProgramID'],['cohortId','Cohorts','CohortID'],['majorId','Specializations','SpecializationID'],['comboId','ProgramCombos','ProgramComboID']])if(scope[key]&&!(await c.query(`SELECT 1 FROM "${table}" WHERE "${col}"=$1`,[scope[key]])).rowCount)throw invalid(`${key} not found.`,404);
- const periods=(await c.query('SELECT * FROM "AcademicPeriods" ORDER BY "AcademicPeriodID"')).rows;
- const period=scope.academicPeriodId?periods.find(p=>p.AcademicPeriodID===scope.academicPeriodId):null;if(scope.academicPeriodId&&!period)throw invalid('Academic period not found.',404);
- const students=(await c.query(`SELECT s."StudentID",s."ProgramID",s."Status",u."Status" AS "AccountStatus",s."StudentCode",s."UserID",u."FullName",u."Email",p."CohortID",p."GroupCode",t."SpecializationID" AS "MajorID" FROM "Students" s JOIN "Users" u ON u."UserID"=s."UserID" LEFT JOIN "StudentAcademicPlacements" p ON p."StudentID"=s."StudentID" LEFT JOIN "TrainingPrograms" t ON t."ProgramID"=s."ProgramID" WHERE s."Status"='ACTIVE' AND u."Status"='ACTIVE' AND ($1::int IS NULL OR s."ProgramID"=$1) AND ($2::int IS NULL OR p."CohortID"=$2) AND ($3::int IS NULL OR t."SpecializationID"=$3) AND ($4::text IS NULL OR p."GroupCode"=$4) AND ($5::int IS NULL OR EXISTS(SELECT 1 FROM "StudentComboSelections" cs WHERE cs."StudentID"=s."StudentID" AND cs."ProgramID"=s."ProgramID" AND cs."ProgramComboID"=$5 AND cs."ConfirmedAt" IS NOT NULL)) AND ($6::int[] IS NULL OR s."StudentID"=ANY($6)) ORDER BY s."StudentID" LIMIT 20001${lockSource?' FOR SHARE OF s,u':''}`,[scope.programId??null,scope.cohortId??null,scope.majorId??null,scope.groupCode??null,scope.comboId??null,selectedIds??null])).rows;
- if(students.length>20000)throw invalid('Narrow the report scope to at most 20000 active students.',422,'REPORT_SCOPE_TOO_LARGE');
- const studentIds=students.map(s=>s.StudentID),programIds=[...new Set(students.map(s=>s.ProgramID).filter(Boolean))];
- const programs=(await c.query('SELECT * FROM "TrainingPrograms" WHERE "ProgramID"=ANY($1::int[])',[programIds])).rows;
- const courses=(await c.query(`SELECT pc.*,co."CourseCode" FROM "ProgramCourses" pc JOIN "Courses" co ON co."CourseID"=pc."CourseID" WHERE pc."ProgramID"=ANY($1::int[]) ORDER BY pc."ProgramCourseID"`,[programIds])).rows;
- const attempts=(await c.query(`${resultSelect} WHERE r."StudentID"=ANY($1::int[]) ORDER BY r."ResultID"`,[studentIds])).rows;
- const aliases=(await c.query('SELECT * FROM "ProgramCourseEquivalences" WHERE "ProgramID"=ANY($1::int[]) ORDER BY "SourceCourseID"',[programIds])).rows;
- const policies=(await c.query('SELECT * FROM "AcademicGradingPolicies" WHERE "ProgramID"=ANY($1::int[])',[programIds])).rows;
- const placements=(await c.query('SELECT * FROM "StudentAcademicPlacements" WHERE "StudentID"=ANY($1::int[])',[studentIds])).rows;
- const selections=(await c.query(`SELECT sc.*,COALESCE((SELECT jsonb_agg(choice."ComboCourseID" ORDER BY choice."ComboCourseID") FROM "StudentComboCourseSelections" choice WHERE choice."SelectionID"=sc."SelectionID"),'[]'::jsonb) AS choices FROM "StudentComboSelections" sc WHERE sc."StudentID"=ANY($1::int[]) ORDER BY sc."SelectionID"`,[studentIds])).rows;
- const options=(await c.query(`SELECT sc."StudentID",sc."ProgramID",opt."ProgramCourseID",cc."CourseID",cc."Credits" FROM "StudentComboSelections" sc JOIN "StudentComboCourseSelections" choice ON choice."SelectionID"=sc."SelectionID" JOIN "ComboCourses" cc ON cc."ComboCourseID"=choice."ComboCourseID" JOIN "ProgramSlotOptions" opt ON opt."ProgramID"=sc."ProgramID" AND opt."ProgramComboID"=sc."ProgramComboID" AND opt."ComboCourseID"=cc."ComboCourseID" WHERE sc."StudentID"=ANY($1::int[]) AND sc."ConfirmedAt" IS NOT NULL`,[studentIds])).rows;
- const invalidGroups=(await c.query(`SELECT sc."StudentID",g."ChoiceGroupID" FROM "StudentComboSelections" sc JOIN "ComboCourseChoiceGroups" g ON g."ProgramComboID"=sc."ProgramComboID" LEFT JOIN "ComboCourseChoiceMembers" m ON m."ChoiceGroupID"=g."ChoiceGroupID" LEFT JOIN "StudentComboCourseSelections" ch ON ch."SelectionID"=sc."SelectionID" AND ch."ComboCourseID"=m."ComboCourseID" WHERE sc."StudentID"=ANY($1::int[]) AND sc."ConfirmedAt" IS NOT NULL GROUP BY sc."StudentID",g."ChoiceGroupID",g."MinCourses",g."MaxCourses" HAVING count(ch."ComboCourseID")<g."MinCourses" OR count(ch."ComboCourseID")>g."MaxCourses"`,[studentIds])).rows;
- const weights=(await c.query(`SELECT co."ProgramID",co."ComboCode",cc."CourseID",cc."Credits" FROM "ComboCourses" cc JOIN "ProgramCombos" co ON co."ProgramComboID"=cc."ProgramComboID" WHERE co."ProgramID"=ANY($1::int[]) AND co."CoursesReviewed"=true`,[programIds])).rows;
- const rules=(await c.query(`SELECT r.* FROM "OJTActiveRuleSets" a JOIN "OJTRuleSets" r ON r."RuleSetID"=a."RuleSetID" WHERE a."ProgramID"=ANY($1::int[]) AND a."ScopeSemesterID" IN (0,$2) ORDER BY a."ScopeSemesterID" DESC`,[programIds,scope.ojtSemesterId])).rows;
- const official=(await c.query(`SELECT DISTINCT ON (e."StudentID") e.*,f."ConfirmedAt" FROM "EligibilityChecks" e JOIN "EligibilityConfirmations" f ON f."CheckID"=e."CheckID" WHERE e."StudentID"=ANY($1::int[]) AND e."OJTSemesterID"=$2 ORDER BY e."StudentID",f."ConfirmedAt" DESC,e."CheckID" DESC`,[studentIds,scope.ojtSemesterId])).rows;
- const catalog=(await c.query('SELECT "CourseID","CourseCode","CourseName" FROM "Courses"')).rows;
- const combos=(await c.query('SELECT "ProgramComboID","ComboCode","ComboName" FROM "ProgramCombos" WHERE "ProgramID"=ANY($1::int[])',[programIds])).rows;
- const names=(await c.query('SELECT "CohortID","CohortCode","Name" FROM "Cohorts"')).rows;
- const majors=(await c.query('SELECT "SpecializationID","SpecializationCode","SpecializationName" FROM "Specializations"')).rows;
- const grouped=(rows:Row[],key:string)=>{const map=new Map<any,Row[]>();for(const row of rows){const id=row[key];if(!map.has(id))map.set(id,[]);map.get(id)!.push(row);}return map;};
- const pcByProgram=grouped(courses,'ProgramID'),attemptByStudent=grouped(attempts,'studentId'),aliasByProgram=grouped(aliases,'ProgramID'),selectionByStudent=grouped(selections,'StudentID'),optionByStudent=grouped(options,'StudentID'),invalidByStudent=grouped(invalidGroups,'StudentID'),weightByProgram=grouped(weights,'ProgramID');
- const programById=new Map(programs.map(r=>[r.ProgramID,r])),policyByProgram=new Map(policies.map(r=>[r.ProgramID,r])),placementByStudent=new Map(placements.map(r=>[r.StudentID,r])),officialByStudent=new Map(official.map(r=>[r.StudentID,r])),catalogById=new Map(catalog.map(r=>[r.CourseID,r]));
- const rows=students.map(s=>{
- const pid=s.ProgramID,sid=s.StudentID,program=programById.get(pid),studentCourses=(pcByProgram.get(pid)??[]),results=(attemptByStudent.get(sid)??[]),studentAliases=(aliasByProgram.get(pid)??[]),studentSelections=(selectionByStudent.get(sid)??[]),placement=placementByStudent.get(sid)??null;
- const groups=(invalidByStudent.get(sid)??[]).map(r=>`COMBO_CHOICE_GROUP_INVALID:${r.ChoiceGroupID}`);
- const output=calculateProgress(program,studentCourses,results,studentAliases,groups.length?[]:(optionByStudent.get(sid)??[]).filter(r=>r.ProgramID===pid).map(r=>({ProgramCourseID:r.ProgramCourseID,CourseID:r.CourseID,Credits:r.Credits})),policyByProgram.get(pid),groups,(weightByProgram.get(pid)??[]));
- const {computedAt,...progress}=output as Row;
- const input={student:{StudentID:sid,ProgramID:pid,Status:s.Status,AccountStatus:s.AccountStatus},semester:term,rule:rules.find(r=>r.ProgramID===pid)??null,progress:{studentId:sid,...progress},attempts:results,aliases:studentAliases.map(r=>({SourceCourseID:r.SourceCourseID,TargetCourseID:r.TargetCourseID})),placement,selections:studentSelections};
- const evaluation=evaluateEligibility(input),sourceHash=fingerprint(input),confirmation=officialByStudent.get(sid),isStale=confirmation?confirmation.SourceHash!==sourceHash:false;
- const category=evaluation.status==='REVIEW_REQUIRED'?'INSUFFICIENT_DATA':!confirmation||isStale?'AWAITING_CONFIRMATION':evaluation.status;
- const dueIssues:string[]=period?[]:['ACADEMIC_PERIOD_NOT_CONFIGURED'],due:Row[]=[],alternatives:Row[]=[];
- let relativeSemester:number|null=null;if(period){const base=period.Kind==='BLOCK3'?periods.find(p=>p.AcademicPeriodID===period.ParentPeriodID):period,entry=periods.find(p=>p.AcademicPeriodID===placement?.EntryAcademicPeriodID);if(!entry||!base||!base.StartDate||!entry.StartDate||new Date(base.StartDate)<new Date(entry.StartDate))dueIssues.push('ACTUAL_PATHWAY_NOT_CONFIGURED');else relativeSemester=periods.filter(p=>p.Kind==='SEMESTER'&&p.StartDate&&new Date(p.StartDate)>new Date(entry.StartDate)&&new Date(p.StartDate)<=new Date(base.StartDate)).length;}
- const mapping=new Map<number,number>(studentAliases.map(a=>[a.SourceCourseID,a.TargetCourseID]));const canonical=(id:number)=>{const seen=new Set<number>();while(mapping.has(id)){if(seen.has(id))return -1;seen.add(id);id=mapping.get(id)!;}return id;};
- if(relativeSemester!==null&&progress.credits.completeConfiguration)for(const requirement of progress.requirements){if(!requirement.required||requirement.completed)continue;const same=studentCourses.filter(c=>c.ProgramCourseID===requirement.id||(requirement.kind==='COURSE'&&c.EntryKind==='COURSE'&&canonical(c.CourseID)===requirement.courseId));const semesters=same.map(c=>c.RecommendedSemester);if(semesters.some(n=>n===null)){dueIssues.push(`RECOMMENDED_SEMESTER_MISSING:${requirement.id}`);continue;}if(Math.min(...semesters)>relativeSemester)continue;
- const choices=requirement.choices as number[];if(choices.length!==1){alternatives.push({requirementId:requirement.id,name:requirement.name,courseIds:choices});continue;}const key=choices[0],course=catalogById.get(key),matching=results.filter(r=>canonical(r.courseId)===key);if(matching.some(r=>['PASSED','RECOGNIZED'].includes(r.status))){dueIssues.push(`ACHIEVEMENT_ALREADY_USED:${requirement.id}`);continue;}matching.sort((a,b)=>new Date(b.periodStartDate??0).getTime()-new Date(a.periodStartDate??0).getTime()||b.attemptNumber-a.attemptNumber||b.id-a.id);const inProgress=matching[0]?.status==='IN_PROGRESS',failed=matching.some(r=>r.status==='FAILED');const comboExcluded=(weightByProgram.get(pid)??[]).some(w=>/^PHE_COM/i.test(String(w.ComboCode??''))&&canonical(Number(w.CourseID))===key);const ojtCreditExcluded=comboExcluded||isExcludedFromOjtCredits(`${course?.CourseName??''} ${course?.CourseCode??''} ${requirement.name??''} ${requirement.courseCode??''}`);due.push({requirementId:requirement.id,courseId:key,courseCode:course?.CourseCode??requirement.courseCode,courseName:course?.CourseName??requirement.name,credits:requirement.credits,recommendedSemester:Math.min(...semesters),reason:inProgress?'IN_PROGRESS':failed?'RETAKE':'NOT_COMPLETED',needsEnrollment:!inProgress,excludedFromOjtCredits:ojtCreditExcluded});}
- const alertTypes=academicAlertTypes(evaluation,!!progress.credits.completeConfiguration,due,alternatives);
- return {studentId:sid,studentCode:s.StudentCode,fullName:s.FullName,email:s.Email,userId:s.UserID,programId:pid,cohortId:s.CohortID,groupCode:s.GroupCode,majorId:s.MajorID,comboIds:studentSelections.filter(r=>r.ProgramID===pid&&r.ConfirmedAt).map(r=>r.ProgramComboID),category,evaluation,officialCheckId:confirmation?.CheckID??null,officialStale:isStale,sourceHash,alertHash:fingerprint({sourceHash,relativeSemester,missingRequiredCourses:due,alternativeRequirements:alternatives,alertTypes,dueIssues,period}),relativeSemester,missingRequiredCourses:due,alternativeRequirements:alternatives,dataIssues:[...new Set([...dueIssues,...(progress.credits.completeConfiguration?[]:progress.issues)])],alertTypes};
- });
- return {scope,semester:term,period,rows,cohorts:names,majors,combos,computedAt:new Date().toISOString()};
+
+async function readSourceBatch(client: PoolClient, statements: ReadStatement[]): Promise<Record<string,QueryResult<Row>>> {
+ const sql = statements.map(statement => {
+  if (!/^SELECT\b/i.test(statement.text)) throw new Error('Report batches accept SELECT only.');
+  return statement.text.replace(/\$(\d+)\b/g, (_match, position: string) => {
+   const index = Number(position)-1;
+   if (index < 0 || index >= statement.values.length) throw new Error('Missing report query value.');
+   return readLiteral(statement.values[index]);
+  });
+ }).join(';\n');
+ const result = await client.query(sql) as unknown as QueryResult<Row> | QueryResult<Row>[];
+ const results = Array.isArray(result) ? result : [result];
+ if (results.length !== statements.length) throw new Error('Incomplete report batch.');
+ return Object.fromEntries(statements.map((statement,index) => [statement.name,results[index]]));
+}
+
+// Every scope shares student filters and the caller's repeatable-read snapshot.
+// Read context/IDs first, then dependent relations; each request reads fresh rows.
+export async function findReadReportContext(client: PoolClient, scopes: Row[]) {
+
+ const scope = scopes[0],semesterIds = [...new Set(scopes.map(item => item.ojtSemesterId))];
+ const checks = [
+  ['programId','TrainingPrograms','ProgramID'], ['cohortId','Cohorts','CohortID'],
+  ['majorId','Specializations','SpecializationID'], ['comboId','ProgramCombos','ProgramComboID'],
+ ] as const;
+ const initial: ReadStatement[] = [
+  {name:'terms',text:'SELECT * FROM "OJTSemesters" WHERE "OJTSemesterID"=ANY($1::int[])',values:[semesterIds]},
+ ];
+ for (const [key,table,column] of checks) if (scope[key]) initial.push({name:key,text:'SELECT 1 FROM "'+table+'" WHERE "'+column+'"=$1',values:[scope[key]]});
+ initial.push(
+  {name:'periods',text:sourceSql.periods(),values:[]},
+  {name:'students',text:sourceSql.students(false),values:[scope.programId??null,scope.cohortId??null,scope.majorId??null,scope.groupCode??null,scope.comboId??null,null]},
+ );
+ const context = await readSourceBatch(client, initial);
+ return context;
+}
+
+export async function findReadReportRelations(client:PoolClient,studentIds:number[],programIds:number[],semesterIds:number[]) {
+ const dependent: ReadStatement[] = [
+  {name:'programs',text:sourceSql.programs(),values:[programIds]},
+  {name:'courses',text:sourceSql.courses(),values:[programIds]},
+  {name:'attempts',text:sourceSql.attempts(),values:[studentIds]},
+  {name:'aliases',text:sourceSql.aliases(),values:[programIds]},
+  {name:'policies',text:sourceSql.policies(),values:[programIds]},
+  {name:'placements',text:sourceSql.placements(),values:[studentIds]},
+  {name:'selections',text:sourceSql.selections(),values:[studentIds]},
+  {name:'options',text:sourceSql.options(),values:[studentIds]},
+  {name:'invalidGroups',text:sourceSql.invalidGroups(),values:[studentIds]},
+  {name:'weights',text:sourceSql.weights(),values:[programIds]},
+  {name:'rules',text:`SELECT r.*,a."ScopeSemesterID" AS "__reportScopeSemesterId"
+   FROM "OJTActiveRuleSets" a JOIN "OJTRuleSets" r ON r."RuleSetID"=a."RuleSetID"
+   WHERE a."ProgramID"=ANY($1::int[]) AND a."ScopeSemesterID"=ANY($2::int[])
+   ORDER BY a."ScopeSemesterID" DESC`,values:[programIds,[0,...semesterIds]]},
+  {name:'official',text:`SELECT DISTINCT ON (e."StudentID",e."OJTSemesterID") e.*,f."ConfirmedAt"
+   FROM "EligibilityChecks" e JOIN "EligibilityConfirmations" f ON f."CheckID"=e."CheckID"
+   WHERE e."StudentID"=ANY($1::int[]) AND e."OJTSemesterID"=ANY($2::int[])
+   ORDER BY e."StudentID",e."OJTSemesterID",f."ConfirmedAt" DESC,e."CheckID" DESC`,values:[studentIds,semesterIds]},
+  {name:'catalog',text:sourceSql.catalog(),values:[]},
+  {name:'combos',text:sourceSql.combos(),values:[programIds]},
+  {name:'names',text:sourceSql.names(),values:[]},
+  {name:'majors',text:sourceSql.majors(),values:[]},
+ ];
+ const relations = await readSourceBatch(client, dependent);
+ const shared = Object.fromEntries(dependent.map(statement => [statement.name,relations[statement.name].rows]));
+ return {shared,relations};
+}
+
+export function sourceQuery(c:PoolClient,name:keyof typeof sourceSql,values:unknown[]=[],lockSource=true) {return c.query<Row>(sourceSql[name](lockSource),values);}
+export async function reportReferenceExists(c:PoolClient,key:string,id:number) {
+ const config:Record<string,[string,string]>={programId:['TrainingPrograms','ProgramID'],cohortId:['Cohorts','CohortID'],majorId:['Specializations','SpecializationID'],comboId:['ProgramCombos','ProgramComboID']};
+ const [table,column]=config[key];
+ return Boolean((await c.query(`SELECT 1 FROM "${table}" WHERE "${column}"=$1`,[id])).rowCount);
 }

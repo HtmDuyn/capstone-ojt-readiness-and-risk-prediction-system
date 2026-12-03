@@ -1,6 +1,8 @@
+import { hasPublishedEvaluationResult, lockExistingEvaluation } from './bulk-evaluation.repository';
 import type { PoolClient } from 'pg';
-import { academicTransaction } from '../academic/academic.repository';
-import { api, record, assertScope, persist, log } from '../qhdn/catalog.service';
+import { writeTransaction } from '../../database/write-transaction';
+import { api, record, persist, log } from '../ojt-catalog/catalog-record.service';
+import { assertScope } from '../enterprise-access/enterprise-access.service';
 import { invalid, inputObject, positiveId, requiredText, optionalText, enumValue, score } from '../students/student.validation';
 import type { Actor, Row } from '../ojt-registration/window.service';
 import { assignmentGradingCriteria, validateCriteriaPayload } from '../academic/grading-criteria.service';
@@ -27,9 +29,9 @@ async function save(c: PoolClient, id: number, values: Row, status: EvaluationSt
   await assertScope(c, actor, assignment.EnterpriseID);
   if (!['ASSIGNED','ACTIVE', 'IN_PROGRESS', 'COMPLETED'].includes(String(assignment.Status).toUpperCase()))
     throw invalid('Chỉ có thể chấm điểm sinh viên đang thực tập hoặc đã hoàn thành.', 409, 'ASSIGNMENT_NOT_ACTIVE');
-  if ((await c.query('SELECT 1 FROM "OJTResults" WHERE "AssignmentID"=$1', [id])).rowCount)
+  if ((await hasPublishedEvaluationResult(c, [id])).rowCount)
     throw invalid('Điểm đã chuyển giao không thể chỉnh sửa.', 409, 'OJT_RESULT_CONFIRMED');
-  const before = (await c.query('SELECT * FROM "InternshipEvaluations" WHERE "AssignmentID"=$1 FOR UPDATE', [id])).rows[0] ?? null;
+  const before = (await lockExistingEvaluation(c, [id])).rows[0] ?? null;
   if (before?.Status === 'SUBMITTED') {
     // An identical retry after a lost response is safe; changed official scores are rejected.
     const oldDetails = before.ScoreDetails as Record<string, number | null> | null;
@@ -83,12 +85,12 @@ export async function bulkEvaluate(body: unknown, actor: Actor) {
   });
   if (new Set(items.map(item => item.id)).size !== items.length) throw invalid('Danh sách sinh viên bị trùng.');
   // All selected rows commit together. Ownership, finalization or validation failure rolls back the batch.
-  return academicTransaction(async c => {
+  return writeTransaction(async c => {
     const saved = [];
     for (const item of items.sort((a, b) => a.id - b.id))
       saved.push(await save(c, item.id, item.values, status, reason, actor));
     return { items: saved, saved: saved.length, status };
-  });
+  },undefined,{advisoryLock:'academic-calendar'});
 }
 
 export async function submitEvaluation(id: number, body: unknown, actor: Actor) {
@@ -96,5 +98,5 @@ export async function submitEvaluation(id: number, body: unknown, actor: Actor) 
   const { reason, ...scores } = inputObject(body, [...scoreKeys, 'overallScore', 'comments', 'reason', 'scoreDetails', 'templateId']);
   const explanation = requiredText(reason, 'reason', 2000);
   const values = valuesFor(scores);
-  return academicTransaction(c => save(c, id, values, 'SUBMITTED', explanation, actor));
+  return writeTransaction(c => save(c, id, values, 'SUBMITTED', explanation, actor),undefined,{advisoryLock:'academic-calendar'});
 }

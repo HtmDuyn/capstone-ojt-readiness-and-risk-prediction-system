@@ -404,7 +404,6 @@ export const swaggerSpec = describeOjtCertificates(describeJobMatching(describeC
 // legacy module annotations still describe their historical behavior.
 for (const path of [
   '/api/recruitment/posts',
-  '/api/qhdn/registered-students',
   '/api/ojt-semesters/{id}/eligible-student-handoffs',
   '/api/ojt-semesters/{id}/students',
   '/api/ojt-registration-windows/{id}/semester-exceptions',
@@ -414,4 +413,5 @@ for (const path of [
   '/api/academic-notifications',
   '/api/academic-notifications/{id}',
   '/api/student-imports/{id}/email-retries',
+  '/api/ojt-coordinations/{id}/decision',
 ]) delete swaggerSpec.paths[path];

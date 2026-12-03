@@ -1,9 +1,9 @@
+import { withActiveAccount } from './account-reset-transaction.service';
+import { cancelResetEmails, findActiveResetCode, saveSelfResetCode, queueSelfResetEmail, findValidResetDigest, incrementResetAttempts, saveNewPassword, deleteUsedResetCode } from './auth.repository';
 import bcrypt from 'bcryptjs';
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
-import type { PoolClient } from 'pg';
 import { authConfig } from '../../config/auth';
-import { pool } from '../../config/database';
-import { scheduleAccountEmailDelivery } from '../../jobs/provisioning';
+import { scheduleAccountEmailDelivery } from '../../shared/email-wakeup';
 import { encryptEmail } from '../imports/email.crypto';
 import { invalid } from '../students/student.validation';
 import { mailIsConfigured } from '../../config/mail';
@@ -22,37 +22,6 @@ function digestCode(userId: number, version: number, code: string) {
     .digest();
 }
 
-async function withActiveAccount(email: string, work: (client: PoolClient, account: {
-  UserID: number; AuthVersion: number; Email: string;
-}) => Promise<boolean>) {
-  if (!pool) throw invalid('Không thể đặt lại mật khẩu lúc này.', 503);
-  const client = await pool.connect();
-  let discard = false;
-  try {
-    await client.query('BEGIN');
-    await client.query("SET LOCAL lock_timeout = '5s'");
-    const { rows: [account] } = await client.query<{ UserID: number; AuthVersion: number; Email: string }>(
-      `SELECT "UserID", "AuthVersion", "Email" FROM "Users"
-       WHERE lower("Email")=$1 AND "Status"='ACTIVE' FOR UPDATE`, [email],
-    );
-    const result = account ? await work(client, account) : false;
-    await client.query('COMMIT');
-    return result;
-  } catch (error) {
-    try { await client.query('ROLLBACK'); } catch { discard = true; }
-    throw error;
-  } finally {
-    client.release(discard);
-  }
-}
-
-async function cancelResetEmails(client: PoolClient, userId: number, includeTemporaryPassword = false) {
-  await client.query(`UPDATE "EmailOutbox"
-    SET "Status"='CANCELLED', "EncryptedPayload"=NULL, "LeaseUntil"=NULL
-    WHERE "UserID"=$1 AND "Status"<>'SENT'
-      AND ("Kind"='PASSWORD_RESET' OR ($2 AND "Kind"='ACCOUNT'))`, [userId, includeTemporaryPassword]);
-}
-
 export async function sendPasswordResetCode(value: unknown) {
   const email = normalizeEmail(value);
   if (!mailIsConfigured()
@@ -62,27 +31,16 @@ export async function sendPasswordResetCode(value: unknown) {
   }
 
   const queued = await withActiveAccount(email, async (client, account) => {
-    const { rows: [previous] } = await client.query(`SELECT "Attempts", "AuthVersion", "Recipient",
-      "ExpiresAt">clock_timestamp() AS active,
-      "CreatedAt">clock_timestamp()-interval '60 seconds' AS recent
-      FROM "PasswordResetCodes" WHERE "UserID"=$1`, [account.UserID]);
+    const { rows: [previous] } = await findActiveResetCode(client, [account.UserID]);
     const sameAccount = previous?.AuthVersion === account.AuthVersion && previous.Recipient === email;
     const attempts = sameAccount && previous.active ? previous.Attempts : 0;
     if (sameAccount && (previous.recent || attempts >= 5)) return false;
 
     const code = String(randomInt(1_000_000)).padStart(6, '0');
-    const { rows: [reset] } = await client.query(`INSERT INTO "PasswordResetCodes"
-      ("UserID", "CodeDigest", "Recipient", "AuthVersion", "Attempts", "CreatedAt", "ExpiresAt")
-      VALUES ($1,$2,$3,$4,$5,clock_timestamp(),clock_timestamp()+interval '10 minutes')
-      ON CONFLICT ("UserID") DO UPDATE SET "CodeDigest"=EXCLUDED."CodeDigest",
-        "Recipient"=EXCLUDED."Recipient", "AuthVersion"=EXCLUDED."AuthVersion",
-        "Attempts"=EXCLUDED."Attempts", "CreatedAt"=EXCLUDED."CreatedAt", "ExpiresAt"=EXCLUDED."ExpiresAt"
-      RETURNING "ExpiresAt" AS "expiresAt"`,
-      [account.UserID, digestCode(account.UserID, account.AuthVersion, code), email, account.AuthVersion, attempts]);
+    const { rows: [reset] } = await saveSelfResetCode(client, [account.UserID, digestCode(account.UserID, account.AuthVersion, code), email, account.AuthVersion, attempts]);
 
     await cancelResetEmails(client, account.UserID);
-    await client.query(`INSERT INTO "EmailOutbox" ("UserID", "Recipient", "EncryptedPayload", "ExpiresAt", "Kind")
-      VALUES ($1,$2,$3,$4,'PASSWORD_RESET')`, [account.UserID, account.Email, encryptEmail({
+    await queueSelfResetEmail(client, [account.UserID, account.Email, encryptEmail({
       subject: 'Mã đặt lại mật khẩu hệ thống OJT',
       text: `Mã đặt lại mật khẩu của bạn là ${code}. Mã có hiệu lực trong 10 phút và chỉ dùng được một lần.\nNếu bạn không yêu cầu đặt lại mật khẩu, hãy bỏ qua email này.`,
     }), reset.expiresAt]);
@@ -101,19 +59,15 @@ export async function resetPasswordWithCode(value: unknown, code: unknown, passw
   }
 
   const changed = await withActiveAccount(email, async (client, account) => {
-    const { rows: [reset] } = await client.query<{ CodeDigest: Buffer }>(`SELECT "CodeDigest"
-      FROM "PasswordResetCodes" WHERE "UserID"=$1 AND "AuthVersion"=$2 AND "Recipient"=$3
-      AND "ExpiresAt">clock_timestamp() AND "Attempts"<5`, [account.UserID, account.AuthVersion, email]);
+    const { rows: [reset] } = await findValidResetDigest(client, [account.UserID, account.AuthVersion, email]);
     if (!reset) return false;
     if (!timingSafeEqual(reset.CodeDigest, digestCode(account.UserID, account.AuthVersion, code))) {
-      await client.query('UPDATE "PasswordResetCodes" SET "Attempts"="Attempts"+1 WHERE "UserID"=$1', [account.UserID]);
+      await incrementResetAttempts(client, [account.UserID]);
       return false;
     }
 
-    await client.query(`UPDATE "Users" SET "PasswordHash"=$2, "MustChangePassword"=false,
-      "TemporaryPasswordExpiresAt"=NULL, "PasswordChangedAt"=now(), "UpdatedAt"=now(), "AuthVersion"="AuthVersion"+1
-      WHERE "UserID"=$1`, [account.UserID, await bcrypt.hash(password, 12)]);
-    await client.query('DELETE FROM "PasswordResetCodes" WHERE "UserID"=$1', [account.UserID]);
+    await saveNewPassword(client, [account.UserID, await bcrypt.hash(password, 12)]);
+    await deleteUsedResetCode(client, [account.UserID]);
     await cancelResetEmails(client, account.UserID, true);
     return true;
   });

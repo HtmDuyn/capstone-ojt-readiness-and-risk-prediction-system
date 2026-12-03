@@ -3,8 +3,8 @@ import { dashboardSummary, report, reportQuery, reportCsv } from '../../../modul
 import { type RequestHandler } from 'express';
 
 import { positiveId } from '../../../modules/students/student.validation';
-import { companyProfile, list } from '../../../modules/qhdn/catalog.service';
-import { coordinate, decision } from '../../../modules/qhdn/workflow.service';
+import { companyProfile, list } from '../../../modules/ojt-catalog/catalog-read.service';
+import { coordinate } from '../../../modules/ojt-coordination/workflow.service';
 import { eligibleStudents } from '../../../modules/qhdn/eligible-students.service';
 import { coordinationStudents } from '../../../modules/qhdn/coordination-students.service';
 import { studentDossier } from '../../../modules/qhdn/student-profile.service';
@@ -24,7 +24,6 @@ export const getQhdnStudentsId = handle(req=>studentDossier(positiveId(req.param
 export const getQhdnCompaniesIdProfile = handle(req=>companyProfile(positiveId(req.params.id),req.user));
 export const patchQhdnCompaniesIdAccess = handle(req=>setCompanyAccess(positiveId(req.params.id),req.body,req.user));
 export const postOjtCoordinations = handle(req=>coordinate(req.body,req.user),201);
-export const postOjtCoordinationsIdDecision = handle(req=>decision(positiveId(req.params.id),req.body,req.user));
 export const postOjtCoordinationsIdReassign = handle(req=>coordinate(req.body,req.user,positiveId(req.params.id)),201);
 export const getQhdnDashboardSummary = handle(req=>dashboardSummary(positiveId(req.query.ojtSemesterId,'ojtSemesterId'),req.user));
 export const getQhdnReportsExport: RequestHandler = async(req,res,next)=>{

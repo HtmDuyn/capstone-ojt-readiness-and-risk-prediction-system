@@ -1,9 +1,11 @@
+import { insertInAppNotices, insertNoticeEmails } from '../modules/accounts/notification-write.repository';
 import type { PoolClient } from 'pg';
 import { createHash } from 'node:crypto';
 import { encryptEmail } from '../modules/imports/email.crypto';
 import type { EmailContent } from './account-email';
 
-export type NoticeGuard = { table: 'RecruitmentWindows' | 'OJTRegistrationWindows'; id: number; fingerprint: string; event?: 'CREATED' };
+import type { NoticeGuard } from './notification.types';
+export type { NoticeGuard } from './notification.types';
 type Notice = {
   title: string; text: string; entityType: string; entityId: number; eventKey: string;
   expiresAt: Date; guard?: NoticeGuard; emailContent?: EmailContent;
@@ -22,12 +24,7 @@ export async function queueNotices(client: PoolClient, recipients: Recipient[], 
   if (!recipients.length) return [];
   const eventKeys = recipients.map(({ userId }) =>
     createHash('sha256').update(`${userId}:${notice.eventKey}`).digest('hex'));
-  const { rows } = await client.query<{ UserID: number; NotificationID: number }>(`INSERT INTO "Notifications"
-    ("UserID","Title","Content","Channel","RelatedEntityType","RelatedEntityID","SentAt","EventKey")
-    SELECT recipient.id,$2,$3,'IN_APP',$4,$5,now(),recipient.key
-    FROM unnest($1::int[], $6::text[]) AS recipient(id,key)
-    ON CONFLICT ("EventKey") DO NOTHING RETURNING "UserID","NotificationID"`,
-    [recipients.map(recipient => recipient.userId), notice.title.slice(0, 200), notice.text,
+  const { rows } = await insertInAppNotices(client, [recipients.map(recipient => recipient.userId), notice.title.slice(0, 200), notice.text,
       notice.entityType, notice.entityId, eventKeys]);
   const emailByUser = new Map(recipients.map(({ userId, email }) => [userId, email?.trim().toLowerCase()]));
   const deliveries = rows.flatMap(({ UserID }) => {
@@ -35,11 +32,7 @@ export async function queueNotices(client: PoolClient, recipients: Recipient[], 
     return email ? [{ userId: UserID, email }] : [];
   });
   const emails = deliveries.length
-    ? (await client.query<{ UserID: number; emailId: string }>(`INSERT INTO "EmailOutbox" ("UserID","Recipient","EncryptedPayload","ExpiresAt","Kind")
-      SELECT delivery.id,delivery.email,$3,$4,'SYSTEM_NOTIFICATION'
-      FROM unnest($1::int[], $2::text[]) AS delivery(id,email)
-      RETURNING "UserID","EmailID"::text AS "emailId"`,
-      [deliveries.map(d => d.userId), deliveries.map(d => d.email),
+    ? (await insertNoticeEmails(client, [deliveries.map(d => d.userId), deliveries.map(d => d.email),
         encryptEmail({ ...(notice.emailContent ?? { subject: notice.title, text: notice.text }), guard: notice.guard }), notice.expiresAt])).rows
     : [];
   const emailIdByUser = new Map(emails.map(row => [row.UserID, row.emailId]));

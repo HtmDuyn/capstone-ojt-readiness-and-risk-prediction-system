@@ -1,4 +1,4 @@
-import type { Row } from './report.repository';
+import type { Row } from './report.service';
 
 export const RETAKE_CLASS_POLICY={classCapacity:35};
 export function planRetakeClasses(count:number){

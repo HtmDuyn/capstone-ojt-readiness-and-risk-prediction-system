@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg';
 import { invalid, inputObject, positiveId, requiredText, optionalText, enumValue, score } from '../students/student.validation';
+import * as curriculumRepo from './curriculum.repository';
 export { invalid, inputObject, positiveId, requiredText, optionalText, enumValue };
 export function integer(value:unknown,name:string,min=0,max=20) {
   if (typeof value!=='number' || !Number.isInteger(value) || value<min || value>max) throw invalid(`${name} must be an integer between ${min} and ${max}.`);
@@ -20,7 +21,7 @@ export async function loadCourseLookup(client:PoolClient,rows:unknown[]):Promise
   }
   const lookup:CourseLookup=new Map();
   if(!ids.length&&!codes.length)return lookup;
-  const found=(await client.query('SELECT "CourseID","CourseCode","CourseName" FROM "Courses" WHERE "CourseID"=ANY($1::int[]) OR upper("CourseCode")=ANY($2::text[])',[ids,codes])).rows;
+  const found=await curriculumRepo.lookupCourses(client,ids,codes);
   for(const course of found){lookup.set(`id:${course.CourseID}`,course);lookup.set(`code:${course.CourseCode.toUpperCase()}`,course);}
   return lookup;
 }
@@ -28,7 +29,7 @@ export async function courseId(client:PoolClient,row:Record<string,unknown>,look
   if (('courseId' in row)===('courseCode' in row)) throw invalid('Provide exactly one of courseId or courseCode.');
   const byId='courseId' in row;
   const value=byId?positiveId(row.courseId,'courseId'):requiredText(row.courseCode,'courseCode',20).toUpperCase();
-  const found=lookup?lookup.get(`${byId?'id':'code'}:${value}`):(await client.query(`SELECT "CourseID","CourseCode","CourseName" FROM "Courses" WHERE ${byId?'"CourseID"':'upper("CourseCode")'}=$1`,[value])).rows[0];
+  const found=lookup?lookup.get(`${byId?'id':'code'}:${value}`):await curriculumRepo.lookupCourse(client,byId,value);
   if(!found)throw invalid(`Unknown course: ${value}.`,400,'COURSE_NOT_FOUND');
   return found as {CourseID:number;CourseCode:string;CourseName:string};
 }

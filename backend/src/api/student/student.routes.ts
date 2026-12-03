@@ -1,13 +1,14 @@
 import { Router } from 'express';
 import portalRoutes from './routes/portal.routes';
-import taskAttachmentRoutes from './routes/task-attachment.routes';
 import studentRoutes from './routes/student.routes';
+import registrationRoutes from './routes/registration.routes';
+import certificateRoutes from './routes/certificate.routes';
 
-export const studentPortalRoutes = Router();
-studentPortalRoutes.use(portalRoutes);
-studentPortalRoutes.use(taskAttachmentRoutes);
+const router = Router();
+// Specific /students/me actions precede routes with an :id parameter.
+router.use(portalRoutes);
+router.use(registrationRoutes);
+router.use(certificateRoutes);
+router.use(studentRoutes);
 
-// Mount after education's specific /students/* endpoints. The resource router
-// contains /students/:id, which would otherwise capture paths such as /students/overview.
-export const studentResourceRoutes = Router();
-studentResourceRoutes.use(studentRoutes);
+export default router;

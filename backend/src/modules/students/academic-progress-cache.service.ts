@@ -1,6 +1,7 @@
-import { pool } from '../../config/database';
 import { loadAcademicProgress, progressFromData } from './academic-progress';
 import { invalid, positiveId } from './student.validation';
+import * as cacheRepo from './academic-progress-cache.repository';
+import type { SummaryRow } from './academic-progress-cache.repository';
 
 type ProgressSummary = {
   studentId: number;
@@ -12,29 +13,6 @@ type ProgressSummary = {
   ojtEligibleCredits: number | null;
   computedAt: string;
 };
-
-type SummaryRow = {
-  studentId: number;
-  revision: string | null;
-  fresh: boolean | null;
-  gpa: string | null;
-  gpaScale: number | null;
-  gpaCredits: string | null;
-  earnedCredits: string | null;
-  totalCredits: string | null;
-  ojtEligibleCredits: string | null;
-  computedAt: Date | null;
-};
-
-const summarySql = `SELECT s."StudentID" AS "studentId", cache.xmin::text AS revision,
-    (cache."IsDirty" = false AND cache."ProgramID" IS NOT DISTINCT FROM s."ProgramID"
-      AND cache."ComputedAt" IS NOT NULL) AS fresh,
-    cache."Gpa" AS gpa, cache."GpaScale" AS "gpaScale", cache."GpaCredits" AS "gpaCredits",
-    cache."EarnedCredits" AS "earnedCredits", cache."TotalCredits" AS "totalCredits",
-    cache."OjtEligibleCredits" AS "ojtEligibleCredits", cache."ComputedAt" AS "computedAt"
-  FROM "Students" s
-  LEFT JOIN "StudentAcademicProgressCache" cache USING ("StudentID")
-  WHERE s."StudentID" = ANY($1::int[])`;
 
 function numeric(value: string | number | null | undefined): number | null {
   if (value == null) return null;
@@ -52,67 +30,22 @@ function summaryFromRow(row: SummaryRow): ProgressSummary {
 }
 
 async function refreshStudentSummary(studentId: number): Promise<ProgressSummary | undefined> {
-  const client = await pool!.connect();
-  try {
-    await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
-    await client.query("SET LOCAL statement_timeout = '15s'");
-    const { rows: [saved] } = await client.query<SummaryRow>(summarySql, [[studentId]]);
-    if (!saved || saved.fresh) {
-      await client.query('COMMIT');
-      return saved && summaryFromRow(saved);
-    }
-
-    const data = await loadAcademicProgress(client, studentId);
-    const progress = progressFromData(data);
-    await client.query('COMMIT');
-
-    const summary: ProgressSummary = {
-      studentId, gpa: numeric(progress.gpa), gpaScale: numeric(progress.gpaScale),
-      gpaCredits: numeric(progress.gpaCredits), earnedCredits: numeric(progress.credits.earned),
-      totalCredits: numeric(progress.credits.total),
-      ojtEligibleCredits: numeric(progress.credits.historyOjtEarned ?? progress.credits.ojtEarned ?? progress.credits.earned ?? 0),
-      computedAt: new Date().toISOString(),
-    };
-
-    // Source writes update this row, even when it was already dirty. Publish
-    // only if its version still matches the inputs from the read-only snapshot.
-    // SKIP LOCKED lets an active source write win without waiting for its lock.
-    await client.query('BEGIN');
-    await client.query("SET LOCAL statement_timeout = '5s'");
-    if (saved.revision !== null) {
-      const published = await client.query(
-        `WITH target AS (
-           SELECT "StudentID" FROM "StudentAcademicProgressCache"
-           WHERE "StudentID" = $1 AND xmin::text = $2 FOR UPDATE SKIP LOCKED
-         )
-         UPDATE "StudentAcademicProgressCache" cache SET "ProgramID" = $3, "Gpa" = $4, "GpaScale" = $5,
-           "GpaCredits" = $6, "EarnedCredits" = $7, "TotalCredits" = $8, "OjtEligibleCredits" = $9,
-           "Issues" = $10::jsonb, "IsDirty" = false, "ComputedAt" = $11, "UpdatedAt" = clock_timestamp()
-         FROM target WHERE cache."StudentID" = target."StudentID"`,
-        [studentId, saved.revision, data.program?.ProgramID ?? null, summary.gpa, summary.gpaScale,
-          summary.gpaCredits, summary.earnedCredits, summary.totalCredits, summary.ojtEligibleCredits,
-          JSON.stringify(progress.issues ?? []), summary.computedAt],
-      );
-      // A source write or lock won the race. Never return the obsolete calculation.
-      if (!published.rowCount) { await client.query('COMMIT'); return undefined; }
-    } else {
-      // A missing cache row must be persisted too. Source invalidation wins conflicts.
-      const inserted=await client.query(`INSERT INTO "StudentAcademicProgressCache"
-        ("StudentID","ProgramID","Gpa","GpaScale","GpaCredits","EarnedCredits","TotalCredits","OjtEligibleCredits","Issues","IsDirty","ComputedAt","UpdatedAt")
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,false,$10,clock_timestamp())
-        ON CONFLICT ("StudentID") DO NOTHING`,
-        [studentId,data.program?.ProgramID??null,summary.gpa,summary.gpaScale,summary.gpaCredits,
-          summary.earnedCredits,summary.totalCredits,summary.ojtEligibleCredits,JSON.stringify(progress.issues??[]),summary.computedAt]);
-      if(!inserted.rowCount){await client.query('COMMIT');return undefined;}
-    }
-    await client.query('COMMIT');
-    return summary;
-  } catch (error) {
-    await client.query('ROLLBACK').catch(() => undefined);
-    throw error;
-  } finally {
-    client.release();
-  }
+  const {saved,computed}=await cacheRepo.readCacheSnapshot(studentId,async client=>{
+    const data=await loadAcademicProgress(client,studentId);
+    return {data,progress:progressFromData(data)};
+  });
+  if(!saved||saved.fresh)return saved&&summaryFromRow(saved);
+  if(!computed)return undefined;
+  const {data,progress}=computed;
+  const summary:ProgressSummary={studentId,gpa:numeric(progress.gpa),gpaScale:numeric(progress.gpaScale),
+    gpaCredits:numeric(progress.gpaCredits),earnedCredits:numeric(progress.credits.earned),
+    totalCredits:numeric(progress.credits.total),
+    ojtEligibleCredits:numeric(progress.credits.historyOjtEarned??progress.credits.ojtEarned??progress.credits.earned??0),
+    computedAt:new Date().toISOString()};
+  const published=await cacheRepo.publishCacheSnapshot(saved,{programId:data.program?.ProgramID??null,
+    gpa:summary.gpa,gpaScale:summary.gpaScale,gpaCredits:summary.gpaCredits,earnedCredits:summary.earnedCredits,
+    totalCredits:summary.totalCredits,ojtEligibleCredits:summary.ojtEligibleCredits,issues:progress.issues??[],computedAt:summary.computedAt});
+  return published?summary:undefined;
 }
 
 // A batch enqueues only its next miss. Concurrent requests for the same
@@ -144,10 +77,10 @@ export async function getAcademicProgressSummaries(rawIds: unknown, signal?: Abo
   const parts = rawIds.split(',');
   if (parts.length > 100) throw invalid('Request no more than 100 student summaries at a time.');
   const ids = [...new Set(parts.map(value => positiveId(value.trim(), 'ids')))];
-  if (!pool) throw invalid('Database is not configured.', 503, 'DATABASE_UNAVAILABLE');
+  if(!cacheRepo.cacheAvailable())throw invalid('Database is not configured.',503,'DATABASE_UNAVAILABLE');
 
   signal?.throwIfAborted();
-  const { rows } = await pool.query<SummaryRow>(summarySql, [ids]);
+  const rows = await cacheRepo.cacheRows(ids);
   const saved = new Map(rows.map(row => [row.studentId, row]));
   const items: ProgressSummary[] = [];
   const pendingIds:number[]=[];

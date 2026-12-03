@@ -1,5 +1,5 @@
 import type { RequestHandler } from 'express';
-import { listAcademicRecords, type Resource } from '../services/academic-read.service';
+import { listAcademicRecords, type Resource } from '../../../modules/academic/academic-read.service';
 import { saveResource } from '../../../modules/academic/academic.service';
 import { positiveId } from '../../../modules/academic/academic.schema';
 import { savePeriodResource } from '../../../modules/academic/period-resource.service';

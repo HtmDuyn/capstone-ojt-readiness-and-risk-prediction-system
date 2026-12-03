@@ -1,3 +1,4 @@
+import { toUploadedFile } from '../../shared/upload';
 import { type RequestHandler } from 'express';
 
 import { inputObject, invalid, positiveId } from '../../../modules/students/student.validation';
@@ -54,7 +55,7 @@ export const getStudentsMeTasks = handle(async r => {
 export const getStudentsMeTasksIdSubmissions = handle(r => taskSubmissions(positiveId(r.params.id, 'taskId'), r.query, r.user));
 export const postStudentsMeTasksIdSubmissions = handle(r => {
   if (Object.keys(r.query).length) throw invalid('Send submission fields in the JSON body.');
-  return submitTask(positiveId(r.params.id, 'taskId'), r.body, r.user, r.file);
+  return submitTask(positiveId(r.params.id, 'taskId'), r.body, r.user, r.file ? toUploadedFile(r.file) : undefined);
 }, 201);
 export const getStudentsMeOpportunities = handle(r => studentOpportunities(r.query, r.user));
 export const getStudentsMeDashboard = handle(r => dashboard(r.query,r.user));

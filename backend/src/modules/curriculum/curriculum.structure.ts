@@ -1,4 +1,5 @@
 import type { PoolClient } from 'pg';
+export { scopeCourses, writeCourses, writePrerequisites, writeEquivalences, writeComboCourses } from './curriculum.repository';
 import { array, inputObject, courseId, credits, integer, boolean, enumValue, optionalText, requiredText, positiveId, unique, invalid, assertAcyclic, type CourseLookup } from './curriculum.validation';
 export type Row=Record<string,any>;
 export async function normalizeCourses(client:PoolClient,raw:unknown,lookup?:CourseLookup):Promise<Row[]> {
@@ -40,11 +41,6 @@ export async function normalizeCombo(client:PoolClient,raw:unknown,programCourse
   if(courses.length!==members.length)throw invalid('Every combo course must belong to exactly one explicit choice group.');
   return {courses,choiceGroups:groups};
 }
-export async function scopeCourses(client:PoolClient,id:number) {
-  const program=(await client.query(`SELECT "ProgramCourseID" AS id,"CourseID" AS "courseId","Credits"::float8 AS credits,"RecommendedSemester" AS semester,"IsRequired" AS "isRequired","EntryKind" AS "entryKind" FROM "ProgramCourses" WHERE "ProgramID"=$1`,[id])).rows;
-  const combo=(await client.query(`SELECT c."CourseID" AS "courseId",c."Semester" AS semester FROM "ComboCourses" c JOIN "ProgramCombos" b ON b."ProgramComboID"=c."ProgramComboID" WHERE b."ProgramID"=$1`,[id])).rows;
-  return {program,combo};
-}
 export function normalizePrerequisites(raw:unknown,program:Row[],combo:Row[]):Row[] {
   const rows:Row[]=[],keys:string[]=[],edges=new Map<number,Set<number>>();
   const real=new Set([...program.filter(c=>c.entryKind==='COURSE'),...combo].map(c=>c.courseId));
@@ -74,41 +70,6 @@ export async function normalizeEquivalences(client:PoolClient,raw:unknown,progra
   unique(rows.map(r=>r.sourceCourseId),'equivalence source');assertAcyclic(edges,'Course equivalences');
   return rows;
 }
-export async function writeCourses(client:PoolClient,id:number,rows:Row[]) {
-  const ids=rows.map(r=>r.courseId);
-  // Keep stable ProgramCourseIDs for prerequisite/slot references on retained courses.
-  await client.query('DELETE FROM "ProgramCourses" WHERE "ProgramID"=$1 AND NOT ("CourseID"=ANY($2::int[]))',[id,ids]);
-  for(const r of rows)await client.query(`INSERT INTO "ProgramCourses" ("ProgramID","CourseID","CourseName","Credits","RecommendedSemester","IsRequired","EntryKind","PrerequisiteText") VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT ("ProgramID","CourseID") DO UPDATE SET "CourseName"=EXCLUDED."CourseName","Credits"=EXCLUDED."Credits","RecommendedSemester"=EXCLUDED."RecommendedSemester","IsRequired"=EXCLUDED."IsRequired","EntryKind"=EXCLUDED."EntryKind","PrerequisiteText"=EXCLUDED."PrerequisiteText"`,[id,r.courseId,r.name,r.credits,r.semester,r.isRequired,r.entryKind,r.prerequisiteText]);
-}
-export async function writePrerequisites(client:PoolClient,id:number,rows:Row[]) {
-  await client.query('DELETE FROM "ProgramPrerequisiteMembers" WHERE "ProgramID"=$1',[id]);await client.query('DELETE FROM "ProgramPrerequisiteGroups" WHERE "ProgramID"=$1',[id]);
-  for(const r of rows) {
-    const group=(await client.query(`INSERT INTO "ProgramPrerequisiteGroups" ("ProgramID","ProgramCourseID","GroupCode","MinimumPassed") SELECT $1,"ProgramCourseID",$3,$4 FROM "ProgramCourses" WHERE "ProgramID"=$1 AND "CourseID"=$2 RETURNING "GroupID"`,[id,r.courseId,r.groupCode,r.minimumPassed])).rows[0];
-    for(const m of r.prerequisiteCourseIds)await client.query('INSERT INTO "ProgramPrerequisiteMembers" ("ProgramID","GroupID","CourseID") VALUES ($1,$2,$3)',[id,group.GroupID,m]);
-  }
-  await client.query('UPDATE "TrainingPrograms" SET "PrerequisitesReviewed"=true WHERE "ProgramID"=$1',[id]);
-}
-export async function writeEquivalences(client:PoolClient,id:number,rows:Row[],actorId:number) {
-  await client.query('DELETE FROM "ProgramCourseEquivalences" WHERE "ProgramID"=$1',[id]);
-  for(const r of rows)await client.query(`INSERT INTO "ProgramCourseEquivalences" ("ProgramID","SourceCourseID","TargetCourseID","ConfirmedBy","Reason") VALUES ($1,$2,$3,$4,$5)`,[id,r.sourceCourseId,r.targetCourseId,actorId,r.reason]);
-  await client.query('UPDATE "TrainingPrograms" SET "EquivalencesReviewed"=true WHERE "ProgramID"=$1',[id]);
-}
-export async function writeComboCourses(client:PoolClient,id:number,comboId:number,value:Row) {
-  await client.query('DELETE FROM "ProgramSlotOptions" WHERE "ProgramComboID"=$1',[comboId]);await client.query('DELETE FROM "ComboCourseChoiceMembers" WHERE "ProgramComboID"=$1',[comboId]);await client.query('DELETE FROM "ComboCourseChoiceGroups" WHERE "ProgramComboID"=$1',[comboId]);
-  await client.query('DELETE FROM "ComboCourses" WHERE "ProgramComboID"=$1 AND NOT ("CourseID"=ANY($2::int[]))',[comboId,value.courses.map((c:Row)=>c.courseId)]);
-  const courseMap=new Map<number,number>();
-  for(const c of value.courses) {
-    const row=(await client.query(`INSERT INTO "ComboCourses" ("ProgramComboID","CourseID","CourseName","Credits","Semester","PrerequisiteText","Note") VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT ("ProgramComboID","CourseID") DO UPDATE SET "CourseName"=EXCLUDED."CourseName","Credits"=EXCLUDED."Credits","Semester"=EXCLUDED."Semester","PrerequisiteText"=EXCLUDED."PrerequisiteText","Note"=EXCLUDED."Note" RETURNING "ComboCourseID"`,[comboId,c.courseId,c.name,c.credits,c.semester,c.prerequisiteText,c.note])).rows[0];
-    courseMap.set(c.courseId,row.ComboCourseID);
-    for(const slot of c.slotCourseIds)await client.query(`INSERT INTO "ProgramSlotOptions" ("ProgramID","ProgramCourseID","ProgramComboID","ComboCourseID") SELECT $1,"ProgramCourseID",$3,$4 FROM "ProgramCourses" WHERE "ProgramID"=$1 AND "CourseID"=$2`,[id,slot,comboId,row.ComboCourseID]);
-  }
-  for(const g of value.choiceGroups) {
-    const group=(await client.query(`INSERT INTO "ComboCourseChoiceGroups" ("ProgramComboID","GroupCode","MinCourses","MaxCourses") VALUES ($1,$2,$3,$4) RETURNING "ChoiceGroupID"`,[comboId,g.code,g.minCourses,g.maxCourses])).rows[0];
-    for(const course of g.courseIds)await client.query(`INSERT INTO "ComboCourseChoiceMembers" ("ProgramComboID","ChoiceGroupID","ComboCourseID") VALUES ($1,$2,$3)`,[comboId,group.ChoiceGroupID,courseMap.get(course)]);
-  }
-  await client.query('UPDATE "ProgramCombos" SET "CoursesReviewed"=true WHERE "ProgramComboID"=$1',[comboId]);
-}
-
 // A subject can fill only one slot. Check choice-group capacity with a small max-flow network.
 export function validateComboCapacity(value:Row) {
   // Incomplete slot mappings are allowed; capacity cannot be assessed until options are mapped.

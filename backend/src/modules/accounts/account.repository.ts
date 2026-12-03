@@ -1,8 +1,8 @@
-import { enrichListRows } from '../../shared/list-context';
+import { transaction } from '../../database/transaction';
+import { enrichListRows } from '../list-context/list-context.repository';
 import type { PoolClient } from "pg";
 import {
   query,
-  pool,
 } from "../../config/database";
 
 import type {
@@ -189,9 +189,37 @@ export const createAccount = async (
 };
 
 export const accountTransaction = async <T>(work: (client: PoolClient) => Promise<T>): Promise<T> => {
-  if (!pool) throw new Error('Database is not configured.');
-  const client = await pool.connect();
-  try { await client.query('BEGIN'); const result = await work(client); await client.query('COMMIT'); return result; }
-  catch (error) { await client.query('ROLLBACK'); throw error; }
-  finally { client.release(); }
+  return transaction(work, undefined, { unavailableError: () => new Error('Database is not configured.') });
+};
+
+export const nextStaffUsername = async (client: PoolClient): Promise<string> => {
+  await client.query('SELECT pg_advisory_xact_lock($1,$2)', [2026, 1121]);
+  const next = (await client.query<{ next: string }>(`SELECT (COALESCE(MAX(substring(lower("Username") from 7)::bigint),0)+1)::text AS next
+    FROM "Users" WHERE lower("Username") ~ '^staff_[0-9]+$'`)).rows[0].next;
+  return `staff_${next.padStart(6, '0')}`;
+};
+
+export const setTemporaryPasswordExpiry = (client: PoolClient, userId: number, expiresAt: Date) =>
+  client.query(`UPDATE "Users" SET "MustChangePassword"=true,"TemporaryPasswordExpiresAt"=$2 WHERE "UserID"=$1`, [userId, expiresAt]);
+
+export const lockAccount = (client: PoolClient, userId: number) =>
+  client.query('SELECT "UserID" FROM "Users" WHERE "UserID"=$1 FOR UPDATE', [userId]);
+
+export const findRoleCode = async (client: PoolClient, roleId: number) =>
+  (await client.query<{ code: string }>('SELECT "RoleCode" AS code FROM "Roles" WHERE "RoleID"=$1', [roleId])).rows[0];
+
+export const emailUsedByAnotherAccount = async (client: PoolClient, email: string, userId: number) =>
+  Boolean((await client.query('SELECT 1 FROM "Users" WHERE LOWER("Email")=LOWER($1) AND "UserID"<>$2', [email, userId])).rowCount);
+
+export const saveAccountFields = (client: PoolClient, userId: number, fields: {
+  fullName: string; phone: string | null; email: string; status: string; roleId: number;
+}) => client.query(`UPDATE "Users" SET "FullName"=$2,"Phone"=$3,"Email"=$4,"Status"=$5::varchar,"RoleID"=$6::int,
+  "AuthVersion"="AuthVersion" + CASE WHEN "Status" IS DISTINCT FROM $5::varchar OR "RoleID" IS DISTINCT FROM $6::int THEN 1 ELSE 0 END,
+  "UpdatedAt"=CURRENT_TIMESTAMP WHERE "UserID"=$1`,
+  [userId, fields.fullName, fields.phone, fields.email, fields.status, fields.roleId]);
+
+export const saveOwnProfileFields = (client: PoolClient, userId: number, fields: Record<string, unknown>) => {
+  const keys = Object.keys(fields);
+  return client.query('UPDATE "Users" SET ' + keys.map((key, i) => '"' + key + '"=$' + (i + 2)).join(',') + ',"UpdatedAt"=CURRENT_TIMESTAMP WHERE "UserID"=$1',
+    [userId, ...Object.values(fields)]);
 };

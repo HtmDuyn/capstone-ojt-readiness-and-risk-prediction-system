@@ -1,10 +1,10 @@
-import { pool } from '../../config/database';
 import { fingerprint } from '../eligibility/eligibility.service';
 import { invalid,pagination,positiveId } from '../students/student.validation';
-import { filters,report } from './report.repository';
+import { filters,report } from './report.service';
 import { collectRetakeDemand,planRetakeClasses,RETAKE_CLASS_POLICY } from './retake-class-proposals';
-import type { Row } from './report.repository';
+import type { Row } from './report.service';
 import { previewBlockCalendar } from './block-calendar';
+import * as retakeRepo from './retake-class.repository';
 
 export async function retakeClassProposals(params:Row){
   const paging=pagination(params,['blockPeriodId','semesterPeriodId','ojtSemesterId','cohortId','programId','majorId','courseId']);
@@ -13,23 +13,8 @@ export async function retakeClassProposals(params:Row){
   const periodId=positiveId(preview?params.semesterPeriodId:params.blockPeriodId,preview?'semesterPeriodId':'blockPeriodId');
   const courseId=params.courseId===undefined?null:positiveId(params.courseId,'courseId');
   const cacheable=['ojtSemesterId','programId','cohortId','comboId','groupCode','courseId'].every(key=>params[key]===undefined);
-  if(!pool)throw invalid('Database is not configured.',503,'DATABASE_UNAVAILABLE');
-  const client=await pool.connect();
-  try{
-    await client.query('BEGIN ISOLATION LEVEL READ COMMITTED');
-    // Serialize cache refreshes with academic writes; database invalidation triggers use the same lock.
-    await client.query("SELECT pg_advisory_xact_lock(hashtext('retake-class-proposal-snapshots'))");
-    const c=client;
-    let block=(await c.query(`SELECT period.*,
-      to_char(period."StartDate",'YYYY-MM-DD') AS "CalendarStart",to_char(period."EndDate",'YYYY-MM-DD') AS "CalendarEnd",
-      to_char(year."StartDate",'YYYY-MM-DD') AS "YearStart",to_char(year."EndDate",'YYYY-MM-DD') AS "YearEnd",
-      (SELECT to_char(next."StartDate",'YYYY-MM-DD') FROM "AcademicPeriods" next
-        WHERE next."Kind"='SEMESTER' AND next."StartDate">period."StartDate" ORDER BY next."StartDate" LIMIT 1) AS "NextSemesterStart",
-      to_jsonb(parent) AS "ParentSemester"
-      FROM "AcademicPeriods" period
-      LEFT JOIN "AcademicYears" year ON year."AcademicYearID"=period."AcademicYearID"
-      LEFT JOIN "AcademicPeriods" parent ON parent."AcademicPeriodID"=CASE WHEN $2::boolean THEN period."AcademicPeriodID" ELSE period."ParentPeriodID" END
-      WHERE period."AcademicPeriodID"=$1`,[periodId,preview])).rows[0];
+  return retakeRepo.withRetakeSnapshotTransaction(async c=>{
+    let block=await retakeRepo.planningPeriod(c,periodId,preview);
     if(!block)throw invalid('Block period not found.',404,'BLOCK_PERIOD_NOT_FOUND');
     let calendarPreview:Row|null=null;
     if(preview){
@@ -54,21 +39,12 @@ export async function retakeClassProposals(params:Row){
     if(!preview&&(new Date(block.StartDate)<new Date(parent.StartDate)||new Date(block.EndDate)>new Date(parent.EndDate)))
       throw invalid('Block 3 must be within its parent semester.',409,'BLOCK_OUTSIDE_PARENT_SEMESTER');
     if(new Date(block.EndDate).getTime()+86400000<=Date.now())throw invalid('Select a Block 3 that has not ended.',409,'BLOCK_ALREADY_ENDED');
-    if(courseId&&!(await c.query('SELECT 1 FROM "Courses" WHERE "CourseID"=$1',[courseId])).rowCount)throw invalid('Course not found.',404);
+    if(courseId&&!(await retakeRepo.courseExists(c,courseId)))throw invalid('Course not found.',404);
     const majorId=params.majorId===undefined?null:positiveId(params.majorId,'majorId');
     if(cacheable){
-      const snapshot=(await c.query(`SELECT snapshot.*,
-        COALESCE((SELECT jsonb_agg(jsonb_build_object('courseId',row."CourseID",'courseCode',course."CourseCode",'courseName',course."CourseName",
-          'demandStudentCount',row."DemandStudentCount",'proposedClassCount',row."ProposedClassCount")
-          ORDER BY row."ProposedClassCount" DESC,row."DemandStudentCount" DESC,course."CourseCode")
-          FROM "RetakeClassProposalSnapshotCourses" row JOIN "Courses" course ON course."CourseID"=row."CourseID"
-          WHERE row."SnapshotID"=snapshot."SnapshotID"),'[]'::jsonb) AS items
-        FROM "RetakeClassProposalSnapshots" snapshot
-        WHERE snapshot."AcademicPeriodID"=$1 AND snapshot."SpecializationID" IS NOT DISTINCT FROM $2 AND snapshot."Status"='CURRENT'
-        ORDER BY snapshot."ComputedAt" DESC,snapshot."SnapshotID" DESC LIMIT 1`,[periodId,majorId])).rows[0];
+      const snapshot=await retakeRepo.currentSnapshot(c,periodId,majorId);
       if(snapshot){
         const items=snapshot.items.map((row:Row)=>({...row,...planRetakeClasses(Number(row.demandStudentCount))}));
-        await c.query('COMMIT');
         return makeProposalResponse({params,paging,preview,periodId,block,calendarPreview,items,
           excludedStudentCount:snapshot.ExcludedStudentCount,unresolvedAlternativeStudentCount:snapshot.UnresolvedAlternativeStudentCount,
           page:paging.page,limit:paging.limit,computedAt:new Date(snapshot.ComputedAt).toISOString()});
@@ -78,7 +54,7 @@ export async function retakeClassProposals(params:Row){
     // Each report already reads every student's complete transcript. With a fixed
     // planning period, missing courses and data issues do not depend on the OJT
     // eligibility rules/confirmations, so repeating it for every OJT term adds no demand.
-    const semesterId=requested.ojtSemesterId??(await c.query('SELECT "OJTSemesterID" FROM "OJTSemesters" ORDER BY "OJTSemesterID" DESC LIMIT 1')).rows[0]?.OJTSemesterID;
+    const semesterId=requested.ojtSemesterId??await retakeRepo.latestSemesterId(c);
     const data=semesterId?[await report(c,{...requested,ojtSemesterId:semesterId},undefined,false)]:[];
     const demand=collectRetakeDemand(data);
     const items=demand.items.filter(r=>r.proposedClassCount>0&&(!courseId||r.courseId===courseId));
@@ -86,22 +62,13 @@ export async function retakeClassProposals(params:Row){
     const computedAt=new Date();
     if(cacheable){
       const sourceFingerprint=fingerprint({periodId,majorId,sourceRows:data.map(report=>report.rows.map((row:Row)=>[row.studentId,row.sourceHash]))});
-      const snapshot=(await c.query(`INSERT INTO "RetakeClassProposalSnapshots"
-        ("AcademicPeriodID","SpecializationID","SourceFingerprint","ExcludedStudentCount","UnresolvedAlternativeStudentCount","ComputedAt")
-        VALUES ($1,$2,$3,$4,$5,$6) RETURNING "SnapshotID"`,[periodId,majorId,sourceFingerprint,demand.excludedStudentCount,unresolvedAlternativeStudentCount,computedAt])).rows[0];
-      if(items.length)await c.query(`INSERT INTO "RetakeClassProposalSnapshotCourses"
-        ("SnapshotID","CourseID","DemandStudentCount","ProposedClassCount")
-        SELECT $1,course_id,demand_count,class_count FROM unnest($2::int[],$3::int[],$4::int[]) AS courses(course_id,demand_count,class_count)`,
-        [snapshot.SnapshotID,items.map(item=>item.courseId),items.map(item=>item.demandStudentCount),items.map(item=>item.proposedClassCount)]);
+      const snapshot=await retakeRepo.createSnapshot(c,periodId,majorId,sourceFingerprint,demand.excludedStudentCount,unresolvedAlternativeStudentCount,computedAt);
+      if(items.length)await retakeRepo.createSnapshotCourses(c,snapshot.SnapshotID,items);
     }
     const response=makeProposalResponse({params,paging,preview,periodId,block,calendarPreview,items,
       excludedStudentCount:demand.excludedStudentCount,unresolvedAlternativeStudentCount,page:paging.page,limit:paging.limit,computedAt:computedAt.toISOString(),scope:requested});
-    await c.query('COMMIT');
     return response;
-  }catch(error){
-    await client.query('ROLLBACK');
-    throw error;
-  }finally{client.release();}
+  });
 }
 
 function makeProposalResponse(input:{params:Row;paging:Row;preview:boolean;periodId:number;block:Row;calendarPreview:Row|null;items:Row[];excludedStudentCount:number;unresolvedAlternativeStudentCount:number;page:number;limit:number;computedAt:string;scope?:Row}){

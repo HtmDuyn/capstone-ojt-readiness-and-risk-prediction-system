@@ -1,31 +1,16 @@
-import { recruitmentRosterSql } from './recruitment-roster.repository';
 import type { PoolClient } from 'pg';
 import { createHash } from 'node:crypto';
-import { academicTransaction, audit } from '../academic/academic.repository';
+import { academicTransaction } from '../academic/academic-transaction.service';
+import { audit } from '../system/audit.repository';
 import { inputObject, invalid, positiveId, requiredText, enumValue, pagination, score } from '../students/student.validation';
 
 type Status = 'ELIGIBLE' | 'NOT_ELIGIBLE' | 'REVIEW_REQUIRED';
-export const PASSED_OJT202_REASON = 'Đã đạt OJT202 và hoàn tất học phần thực tập.';
-// The grade history may contain retakes; only the latest OJT202 attempt decides
-// whether the student has already completed OJT and should leave eligibility review.
-export const latestOjt202PassedSql = (studentAlias = 's') => `COALESCE((
-  SELECT latest_grade."Status"='PASSED'
-  FROM "StudentCourseResults" latest_grade
-  JOIN "Courses" latest_course USING ("CourseID")
-  LEFT JOIN "AcademicPeriods" latest_period ON latest_period."AcademicPeriodID"=latest_grade."AcademicPeriodID"
-  WHERE latest_grade."StudentID"=${studentAlias}."StudentID"
-    AND upper(btrim(latest_course."CourseCode"))='OJT202'
-  ORDER BY latest_grade."AttemptNumber" DESC, latest_period."StartDate" DESC NULLS LAST, latest_grade."ResultID" DESC
-  LIMIT 1
-),false)`;
+import { PASSED_OJT202_REASON } from './frontend-results.repository';
+import * as resultRepo from './frontend-results.repository';
+export { PASSED_OJT202_REASON, latestOjt202PassedSql, calculatedEligibilitySql } from './frontend-results.repository';
 export async function markImportedPassedOjt202(client: PoolClient, actorId: number, accountBatchId: string | number, studentIds: number[]) {
   if (!studentIds.length) return 0;
-  const students = (await client.query(`SELECT s."StudentID" AS "studentId",s."ProgramID" AS "programId",
-    COALESCE(credits."Credits"::float8,0) AS "minCredits"
-    FROM "Students" s JOIN "Users" u USING ("UserID")
-    LEFT JOIN "ProgramEligibilityCredits" credits ON credits."ProgramID"=s."ProgramID"
-    WHERE s."StudentID"=ANY($1::int[]) AND s."DeletedAt" IS NULL
-      AND s."Status"='ACTIVE' AND u."Status"='ACTIVE' AND ${latestOjt202PassedSql('s')}`, [studentIds])).rows;
+  const students = await resultRepo.importedPassedStudents(client,studentIds);
   if (!students.length) return 0;
   const checkedAt = new Date().toISOString();
   const results = students.map(student => ({
@@ -36,23 +21,13 @@ export async function markImportedPassedOjt202(client: PoolClient, actorId: numb
   }));
   const key = `import-ojt202:${accountBatchId}`;
   const hash = createHash('sha256').update(JSON.stringify(results.map(result => [result.studentId, result.programId]))).digest('hex');
-  const existing = (await client.query('SELECT "RequestHash","SavedCount" FROM "OJTEligibilityResultBatches" WHERE "SavedBy"=$1 AND "IdempotencyKey"=$2', [actorId, key])).rows[0];
+  const existing = await resultRepo.existingBatchHash(client,actorId,key);
   if (existing) {
     if (existing.RequestHash !== hash) throw invalid('OJT202 import batch belongs to different students.', 409, 'IDEMPOTENCY_CONFLICT');
     return Number(existing.SavedCount);
   }
-  const batch = (await client.query(`INSERT INTO "OJTEligibilityResultBatches"
-    ("IdempotencyKey","RequestHash","SavedBy","SavedCount","Results")
-    VALUES ($1,$2,$3,$4,$5) RETURNING "BatchID","SavedAt"`,
-    [key, hash, actorId, results.length, JSON.stringify(results)])).rows[0];
-  await client.query(`INSERT INTO "StudentOJTCalculatedResults"
-    ("StudentID","BatchID","ProgramID","Status","Result","CheckedAt","SavedAt","SavedBy")
-    SELECT (item->>'studentId')::int,$2,(item->>'programId')::int,'ELIGIBLE',item-'programId',
-      (item->>'checkedAt')::timestamptz,$3,$4 FROM jsonb_array_elements($1::jsonb) item
-    ON CONFLICT ("StudentID") DO UPDATE SET "BatchID"=EXCLUDED."BatchID",
-      "ProgramID"=EXCLUDED."ProgramID","Status"=EXCLUDED."Status","Result"=EXCLUDED."Result",
-      "CheckedAt"=EXCLUDED."CheckedAt","SavedAt"=EXCLUDED."SavedAt","SavedBy"=EXCLUDED."SavedBy"`,
-    [JSON.stringify(results), batch.BatchID, batch.SavedAt, actorId]);
+  const batch = await resultRepo.createBatch(client,key,hash,actorId,results.length,results);
+  await resultRepo.saveImportedPassedResults(client,results,batch.BatchID,batch.SavedAt,actorId);
   await audit(client, actorId, 'OJTEligibilityResultBatches', batch.BatchID,
     'SAVE_IMPORT_OJT202_ELIGIBILITY', null, { studentIds: results.map(result => result.studentId) });
   return results.length;
@@ -105,14 +80,6 @@ export function parseOjtEligibilityResults(body: unknown) {
   return { idempotencyKey, source: 'BACKEND' as const, results, requestHash, rule };
 }
 
-async function recruitmentRosterSummary(client: PoolClient, batchId: number) {
-  const row = (await client.query(`SELECT count(*)::int AS "eligibleCount",
-    count(*) FILTER (WHERE "RoundID" IS NOT NULL)::int AS "assignedCount",
-    count(*) FILTER (WHERE "RoundID" IS NULL)::int AS "waitingCount"
-    FROM (${recruitmentRosterSql}) derived_roster WHERE "BatchID"=$1`, [batchId])).rows[0];
-  return row;
-}
-
 export async function saveOjtEligibilityResults(
   body: unknown,
   actorId: number,
@@ -125,37 +92,29 @@ export async function saveOjtEligibilityResults(
     if (typeof input.rule.maxUnpassedCourses === 'number') active.maxUnpassedCourses = input.rule.maxUnpassedCourses;
     if (input.rule.version !== 0)
       throw invalid('Quy tắc xét OJT đã thay đổi. Vui lòng xét lại.', 409, 'OJT_POLICY_CHANGED');
-    const actor = (await client.query(`SELECT r."RoleCode" FROM "Users" u JOIN "Roles" r USING("RoleID") WHERE u."UserID"=$1 AND u."Status"='ACTIVE' FOR SHARE OF u`, [actorId])).rows[0];
+    const actor = await resultRepo.activeAcademicActor(client,actorId);
     if (!actor || !['ADMIN', 'ACADEMIC'].includes(actor.RoleCode)) throw invalid('Academic access required.', 403, 'FORBIDDEN');
-    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`frontend-ojt-results:${actorId}:${input.idempotencyKey}`]);
-    const existing = (await client.query('SELECT * FROM "OJTEligibilityResultBatches" WHERE "SavedBy"=$1 AND "IdempotencyKey"=$2', [actorId, input.idempotencyKey])).rows[0];
+    await resultRepo.lockResultBatchKey(client,actorId,input.idempotencyKey);
+    const existing = await resultRepo.existingBatch(client,actorId,input.idempotencyKey);
     if (existing) {
       if (existing.RequestHash !== input.requestHash) throw invalid('This idempotency key belongs to different results.', 409, 'IDEMPOTENCY_CONFLICT');
       return { batchId: existing.BatchID, savedCount: existing.SavedCount,
-        ...await recruitmentRosterSummary(client, existing.BatchID), replayed: true };
+        ...await resultRepo.recruitmentRosterSummary(client, existing.BatchID), replayed: true };
     }
     const ids = input.results.map(result => result.studentId);
-    const students = (await client.query(`SELECT s."StudentID",s."ProgramID",s."Status",u."Status" AS "AccountStatus",
-      ${latestOjt202PassedSql('s')} AS "HasPassedOjt202",
-      (SELECT max(COALESCE(h."UpdatedAt",h."CreatedAt")) FROM "StudentCourseResults" h WHERE h."StudentID"=s."StudentID") AS "HistoryUpdatedAt"
-      FROM "Students" s JOIN "Users" u ON u."UserID"=s."UserID"
-      WHERE s."StudentID"=ANY($1::int[]) AND s."DeletedAt" IS NULL ORDER BY s."StudentID" FOR UPDATE OF s FOR SHARE OF u`, [ids])).rows;
+    const students = await resultRepo.lockResultStudents(client,ids);
     if (students.length !== ids.length) throw invalid('One or more students do not exist or have been deleted.', 409, 'RESULT_STUDENT_NOT_FOUND');
     if (students.some(row => row.Status !== 'ACTIVE' || row.AccountStatus !== 'ACTIVE')) throw invalid('All students and their accounts must be active.', 409, 'RESULT_STUDENT_INACTIVE');
     const inputTimes = new Map(input.results.map(row => [row.studentId, new Date(row.checkedAt).getTime()]));
     if (students.some(row => row.HistoryUpdatedAt && new Date(row.HistoryUpdatedAt).getTime() > inputTimes.get(row.StudentID)!)) throw invalid('Course history changed after calculation. Recalculate before saving.', 409, 'ELIGIBILITY_RESULT_STALE');
-    const current = (await client.query(`SELECT saved."StudentID",saved."CheckedAt",saved."Status",
-      ${calculatedEligibilitySql('s')} AS result,
-      ${latestOjt202PassedSql('s')} AS "HasPassedOjt202"
-      FROM "StudentOJTCalculatedResults" saved JOIN "Students" s USING ("StudentID") WHERE saved."StudentID"=ANY($1::int[])`, [ids])).rows;
+    const current = await resultRepo.currentResults(client,ids);
     const previous = new Map(current.map(row => [row.StudentID, new Date(row.CheckedAt).getTime()]));
     if (input.results.some(row => (previous.get(row.studentId) ?? 0) > new Date(row.checkedAt).getTime())) throw invalid('Newer results already exist. Recalculate before saving.', 409, 'ELIGIBILITY_RESULT_STALE');
     const studentById = new Map(students.map(row => [row.StudentID, row]));
-    const programCredits = (await client.query('SELECT "ProgramID","Credits"::float8 AS "Credits" FROM "ProgramEligibilityCredits" WHERE "ProgramID"=ANY($1::int[])', [[...new Set(students.map(row => row.ProgramID).filter((id:number|null):id is number=>id!==null))]])).rows;
+    const programCredits = await resultRepo.programCreditsFor(client,[...new Set(students.map(row => row.ProgramID).filter((id:number|null):id is number=>id!==null))]);
     const creditsByProgram = new Map(programCredits.map(row => [row.ProgramID, Number(row.Credits)]));
     for (const student of students) if (student.ProgramID == null || !creditsByProgram.has(student.ProgramID)) throw invalid('Thiếu mức tín chỉ xét OJT cho khung chương trình của sinh viên.', 409, 'PROGRAM_ELIGIBILITY_CREDITS_REQUIRED');
-    const batch = (await client.query(`INSERT INTO "OJTEligibilityResultBatches" ("IdempotencyKey","RequestHash","SavedBy","SavedCount","Results") VALUES ($1,$2,$3,$4,$5) RETURNING "BatchID","SavedAt"`,
-      [input.idempotencyKey, input.requestHash, actorId, ids.length, JSON.stringify(input.results)])).rows[0];
+    const batch = await resultRepo.createBatch(client,input.idempotencyKey,input.requestHash,actorId,ids.length,input.results);
     const programs = new Map(students.map(row => [row.StudentID, row.ProgramID]));
     // One set-based upsert; no recalculation or per-student write round trips.
     const { maxUnpassedCourses, ...creditRule } = active;
@@ -175,44 +134,20 @@ export async function saveOjtEligibilityResults(
         : result.reasons;
       return { ...result, status, reasons, source: input.source, policyVersion: active.version, rule: { ...savedRule, minCredits }, programId: programs.get(result.studentId) ?? null };
     });
-    await client.query(`INSERT INTO "StudentOJTCalculatedResults" ("StudentID","BatchID","ProgramID","Status","Result","CheckedAt","SavedAt","SavedBy")
-      SELECT (item->>'studentId')::int,$2,(item->>'programId')::int,item->>'status',item-'programId',(item->>'checkedAt')::timestamptz,$3,$4
-      FROM jsonb_array_elements($1::jsonb) item
-      ON CONFLICT ("StudentID") DO UPDATE SET "BatchID"=EXCLUDED."BatchID","ProgramID"=EXCLUDED."ProgramID","Status"=EXCLUDED."Status",
-        "Result"=EXCLUDED."Result","CheckedAt"=EXCLUDED."CheckedAt","SavedAt"=EXCLUDED."SavedAt","SavedBy"=EXCLUDED."SavedBy"`,
-      [JSON.stringify(records), batch.BatchID, batch.SavedAt, actorId]);
+    await resultRepo.saveResults(client,records,batch.BatchID,batch.SavedAt,actorId);
     await audit(client, actorId, 'OJTEligibilityResultBatches', batch.BatchID, `SAVE_${assessmentSource}_ELIGIBILITY`, null, { savedCount: ids.length, studentIds: ids });
     return { batchId: batch.BatchID, savedCount: ids.length,
-      ...await recruitmentRosterSummary(client, batch.BatchID), replayed: false };
+      ...await resultRepo.recruitmentRosterSummary(client, batch.BatchID), replayed: false };
   }, existingClient);
 }
-
-export const calculatedEligibilitySql = (studentAlias = 's') => `(SELECT result."Result" || jsonb_build_object('source',COALESCE(result."Result"->>'source','FRONTEND'),'batchId',result."BatchID",'savedAt',result."SavedAt",'savedBy',result."SavedBy",
-  'isStale',result."ProgramID" IS DISTINCT FROM ${studentAlias}."ProgramID"
-    OR (NOT (result."Status"='ELIGIBLE' AND COALESCE(result."Result"->'reasons','[]'::jsonb)
-        @> '["${PASSED_OJT202_REASON}"]'::jsonb)
-      AND NOT EXISTS (SELECT 1 FROM "ProgramEligibilityCredits" current_credit
-        WHERE current_credit."ProgramID"=${studentAlias}."ProgramID"
-          AND current_credit."Credits"::numeric=(result."Result"->'rule'->>'minCredits')::numeric))
-    OR ${studentAlias}."Status"<>'ACTIVE'
-    OR EXISTS(SELECT 1 FROM "StudentCourseResults" history WHERE history."StudentID"=${studentAlias}."StudentID" AND COALESCE(history."UpdatedAt",history."CreatedAt")>result."CheckedAt"
-      AND (history."SourceReference" IS DISTINCT FROM 'AUTO_OJT_ENROLLMENT' OR history."Status" IS DISTINCT FROM 'IN_PROGRESS'))
-    OR (${latestOjt202PassedSql(studentAlias)}
-        AND NOT (result."Status"='ELIGIBLE' AND COALESCE(result."Result"->'reasons','[]'::jsonb)
-          @> '["${PASSED_OJT202_REASON}"]'::jsonb)))
-  FROM "StudentOJTCalculatedResults" result WHERE result."StudentID"=${studentAlias}."StudentID")`;
 
 export async function listOjtEligibilityResults(params: Record<string, unknown>) {
   const p = pagination(params, ['studentId', 'status']);
   const studentId = params.studentId === undefined ? null : positiveId(params.studentId, 'studentId');
   const status = params.status === undefined ? null : enumValue(params.status, ['ELIGIBLE', 'NOT_ELIGIBLE', 'REVIEW_REQUIRED'], 'status');
   return academicTransaction(async client => {
-    const where = `WHERE s."DeletedAt" IS NULL AND ($1::int IS NULL OR s."StudentID"=$1) AND ($2::text IS NULL OR r."Status"=$2)`;
-    const args = [studentId, status];
-    const total = (await client.query(`SELECT count(*)::int AS total FROM "StudentOJTCalculatedResults" r JOIN "Students" s USING("StudentID") ${where}`, args)).rows[0].total;
-    const rows = (await client.query(`SELECT ${calculatedEligibilitySql()} AS result,u."FullName" AS "fullName",s."StudentCode" AS "studentCode"
-      FROM "StudentOJTCalculatedResults" r JOIN "Students" s USING("StudentID") JOIN "Users" u ON u."UserID"=s."UserID" ${where}
-      ORDER BY r."SavedAt" DESC,s."StudentID" LIMIT $3 OFFSET $4`, [...args, p.limit, p.offset])).rows;
+    const total = await resultRepo.resultCount(client,studentId,status);
+    const rows = await resultRepo.resultPage(client,studentId,status,p.limit,p.offset);
     return { items: rows.map(row => ({ ...row.result, fullName: row.fullName, studentCode: row.studentCode })), total, page: p.page, limit: p.limit };
   });
 }

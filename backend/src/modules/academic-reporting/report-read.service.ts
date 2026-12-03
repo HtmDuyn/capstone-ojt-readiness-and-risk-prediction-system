@@ -1,7 +1,8 @@
-import { enrichListRows } from '../../shared/list-context';
-import { readTransaction } from '../qhdn/read.repository';
+import { courseExistsForReport } from './report-read.repository';
+import { enrichListRows } from '../list-context/list-context.repository';
+import { readTransaction } from '../../database/read-transaction';
 import { invalid,positiveId,pagination,enumValue } from '../students/student.validation';
-import { scopeKeys,type Row } from './report.repository';
+import { scopeKeys,type Row } from './report.service';
 import { demandRows } from './report-format';
 import { readReports } from './read-scope';
 export { csvReport } from './report-format';
@@ -32,8 +33,8 @@ export async function courseDemand(params:Row,exporting=false) {
   const excludeNonOjtCreditCourses=params.excludeNonOjtCreditCourses==='true';
   if(!exporting&&params.format!==undefined)throw invalid('format is only supported for export.');
   return readTransaction(async c=>{
-    const {requested,scopes,data}=await readReports(c,params,['includeInProgress','excludeNonOjtCreditCourses','courseId','format'],false,true);
-    if(courseId&&!(await c.query('SELECT 1 FROM "Courses" WHERE "CourseID"=$1',[courseId])).rowCount)throw invalid('Course not found.',404);
+    const {requested,scopes,data}=await readReports(c,params,['includeInProgress','excludeNonOjtCreditCourses','courseId','format'],false);
+    if(courseId&&!(await courseExistsForReport(c, [courseId])).rowCount)throw invalid('Course not found.',404);
     const details=data.flatMap(d=>d.period?demandRows(d,withProgress):[])
       .filter(r=>(!courseId||r.courseId===courseId)&&(!excludeNonOjtCreditCourses||r.excludedFromOjtCredits!==true));
     const byCourse=new Map<string,Row>();

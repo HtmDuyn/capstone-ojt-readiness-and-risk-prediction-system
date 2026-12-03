@@ -1,18 +1,18 @@
 import { pool } from '../../config/database';
 import { logger } from '../../config/logger';
-import { academicTransaction } from '../academic/academic.repository';
+import { writeTransaction } from '../../database/write-transaction';
+import * as recruitmentRepo from './enterprise-recruitment.repository';
 
 // Operates exclusively on posts explicitly submitted through the enterprise API.
 export async function advanceEnterpriseRecruitment() {
-  try { return await academicTransaction(async c => {
+  try { return await writeTransaction(async c => {
     let carried=0;
-    if((await c.query(`SELECT to_regprocedure('public."CarryForwardRecruitmentPosts"(integer)') IS NOT NULL AS ready`)).rows[0].ready){
-      const windows=(await c.query(`SELECT "WindowID" FROM "RecruitmentWindows" WHERE "Status"='OPEN' AND "PostingStartsAt"<=clock_timestamp() AND "PostingEndsAt">clock_timestamp()`)).rows;
-      for(const w of windows)carried+=Number((await c.query('SELECT public."CarryForwardRecruitmentPosts"($1) AS n',[w.WindowID])).rows[0].n);
+    if(await recruitmentRepo.carryForwardAvailable(c)){
+      const windows=await recruitmentRepo.openPostingWindows(c);
+      for(const w of windows)carried+=await recruitmentRepo.carryForwardPosts(c,w.WindowID);
     }
-    const result = await c.query('SELECT public."AdvanceEnterpriseRecruitment"() AS continued');
-    return Number(result.rows[0].continued)+carried;
-  }, undefined, 'try'); }
+    return await recruitmentRepo.advanceRecruitment(c)+carried;
+  }, undefined, {advisoryLock:'academic-calendar',lockMode:'try'}); }
   catch (error) {
     if ((error as { code?: string }).code === '55P03') return 0;
     throw error;

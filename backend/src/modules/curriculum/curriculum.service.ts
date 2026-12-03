@@ -1,18 +1,19 @@
 import type { PoolClient } from 'pg';
 import { metadata, inputObject, requiredText, optionalText, invalid, assertAcyclic, loadCourseLookup, type CourseLookup } from './curriculum.validation';
-import { detail } from './curriculum.repository';
+import { specializationExists, saveCurriculumMetadata, createCurriculumMetadata, saveCurriculumGradingPolicy, createCurriculumCombo } from './curriculum.repository';
+import { detail } from './curriculum-record.service';
 import { normalizeCourses, normalizeCombo, normalizePrerequisites, normalizeEquivalences, validateComboCapacity, type Row } from './curriculum.structure';
 
 export async function writeMetadata(client:PoolClient,body:unknown,actorId:number,id?:number,allowMissingYear=false) {
   const value=metadata(body,!!id,allowMissingYear),fields=value.fields;
-  if(fields.SpecializationID!==undefined && !(await client.query('SELECT 1 FROM "Specializations" WHERE "SpecializationID"=$1',[fields.SpecializationID])).rowCount)throw invalid('majorId does not identify an existing specialization.');
-  const entries=Object.entries(fields),args=entries.map(([,v])=>v);
+  if(fields.SpecializationID!==undefined && !await specializationExists(client,fields.SpecializationID))throw invalid('majorId does not identify an existing specialization.');
+  const entries=Object.entries(fields);
   if(id) {
-    if(entries.length)await client.query(`UPDATE "TrainingPrograms" SET ${entries.map(([k],i)=>`"${k}"=$${i+1}`).join(',')},"UpdatedAt"=now() WHERE "ProgramID"=$${args.length+1}`,[...args,id]);
+    if(entries.length)await saveCurriculumMetadata(client,id,fields);
   }else{
-    id=(await client.query(`INSERT INTO "TrainingPrograms" (${entries.map(([k])=>`"${k}"`).join(',')},"CreatedBy","Status") VALUES (${entries.map((_,i)=>`$${i+1}`).join(',')},$${args.length+1},'DRAFT') RETURNING "ProgramID"`,[...args,actorId])).rows[0].ProgramID as number;
+    id=await createCurriculumMetadata(client,fields,actorId);
   }
-  if(value.gpaScale!==undefined)await client.query(`INSERT INTO "AcademicGradingPolicies" ("ProgramID","GpaScale","RetakePolicy","ConfirmedBy") VALUES ($1,$2,'LATEST',$3) ON CONFLICT ("ProgramID") DO UPDATE SET "GpaScale"=EXCLUDED."GpaScale","RetakePolicy"='LATEST',"ConfirmedBy"=EXCLUDED."ConfirmedBy","ConfirmedAt"=now()`,[id,value.gpaScale,actorId]);
+  if(value.gpaScale!==undefined)await saveCurriculumGradingPolicy(client,id,value.gpaScale,actorId);
   return id;
 }
 export function comboMetadata(body:unknown) {
@@ -20,7 +21,7 @@ export function comboMetadata(body:unknown) {
   return {code:requiredText(b.code,'code',50).toUpperCase(),name:requiredText(b.name,'name',200),selectionGroup:optionalText(b.selectionGroup,'selectionGroup',50),note:optionalText(b.note,'note',2000)};
 }
 export async function insertCombo(client:PoolClient,id:number,b:Row) {
-  return (await client.query(`INSERT INTO "ProgramCombos" ("ProgramID","ComboCode","ComboName","SelectionGroup","Note") VALUES ($1,$2,$3,$4,$5) RETURNING "ProgramComboID"`,[id,b.code,b.name,b.selectionGroup,b.note])).rows[0].ProgramComboID as number;
+  return createCurriculumCombo(client,id,b as {code:string;name:string;selectionGroup:string|null;note:string|null});
 }
 export async function publicationIssues(client:PoolClient,id:number,allowMissingYear=false) {
   return publicationIssuesForData(client,await detail(client,id),undefined,allowMissingYear);

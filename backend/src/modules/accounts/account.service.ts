@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { queueNotices } from '../../shared/notification.service';
 import { deliverAccountEmailsNow, type EmailDeliveryResult } from '../imports/account-email-delivery.service';
 import { accountEmail } from '../../shared/account-email';
-import { audit } from '../academic/academic.repository';
+import { audit } from '../system/audit.repository';
 
 import type {
   RoleCode,
@@ -23,6 +23,13 @@ import {
   existsByUsername,
   findAccountById,
   findAccounts,
+  nextStaffUsername,
+  setTemporaryPasswordExpiry,
+  lockAccount,
+  findRoleCode,
+  emailUsedByAnotherAccount,
+  saveAccountFields,
+  saveOwnProfileFields,
 } from "./account.repository";
 
 import type {
@@ -249,16 +256,13 @@ export const createNewAccount = async (
   const { account, emailId } = await accountTransaction(async client => {
     let username = suppliedUsername;
     if (!username) {
-      await client.query('SELECT pg_advisory_xact_lock($1,$2)', [2026, 1121]);
-      const next = (await client.query<{ next: string }>(`SELECT (COALESCE(MAX(substring(lower("Username") from 7)::bigint),0)+1)::text AS next
-        FROM "Users" WHERE lower("Username") ~ '^staff_[0-9]+$'`)).rows[0].next;
-      username = `staff_${next.padStart(6, '0')}`;
+      username = await nextStaffUsername(client);
     }
     const created = await createAccount(
       username, passwordHash, email, fullName, phone, roleId, client,
     );
     if (temporaryExpiresAt) {
-      await client.query(`UPDATE "Users" SET "MustChangePassword"=true,"TemporaryPasswordExpiresAt"=$2 WHERE "UserID"=$1`, [created.id, temporaryExpiresAt]);
+      await setTemporaryPasswordExpiry(client, created.id, temporaryExpiresAt);
     }
     const [notice] = await queueNotices(client, [{ userId: created.id, email }], {
       title: 'Tài khoản hệ thống OJT đã được tạo',
@@ -281,7 +285,7 @@ export const updateAccount = async (
   const userId = parseId(requestedUserId);
   if (!Object.values(input).some(value => value !== undefined)) throw createError('Provide at least one field to update.',400,'INVALID_ACCOUNT_INPUT');
   return accountTransaction(async client => {
-    await client.query('SELECT "UserID" FROM "Users" WHERE "UserID"=$1 FOR UPDATE',[userId]);
+    await lockAccount(client, userId);
     const existing = await findAccountById(userId,client);
     if (!existing) throw createError('Account not found.',404,'ACCOUNT_NOT_FOUND');
     const fullName = input.fullName !== undefined ? normalizeRequiredString(input.fullName,'fullName') : existing.full_name;
@@ -292,12 +296,12 @@ export const updateAccount = async (
     if (!['ACTIVE','LOCKED','INACTIVE'].includes(status)) throw createError('Invalid account status.',400,'INVALID_STATUS');
     if (userId === currentUserId && status !== 'ACTIVE') throw createError('You cannot deactivate your current account.',400,'SELF_STATUS_CHANGE_NOT_ALLOWED');
     if (userId === currentUserId && roleId !== existing.role_id) throw createError('You cannot change your own role.',400,'SELF_ROLE_CHANGE_NOT_ALLOWED');
-    const role = (await client.query('SELECT "RoleCode" AS code FROM "Roles" WHERE "RoleID"=$1',[roleId])).rows[0];
+    const role = await findRoleCode(client, roleId);
     if (!role) throw createError('Role not found.',404,'ROLE_NOT_FOUND');
     if (roleId !== existing.role_id && ['STUDENT','ENTERPRISE'].includes(role.code)) throw createError('Use import to provision student or enterprise identities.',403,'IMPORT_REQUIRED');
     if ((existing.studentId !== null && role.code !== 'STUDENT') || (existing.enterpriseId !== null && role.code !== 'ENTERPRISE')) throw createError('Role conflicts with the linked student or enterprise profile.',409,'ROLE_PROFILE_CONFLICT');
-    if ((await client.query('SELECT 1 FROM "Users" WHERE LOWER("Email")=LOWER($1) AND "UserID"<>$2',[email,userId])).rowCount) throw createError('Email already exists.',409,'EMAIL_EXISTS');
-    await client.query('UPDATE "Users" SET "FullName"=$2,"Phone"=$3,"Email"=$4,"Status"=$5::varchar,"RoleID"=$6::int, "AuthVersion"="AuthVersion" + CASE WHEN "Status" IS DISTINCT FROM $5::varchar OR "RoleID" IS DISTINCT FROM $6::int THEN 1 ELSE 0 END, "UpdatedAt"=CURRENT_TIMESTAMP WHERE "UserID"=$1',[userId,fullName,phone,email,status,roleId]);
+    if (await emailUsedByAnotherAccount(client, email, userId)) throw createError('Email already exists.',409,'EMAIL_EXISTS');
+    await saveAccountFields(client, userId, { fullName, phone, email, status, roleId });
     const before: Record<string, unknown> = { fullName: existing.full_name, phone: existing.phone, email: existing.email, status: existing.status, roleId: existing.role_id };
     const after = { fullName, phone, email, status, roleId };
     if (Object.entries(after).some(([key, value]) => before[key] !== value)) {
@@ -327,7 +331,7 @@ export const getOwnProfile = async (
 };
 
 export const updateProfile = async (userId:number,input:UpdateOwnProfileInput):Promise<AccountRecord> => accountTransaction(async client=>{
- await client.query('SELECT "UserID" FROM "Users" WHERE "UserID"=$1 FOR UPDATE',[userId]);
+ await lockAccount(client, userId);
  const existing=await findAccountById(userId,client);
  if(!existing)throw createError('Account not found.',404,'ACCOUNT_NOT_FOUND');
  const fields:Record<string,unknown>={};
@@ -335,7 +339,7 @@ export const updateProfile = async (userId:number,input:UpdateOwnProfileInput):P
  if(input.phone!==undefined){fields.Phone=normalizePhone(input.phone);if(String(fields.Phone??'').length>20)throw createError('phone must not exceed 20 characters.',400,'INVALID_PROFILE_INPUT');}
  const keys=Object.keys(fields);
  if(!keys.length)throw createError('Provide personal profile fields to update.',400,'INVALID_PROFILE_INPUT');
- await client.query('UPDATE "Users" SET '+keys.map((key,i)=>'"'+key+'"=$'+(i+2)).join(',')+',"UpdatedAt"=CURRENT_TIMESTAMP WHERE "UserID"=$1',[userId,...Object.values(fields)]);
+ await saveOwnProfileFields(client, userId, fields);
  const before: Record<string, unknown> = { FullName: existing.full_name, Phone: existing.phone };
  if(keys.some(key=>before[key]!==fields[key]))await audit(client,userId,'Users',userId,'UPDATE_ACCOUNT',Object.fromEntries(keys.map(key=>[key,before[key]])),fields);
  return (await findAccountById(userId,client))!;

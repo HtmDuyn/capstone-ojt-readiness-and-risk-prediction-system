@@ -3,13 +3,14 @@ import { type RequestHandler } from 'express';
 
 import { positiveId } from '../../../modules/students/student.validation';
 import { dashboardCandidates, enterpriseProfile, enterpriseCandidates, enterpriseCandidatePeriods, enterpriseInternships, enterpriseCandidateCV } from '../../../modules/enterprise/enterprise.service';
-import { decision, evaluate } from '../../../modules/qhdn/workflow.service';
+import { decision } from '../../../modules/ojt-coordination/workflow.service';
+import { submitEvaluation } from '../../../modules/enterprise/bulk-evaluation.service';
 import { bulkAcceptance } from '../../../modules/enterprise/bulk-acceptance.service';
 import { bulkRejection } from '../../../modules/enterprise/bulk-rejection.service';
 import { bulkEvaluate } from '../../../modules/enterprise/bulk-evaluation.service';
 import { enterpriseWindows, enterprisePosts, saveEnterprisePost, deleteEnterprisePost } from '../../../modules/enterprise/enterprise-recruitment.service';
 
-import { dashboardTasks, assignTasks, deleteUnusedTask } from '../../../modules/qhdn/task.service';
+import { dashboardTasks, assignTasks, deleteUnusedTask } from '../../../modules/internship-tasks/task.service';
 import { getEnterpriseGradingCriteria } from '../../../modules/academic/grading-criteria.service';
 
 const handle = (work: (req: any) => Promise<unknown>, status = 200): RequestHandler => async (req,res,next) => {
@@ -47,4 +48,4 @@ export const patchCandidatesIdDecision = handle(req=>decision(positiveId(req.par
 export const getInternships = handle(req=>enterpriseInternships(req.query,req.user));
 export const getInternshipsGradingCriteria = handle(req=>getEnterpriseGradingCriteria(req.query,req.user));
 export const postInternshipsEvaluationsBulk = handle(req=>bulkEvaluate(req.body,req.user));
-export const putInternshipsIdEvaluation = handle(req=>evaluate(positiveId(req.params.id),req.body,req.user));
+export const putInternshipsIdEvaluation = handle(req=>submitEvaluation(positiveId(req.params.id),req.body,req.user));

@@ -1,13 +1,10 @@
 import type { PoolClient } from 'pg';
 import { invalid } from '../students/student.validation';
 import type { Row } from './recruitment.repository';
+import * as recruitmentRepo from './recruitment.repository';
 
 export async function recruitmentSchemaReady(c: PoolClient): Promise<boolean> {
-  const result=await c.query(`SELECT to_regclass('public."RecruitmentCampaigns"') IS NOT NULL
-    AND (SELECT count(*) FROM pg_attribute WHERE attrelid=to_regclass('public."RecruitmentWindows"')
-      AND attname=ANY(ARRAY['CampaignID','RoundNumber','ResultsFinalizedAt','ResultsFinalizedBy','ResultsSummary']) AND NOT attisdropped)=5
-    AND EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('public."OJTRegistrationWindows"') AND attname='RecruitmentRoundID' AND NOT attisdropped) AND EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('public."RecruitmentCampaigns"') AND attname='ScheduleVersion' AND NOT attisdropped) AS ready`);
-  return result.rows[0].ready===true;
+  return recruitmentRepo.recruitmentSchemaReady(c);
 }
 export async function requireRecruitmentSchema(c: PoolClient) {
   if(!await recruitmentSchemaReady(c))throw invalid('Database chưa đồng bộ schema đợt tuyển dụng. Script chuẩn nằm tại db/database; chạy script sẽ khởi tạo lại các bảng ứng dụng.',503,'RECRUITMENT_MIGRATION_REQUIRED');
@@ -25,12 +22,11 @@ export function phaseIsOpen(w: Row, action:'POSTING'|'APPLICATION'|'RESULTS'): b
  return now>=new Date(w[start]).getTime()&&now<new Date(w[end]).getTime();
 }
 export async function requireThreePhaseSchema(c: PoolClient) {
- if(!(await c.query(`SELECT to_regprocedure('public."ExpireRecruitmentResponses"()') IS NOT NULL AS ready`)).rows[0].ready)
+ if(!await recruitmentRepo.responseExpiryReady(c))
   throw invalid('Database chưa đồng bộ schema đợt tuyển dụng ba giai đoạn. Script chuẩn nằm tại db/database; chạy script sẽ khởi tạo lại các bảng ứng dụng.',503,'RECRUITMENT_MIGRATION_REQUIRED');
 }
 export async function expireRecruitmentResponses(c: PoolClient) {
- const ready=(await c.query(`SELECT to_regprocedure('public."ExpireRecruitmentResponses"()') IS NOT NULL AS ready`)).rows[0].ready;
- if(ready)await c.query('SELECT public."ExpireRecruitmentResponses"()');
+ if(await recruitmentRepo.responseExpiryReady(c))await recruitmentRepo.expireResponses(c);
 }
 
 export function currentRoundPhase(w: Row): string {
@@ -77,13 +73,16 @@ export function assertRoundPhase(w: Row, action:'POSTING'|'APPLICATION'|'RESULTS
  }else if(currentRoundPhase(w)!=='OPEN')throw invalid('Thao tác nằm ngoài thời gian đợt tuyển dụng con.',409,'RECRUITMENT_WINDOW_CLOSED');
 }
 export async function assertPostPhase(c: PoolClient, postId: number, phase: 'APPLICATION' | 'RESULTS') {
-  const w = (await c.query(`SELECT w.*,ap."Kind",ap."Status" AS "PeriodStatus",o."AcademicPeriodID" AS "LinkedPeriodID",
-    clock_timestamp() AS "DatabaseNow" FROM "RecruitmentPosts" p
-    JOIN "RecruitmentWindows" w ON w."WindowID"=p."WindowID"
-    JOIN "AcademicPeriods" ap ON ap."AcademicPeriodID"=w."AcademicPeriodID"
-    JOIN "OJTSemesters" o ON o."OJTSemesterID"=w."OJTSemesterID" WHERE p."PostID"=$1 FOR UPDATE OF w`, [postId])).rows[0];
+  const w = await recruitmentRepo.postRoundForUpdate(c,postId);
   if(w?.CampaignID&&(w.Kind!=='SEMESTER'||w.LinkedPeriodID!==w.AcademicPeriodID||['CLOSED','ARCHIVED'].includes(w.PeriodStatus)))
     throw invalid('Học kỳ tuyển dụng không còn khả dụng.',409,'RECRUITMENT_PERIOD_UNAVAILABLE');
   if (w) assertRoundPhase(w, phase);
   return !!w?.CampaignID;
+}
+
+export function assertOpen(w: Row) {
+ if(w.Kind!=='SEMESTER'||w.LinkedPeriodID!==w.AcademicPeriodID||['CLOSED','ARCHIVED'].includes(w.PeriodStatus))
+  throw invalid('The academic semester is unavailable or its OJT link changed.',409,'RECRUITMENT_PERIOD_UNAVAILABLE');
+ if(w.Status!=='OPEN'||w.DatabaseNow<new Date(w.StartsAt)||w.DatabaseNow>=new Date(w.EndsAt))
+  throw invalid('Recruitment intake is closed or outside its deadline.',409,'RECRUITMENT_WINDOW_CLOSED');
 }

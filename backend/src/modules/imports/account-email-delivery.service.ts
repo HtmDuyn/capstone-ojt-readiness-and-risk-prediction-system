@@ -1,5 +1,5 @@
-import { query } from '../../config/database';
-import { deliverEmails } from '../../jobs/provisioning';
+import { findImportAccountEmailIds, findAccountEmailStatuses } from './account-email-delivery.repository';
+import { deliverEmails } from '../email-outbox/email-delivery.service';
 import { mailIsConfigured } from '../../config/mail';
 
 export type EmailDeliveryResult = {
@@ -14,10 +14,7 @@ export async function deliverAccountEmailsNow(target: { batchId: string | number
   let total = 0;
   try {
     const emailIds = 'batchId' in target
-      ? (await query<{ id: string }>(`SELECT e."EmailID"::text AS id FROM "EmailOutbox" e
-          JOIN "AccountImportRows" r ON r."UserID"=e."UserID" AND r."Action"='CREATED'
-          JOIN "AccountImportBatches" b ON b."BatchID"=r."BatchID"
-          WHERE r."BatchID"=$1 AND e."Kind"='ACCOUNT' AND e."CreatedAt"=b."CreatedAt"`, [target.batchId])).rows.map(row => row.id)
+      ? await findImportAccountEmailIds(target.batchId)
       : target.emailId ? [target.emailId] : [];
     total = emailIds.length;
     if (!total) return { status: 'UNKNOWN', total: 0, sent: 0, pending: 0, failed: 0, cancelled: 0 };
@@ -26,8 +23,7 @@ export async function deliverAccountEmailsNow(target: { batchId: string | number
       // Bound foreground work for bulk imports. The periodic worker handles the remainder.
       if (configured) await deliverEmails({ emailIds, maxMessages: 20, deadlineAt: Date.now() + 15000 });
     } catch (error) { logDeliveryError(error); }
-    const rows = (await query<{ Status: string; LastError: string | null }>(
-      `SELECT "Status","LastError" FROM "EmailOutbox" WHERE "EmailID"=ANY($1::bigint[])`, [emailIds])).rows;
+    const rows = await findAccountEmailStatuses(emailIds);
     const result: EmailDeliveryResult = {
       status: 'PENDING', total, sent: 0, pending: 0, failed: 0, cancelled: 0,
     };

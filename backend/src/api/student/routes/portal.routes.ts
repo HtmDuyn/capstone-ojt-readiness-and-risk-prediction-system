@@ -4,7 +4,7 @@ import { authenticate } from '../../../middleware/authenticate';
 import { authorizeRoles } from '../../../middleware/authorize';
 import { requireJsonBody } from '../../../middleware/json-body';
 
-import { receiveTaskSubmission } from '../../../modules/student-portal/task-attachment.service';
+import { receiveTaskSubmission } from '../middleware/task-submission-upload';
 
 const router = Router();
 const own = [authenticate, authorizeRoles('STUDENT')];
