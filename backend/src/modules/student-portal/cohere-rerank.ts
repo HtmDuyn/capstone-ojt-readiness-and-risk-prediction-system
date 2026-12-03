@@ -1,19 +1,38 @@
 import { invalid } from '../students/student.validation';
+import { readCohereApiKey, readCohereKeyRecord } from './cohere-key';
 
-export function rerankConfig() {
+const rerankModelPattern = /^rerank-[a-zA-Z0-9._-]+$/;
+const topLimit = 5;
+
+function rerankModel() {
+  const configuredModel = process.env.COHERE_RERANK_MODEL?.trim();
+  return configuredModel && configuredModel !== process.env.COHERE_API_KEY?.trim() && rerankModelPattern.test(configuredModel)
+    ? configuredModel : null;
+}
+
+export async function rerankStatus() {
+  const { storageReady, encryptedKey } = await readCohereKeyRecord();
+  const keySource = encryptedKey ? 'saved' : process.env.COHERE_API_KEY?.trim() ? 'environment' : null;
+  return { enabled: process.env.COHERE_RERANK_ENABLED === 'true', hasApiKey: keySource !== null,
+    keySource, canSaveKey: storageReady && /^[a-f0-9]{64}$/i.test(process.env.EMAIL_OUTBOX_KEY ?? ''), model: rerankModel(), topLimit };
+}
+
+export async function rerankConfig() {
   if (process.env.COHERE_RERANK_ENABLED !== 'true') throw invalid('Chức năng gợi ý bằng Cohere chưa được bật.', 503, 'RERANK_DISABLED');
-  const apiKey = process.env.COHERE_API_KEY?.trim(), model = process.env.COHERE_RERANK_MODEL?.trim();
-  if (!apiKey || !model || !/^rerank-[a-zA-Z0-9._-]+$/.test(model)) throw invalid('Cần cấu hình COHERE_API_KEY và COHERE_RERANK_MODEL.', 503, 'RERANK_NOT_CONFIGURED');
+  const model = rerankModel();
+  const { encryptedKey } = await readCohereKeyRecord();
+  const apiKey = readCohereApiKey(encryptedKey);
+  if (!apiKey || !model) throw invalid('Cần thiết lập Cohere API key và tên model Rerank.', 503, 'RERANK_NOT_CONFIGURED');
   return { apiKey, model };
 }
-export async function rerankJobs(query: string, documents: string[], config: ReturnType<typeof rerankConfig>) {
+export async function rerankJobs(query: string, documents: string[], config: Awaited<ReturnType<typeof rerankConfig>>) {
   if (!documents.length || documents.length > 1000 || Buffer.byteLength(query) > 16000 || documents.some(d => Buffer.byteLength(d) > 24000))
     throw invalid('Dữ liệu matching vượt giới hạn xử lý. Cần thu gọn hồ sơ hoặc phạm vi tuyển dụng.', 422, 'RERANK_INPUT_TOO_LARGE');
   try {
     const response = await fetch('https://api.cohere.com/v2/rerank', {
       method: 'POST', redirect: 'error', signal: AbortSignal.timeout(60000),
       headers: { Authorization: `Bearer ${config.apiKey}`, 'Content-Type': 'application/json', 'X-Client-Name': 'ojt-student-matching' },
-      body: JSON.stringify({ model: config.model, query, documents, top_n: Math.min(5, documents.length), max_tokens_per_doc: 4096 }),
+      body: JSON.stringify({ model: config.model, query, documents, top_n: Math.min(topLimit, documents.length), max_tokens_per_doc: 4096 }),
     });
     if (!response.ok) {
       await response.body?.cancel();
@@ -32,7 +51,7 @@ export async function rerankJobs(query: string, documents: string[], config: Ret
     }
     let body;
     try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { throw invalid('Phản hồi Cohere không hợp lệ.', 502, 'RERANK_INVALID_RESPONSE'); }
-    if (!Array.isArray(body.results) || body.results.length !== Math.min(5, documents.length)) throw invalid('Cohere trả danh sách không hợp lệ.', 502, 'RERANK_INVALID_RESPONSE');
+    if (!Array.isArray(body.results) || body.results.length !== Math.min(topLimit, documents.length)) throw invalid('Cohere trả danh sách không hợp lệ.', 502, 'RERANK_INVALID_RESPONSE');
     const seen = new Set<number>();
     return body.results.map((r: { index: number; relevance_score: number }) => {
       if (!Number.isInteger(r.index) || r.index < 0 || r.index >= documents.length || seen.has(r.index)

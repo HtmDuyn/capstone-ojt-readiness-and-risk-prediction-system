@@ -91,8 +91,8 @@ export async function matchStudentJobs(body:unknown,actor:Actor) {
       candidateCount:before.candidates.length,blockers:before.blockers,isAiRecommendation:true,
       scoreMeaning:'Điểm liên quan từ Cohere (0–1), không phải xác suất trúng tuyển hoặc kết quả xét điều kiện OJT.'};
     if (!before.candidates.length) return {...base,status:before.status,matches:[]};
-    const config = rerankConfig();
-    const key = digest({student:before.studentId,windowId,input:before.fingerprint,model:config.model});
+    const config = await rerankConfig();
+    const key = digest({student:before.studentId,windowId,input:before.fingerprint,model:config.model,credential:digest(config.apiKey)});
     const now = Date.now();
     for (const [key,value] of cache) if(value.expires<=now)cache.delete(key);
     const cached = cache.get(key);

@@ -85,5 +85,9 @@ export async function queueDueDeadlineNotices() {
     }
     return created;
   }, undefined, 'try'); }
-  catch (error) { if ((error as {code?: string}).code === '55P03') return 0; throw error; }
+  catch (error) {
+    const failure = error as { code?: string; errorCode?: string };
+    if (failure.code === '55P03' || failure.errorCode === 'ACADEMIC_CALENDAR_BUSY') return 0;
+    throw error;
+  }
 }

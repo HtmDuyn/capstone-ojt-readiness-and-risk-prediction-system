@@ -42,7 +42,7 @@ export default function AdminSystemMetrics() {
   const page = query.page ?? 1;
   const pages = Math.max(1, Math.ceil(total / 20));
   return <div className="space-y-6">
-    <PageBanner title="Giám sát hoạt động tài khoản" description="Tra cứu nhật ký quản lý tài khoản, phân quyền và bảo mật tài khoản." badge="Nhật ký tài khoản" />
+    <PageBanner variant="admin" title="Giám sát hoạt động tài khoản" description="Tra cứu nhật ký quản lý tài khoản, phân quyền và bảo mật tài khoản." badge="Nhật ký tài khoản" />
     <section className="grid gap-4 sm:grid-cols-3">{[
       { label: 'Nhật ký khớp bộ lọc', value: error ? '—' : loading ? '…' : total, icon: FileText },
       { label: 'Thời gian tải nhật ký', value: duration === null || loading ? '—' : duration + ' ms', icon: Activity },

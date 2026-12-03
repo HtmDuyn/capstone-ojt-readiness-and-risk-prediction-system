@@ -42,10 +42,10 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
   };
 
   const resolvedUserSummary: HeaderUserSummary = userSummary || {
-    fullName: user?.name || (isEducation ? 'Phòng Đào tạo' : 'Người dùng'),
+    fullName: user?.name || (isAdmin ? 'Quản trị viên' : isEducation ? 'Phòng Đào tạo' : 'Người dùng'),
     email: user?.email || '',
     code: user?.role === 'student' ? undefined : user?.id,
-    subtitle: user?.role?.toUpperCase(),
+    subtitle: isAdmin ? 'Quản trị viên' : user?.role?.toUpperCase(),
     avatar: user?.avatar || '',
   };
 

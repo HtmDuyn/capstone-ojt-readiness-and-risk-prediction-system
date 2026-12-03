@@ -9,6 +9,7 @@ import { clearSharedReads } from './sharedRead';
 const readOnlyPosts = new Set([
   '/admin/dashboard',
   '/admin/audit-logs/list',
+  '/admin/ai-matching/test',
   '/enterprise/candidates/acceptance-preview',
   '/students/me/job-matches',
 ]);

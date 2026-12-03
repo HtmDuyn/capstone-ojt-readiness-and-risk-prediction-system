@@ -307,6 +307,7 @@ const AdminUsers: React.FC = () => {
       {loading && <p role="status">Đang tải tài khoản...</p>}
       {saving && <p role="status">Đang lưu...</p>}
       <PageBanner
+        variant="admin"
         title="Quản lý Người dùng & Phân quyền"
         description="Phân quyền 5 nhóm người dùng: Sinh viên, PĐT, QHDN, Doanh nghiệp và Admin."
         badge="5 Vai trò"

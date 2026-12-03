@@ -35,7 +35,7 @@ export interface PageBannerProps {
   /** Class CSS bổ sung cho banner. */
   className?: string;
   /** Kiểu banner theo vai trò. */
-  variant?: 'default' | 'enterprise' | 'qhdn' | 'education';
+  variant?: 'default' | 'enterprise' | 'qhdn' | 'education' | 'admin';
 
   // Props cũ được giữ lại để tương thích với các màn hình hiện tại.
   onRegisterOjt?: () => void;
@@ -63,7 +63,9 @@ export const PageBanner: React.FC<PageBannerProps> = ({
   const isEnterprise = variant === 'enterprise';
   const isQhdn = variant === 'qhdn';
   const isEducation = variant === 'education';
-  const isDepartment = isQhdn || isEducation;
+  const isAdmin = variant === 'admin';
+  const usesRoleBanner = isQhdn || isEducation || isAdmin;
+  const roleBadge = isAdmin ? 'Quản trị viên' : isEducation ? 'Phòng Đào tạo' : 'Phòng QHDN';
   const renderedBreadcrumb = breadcrumb ?? (isEducation ? (
     <span className="qhdn-hero-eyebrow"><Sparkles size={13} /> TRUNG TÂM QUẢN LÝ ĐÀO TẠO</span>
   ) : null);
@@ -134,14 +136,14 @@ export const PageBanner: React.FC<PageBannerProps> = ({
 
   const bannerClassName = isEnterprise
     ? 'enterprise-hero relative overflow-hidden text-white'
-    : isDepartment ? 'qhdn-hero relative overflow-hidden text-white'
+    : usesRoleBanner ? 'qhdn-hero relative overflow-hidden text-white'
     : 'relative overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-br from-[#1c1917] via-[#2e1065] to-[#1c1917] p-6 sm:p-8 text-white shadow-xl shadow-purple-950/20 border border-white/15 backdrop-blur-md transition-all duration-300';
 
   return (
     <div
       className={`${bannerClassName} ${className}`}
     >
-      {!isEnterprise && !isDepartment && (
+      {!isEnterprise && !usesRoleBanner && (
         <>
           <div className="absolute -right-16 -top-16 w-64 h-64 rounded-full bg-orange-500/25 blur-3xl pointer-events-none" />
           <div className="absolute -left-16 -bottom-16 w-64 h-64 rounded-full bg-purple-500/30 blur-3xl pointer-events-none" />
@@ -163,11 +165,11 @@ export const PageBanner: React.FC<PageBannerProps> = ({
 
           {/* Tiêu đề và badge. */}
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className={`flex items-center gap-2 tracking-tight text-white ${isEnterprise || isDepartment ? 'font-extrabold' : 'text-xl sm:text-2xl lg:text-[26px] font-extrabold'}`}>
+            <h1 className={`flex items-center gap-2 tracking-tight text-white ${isEnterprise || usesRoleBanner ? 'font-extrabold' : 'text-xl sm:text-2xl lg:text-[26px] font-extrabold'}`}>
               {renderedTitle}
             </h1>
-            {isDepartment && badge !== null ? (
-              <span className="qhdn-hero-badge"><span />{renderedBadge || (isEducation ? 'Phòng Đào tạo' : 'Phòng QHDN')}</span>
+            {usesRoleBanner && badge !== null ? (
+              <span className="qhdn-hero-badge"><span />{renderedBadge || roleBadge}</span>
             ) : isEnterprise && renderedBadge ? (
               <span className="qhdn-hero-badge"><span />{renderedBadge}</span>
             ) : renderedBadge}
