@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, ClipboardCheck, Eye, FilePenLine, Loader2, LockKeyhole, Pencil, Save, Search, Send } from 'lucide-react';
+import { AlertCircle, ChevronLeft, ChevronRight, ClipboardCheck, Eye, FilePenLine, Loader2, LockKeyhole, Pencil, Save, Search, Send } from 'lucide-react';
+import { notifyEnterprise } from '@/utils/enterprise/enterpriseToast';
 import { OjtCertificatePanel } from '@/components/common/OjtCertificateDialog';
 import { PageBanner } from '@/components/common/PageBanner';
 import { StudentDialog } from '@/components/student/StudentDialog';
@@ -88,7 +89,6 @@ export function EnterpriseEvaluation() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [taskError, setTaskError] = useState('');
-  const [message, setMessage] = useState('');
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('all');
   const [round, setRound] = useState('all');
@@ -204,7 +204,7 @@ export function EnterpriseEvaluation() {
     if (evaluations.some(row => row.locked || !row.templateId || !row.criteria.length))
       throw new Error('Một số sinh viên chưa được mở chấm điểm. Vui lòng kiểm tra lại danh sách.');
     requestRef.current?.abort();
-    savingRef.current = true; setBusy(true); setMessage(''); setError('');
+    savingRef.current = true; setBusy(true); setError('');
     try {
       const response = await enterpriseService.saveBulkEvaluations(evaluations.map(row => ({
         assignmentId: row.id, templateId: row.templateId!,
@@ -244,7 +244,7 @@ export function EnterpriseEvaluation() {
     setEditorError('');
     try {
       if (!await persistEvaluations([{ ...editingRow, comments: editor.comments, scoreDetails: editor.scoreDetails }], 'DRAFT')) return;
-      setMessage(`Đã lưu đánh giá của ${editingRow.fullName}. Bạn có thể tiếp tục chỉnh sửa trước khi xác nhận đánh giá.`);
+      notifyEnterprise(`Đã lưu đánh giá của ${editingRow.fullName}. Bạn có thể tiếp tục chỉnh sửa trước khi xác nhận đánh giá.`);
       setEditor(null);
     } catch (e) { setEditorError(errorText(e)); }
   };
@@ -255,8 +255,8 @@ export function EnterpriseEvaluation() {
     if (parseEvaluationScore(bulkScore) === null) { setError('Điểm phải từ 0 đến 10, tối đa 2 chữ số thập phân.'); return; }
     try {
       if (!await persistEvaluations(selectedRows.map(row => applyEvaluationScore(row, column || null, bulkScore)), 'DRAFT')) return;
-      setMessage(`Đã lưu điểm cho ${selectedRows.length} sinh viên. Bạn có thể tiếp tục chỉnh sửa trước khi xác nhận đánh giá.`);
-    } catch (e) { setError(errorText(e)); }
+      notifyEnterprise(`Đã lưu điểm cho ${selectedRows.length} sinh viên. Bạn có thể tiếp tục chỉnh sửa trước khi xác nhận đánh giá.`);
+    } catch (e) { notifyEnterprise(errorText(e), 'error'); }
   };
   const validateSubmission = () => {
     if (!selectedRows.length || selectedRows.length > 300) { setError('Vui lòng chọn từ 1 đến 300 sinh viên để xác nhận đánh giá.'); return false; }
@@ -270,7 +270,7 @@ export function EnterpriseEvaluation() {
     setConfirmationError('');
     try {
       if (!await persistEvaluations(selectedRows, 'SUBMITTED')) return;
-      setMessage(`Đã chốt điểm cho ${selectedRows.length} sinh viên và gửi kết quả đến Phòng QHDN.`);
+      notifyEnterprise(`Đã chốt điểm cho ${selectedRows.length} sinh viên và gửi kết quả đến Phòng QHDN.`);
       setConfirming(false);
     } catch (e) { setConfirmationError(errorText(e)); }
   };
@@ -278,7 +278,6 @@ export function EnterpriseEvaluation() {
   return <div className="space-y-5 pb-10">
     <PageBanner variant="enterprise" title="Đánh giá kết quả OJT" badge="Chấm điểm OJT"
       description="Chấm điểm, lưu và chỉnh sửa đánh giá; xác nhận khi hoàn tất để gửi kết quả đến Phòng QHDN." />
-    {message && <div role="status" className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800"><CheckCircle2 size={18} />{message}</div>}
     {error && <div role="alert" className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700"><AlertCircle size={18} />{error}</div>}
     {taskError && <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">{taskError}</div>}
     {rows.some(row => !row.templateId && row.status !== 'SUBMITTED') && <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">Một số kỳ OJT chưa có quy ước chấm điểm do Phòng Đào tạo ban hành. Sinh viên thuộc các kỳ này sẽ được mở chấm điểm sau khi có bộ tiêu chí áp dụng.</div>}
@@ -411,7 +410,7 @@ export function EnterpriseEvaluation() {
         <label className="block text-sm font-semibold text-slate-700">Nhận xét <span className="font-normal text-slate-500">(không bắt buộc)</span>
           <textarea className={inputClass + ' mt-1.5 w-full font-normal'} rows={3} maxLength={5000} disabled={busy} value={editor.comments} onChange={event => setEditor({ ...editor, comments: event.target.value })} placeholder="Ưu điểm và những điểm sinh viên cần cải thiện…" />
         </label>
-        <div className="border-t border-slate-100 pt-3"><OjtCertificatePanel key={editingRow.id} assignmentId={editingRow.id} disabled={busy} compact onBusyChange={setCertificateBusy}/></div>
+        <div className="border-t border-slate-100 pt-3"><OjtCertificatePanel key={editingRow.id} assignmentId={editingRow.id} disabled={busy} compact onBusyChange={setCertificateBusy} onSaved={notifyEnterprise}/></div>
         {editorError && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{editorError}</p>}
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
           <p className="max-w-2xl text-xs leading-relaxed text-slate-500">Bạn vẫn có thể chỉnh sửa trước khi xác nhận gửi đến QHDN. Tiêu chí chưa nhập điểm sẽ được ghi nhận là thiếu điểm.</p>

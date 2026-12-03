@@ -4,6 +4,7 @@ import { downloadOjtCertificate, getStudentOjtCertificates, type OjtCertificate 
 import { OjtCertificatePreviewDialog } from '@/components/common/OjtCertificatePreviewDialog';
 import { PublishedOjtEvaluation } from '@/components/student/PublishedOjtEvaluation';
 import { friendlyErrorMessage } from '@/utils/shared/friendlyError';
+import { notifyStudent } from '@/utils/student/studentToast';
 import { useStudentPortal } from '@/contexts/StudentPortalContext';
 import { useStudentResource } from '@/hooks/student/useStudentResource';
 import { getOjtResults } from '@/services/studentService';
@@ -20,7 +21,6 @@ function ResultsContent() {
   const [page, setPage] = useState(1);
   const [downloadingCertificate, setDownloadingCertificate] = useState<number|null>(null);
   const [viewingCertificate, setViewingCertificate] = useState<OjtCertificate|null>(null);
-  const [certificateDownloadError, setCertificateDownloadError] = useState('');
   const key = profile!.id + ':' + semesterId + ':' + revision;
   const list = useStudentResource(semesterId ? 'ojt-results:' + key + ':' + page : null, (signal) =>
     getOjtResults(semesterId!, page, signal),
@@ -71,15 +71,17 @@ function ResultsContent() {
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-gradient-to-r from-blue-50/70 to-white px-5 py-4 sm:px-6"><div><p className="text-xs font-bold uppercase tracking-[0.12em] text-blue-700">Minh chứng hoàn thành</p><h2 id="ojt-certificates-heading" className="mt-1 flex items-center gap-2 text-base font-bold text-slate-900"><FileCheck2 size={19} className="text-blue-600" aria-hidden="true" />Chứng chỉ hoàn thành OJT</h2></div>{!certificates.loading && !certificates.error && <span className={'rounded-full px-3 py-1.5 text-xs font-semibold ' + (certificates.data?.length ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500')}>{certificates.data?.length ? `${certificates.data.length} chứng chỉ` : 'Chưa có chứng chỉ'}</span>}</div>
         <div className="space-y-3 p-5 sm:p-6">
         <ResourceState loading={certificates.loading} error={certificates.error} retry={certificates.reload}/>
-        {certificateDownloadError&&<p role="alert" className="text-sm text-rose-700">{certificateDownloadError}</p>}
         {!!certificates.data?.length&&<ul className="divide-y divide-slate-100">{certificates.data.map(certificate=><li key={certificate.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-100 bg-slate-50/50 px-4 py-4 first:mt-0">
           <div className="flex min-w-0 items-start gap-3"><FileCheck2 size={20} className="mt-0.5 shrink-0 text-emerald-600" aria-hidden="true"/><div className="min-w-0"><p className="break-all text-sm font-semibold text-slate-900">{certificate.fileName}</p><p className="mt-1 text-xs text-slate-500">{certificate.enterpriseName} · {certificate.semesterCode} · {dateText(certificate.uploadedAt)}</p></div></div>
           <div className="flex flex-wrap items-center gap-2">
           <button type="button" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600 hover:border-orange-200 hover:bg-orange-50 hover:text-orange-700" onClick={()=>setViewingCertificate(certificate)}><Eye size={15}/>Xem chứng chỉ</button>
           <button type="button" disabled={downloadingCertificate!==null} className={buttonClass+' inline-flex items-center gap-2'} onClick={async()=>{
             if(downloadingCertificate!==null)return;
-            setDownloadingCertificate(certificate.id);setCertificateDownloadError('');
-            try{await downloadOjtCertificate(certificate,true);}catch(e){setCertificateDownloadError(friendlyErrorMessage(e,'Không tải được chứng chỉ.'));}
+            setDownloadingCertificate(certificate.id);
+            try{
+              await downloadOjtCertificate(certificate,true);
+              notifyStudent('Đã tải chứng chỉ OJT.');
+            }catch(e){notifyStudent(friendlyErrorMessage(e,'Không tải được chứng chỉ.'),'error');}
             finally{setDownloadingCertificate(null);}
           }}><Download size={15}/>{downloadingCertificate===certificate.id?'Đang tải…':'Tải về'}</button>
           </div>

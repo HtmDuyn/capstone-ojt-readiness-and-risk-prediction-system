@@ -5,6 +5,7 @@ import { PageBanner } from '@/components/common/PageBanner';
 import { RecruitmentPostDialog } from '@/components/enterprise/RecruitmentPostDialog';
 import { RecruitmentPostDetailsDialog } from '@/components/enterprise/RecruitmentPostDetailsDialog';
 import { useRecruitmentFeedback } from '@/components/enterprise/RecruitmentNoticeDialog';
+import { notifyEnterprise } from '@/utils/enterprise/enterpriseToast';
 import { RecruitmentPostCard } from '@/components/enterprise/RecruitmentPostCard';
 import { enterprisePeriodLabels, formatRecruitmentDateTime, loadRecruitmentData, postDeleteLockReason, postEditLockReason, postPublishLockReason, recruitmentError, recruitmentStatusLabels, recruitmentTotals, windowAcceptsPosts, windowAllowsPostCreation } from '@/utils/enterprise/recruitment';
 import { enterpriseService, type RecruitmentPost, type RecruitmentWindow } from '@/services/enterpriseService';
@@ -87,9 +88,9 @@ export function EnterpriseJobs() {
   const totals = recruitmentTotals(filtered);
   const refresh = useCallback(() => setRevision(value => value + 1), []);
   const onSaved = (post: RecruitmentPost) => {
-    feedback.notify(post.status === 'PUBLISHED'
+    notifyEnterprise(post.status === 'PUBLISHED'
       ? `Đã công bố tin “${post.title}”. Sinh viên có thể xem ngay.`
-      : `Đã lưu tin “${post.title}”. Trạng thái: ${recruitmentStatusLabels[post.status]}.`, post.status === 'PUBLISHED' ? 'Công bố thành công' : 'Đã lưu bản nháp', 'success');
+      : `Đã lưu tin “${post.title}”. Trạng thái: ${recruitmentStatusLabels[post.status]}.`);
     setPosts(current => [...current.filter(item => item.id !== post.id), post].sort((a, b) => b.id - a.id));
     setSelectedWindowId(post.windowId); setEditor(null); setPage(1); setSearch(''); selectStatus('');
     refresh(); reloadProfile();
@@ -98,7 +99,7 @@ export function EnterpriseJobs() {
   const changePost = async (post: RecruitmentPost, action: 'publish' | 'delete') => {
     if (actionBusy !== null) return;
     const lockReason = action === 'publish' ? postPublishLockReason(post, windows) : postDeleteLockReason(post);
-    if (lockReason) { feedback.notify(lockReason, 'Không thể thực hiện'); return; }
+    if (lockReason) { notifyEnterprise(lockReason, 'warning'); return; }
     const confirmation = action === 'publish' ? 'Sinh viên sẽ thấy tin sau khi công bố. Sau đó, bạn không thể xóa tin.'
       : `Tin nháp “${post.title}” và toàn bộ dữ liệu riêng liên quan sẽ bị xóa vĩnh viễn, không thể khôi phục. Vị trí còn được tin khác hoặc lịch sử OJT sử dụng sẽ được giữ lại.`;
     if (!await feedback.confirm({ message: confirmation, title: action === 'publish' ? 'Công bố tin tuyển dụng?' : 'Xóa hoàn toàn tin nháp?', confirmLabel: action === 'publish' ? 'Công bố tin' : 'Xóa hoàn toàn', tone: action === 'delete' ? 'danger' : 'warning' })) return;
@@ -110,16 +111,16 @@ export function EnterpriseJobs() {
         setPosts(current => current.filter(item => item.id !== post.id));
         setDetailPost(current => current?.id === post.id ? null : current);
         refresh();
-        feedback.notify(`Đã xóa hoàn toàn tin nháp “${post.title}” và dữ liệu riêng liên quan.`, 'Đã xóa hoàn toàn', 'success');
+        notifyEnterprise(`Đã xóa hoàn toàn tin nháp “${post.title}” và dữ liệu riêng liên quan.`);
       } else {
         const response = await enterpriseService.publishRecruitmentPost(post.id);
         if (!response.success || !response.data) throw new Error('Chưa cập nhật được trạng thái tin.');
         setPosts(current => current.map(item => item.id === post.id ? response.data : item));
         refresh();
-        feedback.notify(`Đã công bố tin “${post.title}”. Sinh viên có thể xem ngay.`, 'Công bố thành công', 'success');
+        notifyEnterprise(`Đã công bố tin “${post.title}”. Sinh viên có thể xem ngay.`);
       }
       reloadProfile();
-    } catch (err) { feedback.notify(recruitmentError(err), 'Không thể thực hiện'); refresh(); }
+    } catch (err) { notifyEnterprise(recruitmentError(err), 'error'); refresh(); }
     finally { setActionBusy(null); }
   };
 

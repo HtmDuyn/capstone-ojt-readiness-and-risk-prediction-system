@@ -7,7 +7,6 @@ import { downloadFile } from '@/utils/shared/downloadFile';
 import { WorkflowModal, workflowInput, workflowPrimary, workflowSecondary } from '../StudentWorkflowUi';
 import type { AcademicPeriodItem, EnterpriseImportRow, EnterpriseImportPayload, ImportPreviewResponse, ImportCommitResponse } from '@/types/qhdn/qhdnTypes';
 import type { RecruitmentWindow } from '@/types/qhdn/workflowTypes';
-import { emailDeliveryMessage } from '@/utils/shared/emailDelivery';
 const sampleRow = (index = 0): EnterpriseImportRow => {
  const samples: EnterpriseImportRow[] = [
   { name: 'Công ty TNHH Giải pháp Phần mềm Minh Phát', fullName: 'Nguyễn Anh Tuấn', email: 'anh.tuan@minhphat.vn' },
@@ -21,7 +20,7 @@ export function QhdnEnterpriseImportModal({ isOpen, onClose, onImported, mode = 
 }) {
  const [rows,setRows]=useState<EnterpriseImportRow[]>(mode === 'file' ? [] : [sampleRow()]);
  const [fileName,setFileName]=useState(''),[page,setPage]=useState(1);
- const [payload,setPayload]=useState<EnterpriseImportPayload|null>(null),[preview,setPreview]=useState<ImportPreviewResponse|null>(null),[result,setResult]=useState<ImportCommitResponse|null>(null);
+ const [payload,setPayload]=useState<EnterpriseImportPayload|null>(null),[preview,setPreview]=useState<ImportPreviewResponse|null>(null);
  const [confirmed,setConfirmed]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const key=useRef(generateIdempotencyKey('enterprise-account')),lock=useRef(false);
  const invalidate=()=>{setPayload(null);setPreview(null);setConfirmed(false);setError('');key.current=generateIdempotencyKey('enterprise-account');};
@@ -56,10 +55,10 @@ export function QhdnEnterpriseImportModal({ isOpen, onClose, onImported, mode = 
  };
  const commit=async()=>{
   if(lock.current||!payload||!preview?.canCommit||!confirmed)return;lock.current=true;setBusy(true);setError('');
-  try{const committed=await commitEnterpriseImport(payload);setResult(committed);onImported(committed);}catch(e){setError(errorMessage(e));}finally{lock.current=false;setBusy(false);}
+  try{onImported(await commitEnterpriseImport(payload));}catch(e){setError(errorMessage(e));}finally{lock.current=false;setBusy(false);}
  };
  if(!isOpen)return null;
- const step=result?3:preview?2:1;
+ const step=preview?2:1;
  const tableRows=preview&&payload?payload.rows:rows;
  const safePage=Math.min(page,Math.max(1,Math.ceil(tableRows.length/20)));
  const fileColumns = mode === 'file';
@@ -115,9 +114,9 @@ export function QhdnEnterpriseImportModal({ isOpen, onClose, onImported, mode = 
   </div>
  );
  return <WorkflowModal wide title={mode==='file'?'Import danh sách doanh nghiệp':'Tạo tài khoản doanh nghiệp'} subtitle={mode==='file'?'Tạo tài khoản hàng loạt từ Excel/CSV và gửi thông tin đăng nhập đến email từng doanh nghiệp.':'Nhập trực tiếp thông tin đối tác, kiểm tra và xác nhận trước khi tạo tài khoản.'} busy={busy} onClose={onClose}>
-  <ol className="mb-5 grid grid-cols-3 gap-2">{[mode==='file'?'Chọn file':'Nhập thông tin','Kiểm tra & xác nhận','Hoàn tất'].map((label,i)=><li key={label} className={'flex items-center gap-2 rounded-xl p-3 text-xs font-semibold sm:text-sm '+(step===i+1?'bg-orange-50 text-orange-700':'bg-slate-50 text-slate-500')}><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white">{i+1}</span>{label}</li>)}</ol>
+  <ol className="mb-5 grid grid-cols-2 gap-2">{[mode==='file'?'Chọn file':'Nhập thông tin','Kiểm tra & xác nhận'].map((label,i)=><li key={label} aria-current={step===i+1?'step':undefined} className={'flex items-center gap-2 rounded-xl p-3 text-xs font-semibold sm:text-sm '+(step===i+1?'bg-orange-50 text-orange-700':'bg-slate-50 text-slate-500')}><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white">{i+1}</span>{label}</li>)}</ol>
   {error&&<div role="alert" className="mb-4"><Notice>{error}</Notice></div>}
-  {result?<div className="space-y-5 py-4 text-center"><CheckCircle2 size={44} className="mx-auto text-emerald-600"/><h3 className="text-xl font-semibold text-slate-800">Đã tạo tài khoản doanh nghiệp</h3><p className="text-sm leading-relaxed text-slate-500">Đã xử lý {result.total} doanh nghiệp, tạo mới {result.created} tài khoản. {emailDeliveryMessage(result.emailDelivery)} Doanh nghiệp cần đổi mật khẩu trước khi cập nhật hồ sơ và đăng tuyển.</p><button type="button" className={workflowPrimary} onClick={onClose}>Hoàn tất & về danh sách</button></div>:!preview?<form onSubmit={check} className="space-y-5">
+  {!preview?<form onSubmit={check} className="space-y-5">
    {mode==='file'?<div className="space-y-4">
     <div className="flex flex-wrap items-start justify-between gap-3 rounded-xl bg-blue-50 p-4">
      <div className="max-w-lg space-y-2 text-sm leading-relaxed text-blue-800">

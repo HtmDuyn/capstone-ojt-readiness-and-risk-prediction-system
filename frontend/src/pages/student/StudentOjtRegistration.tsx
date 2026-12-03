@@ -10,6 +10,7 @@ import { StudentDialog } from '@/components/student/StudentDialog';
 import { OjtApplicationDialog } from '@/components/student/OjtApplicationDialog';
 import { ApplicationStatusNotice } from '@/components/student/ApplicationStatusNotice';
 import { studentApplicationState } from '@/utils/student/applicationStatus';
+import { notifyStudent } from '@/utils/student/studentToast';
 import { explainOjtBlockers, workModeText, type Opportunity, type PartnerCompany } from '@/components/student/ojt';
 import type { CV, Page } from '@/types/student/portal';
 import { subscribeVisibleRefresh } from '@/utils/shared/visibleRefresh';
@@ -65,7 +66,6 @@ function RegistrationContent() {
   const [savedCv, setSavedCv] = useState<CV | null>(null);
   const [cvBusy, setCvBusy] = useState(false);
   const [matchingBusy, setMatchingBusy] = useState(false);
-  const [message, setMessage] = useState('');
   const [activeTab, setActiveTab] = useState<'apply' | 'records'>('apply');
   const [recordsRequested, setRecordsRequested] = useState(false);
   const [submissionRefresh, setSubmissionRefresh] = useState(false);
@@ -136,7 +136,7 @@ function RegistrationContent() {
   }), [scope]);
   const openApplication = (position?: Opportunity) => {
     if (!canApply) return;
-    setInitialPosition(position); setDetailCompany(null); setMessage(''); setApplying(true);
+    setInitialPosition(position); setDetailCompany(null); setApplying(true);
   };
   useEffect(() => { if (applicationLocked) setApplying(false); }, [applicationLocked]);
   const viewApplications = () => { setActiveTab('records'); setRecordsRequested(true); };
@@ -146,7 +146,6 @@ function RegistrationContent() {
   };
   return (
     <div className="space-y-4">
-      {message && <div role="status" className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">{message}</div>}
       <ResourceState loading={latestApplication.loading} refreshing={false} error={latestApplication.error} retry={latestApplication.reload} />
       {latest && <div aria-live="polite"><ApplicationStatusNotice application={latest} /></div>}
       <section className="min-w-0 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm shadow-slate-200/40 sm:p-6">
@@ -221,7 +220,7 @@ function RegistrationContent() {
           {applications.refreshing && <p role="status" className="text-xs text-slate-500">Đang cập nhật hồ sơ ứng tuyển…</p>}
           {(applications.data?.total ?? 0) > 20 && <Pagination page={applicationPage} total={applications.data!.total} onChange={setApplicationPage} disabled={applications.pending} />}
         </section>
-        {recordsRequested && <StudentCvCard embedded cv={cv} onBusyChange={setCvBusy} onProfileUpdated={refreshRecruitment} onUploaded={(uploaded) => { setSavedCv(uploaded); setMessage('Đã lưu CV vào hồ sơ của bạn.'); refreshRecruitment(); }} />}
+        {recordsRequested && <StudentCvCard embedded cv={cv} onBusyChange={setCvBusy} onProfileUpdated={refreshRecruitment} onUploaded={(uploaded) => { setSavedCv(uploaded); refreshRecruitment(); }} />}
         </div>
         </div>
       </section>
@@ -251,7 +250,7 @@ function RegistrationContent() {
           </div>
         </div>
       </StudentDialog>}
-      {applying && profile && <OjtApplicationDialog profile={profile} companies={companies} opportunities={opportunities.data?.items ?? []} initialPosition={initialPosition} cv={cv} onUploaded={setSavedCv} onClose={() => setApplying(false)} onSubmitted={() => { setSubmissionRefresh(true); setApplying(false); setApplicationPage(1); viewApplications(); setMessage('Đã gửi hồ sơ đến doanh nghiệp. Bạn có thể theo dõi kết quả xét duyệt tại mục Hồ sơ đã nộp.'); refreshRecruitment(); }} />}
+      {applying && profile && <OjtApplicationDialog profile={profile} companies={companies} opportunities={opportunities.data?.items ?? []} initialPosition={initialPosition} cv={cv} onUploaded={setSavedCv} onClose={() => setApplying(false)} onSubmitted={() => { setSubmissionRefresh(true); setApplying(false); setApplicationPage(1); viewApplications(); notifyStudent('Đã gửi hồ sơ đến doanh nghiệp. Theo dõi kết quả tại mục Hồ sơ đã nộp.'); refreshRecruitment(); }} />}
     </div>
   );
 }

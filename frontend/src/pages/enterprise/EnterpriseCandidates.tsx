@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { PageBanner } from '@/components/common/PageBanner';
 import { CandidateDetailModal } from '@/components/enterprise/CandidateDetailModal';
 import { Users, Search, CheckCircle2, XCircle, Eye, Check, X, Loader2, AlertCircle, ChevronLeft, ChevronRight } from 'lucide-react';
+import { notifyEnterprise } from '@/utils/enterprise/enterpriseToast';
 import { enterpriseService, type EnterpriseCandidateItem, type EnterpriseCandidatePeriod, type EnterpriseAcceptancePreview } from '@/services/enterpriseService';
 import { describeApiError } from '@/services/apiService';
 import { useEnterprise } from '@/contexts/EnterpriseContext';
@@ -36,7 +37,6 @@ export const EnterpriseCandidates: React.FC = () => {
   const [filterStatus, setFilterStatus] = useState<string>('ALL');
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearchTerm,setDebouncedSearchTerm]=useState('');
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [rejection, setRejection] = useState<{ candidateIds: number[]; studentName?: string } | null>(null);
   const [rejectionReason, setRejectionReason] = useState('');
@@ -80,7 +80,7 @@ export const EnterpriseCandidates: React.FC = () => {
     setAcceptanceError('');setAllowOverCapacity(false);
     setAcceptanceMode(mode);
     try{setAcceptance(await enterpriseService.previewAcceptance(ids));setSelectedCandidate(null);}
-    catch(err:any){setToastMessage(friendlyErrorMessage(err, 'Không kiểm tra được chỉ tiêu lúc này. Vui lòng thử lại.'));}
+    catch(err){notifyEnterprise(friendlyErrorMessage(err, 'Không kiểm tra được chỉ tiêu lúc này. Vui lòng thử lại.'), 'error');}
     finally{if(mode==='bulk')setBulkLoading(false);else setSingleLoadingId(null);}
   };
   const confirmAcceptance=async()=>{
@@ -89,7 +89,7 @@ export const EnterpriseCandidates: React.FC = () => {
     setAcceptanceError('');
     try{
       await enterpriseService.acceptCandidates(acceptance,allowOverCapacity,'Doanh nghiệp đồng ý tiếp nhận sinh viên thực tập.');
-      setToastMessage(`Đã tiếp nhận ${acceptance.totalSelected} sinh viên. Số thực nhận và chênh lệch chỉ tiêu đã được cập nhật.`);
+      notifyEnterprise(`Đã tiếp nhận ${acceptance.totalSelected} sinh viên. Số thực nhận và chênh lệch chỉ tiêu đã được cập nhật.`);
       applyCompletedDecision(acceptance.candidateIds,'ACCEPTED');
       setAcceptance(null);
       void fetchCandidates(true);
@@ -248,7 +248,7 @@ export const EnterpriseCandidates: React.FC = () => {
       }
       applyCompletedDecision(candidateIds, 'REJECTED', reason);
       setRejection(null);
-      setToastMessage(`Đã từ chối ${candidateIds.length} hồ sơ.`);
+      notifyEnterprise(`Đã từ chối ${candidateIds.length} hồ sơ.`);
       void fetchCandidates(true);
     } catch (error) {
       setRejectionError(friendlyErrorMessage(error, 'Không thể từ chối hồ sơ. Vui lòng thử lại.'));
@@ -287,22 +287,6 @@ export const EnterpriseCandidates: React.FC = () => {
       {profileError && (
         <div className="p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl text-sm">
           Lỗi tải hồ sơ doanh nghiệp: {profileError}
-        </div>
-      )}
-
-      {toastMessage && (
-        <div className={`p-4 ${toastMessage.startsWith('Lỗi') ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-emerald-50 border-emerald-200 text-emerald-800'} border rounded-xl text-sm font-medium flex items-center justify-between animate-fadeIn shadow-sm`}>
-          <div className="flex items-center space-x-2">
-            {toastMessage.startsWith('Lỗi') ? (
-              <AlertCircle className="w-5 h-5 text-rose-600" />
-            ) : (
-              <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-            )}
-            <span>{toastMessage}</span>
-          </div>
-          <button onClick={() => setToastMessage(null)} className="text-current font-bold">
-            ✕
-          </button>
         </div>
       )}
 
