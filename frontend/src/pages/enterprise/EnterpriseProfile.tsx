@@ -8,7 +8,6 @@ import {
   MapPin,
   Calendar,
   Briefcase,
-  CheckCircle2,
   ShieldCheck,
   RefreshCw,
   AlertCircle,
@@ -20,6 +19,7 @@ import {
 } from 'lucide-react';
 import { enterpriseService } from '@/services/enterpriseService';
 import { friendlyErrorMessage } from '@/utils/shared/friendlyError';
+import { notifyEnterprise } from '@/utils/enterprise/enterpriseToast';
 import { useAuth } from '@/hooks/shared/useAuth';
 import { useEnterprise } from '@/contexts/EnterpriseContext';
 
@@ -40,7 +40,6 @@ export const EnterpriseProfile: React.FC = () => {
   const [updateError, setUpdateError] = useState<string | null>(null);
 
   // Toast Notification
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   useEffect(() => {
     if (!showEditModal) return;
@@ -88,8 +87,7 @@ export const EnterpriseProfile: React.FC = () => {
         updateProfile(res.data);
 
         setShowEditModal(false);
-        setToastMessage(res.message || 'Cập nhật hồ sơ thành công!');
-        setTimeout(() => setToastMessage(null), 4000);
+        notifyEnterprise('Đã cập nhật hồ sơ doanh nghiệp.');
       } else {
         setUpdateError(friendlyErrorMessage(res.message, 'Không thể cập nhật hồ sơ. Vui lòng thử lại.'));
       }
@@ -126,22 +124,6 @@ export const EnterpriseProfile: React.FC = () => {
         description="Thông tin định danh pháp lý, người đại diện liên hệ và tổng hợp các số liệu thực tế về tuyển dụng và quản lý sinh viên OJT."
         badge="Thông tin Doanh nghiệp"
       />
-
-      {/* Toast Alert */}
-      {toastMessage && (
-        <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl text-emerald-900 text-sm font-medium flex items-center justify-between animate-fadeIn shadow-sm">
-          <div className="flex items-center space-x-2.5">
-            <CheckCircle2 className="w-5 h-5 text-emerald-600 flex-shrink-0" />
-            <span className="font-semibold">{toastMessage}</span>
-          </div>
-          <button
-            onClick={() => setToastMessage(null)}
-            className="text-emerald-500 hover:text-emerald-700 font-bold p-1"
-          >
-            ✕
-          </button>
-        </div>
-      )}
 
       {/* Loading State */}
       {loading && (

@@ -17,6 +17,7 @@ export function AccountNotificationsPage({
   banner,
   showRefreshAction = true,
   detailed = false,
+  onActionFeedback,
 }: {
   description: string;
   badge: string;
@@ -24,6 +25,7 @@ export function AccountNotificationsPage({
   banner?: ReactNode;
   showRefreshAction?: boolean;
   detailed?: boolean;
+  onActionFeedback?: (message: string, type: 'success' | 'error') => void;
 }) {
   const [page, setPage] = useState(1);
   const [revision, setRevision] = useState(0);
@@ -37,6 +39,11 @@ export function AccountNotificationsPage({
   const [onlyUnread, setOnlyUnread] = useState(false);
   const [selected, setSelected] = useState<AccountNotification | null>(null);
   const saving = useRef(false);
+  const showReadError = () => {
+    const message = 'Không cập nhật được trạng thái thông báo. Vui lòng thử lại.';
+    if (onActionFeedback) onActionFeedback(message, 'error');
+    else setActionError(message);
+  };
 
   useEffect(() => {
     const controller = new AbortController();
@@ -68,7 +75,7 @@ export function AccountNotificationsPage({
         items: previous.items.map(row => row.id === item.id ? { ...row, isRead: true } : row),
       } : previous);
     } catch {
-      setActionError('Không cập nhật được trạng thái thông báo. Vui lòng thử lại.');
+      showReadError();
     } finally {
       saving.current = false;
       setSavingId(null);
@@ -94,8 +101,10 @@ export function AccountNotificationsPage({
         items: previous.items.map(item => ({ ...item, isRead: true })),
       } : previous);
       setSelected(previous => previous ? { ...previous, isRead: true } : previous);
+      onActionFeedback?.(`Đã đánh dấu ${unread.length} thông báo trên trang này là đã đọc.`, 'success');
     } catch {
-      setActionError('Không cập nhật được trạng thái thông báo. Vui lòng thử lại.');
+      setRevision(value => value + 1);
+      showReadError();
     } finally {
       saving.current = false;
       setSavingAll(false);

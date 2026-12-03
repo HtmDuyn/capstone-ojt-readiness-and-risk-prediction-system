@@ -71,6 +71,7 @@ export function RecruitmentPostDialog({ windows, initialWindowId, post, now, onC
   const submitting = useRef(false);
   const [idempotencyKey] = useState(() => post ? '' : crypto.randomUUID());
   const [saving, setSaving] = useState(false);
+  const [submitError, setSubmitError] = useState('');
   const [validationAttempted, setValidationAttempted] = useState(false);
   const feedback = useRecruitmentFeedback();
   const previousFocus = useRef<HTMLElement | null>(null);
@@ -106,24 +107,24 @@ export function RecruitmentPostDialog({ windows, initialWindowId, post, now, onC
     return () => element?.close();
   }, []);
 
-  const showError = (message: string) => feedback.notify(message, 'Kiểm tra thông tin');
   const updatePosition = (key: string, changes: Partial<PositionDraft>) => setPositions(current => current.map(p => p.key === key ? { ...p, ...changes } : p));
 
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (submitting.current) return;
+    setSubmitError('');
     const status = ((event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null)?.value === 'PUBLISHED' ? 'PUBLISHED' : 'DRAFT';
     if (!post && !windowAllowsPostCreation(selectedWindow)) {
-      showError('Chỉ tạo tin tuyển dụng trong học kỳ đang diễn ra.'); return;
+      setSubmitError('Chỉ tạo tin tuyển dụng trong học kỳ đang diễn ra.'); return;
     }
     if (!post && status === 'PUBLISHED' && !windowAcceptsPosts(selectedWindow)) {
       const message = 'Đợt này chưa cho phép công bố. Bạn vẫn có thể lưu bản nháp.';
-      feedback.notify(message, 'Không thể công bố tin');
+      setSubmitError(message);
       return;
     }
-    if (post && !canEditRecruitmentPost(post, windows)) { showError(postEditLockReason(post, windows)); return; }
+    if (post && !canEditRecruitmentPost(post, windows)) { setSubmitError(postEditLockReason(post, windows)); return; }
     if (status === 'PUBLISHED' && post && !canPublishRecruitmentPost(post, windows)) {
-      feedback.notify(postPublishLockReason(post, windows), 'Không thể công bố tin'); return;
+      setSubmitError(postPublishLockReason(post, windows)); return;
     }
     setValidationAttempted(true);
     const errors = validateForm(title, content, positions);
@@ -144,7 +145,7 @@ export function RecruitmentPostDialog({ windows, initialWindowId, post, now, onC
       if (!response.success || !response.data) throw new Error('Chưa lưu được tin tuyển dụng. Vui lòng thử lại.');
       onSaved(response.data);
     } catch (err) {
-      feedback.notify(recruitmentError(err), status === 'PUBLISHED' ? 'Không thể công bố tin' : 'Chưa lưu được bản nháp');
+      setSubmitError(recruitmentError(err));
     }
     finally { submitting.current = false; setSaving(false); }
   };
@@ -158,6 +159,7 @@ export function RecruitmentPostDialog({ windows, initialWindowId, post, now, onC
           <p className="mt-1 text-sm text-slate-500">Lưu nháp để tiếp tục chỉnh sửa hoặc công bố cho sinh viên xem ngay trong Hạn 1.</p></div>
         <button type="button" disabled={saving} onClick={onClose} aria-label="Đóng biểu mẫu" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 disabled:opacity-40"><X size={20} /></button>
       </header>
+      {submitError && <p role="alert" className="mx-5 mt-3 shrink-0 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800 sm:mx-7">{submitError}</p>}
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
       <fieldset disabled={saving || !canSave} className="min-w-0 space-y-7 px-5 py-5 sm:px-7">
         <section className="space-y-3 border-b border-slate-100 pb-5">

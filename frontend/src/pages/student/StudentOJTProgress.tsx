@@ -20,6 +20,7 @@ import type { Task } from '@/types/student/portal';
 import { StudentBanner } from '@/components/student/StudentBanner';
 import { TaskSubmissionsDialog } from '@/components/student/TaskSubmissionsDialog';
 import { displayTaskTime } from '@/utils/shared/taskTime';
+import { notifyStudent } from '@/utils/student/studentToast';
 import { buttonClass, dateText, Empty, Pagination, ResourceState, statusText } from '@/components/student/PortalUI';
 
 type TaskStatus = 'TODO' | 'IN_PROGRESS' | 'DONE';
@@ -66,7 +67,6 @@ function ProgressContent({ semesterId }: { semesterId?: number }) {
   const [filter, setFilter] = useState<TaskFilter>('ALL');
   const [selectedTaskId, setSelectedTaskId] = useState<number | null>(null);
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
-  const [message, setMessage] = useState('');
   const tasks = useStudentResource(
     `assigned-tasks:${profile!.id}:${semesterId ?? 'all'}:${revision}:${page}`,
     signal => getAssignedTasks(semesterId, page, signal),
@@ -98,7 +98,6 @@ function ProgressContent({ semesterId }: { semesterId?: number }) {
 
   return (
     <>
-      {message && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{message}</p>}
 
       <section className="grid gap-3 sm:grid-cols-3" aria-label="Tổng quan nhiệm vụ">
         {([
@@ -283,7 +282,7 @@ function ProgressContent({ semesterId }: { semesterId?: number }) {
                   <button
                     type="button"
                     className={buttonClass + ' inline-flex shrink-0 items-center gap-2 rounded-lg'}
-                    onClick={() => { setMessage(''); setSelectedTask(activeTask); }}
+                    onClick={() => setSelectedTask(activeTask)}
                   >
                     <Send size={16} />
                     {activeTask.canSubmit ? activeTask.latestSubmission ? 'Nộp lại' : 'Nộp bài' : 'Xem bài nộp'}
@@ -312,7 +311,7 @@ function ProgressContent({ semesterId }: { semesterId?: number }) {
           load={(historyPage, signal) => getTaskSubmissions(selectedTask.id, historyPage, signal)}
           submit={selectedTask.canSubmit ? (content, attachment) => submitAssignedTask(selectedTask.id, content, attachment) : undefined}
           onClose={() => setSelectedTask(null)}
-          onSubmitted={() => { setSelectedTask(null); setMessage('Đã gửi bài nộp cho doanh nghiệp.'); tasks.reload(); }}
+          onSubmitted={() => { setSelectedTask(null); notifyStudent('Đã gửi bài nộp cho doanh nghiệp.'); tasks.reload(); }}
         />
       )}
     </>

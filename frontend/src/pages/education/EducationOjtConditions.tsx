@@ -9,7 +9,7 @@ import { Link } from 'react-router-dom';
 import { ojtSourceLabels, type OjtSourceKey } from '@/utils/education/ojtEligibilityLoad';
 
 const EducationOjtConditions: React.FC = () => {
-  const { runAll, visible, pages, statusByStudent, statusCounts, targets, loading, retrying, dataLoaded, sourceLoaded, sourceErrors, retryFailedSources, busy, error, results, savedResults, failures, notice, search, setSearch, filter, setFilter, cohortFilter, setCohortFilter, setPage, currentPage, selectionLocked } = useEducationOjtEligibility();
+  const { runAll, visible, pages, statusByStudent, statusCounts, targets, loading, retrying, dataLoaded, sourceLoaded, sourceErrors, retryFailedSources, busy, error, results, savedResults, failures, search, setSearch, filter, setFilter, cohortFilter, setCohortFilter, setPage, currentPage, selectionLocked } = useEducationOjtEligibility();
   const failedSources = Object.entries(sourceErrors) as [OjtSourceKey, NonNullable<(typeof sourceErrors)[OjtSourceKey]>][];
   const [detailStudentId, setDetailStudentId] = React.useState<number | null>(null);
   const detailTarget = targets.find(target => target.student.id === detailStudentId);
@@ -45,7 +45,7 @@ const EducationOjtConditions: React.FC = () => {
     else { setSortKey(null); setSortDirection('asc'); }
     setPage(1);
   };
-  const showNotice = notice && !/^Đã tải \d+ kết quả đã lưu\.$/.test(notice);
+  const hasStaleResults = sourceLoaded.results && Object.values(savedResults).some(result => result.isStale);
   const otherStatuses = [
     ['Gặp lỗi', statusCounts.ERROR], ['Cần xét lại', statusCounts.STALE], ['Không hoạt động', statusCounts.INACTIVE],
   ] as const;
@@ -58,12 +58,12 @@ const EducationOjtConditions: React.FC = () => {
         <div className="flex min-w-0 items-start gap-3"><span className="grid size-11 shrink-0 place-items-center rounded-xl bg-orange-100 text-orange-700"><ShieldCheck size={21}/></span><div><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Xét theo hồ sơ từng sinh viên</p><h2 className="mt-1 font-bold text-slate-900">Ngưỡng lấy theo khung chương trình đang học</h2><p className="mt-1 text-xs text-slate-500">Tín chỉ loại trừ GDTC, GDQP-AN và học phần nhạc cụ.</p></div></div>
         <div className="flex flex-wrap items-center gap-2"><Link to="/education/ojt-policy" className="inline-flex min-h-10 items-center rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-semibold text-slate-700 transition hover:border-orange-200 hover:bg-orange-50 hover:text-orange-700">Xem ngưỡng các khung</Link><button type="button" onClick={() => void runAll()} disabled={loading || busy || selectionLocked} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-orange-600 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-50"><CheckCircle2 size={17}/>{busy ? 'Đang xét…' : 'Xét toàn bộ'}</button></div>
       </div>
-      {(error || failedSources.length > 0 || creditFailures.length > 0 || showNotice || (sortingCredits && loadingCredits)) && <div className="space-y-2 p-4 sm:px-6">
+      {(error || failedSources.length > 0 || creditFailures.length > 0 || hasStaleResults || (sortingCredits && loadingCredits)) && <div className="space-y-2 p-4 sm:px-6">
         {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
         {failedSources.length > 0 && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800"><p className="font-medium">Chưa tải được một số dữ liệu. Dữ liệu đã tải thành công vẫn được giữ nguyên{dataLoaded ? '.' : '; hiện chưa thể xét.'}</p><ul className="mt-2 space-y-1">{failedSources.map(([key, issue]) => <li key={key}>• {ojtSourceLabels[key]}: {issue.message}</li>)}</ul><button type="button" disabled={retrying || busy} onClick={() => void retryFailedSources()} className="mt-3 rounded-lg border border-red-300 bg-white px-3 py-1.5 font-medium hover:bg-red-100 disabled:opacity-50">{retrying ? 'Đang thử tải lại…' : 'Thử tải lại dữ liệu'}</button></div>}
         {sortingCredits && loadingCredits && <p role="status" className="rounded-xl bg-blue-50 px-4 py-3 text-sm text-blue-800">Đang tải tín chỉ để sắp xếp toàn bộ kết quả lọc…</p>}
         {creditFailures.length > 0 && <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Chưa tải được tín chỉ học tập của {creditFailures.length} sinh viên từ hồ sơ. <button type="button" disabled={loadingCredits} onClick={retryCreditFailures} className="ml-2 underline disabled:opacity-50">Thử tải lại</button></div>}
-        {showNotice && <p role="status" className="rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-sm text-blue-800">{notice}</p>}
+        {hasStaleResults && <p role="status" className="rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-sm text-blue-800">Có kết quả đã cũ do dữ liệu học vụ hoặc điều kiện OJT thay đổi. Hãy xét lại trước khi sử dụng.</p>}
       </div>}
     </section>
 

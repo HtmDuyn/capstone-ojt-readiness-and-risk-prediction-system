@@ -2,6 +2,7 @@ import React from "react";
 import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, RefreshCw, Upload, X } from "lucide-react";
 import { curriculumService } from '@/services/educationService';
 import { friendlyErrorMessage } from '@/utils/shared/friendlyError';
+import { notifyEducation } from '@/utils/education/educationToast';
 import { groupCurriculumCombos, curriculumEntryKindLabel } from '@/utils/education/curriculumDisplay';
 import type { CurriculumDetail, CurriculumImportPayload, CurriculumImportPreviewResponse, Major } from '@/types/education/curriculum.types';
 
@@ -134,17 +135,16 @@ export const CurriculumImportActions:
        DOWNLOAD TEMPLATE
        ===================================================== */
 
-    const [templateError, setTemplateError] = React.useState("");
     const [downloadingTemplate, setDownloadingTemplate] = React.useState(false);
 
     const handleDownloadTemplate = async () => {
-      setTemplateError("");
       setDownloadingTemplate(true);
       try {
         const { downloadCurriculumTemplate } = await import('@/utils/education/curriculumTemplateWorkbook');
         downloadCurriculumTemplate();
+        notifyEducation('Đã tải file mẫu chương trình đào tạo.');
       } catch (error) {
-        setTemplateError(friendlyErrorMessage(error, "Không tải được file mẫu. Vui lòng thử lại."));
+        notifyEducation(friendlyErrorMessage(error, 'Không tải được file mẫu. Vui lòng thử lại.'), 'error');
       } finally {
         setDownloadingTemplate(false);
       }
@@ -313,29 +313,10 @@ export const CurriculumImportActions:
             payload,
           );
 
-          setMessage({
-            type: "success",
-
-            text:
-              "Đã nhập chương trình đào tạo vào hệ thống thành công.",
-          });
-
-          /*
-           * Cho người dùng thấy trạng thái success
-           * một chút trước khi đóng modal.
-           */
-          window.setTimeout(
-            () => {
-              setIsOpen(
-                false,
-              );
-
-              resetImport();
-
-              onCommitted?.();
-            },
-            700,
-          );
+          setIsOpen(false);
+          resetImport();
+          notifyEducation('Đã nhập chương trình đào tạo vào hệ thống.');
+          onCommitted?.();
         } catch (error) {
           setMessage({
             type: "error",
@@ -374,7 +355,6 @@ export const CurriculumImportActions:
 
           Tải file mẫu
         </button>
-        {templateError && <p role="alert" className="text-sm text-red-600">{templateError}</p>}
 
         <button
           type="button"

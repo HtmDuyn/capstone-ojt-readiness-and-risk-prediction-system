@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AlertCircle, CheckCircle2, Plus, Save, Trash2 } from 'lucide-react';
+import { AlertCircle, Plus, Save, Trash2 } from 'lucide-react';
 import { PageBanner } from '@/components/common/PageBanner';
 import { academicService } from '@/services/educationService';
+import { notifyEducation } from '@/utils/education/educationToast';
 
 type Criterion = { key: string; label: string; weight: number };
 type Semester = { id: number; code: string; name: string; startDate: string; endDate: string; status: string };
@@ -19,7 +20,6 @@ export default function EducationGradingCriteria() {
   const [reason, setReason] = useState('Cập nhật tỷ trọng đánh giá để phản ánh đầy đủ năng lực chuyên môn, kỹ năng phối hợp và thái độ làm việc trong kỳ thực tập.');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
   const load = async () => {
     try {
       const data = await academicService.getOjtGradingCriteria();
@@ -39,10 +39,10 @@ export default function EducationGradingCriteria() {
     if (criteriaError) { setError(criteriaError); return; }
     if (sum !== 100) { setError('Tổng tỷ lệ phải bằng đúng 100%.'); return; }
     if (!reason.trim()) { setError('Nhập lý do thay đổi để lưu lịch sử.'); return; }
-    setBusy(true); setError(''); setNotice('');
+    setBusy(true); setError('');
     try {
       await academicService.saveOjtGradingCriteria({ name, criteria, reason });
-      setNotice('Đã ban hành bộ tiêu chí mới cho các đợt chưa có điểm gửi QHDN. Đợt đã gửi điểm tiếp tục dùng chung bộ tiêu chí đã chốt.');
+      notifyEducation('Đã ban hành bộ tiêu chí mới cho các đợt chưa gửi điểm đến QHDN.');
       setReason('Cập nhật tỷ trọng đánh giá để phản ánh đầy đủ năng lực chuyên môn, kỹ năng phối hợp và thái độ làm việc trong kỳ thực tập.');
       await load();
     } catch (e) {
@@ -56,7 +56,6 @@ export default function EducationGradingCriteria() {
   return <div className="mx-auto w-full max-w-7xl space-y-5">
     <PageBanner variant="education" title="Quản lý chấm điểm OJT" description="Thiết lập bộ tiêu chí dùng chung cho doanh nghiệp trên toàn hệ thống." badge="Phòng Đào tạo" />
     {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"><AlertCircle className="mr-2 inline" size={17} />{error}</div>}
-    {notice && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800"><CheckCircle2 className="mr-2 inline" size={17} />{notice}</div>}
 
     <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
       <div className="border-b border-slate-100 px-5 py-4 sm:px-6"><h2 className="text-lg font-bold text-slate-900">Phiên bản tiêu chí mới</h2><p className="mt-1 text-sm leading-6 text-slate-500">Bộ tiêu chí áp dụng cho các đợt chưa có điểm gửi QHDN. Trong cùng doanh nghiệp và đợt tiếp nhận, tất cả sinh viên dùng chung một bộ tiêu chí; khi đã gửi điểm đầu tiên, bộ tiêu chí của đợt được giữ cố định.</p></div>

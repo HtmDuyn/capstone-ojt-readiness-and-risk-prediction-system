@@ -7,7 +7,6 @@ import {
   CheckSquare,
   Square,
   Search,
-  CheckCircle2,
   AlertTriangle,
   Users,
   Trash2,
@@ -27,6 +26,7 @@ import {
 } from '@/services/enterpriseService';
 import { EnterpriseIntern, InternTask } from '@/types/enterprise/enterpriseTypes';
 import { enterprisePeriodLabels, loadAllPages } from '@/utils/enterprise/recruitment';
+import { notifyEnterprise } from '@/utils/enterprise/enterpriseToast';
 import { friendlyErrorMessage } from '@/utils/shared/friendlyError';
 import { useEnterprise } from '@/contexts/EnterpriseContext';
 import { EnterpriseTaskSubmissionDetails } from '@/components/enterprise/EnterpriseTaskSubmissionDetails';
@@ -177,11 +177,6 @@ export const EnterpriseInterns: React.FC = () => {
     };
   }, [fetchInternships]);
 
-  useEffect(() => () => {
-    if (toastTimerRef.current !== null) {
-      window.clearTimeout(toastTimerRef.current);
-    }
-  }, []);
 
   // Selected intern for task detail modal
   const [viewingId, setViewingId] = useState<string | null>(null);
@@ -224,13 +219,6 @@ export const EnterpriseInterns: React.FC = () => {
   // Pagination for main table (optimized for 200+ students)
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-
-  // Toast Notification
-  const [toast, setToast] = useState<{
-    title: string;
-    message: string;
-  } | null>(null);
-  const toastTimerRef = useRef<number | null>(null);
 
   const ojtSemesterOptions = useMemo(() => {
     const semesters = new Map<number, string>();
@@ -560,14 +548,8 @@ export const EnterpriseInterns: React.FC = () => {
     // Update tasks state
     setTasks((prev) => [...createdTasks, ...prev]);
 
-    // Show toast
-    const studentNames = assignedStudents.map((s) => s.fullName).join(', ');
-    setToast({
-      title: 'Giao nhiệm vụ thành công!',
-      message: `Đã giao nhiệm vụ "${newTask.title.trim()}" cho ${assignedStudents.length} sinh viên: ${studentNames}`,
-    });
-    if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = window.setTimeout(() => setToast(null), 5000);
+    const recipient = assignedStudents.length === 1 ? assignedStudents[0].fullName : `${assignedStudents.length} sinh viên`;
+    notifyEnterprise(`Đã giao nhiệm vụ “${newTask.title.trim()}” cho ${recipient}.`);
 
     // Close and reset
     setShowAddTaskModal(false);
@@ -584,9 +566,10 @@ export const EnterpriseInterns: React.FC = () => {
     try {
       await enterpriseService.deleteUnusedTask(task.id);
     } catch (error) {
-      window.alert(getApiErrorMessage(error) || 'Không thể xóa nhiệm vụ.');
+      notifyEnterprise(getApiErrorMessage(error) || 'Không thể xóa nhiệm vụ.', 'error');
       return;
     }
+    notifyEnterprise(`Đã xóa nhiệm vụ “${task.title}”.`);
     await fetchInternships();
   };
 
@@ -616,29 +599,6 @@ export const EnterpriseInterns: React.FC = () => {
           {tab==='students'?'Thực tập sinh':'Nhiệm vụ đã giao'}
         </button>)}
       </nav>
-      {/* Toast Alert */}
-      {toast && (
-        <div role="status" className="mx-4 mt-4 flex items-start justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm font-medium text-emerald-900 animate-fadeIn sm:mx-5">
-          <div className="flex min-w-0 items-start gap-3">
-            <div className="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center flex-shrink-0 mt-0.5">
-              <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-            </div>
-            <div className="min-w-0 break-words">
-              <p className="font-bold text-emerald-800 text-sm">{toast.title}</p>
-              <p className="text-xs text-emerald-700 mt-0.5 leading-relaxed">{toast.message}</p>
-            </div>
-          </div>
-          <button
-            type="button"
-            aria-label="Đóng thông báo giao nhiệm vụ"
-            onClick={() => setToast(null)}
-            className="shrink-0 rounded-md p-1 text-base font-bold text-emerald-600 hover:bg-emerald-100 hover:text-emerald-800"
-          >
-            ✕
-          </button>
-        </div>
-      )}
-
       {/* API Loading State */}
       {apiLoading && (
         <div className="flex items-center justify-center py-16">
