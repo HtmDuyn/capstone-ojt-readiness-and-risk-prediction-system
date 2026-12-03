@@ -1,12 +1,12 @@
-import { withActiveAccount } from './account-reset-transaction.service';
-import { cancelResetEmails, findActiveResetCode, saveSelfResetCode, queueSelfResetEmail, findValidResetDigest, incrementResetAttempts, saveNewPassword, deleteUsedResetCode } from './auth.repository';
 import bcrypt from 'bcryptjs';
-import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
+import { createHmac,randomInt,timingSafeEqual } from 'node:crypto';
 import { authConfig } from '../../config/auth';
-import { scheduleAccountEmailDelivery } from '../../shared/email-wakeup';
-import { encryptEmail } from '../imports/email.crypto';
-import { invalid } from '../students/student.validation';
 import { mailIsConfigured } from '../../config/mail';
+import { scheduleAccountEmailDelivery } from '../../shared/email-wakeup';
+import { inputError as invalid } from '../../shared/errors';
+import { encryptEmail } from '../imports/email-delivery/email.crypto';
+import { withActiveAccount } from './account-reset-transaction.service';
+import { cancelResetEmails,deleteUsedResetCode,findActiveResetCode,findValidResetDigest,incrementResetAttempts,queueSelfResetEmail,saveNewPassword,saveSelfResetCode } from './auth.repository';
 
 function normalizeEmail(value: unknown) {
   const email = typeof value === 'string' ? value.trim().toLowerCase() : '';

@@ -1,7 +1,7 @@
-import '../config/env';
 import { closeDatabaseConnection } from '../config/database';
+import '../config/env';
 import { logger } from '../config/logger';
-import { processDueOjtAssessment } from '../modules/eligibility/automatic-assessment.service';
+import { processDueOjtAssessment } from '../modules/eligibility/assessments/automatic-assessment.service';
 
 async function run() {
   let completed = 0;

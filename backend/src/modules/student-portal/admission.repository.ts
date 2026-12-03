@@ -1,6 +1,6 @@
 import type { PoolClient } from 'pg';
-import { recruitmentRosterSql } from '../eligibility/recruitment-roster.repository';
-import { calculatedEligibilitySql, latestOjt202PassedSql } from '../eligibility/frontend-results.repository';
+import { calculatedEligibilitySql,latestOjt202PassedSql } from '../eligibility/official-results/frontend-results.repository';
+import { recruitmentRosterSql } from '../eligibility/recruitment-roster/recruitment-roster.repository';
 
 export const findOpenRecruitmentRound = (client:PoolClient, params:any[]) => client.query(`SELECT w."WindowID"
     FROM "RecruitmentWindows" w JOIN "OJTSemesters" term USING ("OJTSemesterID")

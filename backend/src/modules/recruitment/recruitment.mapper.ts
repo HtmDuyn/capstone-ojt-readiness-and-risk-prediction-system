@@ -1,5 +1,5 @@
-import type { Row } from '../ojt-registration/window.types';
-import { currentRoundPhase, roundActions, hasPhaseSchedule, phaseIsOpen } from './round-policy';
+import type { Row } from '../ojt-registration/windows/window.types';
+import { currentRoundPhase,hasPhaseSchedule,phaseIsOpen,roundActions } from './windows/round-policy';
 
 export const windowApi=(w:Row)=>({id:w.WindowID,ojtSemesterId:w.OJTSemesterID,academicPeriodId:w.AcademicPeriodID,periodCode:w.PeriodCode,
  periodName:w.PeriodName,name:w.Name,startsAt:w.StartsAt,endsAt:w.EndsAt,status:w.Status,

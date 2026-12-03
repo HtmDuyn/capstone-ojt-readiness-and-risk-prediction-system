@@ -1,13 +1,13 @@
-import { lockResetAccount, findRecentResetRequest, saveAdminResetCode, cancelPriorResetEmail, queueAdminResetEmail } from './auth.repository';
-import { createHmac, randomBytes } from 'node:crypto';
-import { academicTransaction } from '../academic/academic-transaction.service';
-import { audit } from '../system/audit.repository';
-import { invalid } from '../students/student.validation';
-import { encryptEmail } from '../imports/email.crypto';
-import { wakeEmailAfterCommit } from '../../shared/email-wakeup';
-import { mailIsConfigured } from '../../config/mail';
-import { frontendLoginUrl } from '../../config/frontend';
+import { createHmac,randomBytes } from 'node:crypto';
 import { authConfig } from '../../config/auth';
+import { frontendLoginUrl } from '../../config/frontend';
+import { mailIsConfigured } from '../../config/mail';
+import { wakeEmailAfterCommit } from '../../shared/email-wakeup';
+import { inputError as invalid } from '../../shared/errors';
+import { academicTransaction } from '../academic/academic-transaction.service';
+import { encryptEmail } from '../imports/email-delivery/email.crypto';
+import { audit } from '../system/audit.repository';
+import { cancelPriorResetEmail,findRecentResetRequest,lockResetAccount,queueAdminResetEmail,saveAdminResetCode } from './auth.repository';
 
 export async function requestPasswordReset(userId: number, actor: number) {
   if (!mailIsConfigured() || !/^[a-f0-9]{64}$/i.test(process.env.EMAIL_OUTBOX_KEY ?? ''))

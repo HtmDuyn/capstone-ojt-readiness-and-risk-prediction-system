@@ -1,7 +1,8 @@
 import type { PoolClient } from 'pg';
 import { transaction } from '../../database/transaction';
-import { invalid } from '../students/student.validation';
+import { inputError as invalid } from '../../shared/errors';
 import { findActiveAccountForReset } from './auth.repository';
+
 export async function withActiveAccount(email:string,work:(client:PoolClient,account:{UserID:number;AuthVersion:number;Email:string})=>Promise<boolean>) {
  return transaction(async client=>{
   const account=await findActiveAccountForReset(client,email);

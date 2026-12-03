@@ -1,21 +1,13 @@
-import "./config/env";
-import { startRecruitmentExtractionWorker } from './jobs/recruitment-extraction';
-import { startAdvisoryWorker } from './modules/student-portal/advisory.service';
-import { startRecruitmentWorker } from './jobs/recruitment';
+import app from './app';
+import { closeDatabaseConnection,testDatabaseConnection } from './config/database';
+import './config/env';
+import { logger } from './config/logger';
 import { startEligibilityWorker } from './jobs/eligibility';
 import { startProvisioningJobs } from './jobs/provisioning';
-import { startEnterpriseRecruitmentWorker } from './modules/enterprise/enterprise-recruitment.worker';
-
-import app from "./app";
-
-import {
-  closeDatabaseConnection,
-  testDatabaseConnection,
-} from "./config/database";
-
-import {
-  logger,
-} from "./config/logger";
+import { startRecruitmentWorker } from './jobs/recruitment';
+import { startRecruitmentExtractionWorker } from './jobs/recruitment-extraction';
+import { startEnterpriseRecruitmentWorker } from './modules/enterprise/recruitment/enterprise-recruitment.worker';
+import { startAdvisoryWorker } from './modules/student-portal/advisory/advisory.service';
 
 const port =
   Number(

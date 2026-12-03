@@ -1,11 +1,12 @@
-import multer from 'multer';
 import type { RequestHandler } from 'express';
-import { invalid } from '../../../modules/students/student.validation';
-import { maxTaskAttachmentSize } from '../../../modules/student-portal/task-attachment.validation';
+import multer from 'multer';
+import { maxTaskAttachmentSize } from '../../../modules/student-portal/tasks/task-attachment.validation';
+import { inputError as invalid } from '../../../shared/errors';
 
 const upload = multer({ storage: multer.memoryStorage(), limits: {
   fileSize: maxTaskAttachmentSize, files: 1, fields: 1, fieldSize: 40000, parts: 2,
 } }).single('attachment');
+
 export const receiveTaskSubmission: RequestHandler = (req, res, next) => {
   if (req.is('application/json')) return next();
   if (!req.is('multipart/form-data')) return next(invalid('Dùng JSON hoặc multipart/form-data để nộp bài.', 415));
@@ -15,4 +16,3 @@ export const receiveTaskSubmission: RequestHandler = (req, res, next) => {
     next();
   });
 };
-

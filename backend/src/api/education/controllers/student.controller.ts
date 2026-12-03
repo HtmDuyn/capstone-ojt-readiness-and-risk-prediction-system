@@ -1,16 +1,22 @@
 import type { RequestHandler } from 'express';
-import { positiveId } from '../../../modules/students/student.validation';
-import { listStudents, listStudentProgress, patchStudent, patchResult } from '../../../modules/students/student.service';
-import { studentOverview } from '../../../modules/students/student-overview.service';
-import { getAcademicProgressSummaries } from '../../../modules/students/academic-progress-cache.service';
-import { importHistory } from '../../../modules/students/academic-import.service';
+import { patchResult } from '../../../modules/students/course-results/course-result.service';
+import { importHistory } from '../../../modules/students/imports/academic-import.service';
+import { studentOverview } from '../../../modules/students/profiles/student-overview.service';
+import { listStudentProgress,listStudents,patchStudent } from '../../../modules/students/profiles/student.service';
+import { getAcademicProgressSummaries } from '../../../modules/students/progress/academic-progress-cache.service';
+import { positiveId } from '../../../shared/validation/primitives';
 import { respond } from './response';
 
 export const getStudentProgress = respond(req => listStudentProgress(req.query));
+
 export const getStudents = respond(req => listStudents(req.query));
+
 export const getStudentOverview = respond(req => studentOverview(req.query));
+
 export const updateStudent = respond(req => patchStudent(positiveId(req.params.id), req.body, req.user!.userId));
+
 export const updateCourseResult = respond(req => patchResult(positiveId(req.params.id), req.body, req.user!.userId));
+
 export const getImportHistory = respond(req => importHistory(req.query));
 
 export const getGpaSummaries: RequestHandler = async (req, res, next) => {

@@ -1,6 +1,6 @@
 import type { PoolClient } from 'pg';
-import { invalid } from '../students/student.validation';
-import type { Actor } from '../ojt-registration/window.types';
+import type { Actor } from '../../shared/actor.types';
+import { inputError as invalid } from '../../shared/errors';
 import { findActiveEnterpriseId } from './enterprise-access.repository';
 
 export async function enterpriseScope(client: PoolClient, actor: Actor): Promise<number | null> {

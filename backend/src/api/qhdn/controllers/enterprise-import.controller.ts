@@ -1,6 +1,6 @@
-import type { Request, RequestHandler } from 'express';
-import { importAccounts } from '../../../modules/imports/import.service';
-import { fail } from '../../../modules/imports/import.validation';
+import type { Request,RequestHandler } from 'express';
+import { importAccounts } from '../../../modules/imports/accounts/import.service';
+import { fail } from '../../../modules/imports/accounts/import.validation';
 
 const handleImport = (preview: boolean): RequestHandler => async (req: Request, res, next) => {
   try {
@@ -12,4 +12,5 @@ const handleImport = (preview: boolean): RequestHandler => async (req: Request, 
 };
 
 export const previewEnterpriseImport = handleImport(true);
+
 export const commitEnterpriseImport = handleImport(false);

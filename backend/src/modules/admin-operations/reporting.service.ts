@@ -1,4 +1,4 @@
-import { invalid } from '../students/student.validation';
+import { inputError as invalid } from '../../shared/errors';
 import { findDashboardSummary } from './admin.repository';
 
 // Operational counts only. Eligibility decisions are stored by the batch checker.

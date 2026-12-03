@@ -1,7 +1,7 @@
-import type { Request, RequestHandler } from 'express';
-import { studentWindows } from '../../../modules/students/registration-options.service';
-import { listWindows } from '../../../modules/ojt-registration/window.service';
-import { listRegistrations } from '../../../modules/ojt-registration/registration.service';
+import type { Request,RequestHandler } from 'express';
+import { listRegistrations } from '../../../modules/ojt-registration/registrations/registration.service';
+import { listWindows } from '../../../modules/ojt-registration/windows/window.service';
+import { studentWindows } from '../../../modules/students/registrations/registration-options.service';
 
 const handle = (work: (req: Parameters<RequestHandler>[0]) => Promise<unknown>): RequestHandler =>
   async (req, res, next) => {

@@ -1,8 +1,8 @@
 import type { PoolClient } from 'pg';
-import type { Row } from '../ojt-registration/window.types';
-import { officialEvaluationRelation } from '../ojt-results/official-evaluation';
-import { scoringSemesterJoin } from '../ojt-results/scoring-semester.repository';
-import { staffContextFields, templateField, registrationField, assignmentField } from './context-fields';
+import type { Row } from '../ojt-registration/windows/window.types';
+import { officialEvaluationRelation } from '../ojt-results/results/official-evaluation';
+import { scoringSemesterJoin } from '../ojt-results/scoring/scoring-semester.repository';
+import { assignmentField,registrationField,staffContextFields,templateField } from './context-fields';
 
 export const configs = {
   companies: { table:'Enterprises', id:'EnterpriseID', fields:{code:'EnterpriseCode',name:'Name',address:'Address',industry:'Industry',contactPersonName:'ContactPersonName',contactPhone:'ContactPhone',contactEmail:'ContactEmail',isPriorityPartner:'IsPriorityPartner',status:'Status',createdAt:'CreatedAt'} },
@@ -11,6 +11,7 @@ export const configs = {
   assignments: { table:'InternshipAssignments', id:'AssignmentID', fields:{coordinationId:'CoordinationID',studentId:'StudentID',companyId:'EnterpriseID',positionId:'PositionID',academicSupervisorId:'AcademicSupervisorID',enterpriseSupervisorName:'EnterpriseSupervisorName',startDate:'StartDate',endDate:'EndDate',status:'Status'} },
   evaluations: { table:'InternshipEvaluations', id:'EvaluationID', fields:{templateId:'TemplateID',scoreDetails:'ScoreDetails',assignmentId:'AssignmentID',evaluatedBy:'EvaluatedBy',evaluatedAt:'EvaluatedAt',completionScore:'CompletionScore',attitudeScore:'AttitudeScore',skillScore:'SkillScore',overallScore:'OverallScore',comments:'Comments',status:'Status'} },
 } as const;
+
 export type Resource=keyof typeof configs;
 
 export async function findCatalogRows(c:PoolClient,resource:Resource,params:Row,exactKey:string,p:{limit:number;offset:number}){

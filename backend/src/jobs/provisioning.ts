@@ -1,6 +1,6 @@
 import { pool } from '../config/database';
-import { queueDueDeadlineNotices } from '../modules/recruitment/notification.service';
 import { deliverEmails } from '../modules/email-outbox/email-delivery.service';
+import { queueDueDeadlineNotices } from '../modules/recruitment/notifications/notification.service';
 import { registerEmailWakeup } from '../shared/email-wakeup';
 export { deliverEmails } from '../modules/email-outbox/email-delivery.service';
 export { scheduleAccountEmailDelivery } from '../shared/email-wakeup';

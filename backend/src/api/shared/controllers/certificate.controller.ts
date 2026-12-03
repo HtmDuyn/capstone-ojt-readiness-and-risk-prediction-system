@@ -1,6 +1,6 @@
-import type { Request, RequestHandler } from 'express';
-import { positiveId } from '../../../modules/students/student.validation';
-import { readCertificateFile } from '../../../modules/ojt-results/certificate.service';
+import type { Request,RequestHandler } from 'express';
+import { readCertificateFile } from '../../../modules/ojt-results/certificates/certificate.service';
+import { positiveId } from '../../../shared/validation/primitives';
 
 const actor = (req: Request) => ({ userId: req.user!.userId, roleCode: req.user!.roleCode! });
 

@@ -1,5 +1,5 @@
 import type { PoolClient } from 'pg';
-import { calculatedEligibilitySql } from '../eligibility/frontend-results.repository';
+import { calculatedEligibilitySql } from '../eligibility/official-results/frontend-results.repository';
 
 export const findRegistrationHandoff = (c:PoolClient, params: any[]) =>
   c.query(`SELECT "RegistrationID","CheckID","CalculatedBatchID" FROM ojt_history."StudentEligibilityItems"

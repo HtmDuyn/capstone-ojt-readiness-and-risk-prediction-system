@@ -1,10 +1,10 @@
-import { academicAlertEmailIsCurrent } from '../academic-reporting/notification.service';
+import { logger } from '../../config/logger';
 import { mailConfig } from '../../config/mail';
 import { createMailTransport } from '../../shared/mail-transport';
+import { academicAlertEmailIsCurrent } from '../academic-reporting/notifications/notification.service';
+import { decryptEmail,emailKey } from '../imports/email-delivery/email.crypto';
+import { scheduleEmailIsCurrent } from '../recruitment/notifications/notification.service';
 import * as outboxRepo from './email-outbox.repository';
-import { logger } from '../../config/logger';
-import { decryptEmail, emailKey } from '../imports/email.crypto';
-import { scheduleEmailIsCurrent } from '../recruitment/notification.service';
 
 export async function deliverEmails(options: { emailIds?: string[]; maxMessages?: number; deadlineAt?: number } = {}) {
   // Retire secrets even if SMTP is unavailable.

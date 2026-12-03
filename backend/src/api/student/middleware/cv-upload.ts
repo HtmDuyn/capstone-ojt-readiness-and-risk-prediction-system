@@ -1,6 +1,6 @@
-import multer from 'multer';
 import type { RequestHandler } from 'express';
-import { invalid } from '../../../modules/students/student.validation';
+import multer from 'multer';
+import { inputError as invalid } from '../../../shared/errors';
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -34,4 +34,3 @@ export const receiveCV: RequestHandler = (req, res, next) => {
     } catch (error) { next(error); }
   });
 };
-

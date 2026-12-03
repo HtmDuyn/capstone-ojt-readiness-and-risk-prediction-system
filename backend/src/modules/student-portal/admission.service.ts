@@ -1,8 +1,8 @@
-import { findOpenRecruitmentRound, studentPassedOjt202, findDirectEligibility, findCalculatedEligibility, findEligibilityHandoff, findCurrentEligibility } from './admission.repository';
 import type { PoolClient } from 'pg';
-import { officialEligibilityWithClient } from '../eligibility/eligibility.service';
-import { invalid } from '../students/student.validation';
-import type { Row } from './shared';
+import { inputError as invalid } from '../../shared/errors';
+import { officialEligibilityWithClient } from '../eligibility/checks/eligibility.service';
+import { findCalculatedEligibility,findCurrentEligibility,findDirectEligibility,findEligibilityHandoff,findOpenRecruitmentRound,studentPassedOjt202 } from './admission.repository';
+import type { Row } from './student-context.service';
 
 async function currentOpenRound(client: PoolClient, semesterId: number) {
   return (await findOpenRecruitmentRound(client, [semesterId])).rows[0]?.WindowID as number | undefined;

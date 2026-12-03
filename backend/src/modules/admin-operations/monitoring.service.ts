@@ -1,5 +1,7 @@
-import { pagination, invalid, positiveId, requiredText } from '../students/student.validation';
-import { findAuditLogPage, findAccountActions, type Row } from './admin.repository';
+import { inputError as invalid } from '../../shared/errors';
+import { pagination } from '../../shared/validation/pagination';
+import { positiveId,requiredText } from '../../shared/validation/primitives';
+import { findAccountActions,findAuditLogPage,type Row } from './admin.repository';
 
 export async function auditLogs(params:Row) {
  const p=pagination(params,['logId','userId','entityType','entityId','action','scope']);

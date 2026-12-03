@@ -1,15 +1,19 @@
 import type { PoolClient } from 'pg';
-import { reservedSeats } from './position-capacity.repository';
-import type { Actor, Row } from '../ojt-registration/window.types';
-import { academicPeriodStatusSql } from '../academic/period-status';
+import type { Actor } from '../../shared/actor.types';
+import { academicPeriodStatusSql } from '../academic/calendar/period-status';
+import type { Row } from '../ojt-registration/windows/window.types';
+import { reservedSeats } from './capacity/position-capacity.repository';
 
 export const recruitmentSchemaReady = async (c:PoolClient):Promise<boolean> => (await c.query(`SELECT to_regclass('public."RecruitmentCampaigns"') IS NOT NULL
  AND (SELECT count(*) FROM pg_attribute WHERE attrelid=to_regclass('public."RecruitmentWindows"')
  AND attname=ANY(ARRAY['CampaignID','RoundNumber','ResultsFinalizedAt','ResultsFinalizedBy','ResultsSummary']) AND NOT attisdropped)=5
  AND EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('public."OJTRegistrationWindows"') AND attname='RecruitmentRoundID' AND NOT attisdropped)
  AND EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('public."RecruitmentCampaigns"') AND attname='ScheduleVersion' AND NOT attisdropped) AS ready`)).rows[0].ready===true;
+
 export const responseExpiryReady = async (c:PoolClient):Promise<boolean> => (await c.query(`SELECT to_regprocedure('public."ExpireRecruitmentResponses"()') IS NOT NULL AS ready`)).rows[0].ready;
+
 export const expireResponses = async (c:PoolClient) => c.query('SELECT public."ExpireRecruitmentResponses"()');
+
 export const postRoundForUpdate = async (c:PoolClient,id:number) => (await c.query(`SELECT w.*,ap."Kind",ap."Status" AS "PeriodStatus",o."AcademicPeriodID" AS "LinkedPeriodID",
  clock_timestamp() AS "DatabaseNow" FROM "RecruitmentPosts" p
  JOIN "RecruitmentWindows" w ON w."WindowID"=p."WindowID"
@@ -19,11 +23,13 @@ export const postRoundForUpdate = async (c:PoolClient,id:number) => (await c.que
 export const overlappingRound = async (c:PoolClient,periodId:number,semesterId:number,start:Date,end:Date,excludeId:number|null) => (await c.query(`SELECT "WindowID","Name","StartsAt","EndsAt" FROM "RecruitmentWindows"
  WHERE ("AcademicPeriodID"=$1 OR "OJTSemesterID"=$2) AND ($5::int IS NULL OR "WindowID"<>$5)
  AND "StartsAt"<$4 AND "EndsAt">$3 LIMIT 1`,[periodId,semesterId,start,end,excludeId])).rows[0];
+
 export const multiRoundSchemaReady = async (c:PoolClient):Promise<boolean> => (await c.query(`SELECT to_regprocedure('public."RecruitmentRoundPolicyVersion"()') IS NOT NULL
  AND NOT EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid=to_regclass('public."RecruitmentWindows"')
  AND tgname='TR_RecruitmentRound' AND NOT tgisinternal) AS ready`)).rows[0].ready;
 
-export { type Actor, type Row };
+export { type Actor,type Row };
+
 export async function findWindowRecord(c: PoolClient,id: number) {
  const w=(await c.query(`SELECT w.*,p."PeriodCode",p."Name" AS "PeriodName",p."Kind",p."Status" AS "PeriodStatus",
  ${academicPeriodStatusSql('p')} AS "CalendarStatus",
@@ -33,8 +39,6 @@ export async function findWindowRecord(c: PoolClient,id: number) {
 
  return w;
 }
-
-
 
 export const postSelect=`SELECT p.*,w."AcademicPeriodID",ap."PeriodCode",e."Name" AS "CompanyName",
  COALESCE((SELECT jsonb_agg(jsonb_build_object('id',pos."PositionID",'code',pos."RecruitmentCode",'title',pos."Title",
@@ -49,6 +53,7 @@ export async function findPostRecord(c:PoolClient,id:number,companyId:number|nul
 
  return p;
 }
+
 export async function closeUnusedPositions(c:PoolClient,positionIds?:number[]) {
  await c.query(`UPDATE "InternshipPositions" pos SET "Status"='CLOSED'
  WHERE pos."Status"='OPEN' AND (pos."PositionID"=ANY($1::int[]) OR ($1::int[] IS NULL
@@ -56,6 +61,7 @@ export async function closeUnusedPositions(c:PoolClient,positionIds?:number[]) {
  AND NOT EXISTS(SELECT 1 FROM "RecruitmentPostPositions" pp JOIN "RecruitmentPosts" p ON p."PostID"=pp."PostID"
  WHERE pp."PositionID"=pos."PositionID" AND p."Status"='PUBLISHED' AND (p."DeadlineAt" IS NULL OR p."DeadlineAt">clock_timestamp()))`,[positionIds??null]);
 }
+
 export async function hasUnpublishedPosition(c:PoolClient,positionId:number) {
  const blocked=await c.query(`SELECT 1 FROM "RecruitmentPostPositions" pp JOIN "RecruitmentPosts" p ON p."PostID"=pp."PostID"
  WHERE pp."PositionID"=$1 AND p."WindowID" IS NOT NULL

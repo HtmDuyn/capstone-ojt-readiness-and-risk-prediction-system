@@ -1,14 +1,13 @@
 import type { PoolClient } from 'pg';
-import { enterpriseWorkPeriodStatusSql, visibleEnterpriseSemester } from '../enterprise/enterprise-periods';
+import { enterpriseWorkPeriodStatusSql,visibleEnterpriseSemester } from '../enterprise/candidates/enterprise-periods';
+
 const hasTaskHistory = `(EXISTS (SELECT 1 FROM "TaskProgressUpdates" u WHERE u."TaskID"=t."TaskID")
   OR EXISTS (SELECT 1 FROM "OJTAlertEvaluations" e WHERE e."TaskID"=t."TaskID"))`;
-
 
 const enterpriseTaskStatus = `CASE
         WHEN EXISTS (SELECT 1 FROM "TaskProgressUpdates" u WHERE u."TaskID"=t."TaskID" AND u."UpdatedByStudentID"=a."StudentID"
           AND u."PercentComplete"=100 AND COALESCE(u."UpdateDate"<=(to_jsonb(t)->>'DueAt')::timestamp,u."UpdateDate"<(t."DueDate"+1)::timestamp,true)) THEN 'DONE'
         WHEN COALESCE((to_jsonb(t)->>'DueAt')::timestamp,(t."DueDate"+1)::timestamp-interval '1 microsecond') < (now() AT TIME ZONE 'Asia/Ho_Chi_Minh') THEN 'OVERDUE' ELSE 'TODO' END`;
-
 
 export const findTaskBatchReplay = (c:PoolClient, params:any[]) => c.query(`SELECT "UserID","Detail"::jsonb->'after' AS data FROM "AuditLogs" WHERE "EntityType"='InternshipTaskBatch' AND "Detail"::jsonb->'after'->>'key'=$1 LIMIT 1`, params);
 

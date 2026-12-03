@@ -1,8 +1,9 @@
 import type { RequestHandler } from 'express';
-import { parseAccountListQuery, parseCreateAccountInput, parseUpdateAccountInput } from '../../../modules/accounts/account.schema';
-import { createNewAccount, getAccounts, getAccountRoles, updateAccount } from '../../../modules/accounts/account.service';
+import { parseAccountListQuery,parseCreateAccountInput,parseUpdateAccountInput } from '../../../modules/accounts/account/account.schema';
+import { createNewAccount,getAccountRoles,getAccounts,updateAccount } from '../../../modules/accounts/account/account.service';
 import { requestPasswordReset } from '../../../modules/auth/password-reset.service';
-import { positiveId, inputObject, invalid } from '../../../modules/students/student.validation';
+import { inputError as invalid } from '../../../shared/errors';
+import { inputObject,positiveId } from '../../../shared/validation/primitives';
 
 export const getRoles: RequestHandler = async (_req, res, next) => {
   try { res.json({ success: true, data: await getAccountRoles() }); }

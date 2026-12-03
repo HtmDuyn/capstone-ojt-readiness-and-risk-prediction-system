@@ -1,20 +1,25 @@
-import { findRegistrationHandoff, findCurrentEligibility, findLatestCoordinationId, hasActiveAssignment, hasOfficialResult, findCoordinationReplay, hasCoordination, findMatchingJobApplication, hasJobApplication, lockCoordinationDecision, lockDecisionPosition, saveCoordinationDecision, createInternshipAssignment, saveJobApplicationDecision, notifyRejectedStudent, hasSubmittedEvaluation, hasAssignmentResult } from './workflow.repository';
-import { studentAdmission } from '../student-portal/admission.service';
-import { registrationRecord, eligibleOfficial } from '../ojt-registration/registration.service';
 import type { PoolClient } from 'pg';
-import { assertPublishedPosition } from '../recruitment/recruitment-record.service';
-import { assertPostPhase } from '../recruitment/round-policy';
+import type { Actor } from "../../shared/actor.types";
+import { inputError as invalid } from '../../shared/errors';
+import { enumValue,inputObject,positiveId,requiredText } from '../../shared/validation/primitives';
 import { academicTransaction } from '../academic/academic-transaction.service';
-import { invalid, inputObject, positiveId, requiredText, enumValue } from '../students/student.validation';
-import { fingerprint } from '../eligibility/eligibility.service';
-import type { Actor, Row } from '../ojt-registration/window.service';
-import { api, record, persist, log } from '../ojt-catalog/catalog-record.service';
-import { staff } from '../ojt-catalog/staff.policy';
-import { occupied, refreshSlots } from '../recruitment/position-capacity.service';
+import { fingerprint } from '../eligibility/checks/eligibility.service';
 import { assertScope } from '../enterprise-access/enterprise-access.service';
+import { log,persist,record } from '../ojt-catalog/catalog-record.service';
+import { api } from '../ojt-catalog/catalog.mapper';
+import { staff } from '../ojt-catalog/staff.policy';
+import { eligibleOfficial,registrationRecord } from '../ojt-registration/registrations/registration.service';
+import type { Row } from "../ojt-registration/windows/window.types";
+import { occupied,refreshSlots } from '../recruitment/capacity/position-capacity.service';
+import { assertPublishedPosition } from '../recruitment/recruitment-record.service';
+import { assertPostPhase } from '../recruitment/windows/round-policy';
+import { studentAdmission } from '../student-portal/admission.service';
+import { createInternshipAssignment,findCoordinationReplay,findCurrentEligibility,findLatestCoordinationId,findMatchingJobApplication,findRegistrationHandoff,hasActiveAssignment,hasAssignmentResult,hasCoordination,hasJobApplication,hasOfficialResult,hasSubmittedEvaluation,lockCoordinationDecision,lockDecisionPosition,notifyRejectedStudent,saveCoordinationDecision,saveJobApplicationDecision } from './workflow.repository';
 
 const accepted=(value:unknown)=>['ACCEPTED','ACCEPT','APPROVED'].includes(String(value).toUpperCase());
+
 const rejected=(value:unknown)=>['REJECTED','REJECT'].includes(String(value).toUpperCase());
+
 async function registration(c:PoolClient,id:number){
   const r=await registrationRecord(c,id);
   if(!r)throw invalid('Registration not found.',404);
@@ -42,10 +47,12 @@ async function registration(c:PoolClient,id:number){
   }
   return r;
 }
+
 async function latest(c:PoolClient,r:Row,coordinationId:number){
   const row=(await findLatestCoordinationId(c, [r.RegistrationID])).rows[0];
   if(row?.CoordinationID!==coordinationId)throw invalid('Only the latest coordination can change.',409,'COORDINATION_SUPERSEDED');
 }
+
 async function availablePosition(c:PoolClient,id:number,semesterId:number,phasedResult=false,reserved=false){
   if(!phasedResult)await assertPublishedPosition(c,id);
   const p=await record(c,'positions',id),company=await record(c,'companies',p.EnterpriseID);
@@ -54,12 +61,15 @@ async function availablePosition(c:PoolClient,id:number,semesterId:number,phased
   if(p.Capacity==null||(await occupied(c,id))-(reserved?1:0)>=p.Capacity)throw invalid('No remaining position capacity.',409,'POSITION_FULL');
   return p;
 }
+
 async function noAssignment(c:PoolClient,r:Row){
   if((await hasActiveAssignment(c, [r.StudentID,r.OJTSemesterID])).rowCount)throw invalid('Student already has an assignment in this semester.',409,'ASSIGNMENT_EXISTS');
 }
+
 async function mutableAssignment(c:PoolClient,id:number){
   if((await hasOfficialResult(c, [id])).rowCount)throw invalid('Transferred results lock the assignment and evaluation.',409,'OJT_RESULT_CONFIRMED');
 }
+
 // The existing transaction helper serializes all academic/OJT writes, including idempotency checks.
 async function replay(c:PoolClient,key:string,hash:string,actor:Actor){
   const prior=(await findCoordinationReplay(c, [key])).rows[0];
@@ -68,6 +78,7 @@ async function replay(c:PoolClient,key:string,hash:string,actor:Actor){
   const {idempotencyKey,requestHash,actorRole,enteredOnBehalf,...out}=prior.detail.after;
   return {...out,replayed:true};
 }
+
 export async function coordinate(body:unknown,actor:Actor,previousId?:number){
   staff(actor);const b=inputObject(body,previousId?['positionId','reason','idempotencyKey']:['registrationId','positionId','applicationId','reason','idempotencyKey']);
   const positionId=positiveId(b.positionId,'positionId'),reason=requiredText(b.reason,'reason',2000),key=requiredText(b.idempotencyKey,'idempotencyKey',100);
@@ -90,6 +101,7 @@ export async function coordinate(body:unknown,actor:Actor,previousId?:number){
     return {...api('coordinations',after),replayed:false};
   });
 }
+
 export async function decision(id:number,body:unknown,actor:Actor,client?:PoolClient,companyApproval=false){
   if(actor.roleCode!=='ENTERPRISE')throw invalid('Chỉ doanh nghiệp được xác nhận đồng ý hoặc từ chối sinh viên.',403,'FORBIDDEN');
   const b=inputObject(body,['decision','reason']),value=enumValue(b.decision,['ACCEPTED','REJECTED'],'decision'),reason=requiredText(b.reason,'reason',value==='REJECTED'?300:2000);
@@ -130,6 +142,7 @@ export async function decision(id:number,body:unknown,actor:Actor,client?:PoolCl
     await log(c,'coordinations',before,after,actor,'ENTERPRISE_DECISION',reason);return {...api('coordinations',after),replayed:false};
   },client);
 }
+
 export async function assignmentStatus(id:number,body:unknown,actor:Actor,client:PoolClient) {staff(actor);const b=inputObject(body,['status','reason']),value=enumValue(b.status,['ACTIVE','COMPLETED','CANCELLED'],'status'),reason=requiredText(b.reason,'reason',2000);
   const c=client;
     const before=await record(c,'assignments',id);await mutableAssignment(c,id);

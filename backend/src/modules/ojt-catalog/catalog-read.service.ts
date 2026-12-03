@@ -1,12 +1,15 @@
-import { enrichListRows } from '../list-context/list-context.repository';
 import { readTransaction } from '../../database/read-transaction';
-import { invalid, positiveId, requiredText, enumValue, pagination } from '../students/student.validation';
-import type { Actor, Row } from '../ojt-registration/window.types';
-import { configs, type Resource, findCatalogRows, findCompanyProfile, findCompanyRepresentatives, countCatalogHistory, findCatalogHistory, countCoordinationChain, findCoordinationChain } from './catalog.repository';
-import { api } from './catalog-record.service';
+import type { Actor } from '../../shared/actor.types';
+import { inputError as invalid } from '../../shared/errors';
+import { pagination } from '../../shared/validation/pagination';
+import { enumValue,positiveId,requiredText } from '../../shared/validation/primitives';
+import { enrichListRows } from '../list-context/list-context.repository';
+import type { Row } from '../ojt-registration/windows/window.types';
+import { api } from './catalog.mapper';
+import { configs,countCatalogHistory,countCoordinationChain,findCatalogHistory,findCatalogRows,findCompanyProfile,findCompanyRepresentatives,findCoordinationChain,type Resource } from './catalog.repository';
 import { staff } from './staff.policy';
+export { configs,type Resource } from './catalog.repository';
 
-export { configs, type Resource } from './catalog.repository';
 export async function companyProfile(companyId: number, actor: Actor) {
   staff(actor);
   return readTransaction(async client => {

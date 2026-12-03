@@ -1,6 +1,6 @@
 import type { PoolClient } from 'pg';
 import { writeTransaction } from '../../database/write-transaction';
-import { academicError } from './academic.schema';
+import { inputError as academicError } from '../../shared/errors';
 
 export async function academicTransaction<T>(
   work: (client: PoolClient) => Promise<T>,

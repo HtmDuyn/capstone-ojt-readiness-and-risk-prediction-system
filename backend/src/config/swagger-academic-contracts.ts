@@ -1,12 +1,17 @@
+import { academicOperations } from '../modules/academic/resources/academic-api-contract';
 import { describeListDisplayFields } from './swagger-list-contracts';
-import { academicOperations } from '../modules/academic/academic-api-contract';
+
 type Spec=Record<string,any>;
+
 const id={type:'integer',minimum:1},text={type:'string'},time={type:'string',format:'date-time'},object={type:'object',additionalProperties:true};
+
 const array=(items:Spec)=>({type:'array',items});
+
 const item=(spec:Spec,path:string,root=false)=>{
   const schema=spec.paths['/api'+path].get.responses['200'].content['application/json'].schema;
   return (root?schema:schema.properties.data).properties.items.items;
 };
+
 export function describeAcademicContracts(spec:Spec) {
   const yearUpdate=spec.paths['/api/academic-years/{id}'].patch;
   const cohortUpdate=spec.paths['/api/cohorts/{id}'].patch;

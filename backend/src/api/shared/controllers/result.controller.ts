@@ -1,6 +1,6 @@
 import type { RequestHandler } from 'express';
-import { positiveId, enumValue } from '../../../modules/students/student.validation';
-import { list, resultCsv } from '../../../modules/ojt-results/result.service';
+import { list,resultCsv } from '../../../modules/ojt-results/results/result.service';
+import { enumValue,positiveId } from '../../../shared/validation/primitives';
 
 export const getOjtResults: RequestHandler = async (req, res, next) => {
   try { res.json({ success: true, data: await list(req.query, undefined, false, undefined, undefined, req.user!.roleCode === 'ACADEMIC') }); }
@@ -13,7 +13,7 @@ export const getOjtSemestersIdResultsExport: RequestHandler = async (req, res, n
     const data = await list(req.query, positiveId(req.params.id), true, undefined, undefined, req.user!.roleCode === 'ACADEMIC');
     if (format === 'json') { res.json({ success: true, data }); return; }
     if (format === 'pdf') {
-      const { resultPdf } = await import('../../../modules/ojt-results/result.pdf.js');
+      const { resultPdf } = await import('../../../modules/ojt-results/results/result.pdf.js');
       const semesterId = positiveId(req.params.id);
       const pdf = await resultPdf(data.items, semesterId);
       res.setHeader('Content-Disposition', `attachment; filename="ojt-results-${semesterId}.pdf"`);

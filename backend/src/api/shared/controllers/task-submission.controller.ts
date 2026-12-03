@@ -1,9 +1,9 @@
 import type { RequestHandler } from 'express';
 import { type Request } from 'express';
-
-import { invalid, positiveId } from '../../../modules/students/student.validation';
-import { taskSubmissions } from '../../../modules/student-portal/task.service';
-import { readTaskAttachment } from '../../../modules/student-portal/task-attachment.service';
+import { readTaskAttachment } from '../../../modules/student-portal/tasks/task-attachment.service';
+import { taskSubmissions } from '../../../modules/student-portal/tasks/task.service';
+import { inputError as invalid } from '../../../shared/errors';
+import { positiveId } from '../../../shared/validation/primitives';
 
 const actor = (req: Request) => ({ userId: req.user!.userId, roleCode: req.user!.roleCode! });
 
@@ -11,6 +11,7 @@ export const getInternshipTasksIdSubmissions: RequestHandler = async (req, res, 
   try { res.json({ success: true, data: await taskSubmissions(positiveId(req.params.id), req.query, actor(req)) }); }
   catch (error) { next(error); }
 };
+
 export const getTaskSubmissionsIdFile: RequestHandler = async (req, res, next) => {
   try {
     if (Object.keys(req.query).length) throw invalid('API tải file không nhận query.');

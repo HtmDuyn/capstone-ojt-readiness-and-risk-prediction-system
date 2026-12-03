@@ -1,5 +1,6 @@
-import { expireRecruitment } from '../modules/recruitment/post.service';
 import { logger } from '../config/logger';
+import { expireRecruitment } from '../modules/recruitment/posts/post.service';
+
 export function startRecruitmentWorker() {
  let busy=false;
  const tick=async()=>{if(busy)return;busy=true;try{await expireRecruitment();}catch(error){

@@ -1,14 +1,16 @@
-import { findTaskBatchReplay, lockTaskAssignments, taskAssignedAt, findInvalidTaskDeadline, taskTimeSchemaReady, createInternshipTasks, notifyAssignedTasks, lockUnusedTask, hasTaskActivity, deleteInternshipTask, findEnterpriseTaskDashboard, studentOwnsTask, findInternshipTasks } from './task.repository';
 import type { PoolClient } from 'pg';
 import { readTransaction } from '../../database/read-transaction';
+import type { Actor } from "../../shared/actor.types";
+import { inputError as invalid } from '../../shared/errors';
+import { dateInput } from '../../shared/validation/date';
+import { pagination } from '../../shared/validation/pagination';
+import { inputObject,optionalText,positiveId,requiredText } from '../../shared/validation/primitives';
 import { academicTransaction } from '../academic/academic-transaction.service';
-import { audit } from '../system/audit.repository';
+import { fingerprint } from '../eligibility/checks/eligibility.service';
+import { assertScope,enterpriseScope } from '../enterprise-access/enterprise-access.service';
 import { enrichListRows } from '../list-context/list-context.repository';
-import { enterpriseScope, assertScope } from '../enterprise-access/enterprise-access.service';
-import { inputObject, requiredText, optionalText, positiveId, invalid, pagination } from '../students/student.validation';
-import { dateInput } from '../academic/academic.schema';
-import { fingerprint } from '../eligibility/eligibility.service';
-import type { Actor } from '../ojt-registration/window.service';
+import { audit } from '../system/audit.repository';
+import { createInternshipTasks,deleteInternshipTask,findEnterpriseTaskDashboard,findInternshipTasks,findInvalidTaskDeadline,findTaskBatchReplay,hasTaskActivity,lockTaskAssignments,lockUnusedTask,notifyAssignedTasks,studentOwnsTask,taskAssignedAt,taskTimeSchemaReady } from './task.repository';
 
 export async function assignTasks(body: unknown, actor: Actor) {
   if (actor.roleCode !== 'ENTERPRISE') throw invalid('Enterprise role required.',403);

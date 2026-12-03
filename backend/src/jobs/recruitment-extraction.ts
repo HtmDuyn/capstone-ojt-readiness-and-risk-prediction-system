@@ -1,5 +1,5 @@
-import { processJobExtraction } from '../modules/recruitment/job-extraction.service';
 import { logger } from '../config/logger';
+import { processJobExtraction } from '../modules/recruitment/job-extraction/job-extraction.service';
 
 export function startRecruitmentExtractionWorker() {
   if (process.env.RECRUITMENT_CLAUDE_ENABLED !== 'true') return () => {};

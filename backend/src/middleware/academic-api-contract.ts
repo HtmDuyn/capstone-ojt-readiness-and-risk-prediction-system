@@ -1,10 +1,10 @@
 import type { RequestHandler } from 'express';
-// Shared by request validation and final OpenAPI contract validation.
-import { academicOperations } from '../modules/academic/academic-api-contract';
+import { academicOperations } from '../modules/academic/resources/academic-api-contract';
 
 const matchers=Object.entries(academicOperations).map(([path,methods])=>({
   pattern:new RegExp('^'+path.replace(/\{[^}]+\}/g,'[^/]+')+'/?$'),methods,
 }));
+
 export const academicJsonRequests:RequestHandler=(req,res,next)=>{
   const method=req.method.toLowerCase();
   if(!['post','put','patch'].includes(method)||!matchers.some(m=>m.methods.includes(method)&&m.pattern.test(req.path)))return next();

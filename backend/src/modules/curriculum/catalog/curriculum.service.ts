@@ -1,0 +1,64 @@
+import type { PoolClient } from 'pg';
+import { normalizeCombo,normalizeCourses,normalizeEquivalences,normalizePrerequisites,validateComboCapacity,type Row } from '../structure/curriculum.structure';
+import { assertAcyclic,inputObject,invalid,loadCourseLookup,metadata,optionalText,requiredText,type CourseLookup } from '../structure/curriculum.validation';
+import { detail } from './catalog.service';
+import { createCurriculumCombo,createCurriculumMetadata,saveCurriculumGradingPolicy,saveCurriculumMetadata,specializationExists } from './curriculum.repository';
+
+export async function writeMetadata(client:PoolClient,body:unknown,actorId:number,id?:number,allowMissingYear=false) {
+  const value=metadata(body,!!id,allowMissingYear),fields=value.fields;
+  if(fields.SpecializationID!==undefined && !await specializationExists(client,fields.SpecializationID))throw invalid('majorId does not identify an existing specialization.');
+  const entries=Object.entries(fields);
+  if(id) {
+    if(entries.length)await saveCurriculumMetadata(client,id,fields);
+  }else{
+    id=await createCurriculumMetadata(client,fields,actorId);
+  }
+  if(value.gpaScale!==undefined)await saveCurriculumGradingPolicy(client,id,value.gpaScale,actorId);
+  return id;
+}
+
+export function comboMetadata(body:unknown) {
+  const b=inputObject(body,['code','name','selectionGroup','note']);
+  return {code:requiredText(b.code,'code',50).toUpperCase(),name:requiredText(b.name,'name',200),selectionGroup:optionalText(b.selectionGroup,'selectionGroup',50),note:optionalText(b.note,'note',2000)};
+}
+
+export async function insertCombo(client:PoolClient,id:number,b:Row) {
+  return createCurriculumCombo(client,id,b as {code:string;name:string;selectionGroup:string|null;note:string|null});
+}
+
+export async function publicationIssues(client:PoolClient,id:number,allowMissingYear=false) {
+  return publicationIssuesForData(client,await detail(client,id),undefined,allowMissingYear);
+}
+
+export async function publicationIssuesForData(client:PoolClient,data:Row,lookup?:CourseLookup,allowMissingYear=false) {
+  const issues:string[]=[];
+  if(!data.majorId || (!allowMissingYear && !data.effectiveYear))issues.push('Specialization and effective year must be defined.');
+  if(!data.gpaScale || data.retakePolicy!=='LATEST')issues.push('Confirm GPA scale 4/10 and latest-attempt policy.');
+  if(!data.courses.length)issues.push('Curriculum must contain courses.');
+  if(!data.prerequisitesReviewed)issues.push('Review and set prerequisites explicitly (an empty array confirms no prerequisites).');
+  try{
+    lookup??=await loadCourseLookup(client,[...data.courses,...data.combos.flatMap((combo:Row)=>combo.courses),...data.equivalences.map((e:Row)=>({courseId:e.sourceCourseId}))]);
+    const normalized=await normalizeCourses(client,data.courses.map((c:Row)=>({courseId:c.courseId,credits:c.credits,semester:c.semester,isRequired:c.isRequired,entryKind:c.entryKind,prerequisiteText:c.prerequisiteText})),lookup);
+    const aliases=await normalizeEquivalences(client,data.equivalences.map((e:Row)=>({sourceCourseId:e.sourceCourseId,targetCourseId:e.targetCourseId,reason:e.reason})),normalized,data.combos.flatMap((c:Row)=>c.courses),lookup);
+    const mapping=new Map<number,number>(aliases.map(e=>[e.sourceCourseId,e.targetCourseId]));const canonical=(id:number)=>{while(mapping.has(id))id=mapping.get(id)!;return id;};
+    const creditMap=new Map<number,number>();let total=0;
+    for(const course of normalized)if(course.entryKind==='COURSE'){
+      const key=canonical(course.courseId);if(creditMap.has(key)&&creditMap.get(key)!==course.credits)issues.push('Equivalent curriculum courses must have identical credit weights.');creditMap.set(key,course.credits);
+    }else total+=course.credits;
+    total+=[...creditMap.values()].reduce((sum,n)=>sum+n,0);
+    if(Math.round(total*100)!==Math.round(data.totalCredits*100))issues.push('Total credits must equal deduplicated curriculum courses plus placeholder slots, without adding combo subjects again.');
+    const comboCourses:Row[]=[];
+    for(const combo of data.combos) {
+      if(!combo.coursesReviewed || !combo.courses.length)issues.push(`Review courses and choice groups for combo ${combo.code}.`);
+      const n=await normalizeCombo(client,{courses:combo.courses.map((c:Row)=>({courseId:c.courseId,credits:Number(c.credits),semester:c.semester,prerequisiteText:c.prerequisiteText,note:c.note,slotCourseIds:c.slotCourseIds})),choiceGroups:combo.choiceGroups},normalized,lookup);validateComboCapacity(n);comboCourses.push(...n.courses.filter((c:Row)=>n.choiceGroups.some((g:Row)=>g.maxCourses>0&&g.courseIds.includes(c.courseId))));
+    }
+    const prerequisites=normalizePrerequisites(data.prerequisites,normalized,comboCourses),canonicalEdges=new Map<number,Set<number>>();
+    for(const group of prerequisites){
+      const target=canonical(group.courseId),members=new Set<number>(group.prerequisiteCourseIds.map(canonical));
+      if(members.size<group.minimumPassed)issues.push('Equivalent prerequisites cannot count as separate passed subjects within the same group.');
+      canonicalEdges.set(target,new Set([...(canonicalEdges.get(target)??[]),...members]));
+    }
+    assertAcyclic(canonicalEdges,'Prerequisites after applying equivalences');
+  }catch(error:any){if(!error.statusCode)throw error;issues.push(error.message);}
+  return {data,issues:[...new Set(issues)]};
+}

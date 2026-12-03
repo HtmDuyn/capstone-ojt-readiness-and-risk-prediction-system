@@ -1,9 +1,9 @@
-import type { Request, RequestHandler } from 'express';
-import { listApplications } from '../../../modules/students/job-application.service';
-import { positiveId } from '../../../modules/students/student.validation';
-import { studentProfile } from '../../../modules/students/student-profile.service';
+import type { Request,RequestHandler } from 'express';
 import { listTasks } from '../../../modules/internship-tasks/task.service';
-import { readCV } from '../../../modules/students/cv.service';
+import { listApplications } from '../../../modules/students/applications/job-application.service';
+import { readCV } from '../../../modules/students/cv/cv.service';
+import { studentProfile } from '../../../modules/students/profiles/student-profile.service';
+import { positiveId } from '../../../shared/validation/primitives';
 
 const handle = (work: (req: Parameters<RequestHandler>[0]) => Promise<unknown>): RequestHandler =>
   async (req, res, next) => {
@@ -25,5 +25,7 @@ export const getStudentsIdCv: RequestHandler = async (req, res, next) => {
 };
 
 export const getJobApplications = handle(req => listApplications(req.query, actor(req)));
+
 export const getStudentsId = handle(req => studentProfile(positiveId(req.params.id), req.query, actor(req)));
+
 export const getInternshipTasks = handle(req => listTasks(req.query, actor(req)));

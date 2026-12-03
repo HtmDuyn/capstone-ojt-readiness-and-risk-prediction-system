@@ -1,12 +1,25 @@
-import { record } from './admin-record.service';
-import { pagination, positiveId } from '../students/student.validation';
-import { findCatalogPage, type Catalog, type Row } from './admin.repository';
+import type { PoolClient } from 'pg';
+import { inputError as invalid } from '../../shared/errors';
+import { pagination } from '../../shared/validation/pagination';
+import { enumValue,inputObject,optionalText,positiveId,requiredText } from '../../shared/validation/primitives';
 import { academicTransaction } from '../academic/academic-transaction.service';
 import { audit } from '../system/audit.repository';
-import { invalid, inputObject, requiredText, optionalText, enumValue } from '../students/student.validation';
-import { catalogs, write, apiRow } from './admin.repository';
+import { apiRow,catalogs,findCatalogPage,findDetail,findRecord,write,type Catalog,type Row } from './admin.repository';
+
+export async function record(c:PoolClient,config:Catalog,id:number,includeDeleted=false) {
+ const row=await findRecord(c,config,id,includeDeleted);
+ if(!row)throw invalid('Record not found.',404,'NOT_FOUND');
+ return row;
+}
+
+export async function detail(config:Catalog,id:number) {
+ const row=await findDetail(config,id);
+ if(!row)throw invalid('Record not found.',404,'NOT_FOUND');
+ return row;
+}
 
 const email=(v:unknown)=>{const s=optionalText(v,'contactEmail',100);if(s&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s))throw invalid('Invalid contact email.');return s;};
+
 export async function saveCompany(body:unknown,actor:number,id?:number) {
  const b=inputObject(body,['code','name','address','industry','contactPersonName','contactPhone','contactEmail','status']);
  return academicTransaction(async c=>{

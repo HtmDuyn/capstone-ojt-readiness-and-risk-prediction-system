@@ -1,16 +1,18 @@
-import { insertInAppNotices, insertNoticeEmails } from '../modules/accounts/notification-write.repository';
-import type { PoolClient } from 'pg';
 import { createHash } from 'node:crypto';
-import { encryptEmail } from '../modules/imports/email.crypto';
+import type { PoolClient } from 'pg';
+import { insertInAppNotices,insertNoticeEmails } from '../modules/accounts/notifications/notification-write.repository';
+import { encryptEmail } from '../modules/imports/email-delivery/email.crypto';
 import type { EmailContent } from './account-email';
-
 import type { NoticeGuard } from './notification.types';
 export type { NoticeGuard } from './notification.types';
+
 type Notice = {
   title: string; text: string; entityType: string; entityId: number; eventKey: string;
   expiresAt: Date; guard?: NoticeGuard; emailContent?: EmailContent;
 };
+
 type Recipient = { userId: number; email?: string | null };
+
 export function noticeFingerprint(row: Record<string, any>) {
   const fields = ['Name', 'Status', 'StartsAt', 'EndsAt', 'PostingStartsAt', 'PostingEndsAt',
     'ApplicationStartsAt', 'ApplicationEndsAt', 'ResultsStartsAt', 'ResultsEndsAt', 'Scope', 'OJTSemesterID'];

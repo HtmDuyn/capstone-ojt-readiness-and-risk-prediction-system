@@ -1,22 +1,13 @@
 import type {
-  NextFunction,
-  Request,
-  Response,
-  RequestHandler,
+NextFunction,
+Request,
+RequestHandler,
+Response,
 } from "express";
-
-import {
-  parseLoginInput,
-} from "../../../modules/auth/auth.schema";
-
-import {
-  getUserById,
-  loginUser,
-  publicAuthUser,
-  changePassword,
-} from "../../../modules/auth/auth.service";
-import { resetPasswordWithCode, sendPasswordResetCode } from '../../../modules/auth/self-password-reset.service';
-import { inputObject } from '../../../modules/students/student.validation';
+import { parseLoginInput } from '../../../modules/auth/auth.schema';
+import { changePassword,getUserById,loginUser,publicAuthUser } from '../../../modules/auth/auth.service';
+import { resetPasswordWithCode,sendPasswordResetCode } from '../../../modules/auth/self-password-reset.service';
+import { inputObject } from '../../../shared/validation/primitives';
 
 export const forgotPassword: RequestHandler = async (req, res, next) => {
   try {

@@ -1,6 +1,7 @@
-import type { Request, RequestHandler } from 'express';
-import { invalid, positiveId } from '../../../modules/students/student.validation';
-import { studentCertificates } from '../../../modules/ojt-results/certificate.service';
+import type { Request,RequestHandler } from 'express';
+import { studentCertificates } from '../../../modules/ojt-results/certificates/certificate.service';
+import { inputError as invalid } from '../../../shared/errors';
+import { positiveId } from '../../../shared/validation/primitives';
 
 const actor = (req: Request) => ({ userId: req.user!.userId, roleCode: req.user!.roleCode! });
 

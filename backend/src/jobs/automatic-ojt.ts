@@ -1,9 +1,11 @@
 import { createDatabaseListener } from '../config/database';
 import { logger } from '../config/logger';
-import { nextOjtAssessment, processDueOjtAssessment } from '../modules/eligibility/automatic-assessment.service';
+import { nextOjtAssessment,processDueOjtAssessment } from '../modules/eligibility/assessments/automatic-assessment.service';
 
 const scheduleChannel = 'ojt_assessment_schedule';
+
 const retryDelay = 30_000;
+
 const maxTimerDelay = 2_147_483_647;
 
 export function startAutomaticOjtScheduler() {

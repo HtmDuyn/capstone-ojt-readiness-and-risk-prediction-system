@@ -1,11 +1,13 @@
-import { toUploadedFile } from '../../shared/upload';
-import multer from 'multer';
 import type { RequestHandler } from 'express';
-import { invalid } from '../../../modules/students/student.validation';
-import { validateCertificateFile } from '../../../modules/ojt-results/certificate.validation';
+import multer from 'multer';
+import { validateCertificateFile } from '../../../modules/ojt-results/certificates/certificate.validation';
+import { inputError as invalid } from '../../../shared/errors';
+import { toUploadedFile } from '../../shared/upload';
 
 const maxSize = 10 * 1024 * 1024;
+
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: maxSize, files: 1, fields: 0, parts: 1 } }).single('certificate');
+
 export const receiveCertificate: RequestHandler = (req, res, next) => {
   upload(req, res, error => {
     try {
@@ -18,5 +20,3 @@ export const receiveCertificate: RequestHandler = (req, res, next) => {
     } catch (error) { next(error); }
   });
 };
-
-
