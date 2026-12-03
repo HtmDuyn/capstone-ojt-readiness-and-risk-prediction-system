@@ -1,3 +1,4 @@
+import {RecruitmentRequirements} from '@/components/common/RecruitmentRequirements';
 import { useEffect, useState, type ReactNode } from 'react';
 import { CheckCircle2, Download, Eye, FileText, Loader2, RefreshCw, XCircle } from 'lucide-react';
 import { enterpriseService, type EnterpriseCandidateItem } from '@/services/enterpriseService';
@@ -127,7 +128,7 @@ export function CandidateDetailModal({ candidate, busy, decisionLabel, onClose, 
               <div className="mt-3 space-y-3 rounded-xl bg-slate-50 p-4 text-slate-600 [overflow-wrap:anywhere]">
                 <p>Tên vị trí: <span className="font-medium text-slate-800">{text(candidate.position.title)}</span></p>
                 <div><h4 className="font-medium text-slate-800">Mô tả</h4><p className="mt-1 whitespace-pre-wrap leading-relaxed">{text(candidate.position.description)}</p></div>
-                <div><h4 className="font-medium text-slate-800">Yêu cầu</h4><p className="mt-1 whitespace-pre-wrap leading-relaxed">{text(candidate.position.requirements)}</p></div>
+                <RecruitmentRequirements value={candidate.position}/>
               </div>
             </section>
           </div>

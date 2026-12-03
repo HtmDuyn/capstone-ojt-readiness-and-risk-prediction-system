@@ -7,7 +7,7 @@ export type PartnerCompany = {
 };
 export type Opportunity = {
   id: number; postId: number; ojtSemesterId?: number; title: string; description?: string | null;
-  requirements?: string | null; location?: string | null; workMode?: string | null;
+  requiredSkills?: string | null; preferredSkills?: string | null; suitableMajors?: string | null; otherRequirements?: string | null; location?: string | null; workMode?: string | null;
   remainingSlots: number; canApply: boolean; blockers: string[]; company: PartnerCompany;
   applicationWindowId?: number | null;
   post: { id?: number; windowId?: number; title: string; deadlineAt?: string | null; content?: string | null; benefits?: string | null; applicationInstructions?: string | null };

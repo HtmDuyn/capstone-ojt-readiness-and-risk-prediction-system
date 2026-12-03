@@ -53,7 +53,7 @@ export const candidatePeriods = async (c:PoolClient,companyId:number) => {
 
 const applicationCertificates='ja."CertificateLinks"';
 
-export const position = `jsonb_build_object('id',p."PositionID",'code',p."RecruitmentCode",'location',p."Location",'workMode',p."WorkMode",'title',p."Title",'description',p."Description",'requirements',p."Requirements",'ojtSemesterId',p."OJTSemesterID")`;
+export const position = `jsonb_build_object('id',p."PositionID",'code',p."RecruitmentCode",'location',p."Location",'workMode',p."WorkMode",'title',p."Title",'description',p."Description",'requiredSkills',p."RequiredSkills",'preferredSkills',p."PreferredSkills",'suitableMajors',p."SuitableMajors",'otherRequirements',p."OtherRequirements",'ojtSemesterId',p."OJTSemesterID")`;
 
 export const student = `jsonb_build_object(
     'id',s."StudentID",

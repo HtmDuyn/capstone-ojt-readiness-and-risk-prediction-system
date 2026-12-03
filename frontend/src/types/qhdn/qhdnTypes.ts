@@ -144,7 +144,7 @@ export interface PositionListItem {
   recruitmentCode: string;
   title: string;
   description: string;
-  requirements: string;
+  requiredSkills: string; preferredSkills: string; suitableMajors: string; otherRequirements: string;
   capacity: number;
   remainingSlots: number;
   status: string;

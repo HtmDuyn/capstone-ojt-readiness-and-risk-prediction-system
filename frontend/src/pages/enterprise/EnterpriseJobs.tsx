@@ -79,7 +79,7 @@ export function EnterpriseJobs() {
     return posts.filter(post => (selectedWindowId <= 0 || post.windowId === selectedWindowId)
       && (!periodStatusFilter || periodFilteredWindowIds.has(post.windowId))
       && (!status || post.status === status) && (!query || [post.title, post.content, post.periodCode,
-      ...(post.positions ?? []).flatMap(p => [p.title, p.description, p.requirements, p.location])]
+      ...(post.positions ?? []).flatMap(p => [p.title, p.description, p.requiredSkills, p.preferredSkills, p.suitableMajors, p.otherRequirements, p.location])]
       .some(value => value?.toLocaleLowerCase('vi').includes(query))));
   }, [posts, search, status, selectedWindowId, periodStatusFilter, periodFilteredWindowIds]);
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));

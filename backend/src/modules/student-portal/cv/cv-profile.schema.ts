@@ -25,7 +25,7 @@ return {type:'object',additionalProperties:false,required:['summary','skills','p
 }
 
 // Manual edits may have no evidence. Provider extraction must always cite the PDF.
-// A separate provider schema also avoids Claude's limit on nullable/union fields.
+// Keep required extraction evidence separate from nullable evidence on manual edits.
 export const cvProfileSchema=profileSchema(evidenceSchema);
 
 export const cvExtractionSchema=profileSchema({...evidenceSchema,type:'object'});

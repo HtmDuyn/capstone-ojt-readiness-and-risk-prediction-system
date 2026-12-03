@@ -42,7 +42,7 @@ export async function findWindowRecord(c: PoolClient,id: number) {
 
 export const postSelect=`SELECT p.*,w."AcademicPeriodID",ap."PeriodCode",e."Name" AS "CompanyName",
  COALESCE((SELECT jsonb_agg(jsonb_build_object('id',pos."PositionID",'code',pos."RecruitmentCode",'title',pos."Title",
- 'description',pos."Description",'requirements',pos."Requirements",'capacity',pos."Capacity",'remainingSlots',GREATEST(0,pos."Capacity"-public."RecruitmentOccupiedSlots"(pos."PositionID")),'status',pos."Status",'location',pos."Location",'workMode',pos."WorkMode") ORDER BY pos."PositionID")
+ 'description',pos."Description",'requiredSkills',pos."RequiredSkills",'preferredSkills',pos."PreferredSkills",'suitableMajors',pos."SuitableMajors",'otherRequirements',pos."OtherRequirements",'capacity',pos."Capacity",'remainingSlots',GREATEST(0,pos."Capacity"-public."RecruitmentOccupiedSlots"(pos."PositionID")),'status',pos."Status",'location',pos."Location",'workMode',pos."WorkMode") ORDER BY pos."PositionID")
  FROM "RecruitmentPostPositions" pp JOIN "InternshipPositions" pos ON pos."PositionID"=pp."PositionID" WHERE pp."PostID"=p."PostID"),'[]'::jsonb) AS positions
  FROM "RecruitmentPosts" p JOIN "Enterprises" e ON e."EnterpriseID"=p."EnterpriseID"
  LEFT JOIN "RecruitmentWindows" w ON w."WindowID"=p."WindowID"
@@ -70,7 +70,7 @@ export async function hasUnpublishedPosition(c:PoolClient,positionId:number) {
  return Boolean(blocked.rowCount);
 }
 
-export const publicPositionSelect=`SELECT p."PositionID" AS id,p."EnterpriseID" AS "enterpriseId",e."Name" AS "enterpriseName",p."OJTSemesterID" AS "ojtSemesterId",p."Title" AS title,p."Description" AS description,p."Requirements" AS requirements,p."Capacity" AS capacity,GREATEST(0,p."Capacity"-${reservedSeats('p')}) AS "remainingSlots",post."PostID" AS "postId",post."DeadlineAt" AS "deadlineAt",post."Benefits" AS benefits,post."ApplicationInstructions" AS "applicationInstructions"
+export const publicPositionSelect=`SELECT p."PositionID" AS id,p."EnterpriseID" AS "enterpriseId",e."Name" AS "enterpriseName",p."OJTSemesterID" AS "ojtSemesterId",p."Title" AS title,p."Description" AS description,p."RequiredSkills" AS "requiredSkills",p."PreferredSkills" AS "preferredSkills",p."SuitableMajors" AS "suitableMajors",p."OtherRequirements" AS "otherRequirements",p."Capacity" AS capacity,GREATEST(0,p."Capacity"-${reservedSeats('p')}) AS "remainingSlots",post."PostID" AS "postId",post."DeadlineAt" AS "deadlineAt",post."Benefits" AS benefits,post."ApplicationInstructions" AS "applicationInstructions"
  FROM "InternshipPositions" p JOIN "Enterprises" e ON e."EnterpriseID"=p."EnterpriseID"
  JOIN LATERAL (SELECT rp.* FROM "RecruitmentPostPositions" pp JOIN "RecruitmentPosts" rp ON rp."PostID"=pp."PostID" WHERE pp."PositionID"=p."PositionID" AND rp."Status"='PUBLISHED' AND rp."ArchivedAt" IS NULL AND rp."DeadlineAt">clock_timestamp() ORDER BY rp."PostID" DESC LIMIT 1) post ON true
  WHERE p."Status"='OPEN' AND p."DeletedAt" IS NULL AND p."ArchivedAt" IS NULL AND e."Status"='ACTIVE' AND e."DeletedAt" IS NULL`;

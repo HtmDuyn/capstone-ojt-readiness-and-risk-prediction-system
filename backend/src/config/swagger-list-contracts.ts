@@ -16,7 +16,7 @@ const contexts:Schema={
  courses:{type:'array',items:course},courseChoices:{type:'array',items:course},registrations:{type:'array',items:registration},
  combo,combos:{type:'array',items:combo},major:obj({id,code:text,name:text,parentMajorId:id}),
  company:obj({id,code:text,name:text,address:text,industry:text,contactPersonName:text,contactEmail:text,contactPhone:text,status:text}),
- position:obj({id,code:text,title:text,description:text,requirements:text,location:text,workMode:text,companyId:id,ojtSemesterId:id,capacity:{type:'integer'},remainingSlots:{type:'integer',minimum:0},status:text}),
+ position:obj({id,code:text,title:text,description:text,requiredSkills:text,preferredSkills:text,suitableMajors:text,otherRequirements:text,location:text,workMode:text,companyId:id,ojtSemesterId:id,capacity:{type:'integer'},remainingSlots:{type:'integer',minimum:0},status:text}),
  model:obj({id,code:text,name:text,version:text,status:text}),ruleSet:obj({id,name:text,version:text,programId:id,ojtSemesterId:id,minCredits:{type:'number'},maxUnpassedCourses:{type:'integer'},status:text}),
 };
 for(const key of ['user','createdByUser','updatedByUser','submittedByUser','reviewedByUser','confirmedByUser','checkedByUser','assignedToUser','closedByUser','openedByUser','publishedByUser','coordinatedByUser','evaluatedByUser','transferredByUser','importedByUser','recordedByUser'])contexts[key]=user;

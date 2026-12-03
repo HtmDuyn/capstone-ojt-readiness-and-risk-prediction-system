@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { inputError as invalid } from '../../../shared/errors';
-import { extractJob,JobExtractionError,jobProviderConfig } from './claude-job.provider';
+import { extractJob,JobExtractionError,jobProviderConfig } from './gemini-job.provider';
 import { claimJobExtraction,expireJobExtractionLeases,finishJobExtraction,nextJobExtractionCandidate } from './job-extraction.repository';
 import { JOB_SCHEMA_VERSION,type JobSource } from './job-extraction.schema';
 export { jobSourceCte } from './job-extraction.repository';
@@ -27,7 +27,7 @@ export async function processJobExtraction() {
     let failure: string | null = null;
     try { profile = await extractJob(candidate.source as JobSource, provider); }
     catch (error) { failure = error instanceof JobExtractionError ? error.code : 'JOB_EXTRACTION_FAILED'; }
-    // Do not publish results for a source edited, closed or archived while Claude ran.
+    // Do not publish results for a source edited, closed or archived while Gemini ran.
     const saved = await finishJobExtraction(claim.ExtractionID, candidate.PostID, candidate.hash, profile, failure, token);
     return { postId: candidate.PostID, status: saved?.Status ?? 'SUPERSEDED', errorCode: failure };
   });

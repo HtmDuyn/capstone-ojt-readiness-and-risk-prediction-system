@@ -1,0 +1,106 @@
+import { inputError } from "./errors";
+export function geminiConfig() {
+  const apiKey = process.env.GEMINI_API_KEY?.trim(),
+    model = process.env.GEMINI_MODEL?.trim();
+  if (
+    process.env.OJT_GEMINI_ENABLED !== "true" ||
+    !apiKey ||
+    !model ||
+    !/^gemini-[a-zA-Z0-9._-]+$/.test(model)
+  )
+    throw inputError(
+      "Chưa cấu hình Gemini ở backend.",
+      503,
+      "GEMINI_NOT_CONFIGURED",
+    );
+  return { apiKey, model };
+}
+export async function generateGeminiJson(
+  system: string,
+  parts: unknown[],
+  schema: unknown,
+  config = geminiConfig(),
+  request: typeof fetch = fetch,
+): Promise<any> {
+  try {
+    const deadline = AbortSignal.timeout(60000);
+    let response!: Response;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      response = await request(
+        "https://generativelanguage.googleapis.com/v1beta/models/" +
+          config.model +
+          ":generateContent",
+        {
+          method: "POST",
+          redirect: "error",
+          signal: deadline,
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": config.apiKey,
+          },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: system }] },
+            contents: [{ role: "user", parts }],
+            generationConfig: {
+              temperature: 0,
+              responseMimeType: "application/json",
+              responseJsonSchema: schema,
+              maxOutputTokens: 16384,
+            },
+          }),
+        },
+      );
+      if (![502, 503, 504].includes(response.status) || attempt === 1) break;
+      await response.body?.cancel();
+    }
+    if (!response.ok) {
+      await response.body?.cancel();
+      throw inputError(
+        "Gemini từ chối yêu cầu (HTTP " + response.status + ").",
+        502,
+        response.status === 429
+          ? "GEMINI_RATE_LIMITED"
+          : [400, 401, 403].includes(response.status)
+            ? "GEMINI_REQUEST_REJECTED"
+            : "GEMINI_PROVIDER_FAILED",
+      );
+    }
+    const reader = response.body?.getReader();
+    if (!reader) throw new Error();
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    for (;;) {
+      const part = await reader.read();
+      if (part.done) break;
+      size += part.value.byteLength;
+      if (size > 1024 * 1024) {
+        await reader.cancel();
+        throw new Error();
+      }
+      chunks.push(part.value);
+    }
+    const candidate = JSON.parse(Buffer.concat(chunks).toString("utf8"))
+      .candidates?.[0];
+    if (candidate?.finishReason !== "STOP")
+      throw inputError(
+        "Gemini chưa hoàn thành phản hồi.",
+        502,
+        "GEMINI_INCOMPLETE_RESPONSE",
+      );
+    return JSON.parse(
+      candidate.content.parts
+        .filter((p: any) => !p.thought)
+        .map((p: any) => p.text ?? "")
+        .join(""),
+    );
+  } catch (error: any) {
+    if (error.statusCode) throw error;
+    throw inputError(
+      "Không nhận được dữ liệu JSON hợp lệ từ Gemini.",
+      502,
+      ["TimeoutError", "AbortError"].includes(error?.name)
+        ? "GEMINI_TIMEOUT"
+        : "GEMINI_INVALID_RESPONSE",
+    );
+  }
+}

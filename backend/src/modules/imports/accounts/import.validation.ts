@@ -1,7 +1,7 @@
 export const fail = (message: string, statusCode = 400, errorCode = 'INVALID_IMPORT') =>
   Object.assign(new Error(message), { statusCode, errorCode });
 
-export interface PositionInput { code: string; title: string; description: string; requirements: string; capacity: number }
+export interface PositionInput { code: string; title: string; description: string; requiredSkills: string; preferredSkills: string; suitableMajors: string; otherRequirements: string; capacity: number }
 
 export interface ImportRow {
   code: string;

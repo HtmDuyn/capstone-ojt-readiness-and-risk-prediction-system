@@ -11,10 +11,10 @@ export function describeCvExtraction(spec:Record<string,any>) {
   confirmedAt:{type:'string',format:'date-time',nullable:true},error:{type:'object',nullable:true,additionalProperties:true},
   evidenceVerified:{type:'boolean',enum:[false]},confirmationRequired:{type:'boolean'},canRetry:{type:'boolean'}}};
  const response=(properties:any)=>({description:'Thành công; dữ liệu không có không được suy đoán.',content:{'application/json':{schema:{type:'object',properties:{success:{type:'boolean'},data:{type:'object',properties}}}}}});
- const base={tags:['Sinh viên'],'x-roles':['STUDENT'],security:[{bearerAuth:[]}],responses:{401:{description:'Chưa đăng nhập'},403:{description:'Không có quyền sinh viên'},409:{description:'File hoặc revision đã thay đổi'},503:{description:'Chưa bật/cấu hình Claude hoặc chưa chạy migration'}}};
+ const base={tags:['Sinh viên'],'x-roles':['STUDENT'],security:[{bearerAuth:[]}],responses:{401:{description:'Chưa đăng nhập'},403:{description:'Không có quyền sinh viên'},409:{description:'File hoặc revision đã thay đổi'},503:{description:'Chưa bật/cấu hình Gemini hoặc chưa chạy migration'}}};
  spec.paths['/api/students/me/cv/analyses']={post:{...base,
-  summary:'Đọc CV PDF hiện tại bằng Claude và lưu kết quả chờ sinh viên kiểm tra',
-  description:'Không upload lại file. cvFileId lấy từ POST /students/me/cv hoặc hồ sơ CV. consent=true đồng ý gửi file gốc đến Claude. Mỗi file/schema/model được tái sử dụng; không tự gọi lại khi đã có kết quả. Trả PROCESSING nếu có request đang chạy; FAILED có mã lỗi để thử lại. Request đọc Claude có timeout 60 giây. Không đọc JD hoặc matching.',
+  summary:'Đọc CV PDF hiện tại bằng Gemini và lưu kết quả chờ sinh viên kiểm tra',
+  description:'Không upload lại file. cvFileId lấy từ POST /students/me/cv hoặc hồ sơ CV. consent=true đồng ý gửi file gốc đến Gemini. Mỗi file/schema/model được tái sử dụng; không tự gọi lại khi đã có kết quả. Trả PROCESSING nếu có request đang chạy; FAILED có mã lỗi để thử lại. Request đọc Gemini có timeout 60 giây. Không đọc JD hoặc matching.',
   requestBody:{required:true,content:{'application/json':{schema:{type:'object',additionalProperties:false,required:['cvFileId','consent'],properties:{cvFileId:id,consent:{type:'boolean',enum:[true]}}},example:{cvFileId:1,consent:true}}}},
   responses:{...base.responses,200:response({analysis,replayed:{type:'boolean'}}),400:{description:'Thiếu đồng ý hoặc request không hợp lệ'}}}};
  spec.paths['/api/students/me/matching-profile']={

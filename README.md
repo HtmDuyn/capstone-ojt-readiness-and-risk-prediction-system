@@ -447,3 +447,28 @@ Mr. Tran Thanh Nguyen
 This project is developed exclusively for academic and research purposes as part of the Graduation Capstone Project at FPT University.
 
 © 2025–2026 OJT Readiness & Risk Prediction System Team. All Rights Reserved.
+
+
+### Gemini CV extraction and weighted matching
+
+Backend configuration (keep the real key only in untracked backend/.env):
+
+```env
+OJT_GEMINI_ENABLED=true
+GEMINI_API_KEY=your-private-key
+GEMINI_MODEL=gemini-3.5-flash-lite
+```
+
+Restart the backend after changing configuration. Gemini now extracts CVs and recruitment posts and assesses each matching criterion. Existing Claude extractions are not reused for the Gemini model: students must analyze and confirm their current CV again; the recruitment extraction worker processes published posts for the configured model automatically. No database reset is required.
+
+Students can configure required skills (default 45%), suitable majors (30%), preferred skills (15%) and other requirements (10%) in the matching panel. The defaults do not lock student preferences. Weights must be integers totaling 100%. Each position excludes blank employer groups and renormalizes the remaining user weights; required skills plus suitable majors with defaults become 60%/40%. Other-only vacancies use 100% other requirements. A vacancy whose applicable groups all have user weight zero is not ranked. Cards display applicability, effective weights and criterion contributions. Suitable majors are compared with the official school major. Experiences, projects and languages are supporting evidence within these four groups. Scores are recommendations, not hiring probabilities or OJT eligibility.
+
+Matching assesses at most 100 ready positions per request, in batches of 10. Larger sets return an explicit input-limit error. Component scores are cached per position for 30 minutes in backend memory, keyed by student/profile/model/rubric/job content. Changing weights reuses those scores, and newly ready positions are assessed separately without reassessing unchanged positions. Source changes are rechecked before returning results.
+
+During matching, newly ready recruitment posts do not cancel an in-flight assessment. Scores stay attached to the original position/post and extraction source; closed, full, removed or edited positions are excluded, and remaining capacity/application permissions are refreshed before display. Newly ready positions can be included by refreshing recommendations. A changed CV still requires a fresh matching request.
+
+### Structured recruitment requirements
+
+Recruitment positions store four independent text fields: RequiredSkills, PreferredSkills, SuitableMajors and OtherRequirements (API: requiredSkills, preferredSkills, suitableMajors, otherRequirements). The old Requirements column and API field are removed. The enterprise create/edit form and enterprise, student, candidate and QHDN detail displays use the same four groups. Only one group needs content; required skills may be blank. The combined normalized content is limited to 20,000 characters; each nonempty skill or major line is limited to 300 characters.
+
+The canonical db/database fresh-build script includes the new columns, validation constraints and grouped recruitment fixtures. Run that script yourself and restart the backend with the updated source together; no compatibility migration is included. Gemini extraction cites the separate source groups, preserves REQUIRED/PREFERRED skill importance and classifies suitable majors as EDUCATION.

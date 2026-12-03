@@ -66,10 +66,10 @@ export const lockedPositionsForPost = async (c:PoolClient,postId:number) => (awa
  public."RecruitmentOccupiedSlots"(pos."PositionID") AS accepted
  FROM "RecruitmentPostPositions" pp JOIN "InternshipPositions" pos USING("PositionID") WHERE pp."PostID"=$1 FOR UPDATE OF pos`,[postId])).rows;
 
-export const updatePosition = (c:PoolClient,args:unknown[]) => c.query(`UPDATE "InternshipPositions" SET "Title"=$2,"Description"=$3,"Requirements"=$4,"Capacity"=$5,"Location"=$6,"WorkMode"=$7,"RemainingSlots"=$8 WHERE "PositionID"=$1`,args);
+export const updatePosition = (c:PoolClient,args:unknown[]) => c.query(`UPDATE "InternshipPositions" SET "Title"=$2,"Description"=$3,"RequiredSkills"=$4,"PreferredSkills"=$5,"SuitableMajors"=$6,"OtherRequirements"=$7,"Capacity"=$8,"Location"=$9,"WorkMode"=$10,"RemainingSlots"=$11 WHERE "PositionID"=$1`,args);
 
-export const createPosition = async (c:PoolClient,args:unknown[]) => (await c.query(`INSERT INTO "InternshipPositions" ("EnterpriseID","OJTSemesterID","Title","Description","Requirements","Capacity","RemainingSlots","Status","Location","WorkMode")
- VALUES ($1,$2,$3,$4,$5,$6,$6,$9,$7,$8) RETURNING "PositionID"`,args)).rows[0];
+export const createPosition = async (c:PoolClient,args:unknown[]) => (await c.query(`INSERT INTO "InternshipPositions" ("EnterpriseID","OJTSemesterID","Title","Description","RequiredSkills","PreferredSkills","SuitableMajors","OtherRequirements","Capacity","RemainingSlots","Status","Location","WorkMode")
+ VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$9,$12,$10,$11) RETURNING "PositionID"`,args)).rows[0];
 
 export const linkPosition = (c:PoolClient,postId:number,positionId:number,companyId:number,semesterId:number) => c.query('INSERT INTO "RecruitmentPostPositions" ("PostID","PositionID","EnterpriseID","OJTSemesterID") VALUES ($1,$2,$3,$4)',[postId,positionId,companyId,semesterId]);
 

@@ -1,64 +1,362 @@
-import { useEffect, useRef, useState } from 'react';
-import { Sparkles, LoaderCircle, RefreshCw, MapPin } from 'lucide-react';
-import { matchStudentJobs, type JobMatchingResult } from '@/services/studentService';
-import { buttonClass, dateText } from './PortalUI';
-import { explainOjtBlockers, workModeText, type Opportunity } from './ojt';
-import { AI_MAINTENANCE_MESSAGE, friendlyErrorMessage } from '@/utils/shared/friendlyError';
+import {
+  defaultMatchingWeights,
+  matchingCriteria,
+} from "@/utils/student/matchingCriteria";
+import { useEffect, useRef, useState } from "react";
+import { Sparkles, LoaderCircle, RefreshCw } from "lucide-react";
+import {
+  matchStudentJobs,
+  type MatchingWeights,
+  type JobMatchingResult,
+} from "@/services/studentService";
+import { buttonClass, dateText } from "./PortalUI";
+import { explainOjtBlockers, workModeText, type Opportunity } from "./ojt";
+import {
+  AI_MAINTENANCE_MESSAGE,
+  friendlyErrorMessage,
+} from "@/utils/shared/friendlyError";
 
-export function StudentJobMatches({windowId,cvFileId,opportunities,onApply,onBusyChange}:{
-  windowId:number;cvFileId:number|null;opportunities:Opportunity[];onApply:(opportunity:Opportunity)=>void;
-  onBusyChange?:(busy:boolean)=>void;
+import { JobMatchCard } from "./JobMatchCard";
+import { useAuth } from "@/hooks/shared/useAuth";
+const defaults = defaultMatchingWeights;
+const criteriaLabels = Object.fromEntries(
+  matchingCriteria.map((c) => [c.key, c.label]),
+) as Record<keyof MatchingWeights, string>;
+const criteriaKeys = Object.keys(defaults) as (keyof MatchingWeights)[];
+function MatchingWeightInput({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  onChange: (value: number) => void;
 }) {
-  const [consent,setConsent] = useState(false);
-  const [result,setResult] = useState<JobMatchingResult|null>(null);
-  const [busy,setBusy] = useState(false), [error,setError] = useState('');
-  const pending = useRef<AbortController|null>(null);
+  const [draft, setDraft] = useState(String(value));
+  useEffect(
+    () =>
+      setDraft((previous) =>
+        Number(previous) === value ? previous : String(value),
+      ),
+    [value],
+  );
+  return (
+    <label className="space-y-2 text-sm text-slate-700">
+      <span className="block font-medium">{label}</span>
+      <div className="relative">
+        <input
+          aria-label={label}
+          type="number"
+          inputMode="numeric"
+          min="0"
+          max="100"
+          step="1"
+          value={draft}
+          onChange={(e) => {
+            const next = e.target.value;
+            if (!/^\d{0,3}$/.test(next) || Number(next) > 100) return;
+            setDraft(next);
+            onChange(Number(next));
+          }}
+          onBlur={() => setDraft(String(value))}
+          className="block w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-3 pr-10 text-base font-semibold tabular-nums text-slate-900 outline-none transition focus:border-orange-400 focus:ring-2 focus:ring-orange-100 disabled:bg-slate-50"
+        />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-slate-400"
+        >
+          %
+        </span>
+      </div>
+    </label>
+  );
+}
+export function StudentJobMatches({
+  windowId,
+  cvFileId,
+  opportunities,
+  onApply,
+  onBusyChange,
+}: {
+  windowId: number;
+  cvFileId: number | null;
+  opportunities: Opportunity[];
+  onApply: (opportunity: Opportunity) => void;
+  onBusyChange?: (busy: boolean) => void;
+}) {
+  const { user } = useAuth();
+  const storageKey = "ojt-matching-weights-v2-groups:" + user?.id;
+  const [weights, setWeights] = useState<MatchingWeights>(defaults);
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey) || "null");
+      setWeights(
+        saved &&
+          criteriaKeys.every(
+            (k) =>
+              Number.isInteger(saved[k]) && saved[k] >= 0 && saved[k] <= 100,
+          )
+          ? (Object.fromEntries(
+              criteriaKeys.map((k) => [k, saved[k]]),
+            ) as MatchingWeights)
+          : defaults,
+      );
+    } catch {
+      setWeights(defaults);
+    }
+    setConsent(false);
+    setResult(null);
+  }, [storageKey]);
+  const total = criteriaKeys.reduce((sum, k) => sum + weights[k], 0);
+  function changeWeights(next: MatchingWeights) {
+    setWeights(next);
+    setResult(null);
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(next));
+    } catch {
+      /* Preferences remain usable without storage. */
+    }
+  }
+  const [consent, setConsent] = useState(false);
+  const [result, setResult] = useState<JobMatchingResult | null>(null);
+  const [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
+  const pending = useRef<AbortController | null>(null);
   useEffect(() => {
     onBusyChange?.(busy);
     return () => onBusyChange?.(false);
   }, [busy, onBusyChange]);
-  useEffect(()=>()=>pending.current?.abort(),[]);
+  useEffect(() => {
+    pending.current?.abort();
+    pending.current = null;
+    setBusy(false);
+    setResult(null);
+    setError("");
+    setConsent(false);
+    return () => pending.current?.abort();
+  }, [windowId, cvFileId, storageKey]);
   async function run() {
-    if(!consent||!cvFileId||pending.current)return;
-    const controller = new AbortController();pending.current=controller;
-    setBusy(true);setError('');setResult(null);
+    if (!consent || !cvFileId || pending.current || total !== 100) return;
+    const controller = new AbortController();
+    pending.current = controller;
+    setBusy(true);
+    setError("");
+    setResult(null);
     try {
-      const data=await matchStudentJobs(windowId,controller.signal);
-      if(!controller.signal.aborted)setResult(data);
-    } catch(error) {
-      if(!controller.signal.aborted)setError(friendlyErrorMessage(error,'Chưa tìm được gợi ý. Vui lòng thử lại.'));
+      const data = await matchStudentJobs(windowId, controller.signal, weights);
+      if (!controller.signal.aborted) setResult(data);
+    } catch (error) {
+      if (!controller.signal.aborted)
+        setError(
+          friendlyErrorMessage(error, "Chưa tìm được gợi ý. Vui lòng thử lại."),
+        );
     } finally {
-      pending.current=null;
-      if(!controller.signal.aborted)setBusy(false);
+      if (pending.current === controller) {
+        pending.current = null;
+        setBusy(false);
+      }
     }
   }
-  return <section aria-labelledby="job-matches-title" className="space-y-4 rounded-2xl border border-orange-200 bg-orange-50/30 p-5">
-    <header><h3 id="job-matches-title" className="flex items-center gap-2 text-lg font-semibold text-slate-900"><Sparkles size={20} className="text-orange-600"/>Top 5 vị trí phù hợp với CV</h3>
-      <p className="mt-1 text-sm text-slate-600">Gợi ý trong đợt đăng ký đã chọn, dựa trên CV mới nhất đã được bạn xác nhận. Nếu ít hơn 5 vị trí hợp lệ, hệ thống hiển thị số thực có.</p></header>
-    {!cvFileId && <p className="text-sm text-amber-800">Bạn cần tải CV, đọc và xác nhận hồ sơ CV trước khi tìm gợi ý.</p>}
-    <label className="flex items-start gap-2 text-sm text-slate-700"><input type="checkbox" className="mt-1 accent-orange-600" checked={consent} disabled={busy||!cvFileId} onChange={e=>setConsent(e.target.checked)}/>
-      <span>Tôi đồng ý gửi thông tin nghề nghiệp đã xác nhận (kỹ năng, công nghệ dự án, vai trò, ngoại ngữ và ngành/bằng cấp) đến Cohere để xếp hạng vị trí tuyển dụng.</span></label>
-    <button type="button" onClick={()=>void run()} disabled={busy||!consent||!cvFileId} className={buttonClass+' inline-flex items-center gap-2'}>
-      {busy?<LoaderCircle size={17} className="animate-spin"/>:result?<RefreshCw size={17}/>:<Sparkles size={17}/>}{busy?'Đang tìm vị trí phù hợp…':result?'Cập nhật gợi ý':'Tìm vị trí phù hợp'}
-    </button>
-    {error && <div role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800"><p>{error}</p>{error === AI_MAINTENANCE_MESSAGE && <p className="mt-1">Bạn vẫn có thể xem danh sách tuyển dụng và ứng tuyển trực tiếp bên dưới.</p>}</div>}
-    {result && <div className="space-y-3" aria-live="polite">
-      <p className="text-xs text-slate-500">{result.scoreMeaning}{result.generatedAt?` Kết quả tại ${dateText(result.generatedAt)}.`:''}</p>
-      {result.status==='WINDOW_UNAVAILABLE' && <p className="text-sm text-amber-800">{explainOjtBlockers(result.blockers)}</p>}
-      {result.status==='NO_READY_POSITIONS' && <p className="text-sm text-slate-600">Chưa có vị trí còn chỗ, chưa ứng tuyển và đã được đọc tin trong đợt này. Bạn có thể xem danh sách doanh nghiệp bên dưới hoặc thử lại sau.</p>}
-      <div className="grid gap-3 lg:grid-cols-2">{result.matches.map(match=>{
-        const opportunity=opportunities.find(o=>o.id===match.positionId&&o.postId===match.postId);
-        return <article key={`${match.postId}:${match.positionId}`} className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
-          <div className="flex items-start justify-between gap-3"><div><p className="text-xs font-semibold text-orange-700">Gợi ý #{match.rank}</p><h4 className="font-semibold text-slate-900">{match.title}</h4><p className="text-sm text-slate-600">{match.company.name}</p></div>
-            <span className="shrink-0 rounded-lg bg-slate-100 px-2 py-1 text-xs text-slate-600" title="Điểm liên quan 0–1, không phải xác suất trúng tuyển">{match.relevanceScore.toFixed(3)}</span></div>
-          <p className="flex items-start gap-1 text-xs text-slate-500"><MapPin size={14} className="shrink-0"/>{match.location||'Chưa cập nhật địa điểm'} · {workModeText(match.workMode)} · Còn {match.remainingSlots} chỗ</p>
-          <p className="text-sm text-slate-700">{match.reason}</p>
-          {!!match.requirementsNotEvidenced.length && <p className="text-sm text-amber-800">Cần đối chiếu thêm trong CV: {match.requirementsNotEvidenced.join(', ')}.</p>}
-          <p className="text-xs text-slate-500">{match.reviewNote}</p>
-          {!!match.blockers.length && <p className="text-xs text-amber-800">{explainOjtBlockers(match.blockers)}</p>}
-          <button type="button" disabled={!match.canApply||!opportunity?.canApply} onClick={()=>opportunity&&onApply(opportunity)} className={buttonClass}>Ứng tuyển vị trí này</button>
-        </article>;
-      })}</div>
-    </div>}
-  </section>;
+  return (
+    <section
+      aria-labelledby="job-matches-title"
+      className="space-y-5 rounded-3xl border border-slate-200 bg-slate-50/70 p-4 sm:p-6"
+    >
+      <header>
+        <h3
+          id="job-matches-title"
+          className="flex items-center gap-2 text-lg font-semibold text-slate-900"
+        >
+          <Sparkles size={20} className="text-orange-600" />
+          Top 5 vị trí phù hợp nhất với CV
+        </h3>
+        <p className="mt-1 text-sm text-slate-600">
+          Gợi ý trong đợt đăng ký đã chọn, dựa trên CV mới nhất đã được bạn xác
+          nhận. Nếu ít hơn 5 vị trí hợp lệ, hệ thống hiển thị số thực có.
+        </p>
+      </header>
+      <fieldset
+        disabled={busy}
+        className="space-y-3 rounded-xl border border-slate-200 bg-white p-4"
+      >
+        <legend className="px-1 text-sm font-semibold">
+          Tỉ trọng tiêu chí matching
+        </legend>
+        <p className="text-xs text-slate-500">
+          Lưu riêng cho tài khoản trên trình duyệt này. Chỉ thay đổi thứ tự gợi
+          ý; điều kiện OJT vẫn áp dụng. Nhóm doanh nghiệp không điền sẽ được bỏ
+          khỏi phép tính; tỉ trọng còn lại được chuẩn hóa riêng cho từng vị trí.
+        </p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          {criteriaKeys.map((key) => (
+            <MatchingWeightInput
+              key={key}
+              label={criteriaLabels[key]}
+              value={weights[key]}
+              onChange={(value) => changeWeights({ ...weights, [key]: value })}
+            />
+          ))}
+        </div>
+        <div className="flex items-center justify-between gap-2">
+          <p
+            aria-live="polite"
+            className={
+              total === 100
+                ? "text-sm text-emerald-700"
+                : "text-sm text-red-700"
+            }
+          >
+            Tổng: {total}%{total !== 100 ? " — cần bằng 100% để matching." : ""}
+          </p>
+          <button
+            type="button"
+            onClick={() => changeWeights({ ...defaults })}
+            className="text-sm font-medium text-orange-700"
+          >
+            Khôi phục mặc định
+          </button>
+        </div>
+      </fieldset>
+      {!cvFileId && (
+        <p className="text-sm text-amber-800">
+          Bạn cần tải CV, đọc và xác nhận hồ sơ CV trước khi tìm gợi ý.
+        </p>
+      )}
+      <label className="flex items-start gap-2 text-sm text-slate-700">
+        <input
+          type="checkbox"
+          className="mt-1 accent-orange-600"
+          checked={consent}
+          disabled={busy || !cvFileId}
+          onChange={(e) => setConsent(e.target.checked)}
+        />
+        <span>
+          Tôi đồng ý gửi thông tin nghề nghiệp đã xác nhận (kỹ năng, công nghệ
+          dự án/kinh nghiệm, ngoại ngữ và ngành học chính thức) đến Gemini để
+          xếp hạng vị trí tuyển dụng.
+        </span>
+      </label>
+      <button
+        type="button"
+        onClick={() => void run()}
+        disabled={busy || !consent || !cvFileId || total !== 100}
+        className={buttonClass + " inline-flex items-center gap-2"}
+      >
+        {busy ? (
+          <LoaderCircle size={17} className="animate-spin" />
+        ) : result ? (
+          <RefreshCw size={17} />
+        ) : (
+          <Sparkles size={17} />
+        )}
+        {busy
+          ? "Đang tìm vị trí phù hợp…"
+          : result
+            ? "Cập nhật gợi ý"
+            : "Tìm vị trí phù hợp"}
+      </button>
+      {error && (
+        <div
+          role="alert"
+          className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800"
+        >
+          <p>{error}</p>
+          {error === AI_MAINTENANCE_MESSAGE && (
+            <p className="mt-1">
+              Bạn vẫn có thể xem danh sách tuyển dụng và ứng tuyển trực tiếp bên
+              dưới.
+            </p>
+          )}
+        </div>
+      )}
+      {result && (
+        <div className="space-y-3" aria-live="polite">
+          <p className="text-xs text-slate-500">
+            {result.scoreMeaning}
+            {result.generatedAt
+              ? ` Kết quả tại ${dateText(result.generatedAt)}.`
+              : ""}
+          </p>
+          {result.additionalPositionsPending && result.matches.length > 0 && (
+            <p className="text-xs text-slate-500">
+              Một số vị trí chưa có kết quả đánh giá đầy đủ. Thứ hạng dưới đây
+              áp dụng cho các vị trí đã đánh giá; cập nhật gợi ý để xét thêm vị
+              trí còn lại.
+            </p>
+          )}
+          {result.status === "NO_WEIGHTED_POSITIONS" && (
+            <p
+              role="status"
+              className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800"
+            >
+              Các vị trí chỉ có những nhóm đang được bạn đặt 0%. Hãy tăng tỉ
+              trọng ít nhất một nhóm doanh nghiệp có khai báo để xếp hạng.
+            </p>
+          )}
+          {!!result.zeroWeightedCandidateCount && result.matches.length > 0 && (
+            <p className="text-xs text-amber-800">
+              Có {result.zeroWeightedCandidateCount} vị trí không được xếp hạng
+              vì các nhóm áp dụng đều có tỉ trọng 0%.
+            </p>
+          )}
+          {result.status === "WINDOW_UNAVAILABLE" && (
+            <p className="text-sm text-amber-800">
+              {explainOjtBlockers(result.blockers)}
+            </p>
+          )}
+          {result.status === "POSITIONS_PREPARING" && (
+            <p className="text-sm text-amber-800" role="status">
+              Có vị trí tuyển dụng còn chỗ. Hệ thống đang chuẩn bị dữ liệu tin
+              tuyển dụng để matching; vui lòng thử lại sau ít phút. Bạn vẫn có
+              thể xem tin và ứng tuyển bên dưới.
+            </p>
+          )}
+          {result.status === "NO_READY_POSITIONS" && (
+            <p className="text-sm text-slate-600">
+              Chưa có vị trí còn chỗ, chưa ứng tuyển và đã được đọc tin trong
+              đợt này. Bạn có thể xem danh sách doanh nghiệp bên dưới hoặc thử
+              lại sau.
+            </p>
+          )}
+          {result.matches.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5">
+              <div>
+                <h4 className="text-base font-bold text-slate-900">
+                  Vị trí dành cho bạn
+                </h4>
+                <p className="mt-1 text-xs text-slate-500">
+                  Top {result.matches.length} từ {result.candidateCount} vị trí
+                  đã đánh giá
+                </p>
+              </div>
+              <span className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-500">
+                Điểm cao → thấp
+              </span>
+            </div>
+          )}
+          <ol
+            aria-label="Bảng xếp hạng vị trí phù hợp"
+            className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 xl:grid-cols-3"
+          >
+            {result.matches.map((match) => (
+              <li
+                key={`${match.postId}:${match.positionId}`}
+                className="h-full min-w-0"
+              >
+                <JobMatchCard
+                  match={match}
+                  weights={result.weights ?? weights}
+                  opportunity={opportunities.find(
+                    (o) =>
+                      o.id === match.positionId && o.postId === match.postId,
+                  )}
+                  onApply={onApply}
+                />
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+    </section>
+  );
 }

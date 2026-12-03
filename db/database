@@ -658,7 +658,12 @@ CREATE TABLE public."InternshipPositions" (
   "OJTSemesterID" integer NOT NULL,
   "Title" character varying(150) NOT NULL,
   "Description" text,
-  "Requirements" text,
+  -- Matching defaults (student configurable): RequiredSkills 45%, SuitableMajors 30%, PreferredSkills 15%, OtherRequirements 10%.
+  -- Blank groups are excluded; backend renormalizes the remaining student weights for each position.
+  "RequiredSkills" text NOT NULL DEFAULT '',
+  "PreferredSkills" text NOT NULL DEFAULT '',
+  "SuitableMajors" text NOT NULL DEFAULT '',
+  "OtherRequirements" text NOT NULL DEFAULT '',
   "Capacity" integer,
   "RemainingSlots" integer,
   "Status" character varying(20),
@@ -675,6 +680,12 @@ CREATE TABLE public."InternshipPositions" (
   CONSTRAINT "UQ_Position_Semester" UNIQUE ("PositionID", "OJTSemesterID")
 );
 COMMENT ON COLUMN public."InternshipPositions"."RemainingSlots" IS 'Legacy mutable counter. Reserve slots in a backend transaction with a position row lock; do not decrement from client requests without locking.';
+CREATE OR REPLACE FUNCTION public."RecruitmentRequirementLinesValid"(value text) RETURNS boolean LANGUAGE sql IMMUTABLE AS $$
+ SELECT NOT EXISTS(SELECT 1 FROM regexp_split_to_table(replace(COALESCE(value,''),E'\r',''),E'\n') line WHERE char_length(btrim(line))>300)
+$$;
+ALTER TABLE public."InternshipPositions" ADD CONSTRAINT "CK_PositionRequirements_NonEmpty" CHECK (regexp_replace("RequiredSkills"||"PreferredSkills"||"SuitableMajors"||"OtherRequirements",'[[:space:]]','','g')<>'');
+ALTER TABLE public."InternshipPositions" ADD CONSTRAINT "CK_PositionRequirements_TotalLength" CHECK (char_length("RequiredSkills")+char_length("PreferredSkills")+char_length("SuitableMajors")+char_length("OtherRequirements")<=20000);
+ALTER TABLE public."InternshipPositions" ADD CONSTRAINT "CK_PositionRequirements_LineLength" CHECK (public."RecruitmentRequirementLinesValid"("RequiredSkills") AND public."RecruitmentRequirementLinesValid"("PreferredSkills") AND public."RecruitmentRequirementLinesValid"("SuitableMajors"));
 CREATE TABLE public."InternshipTasks" (
   "TaskID" integer GENERATED ALWAYS AS IDENTITY (SEQUENCE NAME public."InternshipTasks_TaskID_seq" START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 CACHE 1) NOT NULL,
   "AssignmentID" integer NOT NULL,
@@ -8740,8 +8751,8 @@ CROSS JOIN public."Users" coordinator
 WHERE coordinator."Username"='ojt.coord01'
 ON CONFLICT ("RegistrationID","IdempotencyKey") DO NOTHING;
 
-INSERT INTO public."InternshipPositions" ("EnterpriseID","OJTSemesterID","Title","Description","Requirements","Capacity","RemainingSlots","Status","Location","WorkMode","RecruitmentCode")
-SELECT 1,term."OJTSemesterID",'Thực tập phát triển phần mềm','Vị trí thực tập mẫu để ghi nhận sinh viên hoàn thành OJT.','Hoàn thành chương trình thực tập.',6,6,'ACTIVE','Hồ Chí Minh','HYBRID',
+INSERT INTO public."InternshipPositions" ("EnterpriseID","OJTSemesterID","Title","Description","RequiredSkills","PreferredSkills","SuitableMajors","OtherRequirements","Capacity","RemainingSlots","Status","Location","WorkMode","RecruitmentCode")
+SELECT 1,term."OJTSemesterID",'Thực tập phát triển phần mềm','Vị trí thực tập mẫu để ghi nhận sinh viên hoàn thành OJT.','','','Công nghệ thông tin','Hoàn thành chương trình thực tập.',6,6,'ACTIVE','Hồ Chí Minh','HYBRID',
   'QHDN-SEED-OJT-'||period."PeriodCode"
 FROM public."AcademicPeriods" period
 JOIN public."OJTSemesters" term ON term."AcademicPeriodID"=period."AcademicPeriodID"
@@ -8832,14 +8843,14 @@ WHERE registration."RegistrationID"=success."RegistrationID"
 
 -- Give each seeded company a matching position for every OJT semester; reuse TechViet's completed-OJT positions.
 INSERT INTO public."InternshipPositions"
-  ("EnterpriseID","OJTSemesterID","Title","Description","Requirements","Capacity","RemainingSlots","Status","Location","WorkMode","RecruitmentCode")
+  ("EnterpriseID","OJTSemesterID","Title","Description","RequiredSkills","PreferredSkills","SuitableMajors","OtherRequirements","Capacity","RemainingSlots","Status","Location","WorkMode","RecruitmentCode")
 SELECT enterprise."EnterpriseID",schedule."OJTSemesterID",
   CASE enterprise."EnterpriseCode" WHEN 'DATAVIT' THEN 'Thực tập sinh phân tích dữ liệu'
     WHEN 'SAIGONSOFT' THEN 'Thực tập sinh phát triển phần mềm'
     WHEN 'FINNEXT' THEN 'Thực tập sinh phát triển ứng dụng tài chính'
     ELSE 'Thực tập sinh phát triển phần mềm' END,
   'Tham gia dự án thực tế, làm việc cùng đội ngũ hướng dẫn tại doanh nghiệp.',
-  'Sinh viên đủ điều kiện OJT, có kiến thức lập trình cơ bản và tinh thần học hỏi.',6,6,'CLOSED',
+  'Lập trình cơ bản','Git','Công nghệ thông tin','Sinh viên đủ điều kiện OJT, có tinh thần học hỏi.',6,6,'CLOSED',
   'TP. Hồ Chí Minh','HYBRID','SEED-JOB-'||schedule."PeriodCode"||'-'||enterprise."EnterpriseCode"
 FROM qhdn_seed_recruitment_schedule schedule
 CROSS JOIN public."Enterprises" enterprise
@@ -8932,10 +8943,15 @@ WITH fall_positions AS (
   ) AS row("EnterpriseCode","RecruitmentCode","Title","Location","Capacity")
 )
 INSERT INTO public."InternshipPositions"
-  ("EnterpriseID","OJTSemesterID","Title","Description","Requirements","Capacity","RemainingSlots","Status","Location","WorkMode","RecruitmentCode")
+  ("EnterpriseID","OJTSemesterID","Title","Description","RequiredSkills","PreferredSkills","SuitableMajors","OtherRequirements","Capacity","RemainingSlots","Status","Location","WorkMode","RecruitmentCode")
 SELECT enterprise."EnterpriseID",term."OJTSemesterID",planned."Title",
   'Tham gia dự án thực tế, phối hợp với người hướng dẫn và hoàn thành nhiệm vụ thực tập theo kế hoạch OJT.',
-  'Đang theo học chương trình CNTT; có kiến thức nền tảng và tinh thần học hỏi.',planned."Capacity",planned."Capacity",'OPEN',planned."Location",'HYBRID',planned."RecruitmentCode"
+  CASE WHEN planned."Title" ILIKE '%Frontend%' THEN E'HTML\nCSS\nJavaScript'
+    WHEN planned."Title" ILIKE '%dữ liệu%' THEN E'SQL\nPython'
+    WHEN planned."Title" ILIKE '%UI/UX%' THEN 'Figma'
+    WHEN planned."Title" ILIKE '%kiểm thử%' THEN E'Viết test case\nKiểm thử phần mềm'
+    ELSE E'Lập trình cơ bản\nGit' END,
+  'Làm việc nhóm',E'Công nghệ thông tin\nKỹ thuật phần mềm','Có kiến thức nền tảng và tinh thần học hỏi.',planned."Capacity",planned."Capacity",'OPEN',planned."Location",'HYBRID',planned."RecruitmentCode"
 FROM fall_positions planned
 JOIN public."Enterprises" enterprise ON enterprise."EnterpriseCode"=planned."EnterpriseCode"
 JOIN public."AcademicPeriods" period ON period."PeriodCode"='FALL2026'
@@ -9028,7 +9044,7 @@ SELECT success."RegistrationID",success."StudentID",success."OJTSemesterID",post
   'Hồ sơ OJT đã được doanh nghiệp tiếp nhận trong đợt tuyển dụng mẫu.',
   jsonb_build_object('id',job_position."PositionID",'enterpriseId',enterprise."EnterpriseID",
     'ojtSemesterId',job_position."OJTSemesterID",'title',job_position."Title",'description',job_position."Description",
-    'requirements',job_position."Requirements",'capacity',job_position."Capacity",'location',job_position."Location",
+    'requiredSkills',job_position."RequiredSkills",'preferredSkills',job_position."PreferredSkills",'suitableMajors',job_position."SuitableMajors",'otherRequirements',job_position."OtherRequirements",'capacity',job_position."Capacity",'location',job_position."Location",
     'workMode',job_position."WorkMode",'postId',post."PostID",'deadlineAt',post."DeadlineAt"),
   jsonb_build_object('application',jsonb_build_object('contactPhone',student_user."Phone",'contactEmail',student_user."Email",
       'note','Hồ sơ ứng tuyển OJT mẫu.'),
@@ -10390,8 +10406,8 @@ BEGIN
   SELECT "EnterpriseID" INTO STRICT company_id FROM public."Enterprises" WHERE "EnterpriseCode"='TECHVIET' AND "Status"='ACTIVE';
   SELECT u."UserID" INTO STRICT coordinator FROM public."Users" u JOIN public."Roles" r USING ("RoleID")
     WHERE r."RoleCode"='OJT_COORD' AND u."Status"='ACTIVE' ORDER BY u."UserID" LIMIT 1;
-  INSERT INTO public."InternshipPositions" ("EnterpriseID","OJTSemesterID","Title","RecruitmentCode","Capacity","RemainingSlots","Status")
-    VALUES (company_id,term."OJTSemesterID",'Thực tập công nghệ thông tin','SEED-FALL2026-COORDINATION',15,14,'OPEN') RETURNING "PositionID" INTO position_id;
+  INSERT INTO public."InternshipPositions" ("EnterpriseID","OJTSemesterID","Title","RecruitmentCode","OtherRequirements","Capacity","RemainingSlots","Status")
+    VALUES (company_id,term."OJTSemesterID",'Thực tập công nghệ thông tin','SEED-FALL2026-COORDINATION','Sinh viên đủ điều kiện OJT và sẵn sàng học hỏi.',15,14,'OPEN') RETURNING "PositionID" INTO position_id;
   INSERT INTO public."RecruitmentPosts" ("EnterpriseID","OJTSemesterID","Title","Content","Status","CreatedBy","PublishedAt","DeadlineAt","SubmissionKey","WindowID")
     VALUES (company_id,term."OJTSemesterID",'Thực tập công nghệ thông tin · Fall 2026','TechViet tiếp nhận sinh viên OJT kỳ Fall 2026.',
       'PUBLISHED',coordinator,'2026-11-01 09:00+07','2026-12-01 17:00+07','SEED-FALL2026-COORDINATION',

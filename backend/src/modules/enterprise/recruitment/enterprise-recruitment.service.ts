@@ -1,3 +1,4 @@
+import {requirementGroups} from '../../recruitment/requirement-groups';
 import { createHash } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { readTransaction } from '../../../database/read-transaction';
@@ -70,13 +71,13 @@ function positionsInput(value: unknown) {
   if (!Array.isArray(value) || value.length < 1 || value.length > 50) throw invalid('positions must contain 1 to 50 positions.');
   const seen = new Set<number>();
   return value.map(item => {
-    const b = inputObject(item,['id','title','description','requirements','capacity','location','workMode']);
+    const b = inputObject(item,['id','title','description','requiredSkills','preferredSkills','suitableMajors','otherRequirements','capacity','location','workMode']);
     const id = b.id === undefined ? null : positiveId(b.id,'positions.id');
     if (id && seen.has(id)) throw invalid('Duplicate position ID.');
     if (id) seen.add(id);
     if (typeof b.capacity !== 'number' || !Number.isInteger(b.capacity) || b.capacity < 0 || b.capacity > 2147483647) throw invalid('capacity must be a nonnegative 32-bit integer.');
     return {id,title:requiredText(b.title,'position.title',150),description:requiredText(b.description,'position.description',20000),
-      requirements:requiredText(b.requirements,'position.requirements',20000),capacity:b.capacity,
+      ...requirementGroups(b),capacity:b.capacity,
       location:optionalText(b.location,'position.location',1000),workMode:b.workMode == null ? null : enumValue(b.workMode,['ONSITE','REMOTE','HYBRID'],'workMode')};
   });
 }
@@ -133,7 +134,7 @@ export async function saveEnterprisePost(body: unknown, actor: Actor, id?: numbe
         if (pos.id && !saved) throw invalid('Position does not belong to this post.',403,'POSITION_SCOPE_DENIED');
         if (pos.id) {
           if (saved!.shared) {
-            if(pos.title!==saved!.Title||pos.description!==saved!.Description||pos.requirements!==saved!.Requirements||pos.capacity!==saved!.Capacity||pos.location!==saved!.Location||pos.workMode!==saved!.WorkMode)
+            if(pos.title!==saved!.Title||pos.description!==saved!.Description||pos.requiredSkills!==saved!.RequiredSkills||pos.preferredSkills!==saved!.PreferredSkills||pos.suitableMajors!==saved!.SuitableMajors||pos.otherRequirements!==saved!.OtherRequirements||pos.capacity!==saved!.Capacity||pos.location!==saved!.Location||pos.workMode!==saved!.WorkMode)
               throw invalid('Vị trí tiếp tục tuyển dùng chung chỉ tiêu và điều kiện trong kỳ; không đặt lại qua đợt bổ sung.',409,'POSITION_SHARED');
             continue;
           }
@@ -141,9 +142,9 @@ export async function saveEnterprisePost(body: unknown, actor: Actor, id?: numbe
           // same academic transaction lock, so a concurrent acceptance cannot bypass this floor.
           const used = saved!.accepted;
           if (pos.capacity < used) throw invalid('Capacity cannot be lower than the number of accepted students.',409,'CAPACITY_BELOW_ACCEPTED');
-          await postRepo.updatePosition(c,[pos.id,pos.title,pos.description,pos.requirements,pos.capacity,pos.location,pos.workMode,pos.capacity-used]);
+          await postRepo.updatePosition(c,[pos.id,pos.title,pos.description,pos.requiredSkills,pos.preferredSkills,pos.suitableMajors,pos.otherRequirements,pos.capacity,pos.location,pos.workMode,pos.capacity-used]);
         } else {
-          const inserted = await postRepo.createPosition(c,[own,w.OJTSemesterID,pos.title,pos.description,pos.requirements,pos.capacity,pos.location,pos.workMode,status === 'PUBLISHED' ? 'OPEN' : 'CLOSED']);
+          const inserted = await postRepo.createPosition(c,[own,w.OJTSemesterID,pos.title,pos.description,pos.requiredSkills,pos.preferredSkills,pos.suitableMajors,pos.otherRequirements,pos.capacity,pos.location,pos.workMode,status === 'PUBLISHED' ? 'OPEN' : 'CLOSED']);
           await postRepo.linkPosition(c,postId,inserted.PositionID,own,w.OJTSemesterID);
         }
       }

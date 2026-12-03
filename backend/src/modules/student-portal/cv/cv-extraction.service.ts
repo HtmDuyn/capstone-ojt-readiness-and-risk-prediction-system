@@ -10,7 +10,7 @@ import { currentCV } from '../../students/cv/cv.service';
 import { academicProgressWithClient } from '../../students/progress/academic-progress';
 import { audit } from '../../system/audit.repository';
 import { ownStudent,type Row } from '../student-context.service';
-import { cvProviderConfig,CvProviderError,extractCvWithClaude } from './claude-cv.provider';
+import { cvProviderConfig,CvProviderError,extractCvWithGemini } from './gemini-cv.provider';
 import * as cvRepo from './cv-extraction.repository';
 import { CV_SCHEMA_VERSION,validateCvProfile } from './cv-profile.schema';
 import { cvReviewMessage } from './cv-review-message';
@@ -37,7 +37,7 @@ async function lockStudent(c:PoolClient,actor:Actor) {
 export async function matchingProfile(actor:Actor) {
  return migrationGuard(()=>readTransaction(async c=>{
   const student=await ownStudent(c,actor),cv=await currentCV(c,student.StudentID);
-  const r=cv?await cvRepo.latestAnalysis(c,student.StudentID,cv.id,CV_SCHEMA_VERSION,process.env.CLAUDE_CV_MODEL?.trim()||null):null;
+  const r=cv?await cvRepo.latestAnalysis(c,student.StudentID,cv.id,CV_SCHEMA_VERSION,process.env.GEMINI_MODEL?.trim()||null):null;
   const academic=await academicProgressWithClient(c,student.StudentID);
   const program=await cvRepo.programIdentity(c,student.ProgramID);
   const officialAcademic={programCode:program?.ProgramCode??null,major:program?.SpecializationName??null,gpa:academic.gpa,gpaScale:academic.gpaScale};
@@ -55,7 +55,7 @@ export async function matchingProfile(actor:Actor) {
 
 export async function analyzeCurrentCv(body:unknown,actor:Actor) {
  const b=inputObject(body,['cvFileId','consent']);const cvFileId=positiveId(b.cvFileId,'cvFileId');
- if(b.consent!==true)throw invalid('Cần đồng ý gửi nội dung file CV đến Claude để trích xuất.',400,'CV_CONSENT_REQUIRED');
+ if(b.consent!==true)throw invalid('Cần đồng ý gửi nội dung file CV đến Gemini để trích xuất.',400,'CV_CONSENT_REQUIRED');
  let config;try{config=cvProviderConfig();}catch(e){if(e instanceof CvProviderError)throw invalid(e.message,503,e.code);throw e;}
  const prepared=await migrationGuard(()=>academicTransaction(async c=>{
   const student=await lockStudent(c,actor),cv=await currentCV(c,student.StudentID);
@@ -69,7 +69,7 @@ export async function analyzeCurrentCv(body:unknown,actor:Actor) {
  }));
  if(prepared.cached)return {analysis:analysisApi(prepared.cached),replayed:true};
  let profile:ReturnType<typeof validateCvProfile>|null=null,failure:{code:string;message:string;httpStatus?:number;requestId?:string}|null=null;
- try{profile=await extractCvWithClaude(prepared.file!,config);}catch(e){failure=e instanceof CvProviderError?{code:e.code,message:e.message,httpStatus:e.httpStatus,requestId:e.requestId}:{code:'CV_PROVIDER_FAILED',message:'Không đọc được CV; có thể thử lại sau.'};}
+ try{profile=await extractCvWithGemini(prepared.file!,config);}catch(e){failure=e instanceof CvProviderError?{code:e.code,message:e.message,httpStatus:e.httpStatus,requestId:e.requestId}:{code:'CV_PROVIDER_FAILED',message:'Không đọc được CV; có thể thử lại sau.'};}
  const reviewMessage=profile?await cvReviewMessage(profile):null;
  // The provider requests run outside the database transaction.
  return migrationGuard(()=>academicTransaction(async c=>{
@@ -91,7 +91,7 @@ export async function updateMatchingProfile(body:unknown,actor:Actor) {
   const student=await lockStudent(c,actor),cv=await currentCV(c,student.StudentID);
   const r=await cvRepo.lockedAnalysis(c,id,student.StudentID);
   if(!r)throw invalid('Không tìm thấy kết quả đọc CV của bạn.',404,'CV_ANALYSIS_NOT_FOUND');
-  const latest=cv?await cvRepo.latestAnalysisId(c,cv.id,student.StudentID,CV_SCHEMA_VERSION,process.env.CLAUDE_CV_MODEL?.trim()||null):null;
+  const latest=cv?await cvRepo.latestAnalysisId(c,cv.id,student.StudentID,CV_SCHEMA_VERSION,process.env.GEMINI_MODEL?.trim()||null):null;
   if(!cv||r.CVFileID!==cv.id||r.AnalysisID!==latest)throw invalid('Phiên bản CV/kết quả đã thay đổi; hãy tải lại.',409,'CV_VERSION_CHANGED');
   if(r.Revision!==revision)throw invalid('Hồ sơ đã được chỉnh sửa; hãy tải lại phiên bản mới.',409,'CV_PROFILE_CONFLICT');
   if(!['NEEDS_REVIEW','CONFIRMED'].includes(r.Status))throw invalid('Chưa có kết quả hợp lệ để xác nhận.',409,'CV_PROFILE_NOT_READY');
