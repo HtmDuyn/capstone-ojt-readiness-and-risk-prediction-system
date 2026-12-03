@@ -32,7 +32,7 @@ export async function courseDemand(params:Row,exporting=false) {
   const excludeNonOjtCreditCourses=params.excludeNonOjtCreditCourses==='true';
   if(!exporting&&params.format!==undefined)throw invalid('format is only supported for export.');
   return readTransaction(async c=>{
-    const {requested,scopes,data}=await readReports(c,params,['includeInProgress','courseId','format'],false);
+    const {requested,scopes,data}=await readReports(c,params,['includeInProgress','excludeNonOjtCreditCourses','courseId','format'],false,true);
     if(courseId&&!(await c.query('SELECT 1 FROM "Courses" WHERE "CourseID"=$1',[courseId])).rowCount)throw invalid('Course not found.',404);
     const details=data.flatMap(d=>d.period?demandRows(d,withProgress):[])
       .filter(r=>(!courseId||r.courseId===courseId)&&(!excludeNonOjtCreditCourses||r.excludedFromOjtCredits!==true));

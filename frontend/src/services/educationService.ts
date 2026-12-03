@@ -1,4 +1,5 @@
 import { pollPendingRead } from '@/utils/shared/pollPendingRead';
+import { commitValidatedImport } from '@/utils/education/commitValidatedImport';
 import { isAxiosError } from 'axios';
 import type { Page, Query } from '@/types/education/api.types';
 import API, { apiRequest } from './apiService';
@@ -304,8 +305,10 @@ const previewCurriculumImport = async (payload: CurriculumImportPayload): Promis
 const commitCurriculumImport = async (payload: CurriculumImportPayload) => {
   const approved = approvedImports.get(payload.idempotencyKey);
   if (!approved || approved.payload !== JSON.stringify(payload)) throw new Error('Cần kiểm tra và xác nhận đúng khung chương trình trước khi import.');
-  const resource = apiData<ImportResource>((await API.patch('/curriculum-imports', { id: approved.id, status: 'COMMITTED' })).data);
-  if (resource.status !== 'COMMITTED' || !resource.result) throw new Error('Chưa xác nhận được kết quả nhập chương trình đào tạo. Vui lòng tải lại danh sách để kiểm tra.');
+  const resource = await commitValidatedImport(
+    async () => apiData<ImportResource>((await API.patch('/curriculum-imports', { id: approved.id, status: 'COMMITTED' }, { timeout: 120_000 })).data),
+    async () => apiData<ImportResource>((await API.get(`/curriculum-imports/${approved.id}`, { timeout: 15_000 })).data),
+  );
   return { success: true, data: resource.result };
 };
 

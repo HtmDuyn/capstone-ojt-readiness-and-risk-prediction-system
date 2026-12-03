@@ -3,22 +3,18 @@ import { CohortResultsChart } from '@/components/education/CohortResultsChart';
 import { OjtResultDonut } from '@/components/education/OjtResultDonut';
 import { PageBanner } from '@/components/common/PageBanner';
 import { useEducationDashboard } from '@/hooks/education/useEducationDashboard';
-import { useNearViewport } from '@/hooks/shared/useNearViewport';
-import { formatDate, formatNumber, formatPercent } from '@/utils/education/educationDashboard';
+import { formatNumber, formatPercent } from '@/utils/education/educationDashboard';
 import { AlertTriangle, BarChart3, BookOpen, CalendarDays, CheckCircle2, FileDown, Info, PieChart, Users } from 'lucide-react';
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { EducationLearningStatistics } from '@/components/education/EducationLearningStatistics';
 
 export const EducationDashboard: React.FC = () => {
-  const { ref: demandSection, reached: loadCourseDemand } = useNearViewport<HTMLElement>();
-
-  const { academicYears, selectedYear, selectedPeriod, setSelectedPeriod, majors, selectedMajor, setSelectedMajor, exporting, filtersLoading, dashboardLoading, supportProposalLoading, supportProposalError, supportProposalData, supportPeriod, dashboardWarning, filtersError, dashboardError, filteredPeriods, totalStudents, eligibleStudents, ineligibleStudents, assessedStudents, periodStatistics, handleYearChange, handleExport } = useEducationDashboard(loadCourseDemand);
+  const { academicYears, selectedYear, selectedPeriod, setSelectedPeriod, majors, selectedMajor, setSelectedMajor, exporting, exportError, filtersLoading, dashboardLoading, supportProposalLoading, supportProposalError, supportProposalData, supportPeriod, supportPeriods, setSupportPeriodId, handleRefresh, dashboardWarning, filtersError, dashboardError, filteredPeriods, totalStudents, eligibleStudents, ineligibleStudents, assessedStudents, periodStatistics, handleYearChange, handleExport } = useEducationDashboard();
   const cohortResults = periodStatistics.filter(period => period.label !== 'Chưa phân khóa' && period.eligible + period.ineligible > 0);
   const ojtGroups = [
     { label: 'Đủ điều kiện', count: eligibleStudents ?? 0, color: '#22c55e', dotClass: 'bg-green-500' },
     { label: 'Chưa đủ điều kiện', count: ineligibleStudents ?? 0, color: '#f87171', dotClass: 'bg-red-400' },
   ];
-  const supportItems = supportProposalData?.items ?? [];
   return (
     <div className="mx-auto w-full max-w-[1500px] space-y-6">
       <PageBanner
@@ -271,67 +267,12 @@ export const EducationDashboard: React.FC = () => {
             ACADEMIC STATISTICS
             ============================================= */}
 
-        <section ref={demandSection} className="border-b border-slate-200 px-5 py-5 md:px-7">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-lg font-bold text-slate-900">Thống kê học tập</h2>
-            <Link to="/education/ai-class-proposals" className="text-sm font-semibold text-orange-700 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500">Xem chi tiết nhu cầu lớp hỗ trợ</Link>
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-3">
-            {([
-              ['Môn cần hỗ trợ', supportProposalData?.summary.courseCount ?? null, supportPeriod ? `Nhu cầu cho ${supportPeriod.code}` : 'Chưa có học kỳ sắp tới trong năm học đang chọn'],
-              ['Lượt sinh viên có nhu cầu', supportProposalData?.summary.demandStudentCount ?? null, 'Tổng lượt theo môn; một sinh viên có thể có nhiều môn'],
-              ['Lớp hỗ trợ đề xuất', supportProposalData?.summary.proposedClassCount ?? null, '1 lớp đến 35 sinh viên; trên 35 đề xuất 2 lớp'],
-            ] as const).map(([label, value, description], index) => <div key={label} className="flex min-h-32 flex-col rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-              <span className={`mb-3 h-1 w-10 rounded-full ${['bg-orange-400', 'bg-blue-400', 'bg-emerald-400'][index]}`} aria-hidden="true" />
-              <p className="text-sm font-semibold text-slate-700">{label}</p>
-              <p className="mt-2 text-3xl font-extrabold leading-none text-slate-900">{supportProposalLoading ? 'Đang tải…' : formatNumber(supportProposalError ? null : value)}</p>
-              <p className="mt-auto pt-2 text-xs leading-5 text-slate-500">{description}</p>
-            </div>)}
-          </div>
-
-          <div className="mt-4 rounded-xl border border-slate-200 bg-white p-4">
-              <h3 className="text-base font-bold text-slate-800">Top 5 học phần có nhu cầu cao nhất</h3>
-
-              {supportProposalError && (
-                <div className="mt-4">
-                  <ErrorNotice message={supportProposalError} />
-                </div>
-              )}
-
-              {supportItems.length === 0 ? (
-                <EmptyState
-                  loading={supportProposalLoading}
-                  title={supportPeriod ? 'Chưa có môn cần hỗ trợ' : 'Chưa có học kỳ sắp tới'}
-                  description={supportPeriod
-                    ? 'Chưa có sinh viên rớt môn cần học lại hoặc còn môn kỳ 5 chưa học trong phạm vi này.'
-                    : 'Chọn năm học có học kỳ dự kiến để xem nhu cầu lớp hỗ trợ.'}
-                />
-              ) : (
-                <div className="mt-3 max-w-full overflow-x-auto rounded-lg border border-slate-200">
-                  <table className="w-full min-w-[760px] table-fixed text-left text-sm">
-                    <thead className="bg-slate-100 text-xs font-semibold text-slate-700"><tr>
-                      <th scope="col" className="w-14 px-3 py-2 text-center">STT</th>
-                      <th scope="col" className="w-32 px-3 py-2">Mã môn</th>
-                      <th scope="col" className="px-3 py-2">Tên môn</th>
-                      <th scope="col" className="w-40 px-3 py-2 text-center">SV có nhu cầu</th>
-                      <th scope="col" className="w-36 px-3 py-2 text-center">Lớp đề xuất</th>
-                    </tr></thead>
-                    <tbody className="divide-y divide-slate-200">
-                      {supportItems.slice(0, 5).map((course, index) => <tr key={course.courseId} className="align-top transition-colors hover:bg-orange-50/60">
-                        <td className="px-3 py-2 text-center text-slate-500">{index + 1}</td>
-                        <td className="px-3 py-2 font-bold text-slate-800">{course.courseCode}</td>
-                        <td className="break-words px-3 py-2 text-slate-700" title={course.courseName}>{course.courseName}</td>
-                        <td className="px-3 py-2 text-center font-bold tabular-nums text-orange-600">{formatNumber(course.demandStudentCount)}</td>
-                        <td className="px-3 py-2 text-center font-bold tabular-nums text-blue-700">{course.proposedClassCount}</td>
-                      </tr>)}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-              {supportPeriod && <p className="mt-3 text-xs text-slate-500">Kỳ đề xuất: <strong>{supportPeriod.code}</strong> · {supportProposalData?.computedAt ? `Cập nhật ${formatDate(supportProposalData.computedAt)}` : ''}</p>}
-          </div>
-        </section>
+        <EducationLearningStatistics
+          periods={supportPeriods} period={supportPeriod} onPeriodChange={setSupportPeriodId}
+          majorName={majors.find(major => String(major.id) === selectedMajor)?.name ?? 'Tất cả chuyên ngành'}
+          loading={filtersLoading || supportProposalLoading} error={supportProposalError || filtersError}
+          data={supportProposalData} onRefresh={handleRefresh}
+        />
 
       </div>
     </div>

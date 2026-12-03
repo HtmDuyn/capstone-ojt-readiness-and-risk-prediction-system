@@ -16,7 +16,7 @@ import path from "node:path";
 
 import swaggerJSDoc from "swagger-jsdoc";
 import { describeManualInputs } from './swagger-inputs';
-import { addAdminOperations } from '../modules/admin/admin.openapi';
+import { addAdminOperations } from '../api/admin/admin.openapi';
 import { addPortalOperations } from '../modules/student-portal/portal.openapi';
 import { addEnterpriseOperations } from '../modules/enterprise/enterprise.openapi';
 import { addRecruitmentOperations } from '../modules/recruitment/recruitment.openapi';
