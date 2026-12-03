@@ -6,9 +6,10 @@ import { invalidateRecordReads, isRecordWrite, needsReadRefresh } from '../utils
 const REQUEST_TIMEOUT = 60_000;
 
 // Tất cả vai trò dùng chung backend; môi trường local đi qua proxy của Vite.
+const configuredApiUrl = import.meta.env.VITE_API_URL?.trim()
+  || import.meta.env.VITE_API_BASE_URL?.trim();
 export const API_BASE_URL = (
-  import.meta.env.VITE_API_URL ||
-  import.meta.env.VITE_API_BASE_URL ||
+  configuredApiUrl ||
   (import.meta.env.DEV ? '/api' : 'https://capstone-ojt.onrender.com/api')
 ).replace(/\/+$/, '');
 

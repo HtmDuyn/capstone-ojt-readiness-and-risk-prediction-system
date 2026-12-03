@@ -6,7 +6,7 @@ import path from 'path';
 export default defineConfig(({ mode }) => ({
   server: {
     watch: { ignored: ['**/.cache/**', '**/.tmp/**'] },
-    proxy: { "/api": { target: loadEnv(mode, process.cwd(), "").API_PROXY_TARGET || "http://localhost:3000", changeOrigin: true } },
+    proxy: { "/api": { target: loadEnv(mode, process.cwd(), "").API_PROXY_TARGET?.trim() || "http://localhost:3000", changeOrigin: true } },
   },
   plugins: [react()],
   resolve: {
