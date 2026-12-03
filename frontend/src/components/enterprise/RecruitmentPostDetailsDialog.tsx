@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { BriefcaseBusiness, CalendarDays, LockKeyhole, MapPin, Pencil, Users, X } from 'lucide-react';
 import type { RecruitmentPost } from '@/services/enterpriseService';
 import { formatRecruitmentDate, recruitmentStatusLabels, recruitmentTotals } from '@/utils/enterprise/recruitment';
+import { readPositionRequirements } from '@/utils/enterprise/positionRequirements';
 
 const workModes: Record<string, string> = { ONSITE: 'Tại văn phòng', REMOTE: 'Từ xa', HYBRID: 'Kết hợp' };
 
@@ -44,12 +45,23 @@ export function RecruitmentPostDetailsDialog({ post, lockReason, onClose, onEdit
         {post.applicationInstructions && <section><h3 className="mb-2 font-semibold text-slate-900">Hướng dẫn ứng tuyển</h3><p className="whitespace-pre-line break-words text-sm leading-relaxed text-slate-600">{post.applicationInstructions}</p></section>}
         <section>
           <h3 className="font-semibold text-slate-900">Vị trí tuyển dụng</h3>
-          <div className="mt-3 divide-y divide-slate-100">{(post.positions ?? []).map(position => <div key={position.id} className="space-y-3 py-4 first:pt-0">
+          <div className="mt-3 divide-y divide-slate-100">{(post.positions ?? []).map(position => {
+            const { requiredSkills, preferredSkills, suitableMajors, requirements } = readPositionRequirements(position.requirements ?? '');
+            const groups = [
+              { label: 'Kỹ năng bắt buộc', text: requiredSkills },
+              { label: 'Kỹ năng ưu tiên', text: preferredSkills },
+              { label: 'Chuyên ngành phù hợp', text: suitableMajors },
+              { label: requiredSkills || preferredSkills || suitableMajors ? 'Yêu cầu khác' : 'Yêu cầu ứng viên', text: requirements },
+            ];
+            return <div key={position.id} className="space-y-3 py-4 first:pt-0">
             <div className="flex flex-wrap items-start justify-between gap-2"><h4 className="font-semibold text-slate-800">{position.title}</h4><span className="rounded-full bg-orange-50 px-2.5 py-1 text-xs font-medium text-orange-700">Còn {position.remainingSlots}/{position.capacity} chỗ</span></div>
             {(position.location || position.workMode) && <p className="flex items-start gap-1.5 text-xs text-slate-500"><MapPin size={14} className="shrink-0" />{[position.location, position.workMode ? workModes[position.workMode] ?? position.workMode : null].filter(Boolean).join(' · ')}</p>}
             <p className="whitespace-pre-line break-words text-sm leading-relaxed text-slate-600"><strong className="font-medium text-slate-800">Mô tả công việc: </strong>{position.description}</p>
-            <p className="whitespace-pre-line break-words text-sm leading-relaxed text-slate-600"><strong className="font-medium text-slate-800">Yêu cầu ứng viên: </strong>{position.requirements}</p>
-          </div>)}</div>
+            <dl className="space-y-2 text-sm">{groups.filter(group => group.text).map(group => <div key={group.label}>
+              <dt className="font-medium text-slate-800">{group.label}</dt>
+              <dd className="whitespace-pre-line break-words leading-relaxed text-slate-600">{group.text}</dd>
+            </div>)}</dl>
+          </div>})}</div>
         </section>
         {post.reviewReason && <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-600">Ghi chú trước đây: {post.reviewReason}</p>}
       </div>

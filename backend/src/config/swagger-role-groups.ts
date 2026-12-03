@@ -67,6 +67,7 @@ const accessGroups: { roles: RoleCode[]; operations: string[] }[] = [
     "POST /api/admin/dashboard",
     "GET /api/admin/ai-matching",
     "PATCH /api/admin/ai-matching/key",
+    "PATCH /api/admin/ai-matching/weights",
     "POST /api/admin/ai-matching/test",
 
 

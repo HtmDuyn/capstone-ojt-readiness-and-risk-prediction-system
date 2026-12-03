@@ -1,6 +1,8 @@
 import { isAxiosError } from 'axios';
 import API, { apiRequest } from './apiService';
 
+export type MatchingWeights = { cohere: number; required: number; preferred: number; major: number; description: number };
+
 export interface AiMatchingStatus {
   enabled: boolean;
   hasApiKey: boolean;
@@ -8,6 +10,8 @@ export interface AiMatchingStatus {
   canSaveKey: boolean;
   model: string | null;
   topLimit: number;
+  weights: MatchingWeights;
+  canSaveWeights: boolean;
 }
 
 export interface AiMatchingTest {
@@ -16,7 +20,8 @@ export interface AiMatchingTest {
   candidateCount: number;
   durationMs: number;
   checkedAt: string;
-  matches: { title: string; requirements: string; score: number }[];
+  weights: MatchingWeights;
+  matches: { company: string; title: string; requirements: string; score: number; required: number | null; preferred: number | null; major: number | null; description: number | null; matchingScore: number }[];
 }
 
 export const getAiMatchingStatus = async (signal: AbortSignal) =>
@@ -36,6 +41,8 @@ const aiErrors: Record<string, string> = {
   RERANK_KEY_STORAGE_REQUIRED: 'Cơ sở dữ liệu chưa có bảng lưu Cohere API key.',
   RERANK_KEY_ENCRYPTION_REQUIRED: 'Máy chủ chưa có khóa mã hóa phù hợp để lưu Cohere API key.',
   RERANK_KEY_UNREADABLE: 'Chưa đọc được API key đã lưu. Hãy nhập lại key.',
+  RERANK_WEIGHTS_INVALID: 'Trọng số phải là số nguyên từ 0 đến 100 và có tổng bằng 100%.',
+  RERANK_WEIGHTS_STORAGE_REQUIRED: 'Cần cập nhật cơ sở dữ liệu để lưu trọng số matching.',
 };
 
 function aiError(error: unknown) {
@@ -55,6 +62,15 @@ export async function saveAiMatchingKey(apiKey: string) {
 export async function runAiMatchingTest() {
   try {
     const { data } = await API.post<{ data: AiMatchingTest }>('/admin/ai-matching/test', null, { timeout: 65_000 });
+    return data.data;
+  } catch (error) {
+    throw aiError(error);
+  }
+}
+
+export async function saveAiMatchingWeights(weights: MatchingWeights) {
+  try {
+    const { data } = await API.patch<{ data: MatchingWeights }>('/admin/ai-matching/weights', weights);
     return data.data;
   } catch (error) {
     throw aiError(error);

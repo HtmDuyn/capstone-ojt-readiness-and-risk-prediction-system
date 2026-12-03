@@ -4,9 +4,10 @@ import { CalendarDays, Check, Eye, Loader2, LockKeyhole, Plus, Save, Trash2, X }
 import { enterpriseService, type EnterpriseRecruitmentPostInput, type RecruitmentPost, type RecruitmentWindow } from '@/services/enterpriseService';
 import { canEditRecruitmentPost, canPublishRecruitmentPost, formatRecruitmentDate, postEditLockReason, postPublishLockReason, recruitmentError, windowAcceptsPosts, windowAllowsPostCreation } from '@/utils/enterprise/recruitment';
 import { useRecruitmentFeedback } from './RecruitmentNoticeDialog';
+import { readPositionRequirements, skillLines, writePositionRequirements, type PositionRequirements } from '@/utils/enterprise/positionRequirements';
 
-interface PositionDraft {
-  key: string; id?: number; title: string; description: string; requirements: string;
+interface PositionDraft extends PositionRequirements {
+  key: string; id?: number; title: string; description: string;
   capacity: string; minimum: number; location: string; workMode: string;
 }
 type PositionField = 'title' | 'capacity' | 'description' | 'requirements';
@@ -18,12 +19,12 @@ interface FormValidationErrors {
 }
 const newPosition = (index = 1): PositionDraft => {
   const samples = [
-    { title: 'Thực tập sinh Backend', description: 'Tham gia phát triển API, tối ưu cơ sở dữ liệu và phối hợp với nhóm frontend để hoàn thiện sản phẩm.', requirements: 'Sinh viên ngành Công nghệ thông tin; biết cơ bản về Node.js, SQL và Git; chủ động học hỏi, làm việc nhóm tốt.' },
-    { title: 'Thực tập sinh Frontend', description: 'Phát triển giao diện web bằng React, kết nối API và phối hợp với thiết kế để hoàn thiện trải nghiệm người dùng.', requirements: 'Nắm kiến thức HTML, CSS, JavaScript và React cơ bản; biết sử dụng Git và có tinh thần học hỏi.' },
-    { title: 'Thực tập sinh Kiểm thử phần mềm', description: 'Viết và thực hiện test case, ghi nhận lỗi, phối hợp với nhóm phát triển để kiểm tra các bản sửa lỗi.', requirements: 'Có tư duy logic, cẩn thận; hiểu quy trình kiểm thử phần mềm và biết SQL cơ bản là lợi thế.' },
+    { title: 'Thực tập sinh Backend', description: 'Tham gia phát triển API, tối ưu cơ sở dữ liệu và phối hợp với nhóm frontend để hoàn thiện sản phẩm.', requiredSkills: 'Node.js\nSQL', preferredSkills: 'Git\nLàm việc nhóm', requirements: 'Sinh viên ngành Công nghệ thông tin, chủ động học hỏi.' },
+    { title: 'Thực tập sinh Frontend', description: 'Phát triển giao diện web bằng React, kết nối API và phối hợp với thiết kế để hoàn thiện trải nghiệm người dùng.', requiredSkills: 'HTML\nCSS\nJavaScript\nReact', preferredSkills: 'Git', requirements: 'Có tinh thần học hỏi.' },
+    { title: 'Thực tập sinh Kiểm thử phần mềm', description: 'Viết và thực hiện test case, ghi nhận lỗi, phối hợp với nhóm phát triển để kiểm tra các bản sửa lỗi.', requiredSkills: 'Kiểm thử phần mềm', preferredSkills: 'SQL', requirements: 'Có tư duy logic và cẩn thận.' },
   ];
   const sample = samples[(index - 1) % samples.length];
-  return { key: crypto.randomUUID(), ...sample, capacity: '1', minimum: 0, location: 'TP. Hồ Chí Minh', workMode: '' };
+  return { key: crypto.randomUUID(), ...sample, suitableMajors: '', capacity: '1', minimum: 0, location: 'TP. Hồ Chí Minh', workMode: '' };
 };
 const fieldClass = (invalid = false) => `w-full rounded-xl border ${invalid ? 'border-rose-500 focus:border-rose-500 focus:ring-rose-100' : 'border-slate-200 focus:border-orange-500 focus:ring-orange-100'} bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:ring-2 disabled:bg-slate-50`;
 const errorClass = 'mt-1 text-xs text-rose-600';
@@ -37,7 +38,12 @@ function validateForm(title: string, content: string, positions: PositionDraft[]
     const positionErrors: Partial<Record<PositionField, string>> = {};
     if (!position.title.trim()) positionErrors.title = 'Vui lòng nhập tên vị trí.';
     if (!position.description.trim()) positionErrors.description = 'Vui lòng nhập mô tả công việc.';
-    if (!position.requirements.trim()) positionErrors.requirements = 'Vui lòng nhập yêu cầu ứng viên.';
+    const requirements = writePositionRequirements(position);
+    if (!requirements) positionErrors.requirements = 'Vui lòng nhập ít nhất một kỹ năng hoặc yêu cầu khác.';
+    else if (requirements.length > 20000) positionErrors.requirements = 'Tổng nội dung yêu cầu tối đa 20.000 ký tự.';
+    else if ([...skillLines(position.requiredSkills), ...skillLines(position.preferredSkills), ...skillLines(position.suitableMajors)].some(item => item.length > 300)) {
+      positionErrors.requirements = 'Mỗi kỹ năng hoặc chuyên ngành tối đa 300 ký tự và nằm trên một dòng.';
+    }
     const capacity = Number(position.capacity);
     if (!position.capacity.trim()) positionErrors.capacity = 'Vui lòng nhập chỉ tiêu.';
     else if (!Number.isInteger(capacity) || capacity < position.minimum || capacity > 2147483647) {
@@ -81,7 +87,7 @@ export function RecruitmentPostDialog({ windows, initialWindowId, post, now, onC
   const [benefits, setBenefits] = useState(post?.benefits ?? 'Được mentor hướng dẫn; hỗ trợ xác nhận thực tập; cơ hội trở thành nhân viên chính thức.');
   const [instructions, setInstructions] = useState(post?.applicationInstructions ?? 'Gửi CV kèm liên kết GitHub hoặc sản phẩm đã thực hiện. Ứng viên phù hợp sẽ được mời phỏng vấn trực tuyến.');
   const [positions, setPositions] = useState<PositionDraft[]>(post?.positions?.length
-    ? post.positions.map(p => ({ key: String(p.id), id: p.id, title: p.title, description: p.description ?? '', requirements: p.requirements ?? '',
+    ? post.positions.map(p => ({ key: String(p.id), id: p.id, title: p.title, description: p.description ?? '', ...readPositionRequirements(p.requirements ?? ''),
       capacity: String(p.capacity), minimum: Math.max(0, p.capacity - p.remainingSlots), location: p.location ?? '', workMode: p.workMode ?? '' }))
     : [newPosition()]);
   const selectedWindow = windows.find(w => w.id === windowId);
@@ -133,7 +139,7 @@ export function RecruitmentPostDialog({ windows, initialWindowId, post, now, onC
     const payload: EnterpriseRecruitmentPostInput = {
       status,
       title: title.trim(), content: content.trim(), benefits: nullable(benefits), applicationInstructions: nullable(instructions),
-      positions: positions.map(p => ({ ...(p.id ? { id: p.id } : {}), title: p.title.trim(), description: p.description.trim(), requirements: p.requirements.trim(),
+      positions: positions.map(p => ({ ...(p.id ? { id: p.id } : {}), title: p.title.trim(), description: p.description.trim(), requirements: writePositionRequirements(p),
         capacity: Number(p.capacity), location: nullable(p.location), workMode: (p.workMode || null) as EnterpriseRecruitmentPostInput['positions'][number]['workMode'] })),
     };
     submitting.current = true;
@@ -212,10 +218,25 @@ export function RecruitmentPostDialog({ windows, initialWindowId, post, now, onC
                 {p.minimum > 0 && <p className="mt-1 text-xs text-amber-700">Đã nhận {p.minimum} sinh viên</p>}</div>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
-              <div><label htmlFor={inputId(`position-${index}-description`)} className="mb-1.5 block text-sm font-medium text-slate-700">Mô tả công việc *</label><textarea id={inputId(`position-${index}-description`)} className={fieldClass(!!validationErrors.positions[p.key]?.description)} aria-invalid={!!validationErrors.positions[p.key]?.description} aria-describedby={validationErrors.positions[p.key]?.description ? inputId(`position-${index}-description-error`) : undefined} rows={3} required maxLength={20000} value={p.description} onChange={e => updatePosition(p.key, { description: e.target.value })} />
+              <div className="sm:col-span-2"><label htmlFor={inputId(`position-${index}-description`)} className="mb-1.5 block text-sm font-medium text-slate-700">Mô tả công việc *</label><textarea id={inputId(`position-${index}-description`)} className={fieldClass(!!validationErrors.positions[p.key]?.description)} aria-invalid={!!validationErrors.positions[p.key]?.description} aria-describedby={validationErrors.positions[p.key]?.description ? inputId(`position-${index}-description-error`) : undefined} rows={3} required maxLength={20000} value={p.description} onChange={e => updatePosition(p.key, { description: e.target.value })} />
                 {validationErrors.positions[p.key]?.description && <p id={inputId(`position-${index}-description-error`)} role="alert" className={errorClass}>{validationErrors.positions[p.key].description}</p>}</div>
-              <div><label htmlFor={inputId(`position-${index}-requirements`)} className="mb-1.5 block text-sm font-medium text-slate-700">Yêu cầu ứng viên *</label><textarea id={inputId(`position-${index}-requirements`)} className={fieldClass(!!validationErrors.positions[p.key]?.requirements)} aria-invalid={!!validationErrors.positions[p.key]?.requirements} aria-describedby={validationErrors.positions[p.key]?.requirements ? inputId(`position-${index}-requirements-error`) : undefined} rows={3} required maxLength={20000} value={p.requirements} onChange={e => updatePosition(p.key, { requirements: e.target.value })} />
-                {validationErrors.positions[p.key]?.requirements && <p id={inputId(`position-${index}-requirements-error`)} role="alert" className={errorClass}>{validationErrors.positions[p.key].requirements}</p>}</div>
+              <fieldset className="grid min-w-0 gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:col-span-2 sm:grid-cols-2" aria-describedby={inputId(`position-${index}-skills-help`)}>
+                <legend className="px-1 text-sm font-semibold text-slate-800">Yêu cầu ứng viên <span className="text-rose-600">*</span></legend>
+                <p id={inputId(`position-${index}-skills-help`)} className="text-xs text-slate-500 sm:col-span-2">Nhập mỗi kỹ năng trên một dòng để AI đối chiếu với CV sinh viên.</p>
+                <label className="block space-y-1.5 text-sm font-medium text-slate-700">Kỹ năng bắt buộc
+                  <textarea className={fieldClass()} rows={3} maxLength={20000} value={p.requiredSkills} onChange={e => updatePosition(p.key, { requiredSkills: e.target.value })} placeholder={'Ví dụ: TypeScript\nSQL'} />
+                </label>
+                <label className="block space-y-1.5 text-sm font-medium text-slate-700">Kỹ năng ưu tiên
+                  <textarea className={fieldClass()} rows={3} maxLength={20000} value={p.preferredSkills} onChange={e => updatePosition(p.key, { preferredSkills: e.target.value })} placeholder={'Ví dụ: Docker\nGit'} />
+                </label>
+                <label className="block space-y-1.5 text-sm font-medium text-slate-700">Chuyên ngành phù hợp <span className="text-xs font-normal text-slate-500">(không bắt buộc)</span>
+                  <textarea className={fieldClass()} rows={2} maxLength={20000} value={p.suitableMajors} onChange={e => updatePosition(p.key, { suitableMajors: e.target.value })} placeholder="Mỗi dòng một tên hoặc mã chuyên ngành" />
+                </label>
+                <label className="block space-y-1.5 text-sm font-medium text-slate-700">Yêu cầu khác
+                  <textarea className={fieldClass()} rows={2} maxLength={20000} value={p.requirements} onChange={e => updatePosition(p.key, { requirements: e.target.value })} placeholder="Thời gian thực tập hoặc yêu cầu bổ sung" />
+                </label>
+                {validationErrors.positions[p.key]?.requirements && <p role="alert" className={`${errorClass} sm:col-span-2`}>{validationErrors.positions[p.key].requirements}</p>}
+              </fieldset>
               <div><label htmlFor={inputId(`position-${index}-location`)} className="mb-1.5 block text-sm font-medium text-slate-700">Địa điểm</label><input id={inputId(`position-${index}-location`)} className={fieldClass()} maxLength={1000} value={p.location} onChange={e => updatePosition(p.key, { location: e.target.value })} placeholder="Địa điểm làm việc" /></div>
               <div><label htmlFor={inputId(`position-${index}-mode`)} className="mb-1.5 block text-sm font-medium text-slate-700">Hình thức làm việc</label><select id={inputId(`position-${index}-mode`)} className={fieldClass()} value={p.workMode} onChange={e => updatePosition(p.key, { workMode: e.target.value })}>
                 <option value="">Chưa chọn</option><option value="ONSITE">Tại văn phòng</option><option value="REMOTE">Từ xa</option><option value="HYBRID">Kết hợp</option></select></div>

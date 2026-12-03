@@ -16,6 +16,8 @@ export function addAdminOperations(spec:Schema):Schema {
  add('post','/api/admin/dashboard','System overview',{section:{...status('all','summary'),default:'summary'}});
  add('get','/api/admin/ai-matching','Read Cohere Rerank configuration status without exposing credentials');
  add('patch','/api/admin/ai-matching/key','Replace the Cohere API key used by the server',{apiKey:{...text(512),writeOnly:true,format:'password'}},['apiKey']);
+ const weight={type:'integer',minimum:0,maximum:100};
+ add('patch','/api/admin/ai-matching/weights','Set matching weights that total 100 percent',{cohere:weight,required:weight,preferred:weight,major:{...weight,default:0},description:{...weight,default:0}},['cohere','required','preferred']);
  add('post','/api/admin/ai-matching/test','Test Cohere Rerank with sample positions and a synthetic profile');
  spec.paths['/api/admin/ai-matching/test'].post.responses[429]={description:'A test is in progress or the cooldown has not elapsed'};
  spec.paths['/api/admin/ai-matching/test'].post.responses[502]={description:'Cohere request failed'};

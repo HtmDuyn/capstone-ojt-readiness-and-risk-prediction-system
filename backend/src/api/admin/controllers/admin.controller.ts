@@ -6,6 +6,7 @@ import { systemDashboard } from '../services/reporting.service';
 import { rerankStatus } from '../../../modules/student-portal/cohere-rerank';
 import { testAiMatching } from '../services/ai-matching.service';
 import { saveCohereApiKey } from '../../../modules/student-portal/cohere-key';
+import { saveMatchingWeights } from '../../../modules/student-portal/matching-weights';
 
 const handle = (work: (req: Parameters<RequestHandler>[0]) => Promise<unknown>): RequestHandler =>
   async (req, res, next) => {
@@ -49,3 +50,4 @@ export const updateAiMatchingKey = handle(async req => {
 });
 
 export const runAiMatchingTest = handle(testAiMatching);
+export const updateAiMatchingWeights = handle(req => saveMatchingWeights(req.body, req.user!.userId));

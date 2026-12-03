@@ -56,6 +56,7 @@ DECLARE table_name text;
     'ComboWindowExtensions',
     'ComboWindowStudents',
     'CohereRerankCredentials',
+    'CohereMatchingWeights',
     'Courses',
     'CVAnalysisJobs',
     'EligibilityCheckRuns',
@@ -10586,21 +10587,55 @@ ORDER BY student."StudentID",course."RecommendedSemester",course."CourseID";
 
 SELECT setval(pg_get_serial_sequence('public."Students"','StudentID'), (SELECT max("StudentID") FROM public."Students"), true);
 
-CREATE TABLE public."CohereRerankCredentials" (
+-- BEGIN COHERE MATCHING SETTINGS
+CREATE TABLE IF NOT EXISTS public."CohereRerankCredentials" (
   "Singleton" boolean PRIMARY KEY CHECK ("Singleton"),
   "EncryptedApiKey" text NOT NULL,
   "UpdatedBy" integer REFERENCES public."Users"("UserID") ON DELETE SET NULL,
   "UpdatedAt" timestamptz NOT NULL DEFAULT now()
 );
-ALTER TABLE public."CohereRerankCredentials" ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON public."CohereRerankCredentials" FROM PUBLIC;
-DO $cohere_permissions$
+CREATE TABLE IF NOT EXISTS public."CohereMatchingWeights" (
+  "Singleton" boolean PRIMARY KEY CHECK ("Singleton"),
+  "Cohere" smallint NOT NULL CHECK ("Cohere" BETWEEN 0 AND 100),
+  "Required" smallint NOT NULL CHECK ("Required" BETWEEN 0 AND 100),
+  "Preferred" smallint NOT NULL CHECK ("Preferred" BETWEEN 0 AND 100),
+  "Major" smallint NOT NULL DEFAULT 0 CHECK ("Major" BETWEEN 0 AND 100),
+  "Description" smallint NOT NULL DEFAULT 0 CHECK ("Description" BETWEEN 0 AND 100),
+  "UpdatedBy" integer REFERENCES public."Users"("UserID") ON DELETE SET NULL,
+  "UpdatedAt" timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT "CK_CohereMatchingWeights_Total" CHECK ("Cohere" + "Required" + "Preferred" + "Major" + "Description" = 100)
+);
+DO $matching_weight_upgrade$
 BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN REVOKE ALL ON public."CohereRerankCredentials" FROM anon; END IF;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN REVOKE ALL ON public."CohereRerankCredentials" FROM authenticated; END IF;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN GRANT SELECT, INSERT, UPDATE ON public."CohereRerankCredentials" TO service_role; END IF;
+  ALTER TABLE public."CohereMatchingWeights"
+    ADD COLUMN IF NOT EXISTS "Major" smallint NOT NULL DEFAULT 0 CHECK ("Major" BETWEEN 0 AND 100),
+    ADD COLUMN IF NOT EXISTS "Description" smallint NOT NULL DEFAULT 0 CHECK ("Description" BETWEEN 0 AND 100);
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint WHERE conrelid = 'public."CohereMatchingWeights"'::regclass AND conname = 'CK_CohereMatchingWeights_Total'
+  ) THEN
+    ALTER TABLE public."CohereMatchingWeights"
+      DROP CONSTRAINT IF EXISTS "CohereMatchingWeights_check",
+      ADD CONSTRAINT "CK_CohereMatchingWeights_Total" CHECK ("Cohere" + "Required" + "Preferred" + "Major" + "Description" = 100);
+  END IF;
 END;
-$cohere_permissions$;
+$matching_weight_upgrade$;
+ALTER TABLE public."CohereRerankCredentials" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public."CohereMatchingWeights" ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public."CohereRerankCredentials", public."CohereMatchingWeights" FROM PUBLIC;
+DO $matching_permissions$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+    REVOKE ALL ON TABLE public."CohereRerankCredentials", public."CohereMatchingWeights" FROM anon;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+    REVOKE ALL ON TABLE public."CohereRerankCredentials", public."CohereMatchingWeights" FROM authenticated;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN
+    GRANT SELECT, INSERT, UPDATE ON TABLE public."CohereRerankCredentials", public."CohereMatchingWeights" TO service_role;
+  END IF;
+END;
+$matching_permissions$;
+-- END COHERE MATCHING SETTINGS
 
 COMMIT;
 -- END OJT202 ELIGIBILITY GATE V1

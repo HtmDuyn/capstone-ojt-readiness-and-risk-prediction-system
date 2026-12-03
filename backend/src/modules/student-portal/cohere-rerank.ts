@@ -1,8 +1,9 @@
 import { invalid } from '../students/student.validation';
 import { readCohereApiKey, readCohereKeyRecord } from './cohere-key';
+import { matchingTopLimit } from './matching-score';
+import { readMatchingWeights } from './matching-weights';
 
 const rerankModelPattern = /^rerank-[a-zA-Z0-9._-]+$/;
-const topLimit = 5;
 
 function rerankModel() {
   const configuredModel = process.env.COHERE_RERANK_MODEL?.trim();
@@ -11,10 +12,10 @@ function rerankModel() {
 }
 
 export async function rerankStatus() {
-  const { storageReady, encryptedKey } = await readCohereKeyRecord();
+  const [{ storageReady, encryptedKey }, matching] = await Promise.all([readCohereKeyRecord(), readMatchingWeights()]);
   const keySource = encryptedKey ? 'saved' : process.env.COHERE_API_KEY?.trim() ? 'environment' : null;
   return { enabled: process.env.COHERE_RERANK_ENABLED === 'true', hasApiKey: keySource !== null,
-    keySource, canSaveKey: storageReady && /^[a-f0-9]{64}$/i.test(process.env.EMAIL_OUTBOX_KEY ?? ''), model: rerankModel(), topLimit };
+    keySource, canSaveKey: storageReady && /^[a-f0-9]{64}$/i.test(process.env.EMAIL_OUTBOX_KEY ?? ''), model: rerankModel(), topLimit: matchingTopLimit, ...matching };
 }
 
 export async function rerankConfig() {
@@ -32,7 +33,7 @@ export async function rerankJobs(query: string, documents: string[], config: Awa
     const response = await fetch('https://api.cohere.com/v2/rerank', {
       method: 'POST', redirect: 'error', signal: AbortSignal.timeout(60000),
       headers: { Authorization: `Bearer ${config.apiKey}`, 'Content-Type': 'application/json', 'X-Client-Name': 'ojt-student-matching' },
-      body: JSON.stringify({ model: config.model, query, documents, top_n: Math.min(topLimit, documents.length), max_tokens_per_doc: 4096 }),
+      body: JSON.stringify({ model: config.model, query, documents, top_n: documents.length, max_tokens_per_doc: 4096 }),
     });
     if (!response.ok) {
       await response.body?.cancel();
@@ -51,7 +52,7 @@ export async function rerankJobs(query: string, documents: string[], config: Awa
     }
     let body;
     try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { throw invalid('Phản hồi Cohere không hợp lệ.', 502, 'RERANK_INVALID_RESPONSE'); }
-    if (!Array.isArray(body.results) || body.results.length !== Math.min(topLimit, documents.length)) throw invalid('Cohere trả danh sách không hợp lệ.', 502, 'RERANK_INVALID_RESPONSE');
+    if (!Array.isArray(body.results) || body.results.length !== documents.length) throw invalid('Cohere trả danh sách không hợp lệ.', 502, 'RERANK_INVALID_RESPONSE');
     const seen = new Set<number>();
     return body.results.map((r: { index: number; relevance_score: number }) => {
       if (!Number.isInteger(r.index) || r.index < 0 || r.index >= documents.length || seen.has(r.index)
@@ -63,4 +64,14 @@ export async function rerankJobs(query: string, documents: string[], config: Awa
     if (error.statusCode) throw error;
     throw invalid('Không kết nối được Cohere. Vui lòng thử lại.', 502, ['AbortError','TimeoutError'].includes(error?.name) ? 'RERANK_TIMEOUT' : 'RERANK_NETWORK_ERROR');
   }
+}
+
+export async function rerankJobDescriptions(query: string, descriptions: (string | null | undefined)[], config: Awaited<ReturnType<typeof rerankConfig>>) {
+  const available = descriptions.flatMap((value, index) => {
+    const description = value?.trim();
+    return description ? [{ index, text: Array.from(description).slice(0, 6000).join('') }] : [];
+  });
+  if (!available.length) return new Map<number, number>();
+  const result = await rerankJobs(query, available.map(item => item.text), config);
+  return new Map(result.map(({ index, score }) => [available[index].index, score]));
 }
