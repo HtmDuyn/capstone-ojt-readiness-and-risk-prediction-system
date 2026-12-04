@@ -63,7 +63,7 @@ interface FormValidationErrors {
 const newPosition = (index = 1): PositionDraft => {
   const samples = [
     {
-      title: "Thực tập sinh Backend",
+      title: "Thực tập sinh Backend (mẫu)",
       description:
         "Tham gia phát triển API, tối ưu cơ sở dữ liệu và phối hợp với nhóm frontend.",
       requiredSkills: "Node.js\nSQL\nGit",
@@ -72,7 +72,7 @@ const newPosition = (index = 1): PositionDraft => {
       otherRequirements: "Chủ động học hỏi, làm việc nhóm tốt.",
     },
     {
-      title: "Thực tập sinh Frontend",
+      title: "Thực tập sinh Frontend (mẫu)",
       description:
         "Phát triển giao diện web bằng React, kết nối API và phối hợp với thiết kế.",
       requiredSkills: "HTML\nCSS\nJavaScript",
@@ -81,7 +81,7 @@ const newPosition = (index = 1): PositionDraft => {
       otherRequirements: "Có tinh thần học hỏi.",
     },
     {
-      title: "Thực tập sinh Kiểm thử phần mềm",
+      title: "Thực tập sinh Kiểm thử phần mềm (mẫu)",
       description:
         "Viết và thực hiện test case, ghi nhận lỗi và kiểm tra các bản sửa lỗi.",
       requiredSkills: "Kiểm thử phần mềm",
@@ -185,19 +185,19 @@ export function RecruitmentPostDialog({
       0,
   );
   const [title, setTitle] = useState(
-    post?.title ?? "Tuyển thực tập sinh Backend",
+    post?.title ?? "Tuyển thực tập sinh phát triển phần mềm (mẫu)",
   );
   const [content, setContent] = useState(
     post?.content ??
-      "Chúng tôi đang tìm kiếm thực tập sinh Backend tham gia phát triển và duy trì các dịch vụ web. Bạn sẽ được hướng dẫn bởi đội ngũ kỹ sư, tham gia dự án thực tế và rèn luyện quy trình làm việc chuyên nghiệp.",
+      "Nội dung mẫu: giới thiệu doanh nghiệp, dự án thực tập và công việc sinh viên sẽ tham gia. Cập nhật phạm vi công việc, thời gian thực tập và hình thức hướng dẫn theo kế hoạch tuyển dụng thực tế.",
   );
   const [benefits, setBenefits] = useState(
     post?.benefits ??
-      "Được mentor hướng dẫn; hỗ trợ xác nhận thực tập; cơ hội trở thành nhân viên chính thức.",
+      "Quyền lợi mẫu: hướng dẫn chuyên môn và hỗ trợ xác nhận thực tập. Cập nhật các chế độ doanh nghiệp thực tế cung cấp trước khi công bố.",
   );
   const [instructions, setInstructions] = useState(
     post?.applicationInstructions ??
-      "Gửi CV kèm liên kết GitHub hoặc sản phẩm đã thực hiện. Ứng viên phù hợp sẽ được mời phỏng vấn trực tuyến.",
+      "Hướng dẫn mẫu: nộp CV và đường dẫn sản phẩm nếu có. Cập nhật hình thức liên hệ và quy trình phỏng vấn của doanh nghiệp trước khi công bố.",
   );
   const [positions, setPositions] = useState<PositionDraft[]>(
     post?.positions?.length

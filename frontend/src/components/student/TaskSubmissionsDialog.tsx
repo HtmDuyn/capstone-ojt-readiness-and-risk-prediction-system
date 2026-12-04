@@ -13,7 +13,7 @@ export function TaskSubmissionsDialog({ taskId, name, assignedByName, initialCon
   submit?: (content: string, attachment?: File) => Promise<unknown>; onClose: () => void; onSubmitted?: () => void;
 }) {
   const [historyRevision, setHistoryRevision] = useState(0);
-  const [content, setContent] = useState(initialContent || `Đã hoàn thành các hạng mục chính của nhiệm vụ “${name}”. Em đã kiểm tra lại kết quả, xử lý các lỗi phát sinh và cập nhật tài liệu hướng dẫn để người phụ trách có thể rà soát.`);
+  const [content, setContent] = useState(initialContent || `Nội dung mẫu cho nhiệm vụ “${name}”: mô tả công việc đã thực hiện, kết quả đạt được, phần còn vướng mắc và đường dẫn minh chứng. Vui lòng thay bằng kết quả thực tế trước khi gửi.`);
   const [attachment, setAttachment] = useState<File>();
   const fileInput = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);

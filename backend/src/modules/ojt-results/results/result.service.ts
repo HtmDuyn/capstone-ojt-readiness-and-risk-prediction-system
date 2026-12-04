@@ -6,6 +6,7 @@ import { enumValue,positiveId,requiredText } from '../../../shared/validation/pr
 import { enrichListRows } from '../../list-context/list-context.repository';
 import { ojtSemesterExists } from '../publication/publish.repository';
 import { countResultRows,findResultRows,type ResultFilters } from './result.repository';
+import { resultScoreColumns, resultScore, scoreLabel } from './result-scores';
 
 type Row = Record<string, any>;
 
@@ -61,10 +62,8 @@ export function resultCsv(items:ReturnType<typeof resultApi>[],_includeEnterpris
     ['Sinh viên',(r:ReturnType<typeof resultApi>)=>r.fullName],
     ['Mã sinh viên',(r:ReturnType<typeof resultApi>)=>r.studentCode],
     ['Doanh nghiệp',(r:ReturnType<typeof resultApi>)=>r.enterpriseName],
-    ['Kỹ năng chuyên ngành',(r:ReturnType<typeof resultApi>)=>r.completionScore],
-    ['Kỹ năng mềm',(r:ReturnType<typeof resultApi>)=>r.skillScore],
-    ['Thái độ',(r:ReturnType<typeof resultApi>)=>r.attitudeScore],
-    ['Điểm trung bình',(r:ReturnType<typeof resultApi>)=>r.overallScore],
+    ...resultScoreColumns(items).map(field=>[scoreLabel(field),(r:ReturnType<typeof resultApi>)=>resultScore(r,field.id)] as const),
+    ['Điểm tổng',(r:ReturnType<typeof resultApi>)=>r.overallScore],
     ['Nhận xét',(r:ReturnType<typeof resultApi>)=>r.comments],
     ['Trạng thái',(r:ReturnType<typeof resultApi>)=>statusLabel(r.status)],
   ] as const;

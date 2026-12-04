@@ -52,7 +52,7 @@ const mapApiToIntern = (item: EnterpriseInternshipItem, total: number, completed
   status: (['CANCELLED', 'CANCELED', 'FAILED'].includes(item.status?.toUpperCase() || '') ? 'RISK' : item.status?.toUpperCase() === 'COMPLETED' ? 'COMPLETED' : 'ONGOING') as 'ONGOING' | 'COMPLETED' | 'RISK',
 });
 
-const DEFAULT_TASK_MENTOR = 'Nguyễn Anh Tuấn (Tech Lead)';
+const DEFAULT_TASK_MENTOR = 'Người hướng dẫn thực tập (mẫu)';
 
 const mapApiToTask = (item: EnterpriseInternshipTask): InternTask => {
   return {
@@ -203,8 +203,8 @@ export const EnterpriseInterns: React.FC = () => {
     deadline: string;
     assignedBy: string;
   }>({
-    title: 'Xây dựng API quản lý lịch thực tập',
-    description: 'Thiết kế và triển khai các API tạo, cập nhật, xem lịch thực tập. Kiểm tra dữ liệu đầu vào, xử lý lỗi phù hợp và viết unit test cho các luồng chính. Hoàn tất bằng cách gửi pull request kèm hướng dẫn chạy và kết quả kiểm thử.',
+    title: 'Báo cáo tiến độ thực tập tuần 1 (mẫu)',
+    description: 'Mẫu yêu cầu: tổng hợp công việc được giao, kết quả thực hiện, khó khăn và kế hoạch tuần tiếp theo. Đính kèm tài liệu hoặc đường dẫn sản phẩm để người hướng dẫn rà soát. Điều chỉnh nội dung theo nhiệm vụ thực tế trước khi giao.',
     deadline: '',
     assignedBy: DEFAULT_TASK_MENTOR,
   });
@@ -554,8 +554,8 @@ export const EnterpriseInterns: React.FC = () => {
     // Close and reset
     setShowAddTaskModal(false);
     setNewTask({
-      title: 'Xây dựng API quản lý lịch thực tập',
-      description: 'Thiết kế và triển khai các API tạo, cập nhật, xem lịch thực tập. Kiểm tra dữ liệu đầu vào, xử lý lỗi phù hợp và viết unit test cho các luồng chính. Hoàn tất bằng cách gửi pull request kèm hướng dẫn chạy và kết quả kiểm thử.',
+      title: 'Báo cáo tiến độ thực tập tuần 1 (mẫu)',
+      description: 'Mẫu yêu cầu: tổng hợp công việc được giao, kết quả thực hiện, khó khăn và kế hoạch tuần tiếp theo. Đính kèm tài liệu hoặc đường dẫn sản phẩm để người hướng dẫn rà soát. Điều chỉnh nội dung theo nhiệm vụ thực tế trước khi giao.',
       deadline: '',
       assignedBy: DEFAULT_TASK_MENTOR,
     });

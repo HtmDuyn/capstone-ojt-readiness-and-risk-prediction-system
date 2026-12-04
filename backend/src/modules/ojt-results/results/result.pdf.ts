@@ -1,6 +1,7 @@
 import path from 'node:path';
 import PDFDocument from 'pdfkit';
 import { resultApi } from './result.service';
+import { resultScores, scoreLabel } from './result-scores';
 
 // Source assets are copied to dist/assets by the build script.
 export async function resultPdf(items:ReturnType<typeof resultApi>[], semesterId:number,_includeEnterpriseScore=true):Promise<Buffer> {
@@ -23,10 +24,8 @@ export async function resultPdf(items:ReturnType<typeof resultApi>[], semesterId
     const lines=[`${item.studentCode} - ${item.fullName}`,`Doanh nghiệp: ${item.enterpriseName}`,
       `Kỳ: ${item.semesterCode} | Mã kết quả: ${item.id}`,
       `Trạng thái: ${item.publishedToStudent?'Đã công bố':'Chờ công bố'}`,
-        `Kỹ năng chuyên ngành: ${item.completionScore ?? '-'}`,
-        `Kỹ năng mềm: ${item.skillScore ?? '-'}`,
-        `Điểm thái độ: ${item.attitudeScore ?? '-'}`,
-        `Điểm trung bình: ${item.overallScore ?? '-'}`,
+        ...resultScores(item).map(field=>`${scoreLabel(field)}: ${field.score ?? '-'}`),
+        `Điểm tổng: ${item.overallScore ?? '-'}`,
         `Ngày công bố: ${item.publishedAt ? new Date(item.publishedAt).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}) : '-'}`];
     doc.fontSize(10);
     const height=lines.reduce((sum,line)=>sum+doc.heightOfString(line,{width:511}),0)+16;
