@@ -1,6 +1,8 @@
 import { CRITERIA, MATCHING_RUBRIC_VERSION } from "./matching-policy";
 import { createHash } from "node:crypto";
 import { readTransaction } from "../../../database/read-transaction";
+import { preloadedReads } from "../../../database/preloaded-reads";
+import * as opportunityRepo from "../../students/applications/job-application.repository";
 import { type Actor } from "../../../shared/actor.types";
 import {
   AI_MAINTENANCE_MESSAGE,
@@ -48,6 +50,11 @@ async function snapshot(windowId: number, actor: Actor) {
   return readTransaction(async (c) => {
     const freshActor = { ...actor };
     const student = await ownStudent(c, freshActor);
+    c = await preloadedReads(c, [
+      probe => matchingCvContext(probe, student.StudentID, student.ProgramID, CV_SCHEMA_VERSION, process.env.GEMINI_MODEL?.trim() || null),
+      probe => opportunityRepo.opportunityWindow(probe, windowId),
+      probe => opportunityRepo.activeStudentForActor(probe, freshActor.studentId, freshActor.userId),
+    ]);
     const context = await matchingCvContext(c, student.StudentID, student.ProgramID, CV_SCHEMA_VERSION, process.env.GEMINI_MODEL?.trim() || null);
     if (!context.cvFileId)
       throw invalid(

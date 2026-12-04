@@ -17,6 +17,7 @@ import { audit } from '../../system/audit.repository';
 import { currentCV } from '../cv/cv.service';
 import { validateCertificateLinks } from './certificate.service';
 import * as applicationRepo from './job-application.repository';
+import { matchingOpportunityReads } from './matching-opportunity-reads';
 import { applicationAcademicEligibility,applicationProgressBlockers,applicationRoundBlockers,throwApplicationBlocker } from './ojt-application-policy';
 
 export async function ownStudent(c:PoolClient,actor:Actor) {
@@ -162,6 +163,7 @@ export async function studentOpportunities(params:Row,actor:Actor,existingClient
     }
     const w=await applicationRepo.opportunityWindow(c,windowId);
     if(!w)throw invalid('Registration window not found.',404,'REGISTRATION_WINDOW_NOT_FOUND');
+    if(matchingOnly)c=await matchingOpportunityReads(c,s.StudentID,w);
     const semesterId=w.OJTSemesterID;
     // Matching needs the live application blockers below, not the separate
     // academic-report payload or expanded catalog relations.
@@ -178,7 +180,8 @@ export async function studentOpportunities(params:Row,actor:Actor,existingClient
     }
     blockers.push(...await applicationProgressBlockers(c,s.StudentID,semesterId));
     blockers.push(...await applicationRoundBlockers(c,w.RecruitmentRoundID));
-    const {rows,total}=await applicationRepo.scopedOpportunities(c,semesterId,s.StudentID,w.RecruitmentRoundID??null,w.HistoricalRound && !blockers.includes('REGISTRATION_OUT_OF_SCOPE'),p.limit,p.offset);
+    const readOpportunities=matchingOnly?applicationRepo.scopedMatchingOpportunities:applicationRepo.scopedOpportunities;
+    const {rows,total}=await readOpportunities(c,semesterId,s.StudentID,w.RecruitmentRoundID??null,w.HistoricalRound && !blockers.includes('REGISTRATION_OUT_OF_SCOPE'),p.limit,p.offset);
     const items=rows.map(pos=>{const reasons=[...blockers,...(pos.applicationId!=null?['APPLICATION_POSITION_ALREADY_SUBMITTED']:[]),...(Number(pos.remainingSlots)<=0?['POSITION_FULL']:[])];return {...pos,remainingSlots:Number(pos.remainingSlots),canApply:!reasons.length,blockers:reasons};});
     return {items:matchingOnly?items:await enrichListRows(c,items),total,page:p.page,limit:p.limit,registrationId:r?.RegistrationID??null,windowId,ojtSemesterId:semesterId,officialEligibility:official,admissionEligibility:admission,canApply:!blockers.length&&items.some(item=>item.canApply),blockers};
   },existingClient);

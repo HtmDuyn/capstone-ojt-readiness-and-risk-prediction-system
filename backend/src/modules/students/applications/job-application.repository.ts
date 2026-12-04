@@ -91,3 +91,13 @@ export const scopedOpportunities = async (c:PoolClient,semesterId:number,student
  const rows=(await c.query(sql+' ORDER BY p."PositionID",post."PostID" LIMIT $4 OFFSET $5',[...args,limit,offset])).rows;
  return {rows,total};
 };
+
+export const scopedMatchingOpportunities = async (c:PoolClient,semesterId:number,studentId:number,roundId:number|null,historical:boolean,limit:number,offset:number):Promise<{rows:Record<string,any>[];total:number}> => {
+ const sql=opportunityListSql(historical);
+ const result=(await c.query(`WITH filtered AS MATERIALIZED (${sql}), paged AS (
+   SELECT * FROM filtered ORDER BY id,"postId" LIMIT $4 OFFSET $5
+ ) SELECT (SELECT count(*)::int FROM filtered) AS total,
+   COALESCE((SELECT jsonb_agg(to_jsonb(paged) ORDER BY id,"postId") FROM paged),'[]'::jsonb) AS rows`,
+ [semesterId,studentId,roundId,limit,offset])).rows[0];
+ return {rows:result.rows,total:result.total};
+};
