@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { Sparkles, LoaderCircle, RefreshCw } from "lucide-react";
 import {
   matchStudentJobs,
+  ApiError,
   type MatchingWeights,
   type JobMatchingResult,
 } from "@/services/studentService";
@@ -109,6 +110,10 @@ export function StudentJobMatches({
   }, [storageKey]);
   const total = criteriaKeys.reduce((sum, k) => sum + weights[k], 0);
   function changeWeights(next: MatchingWeights) {
+    explanationPending.current?.abort();
+    explanationPending.current = null;
+    setExplaining(false);
+    setExplanationError('');
     setWeights(next);
     setResult(null);
     try {
@@ -122,6 +127,9 @@ export function StudentJobMatches({
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const pending = useRef<AbortController | null>(null);
+  const explanationPending = useRef<AbortController | null>(null);
+  const [explaining, setExplaining] = useState(false);
+  const [explanationError, setExplanationError] = useState('');
   useEffect(() => {
     onBusyChange?.(busy);
     return () => onBusyChange?.(false);
@@ -129,22 +137,60 @@ export function StudentJobMatches({
   useEffect(() => {
     pending.current?.abort();
     pending.current = null;
+    explanationPending.current?.abort();
+    explanationPending.current = null;
+    setExplaining(false);
+    setExplanationError('');
     setBusy(false);
     setResult(null);
     setError("");
     setConsent(false);
-    return () => pending.current?.abort();
+    return () => { pending.current?.abort(); explanationPending.current?.abort(); };
   }, [windowId, cvFileId, storageKey]);
+  async function loadExplanations(data: JobMatchingResult, selectedWeights: MatchingWeights) {
+    const controller = new AbortController();
+    explanationPending.current = controller;
+    setExplaining(true);
+    try {
+      const completed = await matchStudentJobs(windowId, controller.signal, selectedWeights, true);
+      if (controller.signal.aborted || explanationPending.current !== controller) return;
+      if (completed.cvFileId !== data.cvFileId || completed.analysisId !== data.analysisId || completed.cvRevision !== data.cvRevision) {
+        setResult(null);
+        setError('Hồ sơ CV đã thay đổi. Hãy cập nhật gợi ý với hồ sơ mới nhất.');
+        return;
+      }
+      setResult(completed);
+    } catch (error) {
+      if (!controller.signal.aborted && explanationPending.current === controller) {
+        if (error instanceof ApiError && error.status === 409) {
+          setResult(null);
+          setError(friendlyErrorMessage(error, 'Hồ sơ đã thay đổi. Hãy cập nhật gợi ý.'));
+        } else setExplanationError('Chưa tải được diễn giải. Bạn có thể cập nhật gợi ý để thử lại.');
+      }
+    } finally {
+      if (explanationPending.current === controller) {
+        explanationPending.current = null;
+        setExplaining(false);
+      }
+    }
+  }
   async function run() {
     if (!consent || !cvFileId || pending.current || total !== 100) return;
     const controller = new AbortController();
     pending.current = controller;
+    explanationPending.current?.abort();
+    explanationPending.current = null;
+    setExplaining(false);
+    setExplanationError('');
     setBusy(true);
     setError("");
     setResult(null);
     try {
-      const data = await matchStudentJobs(windowId, controller.signal, weights);
-      if (!controller.signal.aborted) setResult(data);
+      const data = await matchStudentJobs(windowId, controller.signal, weights, false);
+      if (!controller.signal.aborted) {
+        setResult(data);
+        if (data.matches.length && data.explanationsReady === false) void loadExplanations(data, weights);
+      }
     } catch (error) {
       if (!controller.signal.aborted)
         setError(
@@ -273,6 +319,8 @@ export function StudentJobMatches({
       )}
       {result && (
         <div className="space-y-3" aria-live="polite">
+          {explaining && <p role="status" className="flex items-center gap-2 text-xs text-slate-500"><LoaderCircle size={14} className="animate-spin"/>Đã có kết quả xếp hạng. Đang bổ sung diễn giải từng tiêu chí…</p>}
+          {explanationError && <p role="status" className="text-xs text-slate-500">{explanationError}</p>}
           <p className="text-xs text-slate-500">
             {result.scoreMeaning}
             {result.generatedAt
@@ -353,6 +401,7 @@ export function StudentJobMatches({
                       o.id === match.positionId && o.postId === match.postId,
                   )}
                   onApply={onApply}
+                  explanationsPending={explaining}
                 />
               </li>
             ))}

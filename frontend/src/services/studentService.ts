@@ -490,13 +490,14 @@ export interface JobMatch {
   requirementsNotEvidenced:string[]; reason:string; reviewNote:string;
 }
 export interface JobMatchingResult {
+  explanationsReady?:boolean;
   status:'READY'|'NO_WEIGHTED_POSITIONS'|'POSITIONS_PREPARING'|'NO_READY_POSITIONS'|'WINDOW_UNAVAILABLE'; windowId:number; cvFileId:number;
   analysisId:number; cvRevision:number; candidateCount:number; blockers:string[];
   zeroWeightedCandidateCount?:number; additionalPositionsPending?:boolean; weights?:MatchingWeights; matches:JobMatch[]; model?:string; generatedAt?:string; cached?:boolean; scoreMeaning:string;
 }
-export async function matchStudentJobs(windowId:number, signal:AbortSignal, weights?:MatchingWeights) {
+export async function matchStudentJobs(windowId:number, signal:AbortSignal, weights?:MatchingWeights, includeExplanations=true) {
   const response = await apiRequest<{data:JobMatchingResult}>('/students/me/job-matches',{
-    method:'POST',data:{windowId,consent:true,weights},signal,timeout:90000,
+    method:'POST',data:{windowId,consent:true,weights,includeExplanations},signal,timeout:90000,
   });
   return response.data;
 }

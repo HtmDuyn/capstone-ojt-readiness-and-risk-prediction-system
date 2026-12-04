@@ -1,4 +1,3 @@
-import { programIdentity } from "../cv/cv-extraction.repository";
 import { CRITERIA, MATCHING_RUBRIC_VERSION } from "./matching-policy";
 import { createHash } from "node:crypto";
 import { readTransaction } from "../../../database/read-transaction";
@@ -11,18 +10,19 @@ import { inputError as invalid } from "../../../shared/errors";
 import { inputObject, positiveId } from "../../../shared/validation/primitives";
 import { JOB_SCHEMA_VERSION } from "../../recruitment/job-extraction/job-extraction.schema";
 import { studentOpportunities } from "../../students/applications/job-application.service";
-import { currentCV } from "../../students/cv/cv.service";
 import { CV_SCHEMA_VERSION, validateCvProfile } from "../cv/cv-profile.schema";
 import { ownStudent, type Row } from "../student-context.service";
 import { currentAssessedCandidates } from "./matching-snapshot";
+import { assessmentStore } from "./assessment-cache";
 import { geminiConfig } from "../../../shared/gemini";
 import {
   assessJobs,
+  explainJobs,
   rankAssessments,
   validateWeights,
 } from "./gemini-matching.provider";
 import {
-  findConfirmedStudentCvExtraction,
+  matchingCvContext,
   findPostExtractionError,
   findPostExtractionsForMatches,
 } from "./job-matching.repository";
@@ -47,22 +47,16 @@ const digest = (value: unknown) =>
 async function snapshot(windowId: number, actor: Actor) {
   return readTransaction(async (c) => {
     const freshActor = { ...actor };
-    const student = await ownStudent(c, freshActor),
-      cv = await currentCV(c, student.StudentID);
-    if (!cv)
+    const student = await ownStudent(c, freshActor);
+    const context = await matchingCvContext(c, student.StudentID, student.ProgramID, CV_SCHEMA_VERSION, process.env.GEMINI_MODEL?.trim() || null);
+    if (!context.cvFileId)
       throw invalid(
         "Hãy tải CV lên trước khi tìm vị trí phù hợp.",
         409,
         "MATCHING_CV_REQUIRED",
       );
-    const analysis = (
-      await findConfirmedStudentCvExtraction(c, [
-        student.StudentID,
-        cv.id,
-        CV_SCHEMA_VERSION,
-        process.env.GEMINI_MODEL?.trim() || null,
-      ])
-    ).rows[0];
+    const cv = { id: context.cvFileId };
+    const analysis = context;
     if (!analysis || analysis.Status !== "CONFIRMED")
       throw invalid(
         "Hãy đọc, kiểm tra và xác nhận CV hiện tại trước khi matching.",
@@ -71,9 +65,8 @@ async function snapshot(windowId: number, actor: Actor) {
       );
     const profile = validateCvProfile(analysis.Profile);
     // Send professional CV evidence and the official school major. Exclude PDF, contact fields, institutions, employer names and GPA.
-    const program = await programIdentity(c, student.ProgramID);
     const professional = {
-      officialMajor: program?.SpecializationName ?? null,
+      officialMajor: context.SpecializationName ?? null,
       skills: profile.skills.map((s: Row) => ({
         name: s.name,
         category: s.category,
@@ -118,6 +111,7 @@ async function snapshot(windowId: number, actor: Actor) {
       { windowId, page: 1, limit: 100 },
       freshActor,
       c,
+      true,
     );
     const blockers = first.blockers;
     if (
@@ -151,6 +145,7 @@ async function snapshot(windowId: number, actor: Actor) {
         { windowId, page, limit: 100 },
         freshActor,
         c,
+        true,
       );
       if (!next.items.length) break;
       opportunities.push(...next.items);
@@ -271,7 +266,10 @@ const cache = new Map<string, { expires: number; result: Row }>();
 const running = new Map<string, Promise<Row>>();
 
 export async function matchStudentJobs(body: unknown, actor: Actor) {
-  const b = inputObject(body, ["windowId", "consent", "weights"]);
+  const b = inputObject(body, ["windowId", "consent", "weights", "includeExplanations"]);
+  if (b.includeExplanations !== undefined && typeof b.includeExplanations !== 'boolean')
+    throw invalid('includeExplanations phải là boolean.', 400, 'MATCHING_INVALID_OPTIONS');
+  const includeExplanations = b.includeExplanations !== false;
   const windowId = positiveId(b.windowId, "windowId");
   const weights = validateWeights(b.weights);
   if (b.consent !== true)
@@ -302,6 +300,7 @@ export async function matchStudentJobs(body: unknown, actor: Actor) {
       input: before.fingerprint,
       model: config.model,
       weights,
+      includeExplanations,
       rubric: MATCHING_RUBRIC_VERSION,
     });
     const now = Date.now();
@@ -319,6 +318,9 @@ export async function matchStudentJobs(body: unknown, actor: Actor) {
       );
     const work = async () => {
       const query = JSON.stringify(before.professional);
+      const scope = JSON.stringify([before.studentId, before.cvFileId, before.analysisId, before.revision]);
+      const store = assessmentStore(before);
+      let needsRefresh = false;
       const documents = before.candidates.map((o) =>
         JSON.stringify({
           title: o.title,
@@ -333,11 +335,14 @@ export async function matchStudentJobs(body: unknown, actor: Actor) {
         query,
         documents,
         config,
-        String(before.studentId),
+        scope,
+        fetch,
+        store,
+        () => { needsRefresh = true; },
       );
       // Provider calls never hold a database connection/transaction. Re-read both
       // CV and vacancy availability before exposing rankings of the snapshot.
-      const after = await snapshot(windowId, actor);
+      let after = needsRefresh ? await snapshot(windowId, actor) : before;
       if (
         after.cvFileId !== before.cvFileId ||
         after.analysisId !== before.analysisId ||
@@ -349,17 +354,29 @@ export async function matchStudentJobs(body: unknown, actor: Actor) {
           409,
           "MATCHING_SOURCE_CHANGED",
         );
-      const current = currentAssessedCandidates(
+      let current = currentAssessedCandidates(
         before.candidates as any[],
         after.candidates as any[],
       );
       const assessedIndexes = new Set(assessments.map((a) => a.index));
       for (const index of current.keys())
         if (!assessedIndexes.has(index)) current.delete(index);
-      const ranks = rankAssessments(
+      let ranks = rankAssessments(
         assessments.filter((r) => current.has(r.index)),
         weights,
       );
+      needsRefresh = false;
+      const explanations = includeExplanations
+        ? await explainJobs(query, documents, ranks, config, scope, fetch, store, () => { needsRefresh = true; })
+        : ranks;
+      // A CV edit or vacancy change during the explanation request must not expose stale results.
+      if (needsRefresh) after = await snapshot(windowId, actor);
+      if (after.cvFileId !== before.cvFileId || after.analysisId !== before.analysisId ||
+          after.revision !== before.revision || digest(after.professional) !== digest(before.professional))
+        throw invalid("Hồ sơ CV đã thay đổi trong lúc matching. Hãy chạy lại với CV mới nhất.", 409, "MATCHING_SOURCE_CHANGED");
+      current = currentAssessedCandidates(before.candidates as any[], after.candidates as any[]);
+      for (const index of current.keys()) if (!assessedIndexes.has(index)) current.delete(index);
+      ranks = ranks.filter(r => current.has(r.index));
       const zeroWeightedCandidateCount = assessments.filter(
         (r) =>
           current.has(r.index) &&
@@ -381,7 +398,7 @@ export async function matchStudentJobs(body: unknown, actor: Actor) {
           blockers: o.blockers,
           relevanceScore: r.score,
           criteriaScores: r.criteriaScores,
-          criteriaReasons: r.criteriaReasons,
+          criteriaReasons: explanations.find(item => item.index === r.index)!.criteriaReasons,
           applicableCriteria: r.applicableCriteria,
           effectiveWeights: r.effectiveWeights,
           criteriaContributions: r.criteriaContributions,
@@ -410,14 +427,20 @@ export async function matchStudentJobs(body: unknown, actor: Actor) {
         model: config.model,
         generatedAt: new Date().toISOString(),
         matches,
+        explanationsReady: ranks.every(r => explanations.find(item => item.index === r.index)?.reasonsReady === true),
         cached: false,
       };
       if (cache.size >= 100) cache.delete(cache.keys().next().value!);
       if (
         after.fingerprint === before.fingerprint &&
         current.size === before.candidates.length
-      )
+      ) {
         cache.set(key, { expires: Date.now() + 90000, result });
+        if (includeExplanations) cache.set(digest({
+          student: before.studentId, windowId, input: before.fingerprint, model: config.model,
+          weights, includeExplanations: false, rubric: MATCHING_RUBRIC_VERSION,
+        }), { expires: Date.now() + 90000, result });
+      }
       return result;
     };
     const promise = work();

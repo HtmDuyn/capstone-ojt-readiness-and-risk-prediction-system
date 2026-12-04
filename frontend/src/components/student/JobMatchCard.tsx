@@ -16,11 +16,13 @@ export function JobMatchCard({
   weights,
   opportunity,
   onApply,
+  explanationsPending = false,
 }: {
   match: JobMatch;
   weights: MatchingWeights;
   opportunity?: Opportunity;
   onApply: (opportunity: Opportunity) => void;
+  explanationsPending?: boolean;
 }) {
   const first = match.rank === 1;
   const score = Math.max(0, Math.min(100, match.relevanceScore * 100));
@@ -185,6 +187,9 @@ export function JobMatchCard({
                 </p>
                 {match.criteriaReasons[key]?.trim() && (
                   <p className="mt-1">{match.criteriaReasons[key]}</p>
+                )}
+                {match.applicableCriteria[key] && !match.criteriaReasons[key]?.trim() && explanationsPending && (
+                  <p className="mt-1 text-slate-400">Đang bổ sung diễn giải…</p>
                 )}
                 <p className="mt-1 text-slate-400">
                   Tỉ trọng bạn chọn: {weights[key]}% → áp dụng:{" "}

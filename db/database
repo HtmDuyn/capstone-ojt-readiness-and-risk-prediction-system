@@ -126,6 +126,7 @@ DECLARE table_name text;
     'StudentComboSelectionEvents',
     'StudentComboSelections',
     'StudentCourseResults',
+    'StudentJobMatchCaches',
     'StudentCVExtractions',
     'StudentCVFiles',
     'StudentCVVersions',
@@ -6814,6 +6815,29 @@ IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname='anon') THEN REVOKE ALL ON "Stude
 IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname='authenticated') THEN REVOKE ALL ON "StudentCVExtractions" FROM authenticated; END IF;
 END $privileges$;
 
+
+-- BEGIN VERSIONED MATCHING CACHE
+CREATE TABLE IF NOT EXISTS public."StudentJobMatchCaches" (
+  "CacheKey" text PRIMARY KEY CHECK ("CacheKey" ~ '^[0-9a-f]{64}$'),
+  "StudentID" integer NOT NULL REFERENCES public."Students"("StudentID") ON DELETE CASCADE,
+  "CVFileID" integer NOT NULL,
+  "AnalysisID" integer NOT NULL REFERENCES public."StudentCVExtractions"("AnalysisID") ON DELETE CASCADE,
+  "CVRevision" integer NOT NULL CHECK ("CVRevision">0),
+  "Assessment" jsonb NOT NULL CHECK (jsonb_typeof("Assessment")='object'),
+  "ExpiresAt" timestamptz NOT NULL,
+  FOREIGN KEY ("CVFileID","StudentID") REFERENCES public."StudentCVFiles"("CVFileID","StudentID") ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS "IX_StudentJobMatchCaches_Version" ON public."StudentJobMatchCaches" ("StudentID","CVFileID","AnalysisID","CVRevision","ExpiresAt");
+ALTER TABLE public."StudentJobMatchCaches" ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public."StudentJobMatchCaches" FROM PUBLIC;
+DO $matching_cache_permissions$ BEGIN
+  IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname='service_role') THEN
+    GRANT SELECT,INSERT,UPDATE,DELETE ON public."StudentJobMatchCaches" TO service_role;
+  END IF;
+  IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname='anon') THEN REVOKE ALL ON public."StudentJobMatchCaches" FROM anon; END IF;
+  IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname='authenticated') THEN REVOKE ALL ON public."StudentJobMatchCaches" FROM authenticated; END IF;
+END $matching_cache_permissions$;
+-- END VERSIONED MATCHING CACHE
 
 ALTER TABLE public."AccountImportBatches"
   DROP CONSTRAINT IF EXISTS "AccountImportBatches_check";

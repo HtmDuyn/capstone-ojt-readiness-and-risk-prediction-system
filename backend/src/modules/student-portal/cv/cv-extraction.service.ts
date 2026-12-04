@@ -13,7 +13,6 @@ import { ownStudent,type Row } from '../student-context.service';
 import { cvProviderConfig,CvProviderError,extractCvWithGemini } from './gemini-cv.provider';
 import * as cvRepo from './cv-extraction.repository';
 import { CV_SCHEMA_VERSION,validateCvProfile } from './cv-profile.schema';
-import { cvReviewMessage } from './cv-review-message';
 
 async function migrationGuard<T>(work:()=>Promise<T>) {
  try{return await work();}catch(e:any){if(e.code==='42P01')throw invalid('Cần chạy migration CV extraction trước khi dùng tính năng này.',503,'CV_MIGRATION_REQUIRED');throw e;}
@@ -70,7 +69,7 @@ export async function analyzeCurrentCv(body:unknown,actor:Actor) {
  if(prepared.cached)return {analysis:analysisApi(prepared.cached),replayed:true};
  let profile:ReturnType<typeof validateCvProfile>|null=null,failure:{code:string;message:string;httpStatus?:number;requestId?:string}|null=null;
  try{profile=await extractCvWithGemini(prepared.file!,config);}catch(e){failure=e instanceof CvProviderError?{code:e.code,message:e.message,httpStatus:e.httpStatus,requestId:e.requestId}:{code:'CV_PROVIDER_FAILED',message:'Không đọc được CV; có thể thử lại sau.'};}
- const reviewMessage=profile?await cvReviewMessage(profile):null;
+ const reviewMessage=profile?'Mình đã đọc xong CV. Bạn hãy kiểm tra từng nhóm thông tin, chỉnh lại những mục chưa đúng rồi xác nhận hồ sơ nhé.':null;
  // The provider requests run outside the database transaction.
  return migrationGuard(()=>academicTransaction(async c=>{
   await lockStudent(c,actor);const cv=await currentCV(c,prepared.studentId);
