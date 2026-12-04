@@ -322,6 +322,7 @@ export async function matchStudentJobs(body: unknown, actor: Actor) {
       const documents = before.candidates.map((o) =>
         JSON.stringify({
           title: o.title,
+          description: o.description,
           requiredSkills: o.requiredSkills,
           preferredSkills: o.preferredSkills,
           suitableMajors: o.suitableMajors,

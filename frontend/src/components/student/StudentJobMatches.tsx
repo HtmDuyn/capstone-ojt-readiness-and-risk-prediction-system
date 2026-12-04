@@ -184,8 +184,10 @@ export function StudentJobMatches({
         </legend>
         <p className="text-xs text-slate-500">
           Lưu riêng cho tài khoản trên trình duyệt này. Chỉ thay đổi thứ tự gợi
-          ý; điều kiện OJT vẫn áp dụng. Nhóm doanh nghiệp không điền sẽ được bỏ
-          khỏi phép tính; tỉ trọng còn lại được chuẩn hóa riêng cho từng vị trí.
+          ý; điều kiện OJT vẫn áp dụng. Nếu doanh nghiệp chưa nhập chuyên ngành
+          phù hợp, AI đối chiếu ngành học với tên vị trí và mô tả công việc.
+          Các nhóm yêu cầu khác không điền sẽ được bỏ khỏi phép tính; tỉ trọng
+          còn lại được chuẩn hóa riêng cho từng vị trí.
         </p>
         <div className="grid gap-4 sm:grid-cols-2">
           {criteriaKeys.map((key) => (

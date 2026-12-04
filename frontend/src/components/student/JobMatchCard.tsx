@@ -167,7 +167,7 @@ export function JobMatchCard({
         )}
         <details className="group rounded-xl border border-slate-100">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-600 outline-none focus-visible:ring-2 focus-visible:ring-orange-500 [&::-webkit-details-marker]:hidden">
-            Vì sao vị trí này phù hợp?
+            Chi tiết điểm phù hợp
             <ChevronDown
               size={14}
               className="shrink-0 transition-transform group-open:rotate-180"
@@ -183,20 +183,15 @@ export function JobMatchCard({
                     ? `${match.criteriaScores[key]}/100`
                     : "Không áp dụng"}
                 </p>
-                <p className="mt-1">{match.criteriaReasons[key]}</p>
+                {match.criteriaReasons[key]?.trim() && (
+                  <p className="mt-1">{match.criteriaReasons[key]}</p>
+                )}
                 <p className="mt-1 text-slate-400">
                   Tỉ trọng bạn chọn: {weights[key]}% → áp dụng:{" "}
                   {match.effectiveWeights[key].toFixed(1)}%
                 </p>
               </div>
             ))}
-            <p>{match.reason}</p>
-            {match.requirementsNotEvidenced.length > 0 && (
-              <p className="rounded-lg bg-amber-50 p-2 text-amber-800">
-                Cần đối chiếu thêm: {match.requirementsNotEvidenced.join(", ")}.
-              </p>
-            )}
-            <p>{match.reviewNote}</p>
             {match.blockers.length > 0 && (
               <p className="text-amber-800">
                 {explainOjtBlockers(match.blockers)}
@@ -204,6 +199,10 @@ export function JobMatchCard({
             )}
           </div>
         </details>
+        <p className="text-xs leading-relaxed text-slate-500">
+          Đây là đề xuất tham khảo dựa trên CV và yêu cầu vị trí, không phải kết
+          quả tuyển dụng.
+        </p>
         <div className="mt-auto border-t border-slate-100 pt-4">
           {!canApply && (
             <p className="mb-2 text-xs text-amber-800">
