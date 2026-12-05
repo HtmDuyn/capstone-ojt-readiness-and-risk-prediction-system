@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useId, useMemo, useState } from 'react';
 import {
   Users,
   CheckCircle2,
@@ -61,8 +61,12 @@ interface CandidateStage {
 }
 
 
+const statsCachePrefixes = ['/enterprise/dashboard/candidates:', '/enterprise/recruitment/posts:'];
+const taskCachePrefixes = ['/enterprise/dashboard/tasks:'];
+
+// Trang Tổng quan tổng hợp vị trí tuyển dụng, hồ sơ ứng viên và tiến độ nhiệm vụ.
 export const EnterpriseDashboard: React.FC = () => {
-  // Context supplies the company scope; dashboard figures are fetched on each visit.
+  // Hồ sơ cung cấp mã doanh nghiệp và các số tổng hợp dùng trên Dashboard.
   const { profile, companyId, loading, error: profileError } = useEnterprise();
   const summary = profile?.summary;
   const [taskSummary, setTaskSummary] = useState<DashboardTaskSummary>({
@@ -77,11 +81,13 @@ export const EnterpriseDashboard: React.FC = () => {
   const [statsError, setStatsError] = useState<string | null>(null);
   const reducedMotion = useReducedMotion();
   const candidateGradientId = `enterprise-status-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
-  const statsRequest = useRef<AbortController | null>(null);
-  const [cacheRevision,setCacheRevision]=useState(0);
-  useEnterpriseCacheRefresh(['/enterprise/dashboard/candidates:', '/enterprise/dashboard/tasks:', '/enterprise/recruitment/posts:'],()=>setCacheRevision(value=>value+1),300);
+  const [statsRevision, setStatsRevision] = useState(0);
+  const [taskRevision, setTaskRevision] = useState(0);
+  // Cập nhật tiến độ không cần tải lại thống kê ứng viên và tin tuyển dụng.
+  useEnterpriseCacheRefresh(statsCachePrefixes, () => setStatsRevision(value => value + 1));
+  useEnterpriseCacheRefresh(taskCachePrefixes, () => setTaskRevision(value => value + 1));
 
-  // Tải thống kê bằng hai request song song để dashboard xuất hiện nhanh hơn.
+  // Tải đồng thời số liệu tuyển dụng và ứng viên để dựng các thẻ thống kê và biểu đồ.
   useEffect(() => {
     if (loading) return;
     if (profileError || !companyId) {
@@ -91,7 +97,6 @@ export const EnterpriseDashboard: React.FC = () => {
     }
 
     const controller = new AbortController();
-    statsRequest.current = controller;
     const loadDashboardStats = async () => {
       setStatsLoading(true);
       setStatsError(null);
@@ -135,20 +140,16 @@ export const EnterpriseDashboard: React.FC = () => {
         const message = describeApiError(err, 'Không thể tải thống kê dashboard');
         setStatsError(message);
       } finally {
-        if (statsRequest.current === controller) statsRequest.current = null;
         if (!controller.signal.aborted) setStatsLoading(false);
       }
     };
 
     queueMicrotask(() => { if (!controller.signal.aborted) void loadDashboardStats(); });
-    return () => {
-      controller.abort();
-      if (statsRequest.current === controller) statsRequest.current = null;
-    };
-  }, [companyId, loading, profileError, summary,cacheRevision]);
+    return () => controller.abort();
+  }, [companyId, loading, profileError, summary, statsRevision]);
 
+  // Khối tiến độ nhiệm vụ có yêu cầu tải và trạng thái lỗi riêng.
   useEffect(() => {
-    // Chờ companyId sẵn có mới gọi API tasks
     if (!companyId) return;
     const controller = new AbortController();
     const loadTaskProgress = async () => {
@@ -168,7 +169,7 @@ export const EnterpriseDashboard: React.FC = () => {
 
     void loadTaskProgress();
     return () => controller.abort();
-  }, [companyId,cacheRevision]);
+  }, [companyId, taskRevision]);
 
   const companyName = profile?.name || 'Doanh nghiệp Đối tác';
   const candidateStages = useMemo<CandidateStage[]>(() => [
@@ -244,6 +245,7 @@ export const EnterpriseDashboard: React.FC = () => {
         badge={profile?.status === 'ACTIVE' ? 'Đối tác chính thức' : 'Doanh nghiệp đối tác'}
       />
 
+      {/* Mỗi thẻ thống kê liên kết đến màn hình xử lý số liệu tương ứng. */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
         {statCards.map((stat, index) => {
           const Icon = stat.icon;

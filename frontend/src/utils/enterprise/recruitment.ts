@@ -1,7 +1,7 @@
 import axios, { type AxiosError } from 'axios';
 import { friendlyErrorMessage } from '@/utils/shared/friendlyError';
-import { enterpriseService, type PaginatedResponse, type RecruitmentPost, type RecruitmentWindow } from '../../services/enterpriseService';
-import { loadAllPages as loadPages } from '../shared/loadAllPages';
+import { enterpriseService, type RecruitmentPost, type RecruitmentWindow } from '@/services/enterpriseService';
+import { loadEnterprisePages, uniqueById } from './enterpriseLists';
 
 export const recruitmentStatusLabels: Record<RecruitmentPost['status'], string> = {
   DRAFT: 'Bản nháp', PENDING_REVIEW: 'Tin cũ chưa công bố', PUBLISHED: 'Đang tuyển',
@@ -34,18 +34,9 @@ export function windowAcceptsPosts(window?: RecruitmentWindow, now = Date.now())
     && new Date(window.postingDeadlineAt ?? window.endsAt).getTime() > now;
 }
 
-export function canEditRecruitmentPost(post: RecruitmentPost, windows: RecruitmentWindow[], now = Date.now()) {
-  return !postEditLockReason(post, windows, now);
-}
-
-export function canPublishRecruitmentPost(post: RecruitmentPost, windows: RecruitmentWindow[], now = Date.now()) {
-  return !postPublishLockReason(post, windows, now);
-}
-
-export function postPublishLockReason(post: RecruitmentPost, windows: RecruitmentWindow[], now = Date.now()) {
-  const editReason = postEditLockReason(post, windows, now);
+export function postPublishLockReason(post: RecruitmentPost, window?: RecruitmentWindow, now = Date.now()) {
+  const editReason = postEditLockReason(post, window);
   if (editReason) return editReason;
-  const window = windows.find(item => item.id === post.windowId);
   if (!windowAllowsPostCreation(window)) return 'Chỉ công bố tin tuyển dụng trong học kỳ đang diễn ra.';
   if (!windowAcceptsPosts(window, now) || window?.studentRegistrationWindow
     || post.studentRegistrationWindow || post.canPublish === false) {
@@ -64,32 +55,16 @@ export function postDeleteLockReason(post: RecruitmentPost) {
   return canDeleteRecruitmentPost(post) ? '' : draftRequired;
 }
 
-export function postEditLockReason(post: RecruitmentPost, windows: RecruitmentWindow[], _now = Date.now()) {
-  const window = windows.find(item => item.id === post.windowId);
+export function postEditLockReason(post: RecruitmentPost, window?: RecruitmentWindow) {
   if (post.status !== 'DRAFT' || post.publishedAt) return 'Chỉ tin nháp chưa từng công bố được chỉnh sửa.';
   if (!window) return 'Không tìm thấy đợt của tin nháp. Vui lòng tải lại danh sách.';
   return '';
 }
 
-export const uniqueById = <T extends { id: number }>(items: T[]) => [...new Map(items.map(item => [item.id, item])).values()];
-
 export function recruitmentTotals(posts: RecruitmentPost[]) {
   const positions = uniqueById(posts.flatMap(post => post.positions ?? []));
   return { positions: positions.length, capacity: positions.reduce((sum, p) => sum + p.capacity, 0),
     remaining: positions.reduce((sum, p) => sum + p.remainingSlots, 0) };
-}
-
-export async function loadAllPages<T extends { id: number }>(
-  fetchPage: (page: number) => Promise<PaginatedResponse<T>>,
-  signal: AbortSignal,
-  dataLabel = 'dữ liệu tuyển dụng',
-) {
-  return uniqueById(await loadPages(async page => {
-    const response = await fetchPage(page);
-    if (!response.success || !response.data || response.data.limit <= 0)
-      throw new Error(`Không thể tải đầy đủ ${dataLabel}.`);
-    return response.data;
-  }, signal));
 }
 
 export async function loadRecruitmentOverview(publishedCount: number, signal: AbortSignal) {
@@ -98,7 +73,8 @@ export async function loadRecruitmentOverview(publishedCount: number, signal: Ab
   if (!first.success || !first.data || first.data.limit <= 0) throw new Error(`Không thể tải ${label}.`);
   const { items, total, limit } = first.data;
   const useStatusFilter = Math.max(1, Math.ceil(publishedCount / limit)) < Math.ceil(total / limit);
-  const posts = total <= limit ? items : await loadAllPages(page => {
+  // Dashboard cần số lượng tất cả tin nhưng chỉ dùng nội dung tin đang công bố.
+  const posts = total <= limit ? items : await loadEnterprisePages(page => {
     if (page === 1 && !useStatusFilter) return Promise.resolve(first);
     return enterpriseService.listRecruitmentPosts({ page, limit, ...(useStatusFilter ? { status: 'PUBLISHED' } : {}) }, signal);
   }, signal, label);
@@ -109,8 +85,8 @@ export async function loadRecruitmentOverview(publishedCount: number, signal: Ab
 
 export async function loadRecruitmentData(signal: AbortSignal) {
   const [posts, windows] = await Promise.all([
-    loadAllPages(page => enterpriseService.listRecruitmentPosts({ page, limit: 100 }, signal), signal),
-    loadAllPages(page => enterpriseService.listRecruitmentWindows({ page, limit: 100 }, signal), signal),
+    loadEnterprisePages(page => enterpriseService.listRecruitmentPosts({ page, limit: 100 }, signal), signal, 'tin tuyển dụng'),
+    loadEnterprisePages(page => enterpriseService.listRecruitmentWindows({ page, limit: 100 }, signal), signal, 'đợt tuyển dụng'),
   ]);
   return { posts, windows };
 }

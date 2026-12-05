@@ -1,11 +1,10 @@
 import { BriefcaseBusiness, Clock3, Eye, Pencil, Send, Trash2 } from 'lucide-react';
 import type { RecruitmentPost, RecruitmentWindow } from '@/services/enterpriseService';
-import { canDeleteRecruitmentPost, canEditRecruitmentPost, postEditLockReason, recruitmentStatusLabels, recruitmentTotals } from '@/utils/enterprise/recruitment';
+import { canDeleteRecruitmentPost, postEditLockReason, recruitmentStatusLabels, recruitmentTotals } from '@/utils/enterprise/recruitment';
 
 interface Props {
   post: RecruitmentPost;
-  windows: RecruitmentWindow[];
-  now: number;
+  window?: RecruitmentWindow;
   busy: boolean;
   onView: () => void;
   onEdit: () => void;
@@ -24,10 +23,10 @@ const cardColors: Partial<Record<RecruitmentPost['status'], string>> = {
 const deadlineFormat = new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 const iconButton = 'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition disabled:cursor-not-allowed disabled:opacity-35';
 
-export function RecruitmentPostCard({ post, windows, now, busy, onView, onEdit, onAction }: Props) {
+export function RecruitmentPostCard({ post, window, busy, onView, onEdit, onAction }: Props) {
   const { capacity, remaining } = recruitmentTotals([post]);
   const positions = post.positions ?? [];
-  const editable = canEditRecruitmentPost(post, windows, now);
+  const editLockReason = postEditLockReason(post, window);
   const deadline = post.deadlineAt && Number.isFinite(Date.parse(post.deadlineAt)) ? deadlineFormat.format(new Date(post.deadlineAt)) : 'Chưa có thời hạn';
 
   return <article data-post-id={post.id} className={`flex min-w-0 flex-col rounded-2xl border transition hover:shadow-sm ${cardColors[post.status] ?? 'border-slate-200 bg-white hover:border-slate-300'}`}>
@@ -52,7 +51,7 @@ export function RecruitmentPostCard({ post, windows, now, busy, onView, onEdit, 
       <button type="button" data-view-post onClick={onView} className="inline-flex items-center gap-1.5 rounded-lg px-2 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-50 hover:text-orange-700"><Eye size={14} />Chi tiết</button>
       <div className="flex items-center gap-1">
         {post.status === 'DRAFT' && !post.publishedAt && <>
-          <button type="button" data-edit-post aria-label="Chỉnh sửa tin nháp" title={postEditLockReason(post, windows, now) || 'Chỉnh sửa tin nháp'} disabled={busy || !editable} onClick={onEdit} className={`${iconButton} text-slate-500 hover:bg-orange-50 hover:text-orange-700`}><Pencil size={14} /></button>
+          <button type="button" data-edit-post aria-label="Chỉnh sửa tin nháp" title={editLockReason || 'Chỉnh sửa tin nháp'} disabled={busy || !!editLockReason} onClick={onEdit} className={`${iconButton} text-slate-500 hover:bg-orange-50 hover:text-orange-700`}><Pencil size={14} /></button>
           <button type="button" data-publish-post disabled={busy} onClick={() => onAction('publish')} className="ml-1 inline-flex items-center gap-1.5 rounded-lg bg-orange-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-orange-700 disabled:opacity-40"><Send size={12} />Công bố</button>
         </>}
         {canDeleteRecruitmentPost(post) && <button type="button" data-delete-post aria-label="Xóa nháp" title="Xóa vĩnh viễn tin nháp" disabled={busy} onClick={() => onAction('delete')} className={`${iconButton} text-rose-500 hover:bg-rose-100`}><Trash2 size={14} /></button>}

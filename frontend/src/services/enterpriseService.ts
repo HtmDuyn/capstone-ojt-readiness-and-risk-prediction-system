@@ -162,7 +162,7 @@ export interface EnterpriseRecruitmentPostInput {
   positions: EnterpriseRecruitmentPositionInput[];
 }
 
-// QHDN owns all deadlines. Enterprise requests never send deadlineAt.
+// QHDN thiết lập thời hạn đăng và ứng tuyển. Dữ liệu doanh nghiệp gửi khi lưu tin chỉ gồm các trường được phép sửa.
 export interface EnterpriseRecruitmentPostCreateInput extends EnterpriseRecruitmentPostInput {
   windowId: number;
   idempotencyKey?: string;
@@ -454,13 +454,28 @@ export type EnterpriseAcceptancePreview = {
   }[];
 };
 
+// Khóa bộ nhớ đệm đi theo đường dẫn và tham số để mỗi bộ lọc nhận đúng dữ liệu.
+function readEnterpriseEndpoint<T>(
+  path: string,
+  params: object | undefined,
+  signal?: AbortSignal,
+  ttlMs?: number,
+) {
+  return enterpriseRead(
+    enterpriseReadKey(path, params),
+    async requestSignal => (await API.get<T>(path, { params, signal: requestSignal })).data,
+    signal,
+    ttlMs,
+  );
+}
+
 export const enterpriseService = {
   getCandidateCv: async (candidateId: number, signal?: AbortSignal): Promise<Blob> =>
     (await API.get(`/enterprise/candidates/${candidateId}/cv`, { responseType: 'blob', signal })).data,
-  // Xem trước sức chứa trước khi tiếp nhận nhiều ứng viên cùng lúc.
+  // Kiểm tra chỉ tiêu còn lại trước khi tiếp nhận một hoặc nhiều ứng viên.
   previewAcceptance: async (candidateIds: number[]): Promise<EnterpriseAcceptancePreview> =>
     (await API.post('/enterprise/candidates/acceptance-preview', { candidateIds })).data.data,
-  // Dùng confirmationToken để tránh tình trạng xác nhận tiếp nhận bị lặp.
+  // Gửi mã xác nhận từ bước xem trước để API đối chiếu khi tiếp nhận.
   acceptCandidates: async (
     preview: EnterpriseAcceptancePreview,
     allowOverCapacity: boolean,
@@ -475,10 +490,9 @@ export const enterpriseService = {
   rejectCandidates: async (candidateIds: number[], reason: string): Promise<void> => {
     await API.post('/enterprise/candidates/reject-bulk', { candidateIds, reason });
   },
-  // ── Profile ──────────────────────────────────────────────────────────────
-  // Gọi GET /api/enterprise/profile — không cần companyId vì backend lấy từ JWT
+  // Hồ sơ doanh nghiệp. API xác định doanh nghiệp theo phiên đăng nhập.
   getProfile: async (signal?: AbortSignal): Promise<EnterpriseProfileResponse> => {
-    return enterpriseRead(enterpriseReadKey('/enterprise/profile'),async requestSignal=>(await API.get<EnterpriseProfileResponse>('/enterprise/profile',{signal:requestSignal})).data,signal,5*60_000);
+    return readEnterpriseEndpoint<EnterpriseProfileResponse>('/enterprise/profile', undefined, signal, 5 * 60_000);
   },
 
   updateEnterpriseProfile: async (
@@ -488,15 +502,14 @@ export const enterpriseService = {
     return response.data;
   },
 
-  // ── Recruitment Windows ──────────────────────────────────────
-  // API doanh nghiệp lấy quyền từ JWT, GET dùng query parameters.
+  // Lịch tuyển dụng do QHDN thiết lập, dùng để kiểm tra quyền tạo và công bố tin theo đợt.
   listRecruitmentWindows: async (params: PaginatedRequest = {}, signal?: AbortSignal): Promise<PaginatedResponse<RecruitmentWindow>> => {
-    return enterpriseRead(enterpriseReadKey('/enterprise/recruitment/windows',params),async requestSignal=>(await API.get<PaginatedResponse<RecruitmentWindow>>('/enterprise/recruitment/windows',{params,signal:requestSignal})).data,signal);
+    return readEnterpriseEndpoint<PaginatedResponse<RecruitmentWindow>>('/enterprise/recruitment/windows', params, signal);
   },
 
-  // ── Recruitment Posts ─────────────────────────────────────────────────────
+  // Tin tuyển dụng và các thao tác tạo, sửa, công bố hoặc xóa bản nháp.
   listRecruitmentPosts: async (params: PaginatedRequest = {}, signal?: AbortSignal): Promise<PaginatedResponse<RecruitmentPost>> => {
-    return enterpriseRead(enterpriseReadKey('/enterprise/recruitment/posts',params),async requestSignal=>(await API.get<PaginatedResponse<RecruitmentPost>>('/enterprise/recruitment/posts',{params,signal:requestSignal})).data,signal);
+    return readEnterpriseEndpoint<PaginatedResponse<RecruitmentPost>>('/enterprise/recruitment/posts', params, signal);
   },
 
   createRecruitmentPost: async (data: EnterpriseRecruitmentPostCreateInput): Promise<EnterpriseRecruitmentPostResponse> => {
@@ -508,7 +521,7 @@ export const enterpriseService = {
   },
 
   updateRecruitmentPost: async (id: number, data: EnterpriseRecruitmentPostInput): Promise<EnterpriseRecruitmentPostResponse> => {
-    // Whitelist enterprise-editable fields so deadlineAt cannot leak into PATCH.
+    // Gửi các trường doanh nghiệp được sửa. Thời hạn đăng tin do QHDN quản lý.
     const { title, content, benefits, applicationInstructions, positions, status = 'DRAFT' } = data;
     const response = await API.patch<EnterpriseRecruitmentPostResponse>(`/enterprise/recruitment/posts/${id}`, {
       title, content, benefits, applicationInstructions, positions, status,
@@ -522,11 +535,12 @@ export const enterpriseService = {
   deleteRecruitmentPost: async (id: number): Promise<{ success: boolean; data: { id: number; deleted: boolean } }> =>
     (await API.delete(`/enterprise/recruitment/posts/${id}`)).data,
 
-  // GET tự giới hạn theo doanh nghiệp trong token; bỏ page/limit để lấy toàn bộ danh sách.
+  // Dữ liệu năm học và đợt OJT dùng để dựng bộ lọc của trang Duyệt hồ sơ.
   listCandidatePeriods: async (signal?: AbortSignal): Promise<EnterpriseCandidatePeriodsResponse> => {
-    return enterpriseRead(enterpriseReadKey('/enterprise/candidate-periods',{schemaVersion:2}),async requestSignal=>(await API.get<EnterpriseCandidatePeriodsResponse>('/enterprise/candidate-periods',{signal:requestSignal})).data,signal,0);
+    return readEnterpriseEndpoint<EnterpriseCandidatePeriodsResponse>('/enterprise/candidate-periods', undefined, signal, 0);
   },
 
+  // Số liệu tiến độ và hồ sơ dùng cho trang Tổng quan.
   dashboardTasks: async (signal: AbortSignal) => {
     return enterpriseRead(enterpriseReadKey('/enterprise/dashboard/tasks'),async requestSignal=>(await API.get<{success:boolean;data:DashboardTaskSummary}>('/enterprise/dashboard/tasks',{signal:requestSignal})).data.data,signal);
   },
@@ -536,34 +550,33 @@ export const enterpriseService = {
   },
 
   listCandidates: async (params: PaginatedRequest = {}, signal?: AbortSignal): Promise<PaginatedResponse<EnterpriseCandidateItem>> => {
-    return enterpriseRead(enterpriseReadKey('/enterprise/candidates',params),async requestSignal=>(await API.get<PaginatedResponse<EnterpriseCandidateItem>>('/enterprise/candidates',{params,signal:requestSignal})).data,signal,0);
+    return readEnterpriseEndpoint<PaginatedResponse<EnterpriseCandidateItem>>('/enterprise/candidates', params, signal, 0);
   },
 
-  // ── Enterprise Internships ────────────────────────────────────────────────
-  // GET tự giới hạn theo doanh nghiệp trong token; bỏ page/limit để lấy toàn bộ danh sách.
+  // Danh sách sinh viên đã được phân công thực tập. API lấy phạm vi doanh nghiệp theo phiên.
+  // Khi không truyền page và limit, API trả toàn bộ danh sách.
   listInternships: async (params: PaginatedRequest = {}, signal?: AbortSignal): Promise<PaginatedResponse<EnterpriseInternshipItem>> => {
-    return enterpriseRead(enterpriseReadKey('/enterprise/internships',params),async requestSignal=>(await API.get<PaginatedResponse<EnterpriseInternshipItem>>('/enterprise/internships',{params,signal:requestSignal})).data,signal,0);
+    return readEnterpriseEndpoint<PaginatedResponse<EnterpriseInternshipItem>>('/enterprise/internships', params, signal, 0);
   },
   getOjtGradingCriteria: async (assignmentId:number, signal?:AbortSignal) => {
     return enterpriseRead(enterpriseReadKey('/enterprise/internships/grading-criteria',{assignmentId}),async requestSignal=>(await API.get<{success:boolean;data:{id:number|null;criteria:Array<{key:string;label:string;weight:number}>;name:string;version?:number}}>('/enterprise/internships/grading-criteria',{params:{assignmentId},signal:requestSignal})).data.data,signal,5*60_000);
   },
 
-  // ── Internship Tasks ──────────────────────────────────────────────────────
-  // Gọi GET /api/internship-tasks
-  // companyId BẮT BUỘC với vai trò ENTERPRISE — backend dùng để kiểm tra scope
+  // Danh sách nhiệm vụ phân trang. API dùng companyId để kiểm tra phạm vi doanh nghiệp.
   listInternshipTasks: async (companyId: number, params: InternshipTaskListRequest = {}, signal?: AbortSignal): Promise<PaginatedResponse<EnterpriseInternshipTask>> => {
-    const query={
-        page: params.page ?? 1,
-        limit: params.limit ?? 100,
-        companyId,
-        ...(params.assignmentId !== undefined ? { assignmentId: params.assignmentId } : {}),
-      };
-    return enterpriseRead(enterpriseReadKey('/internship-tasks',query),async requestSignal=>(await API.get<PaginatedResponse<EnterpriseInternshipTask>>('/internship-tasks',{params:query,signal:requestSignal})).data,signal);
+    const query = {
+      page: params.page ?? 1,
+      limit: params.limit ?? 100,
+      companyId,
+      ...(params.assignmentId !== undefined ? { assignmentId: params.assignmentId } : {}),
+    };
+    return readEnterpriseEndpoint<PaginatedResponse<EnterpriseInternshipTask>>('/internship-tasks', query, signal);
   },
 
-  // Chỉ xóa task chưa phát sinh hoạt động; id được truyền nguyên vẹn theo route backend.
+  // Xóa nhiệm vụ chưa phát sinh hoạt động theo mã nhiệm vụ.
   deleteUnusedTask: (id: string) => API.delete(`/enterprise/tasks/${id}`),
 
+  // Giao nhiệm vụ theo danh sách mã phân công thực tập. Khóa yêu cầu giúp tránh giao trùng khi gửi lại.
   assignTasksBulk: async (
     assignmentIds: number[],
     tasks: Array<{ name: string; description?: string; dueDate: string; assignedByName?: string | null }>,
@@ -577,9 +590,7 @@ export const enterpriseService = {
     return response.data;
   },
 
-  // ── Candidate Decision ────────────────────────────────────────────────────
-  // Gọi PATCH /api/enterprise/candidates/{id}/decision
-  // candidateId = CoordinationID; decision = ACCEPTED | REJECTED; reason là lý do từ chối
+  // Phản hồi một hồ sơ theo mã điều phối. Trường reason chứa lý do từ chối.
   decideCandidate: async (candidateId: number, decision: 'ACCEPTED' | 'REJECTED', reason: string): Promise<unknown> => {
     const response = await API.patch(`/enterprise/candidates/${candidateId}/decision`, {
       decision,
@@ -588,7 +599,7 @@ export const enterpriseService = {
     return response.data;
   },
 
-  // ── Internship Evaluation ─────────────────────────────────────────────────
+  // Lưu điểm nháp hoặc chốt đánh giá OJT theo từng mã phân công thực tập.
   saveBulkEvaluations: async (
     items: BulkEvaluationItem[], status: 'DRAFT' | 'SUBMITTED', confirmed = false,
   ): Promise<BulkEvaluationResponse> => {
@@ -598,8 +609,7 @@ export const enterpriseService = {
     });
     return response.data;
   },
-  // Gọi PUT /api/enterprise/internships/{id}/evaluation
-  // internshipId = AssignmentID
+  // Cập nhật đánh giá riêng theo mã phân công thực tập.
   evaluateInternship: async (
     internshipId: number,
     evaluationData: EnterpriseInternshipEvaluationRequest

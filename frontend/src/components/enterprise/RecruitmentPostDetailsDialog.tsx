@@ -13,6 +13,7 @@ interface Props {
   onEdit: () => void;
 }
 
+// Hộp xem nội dung tin, danh sách vị trí và lý do khóa chỉnh sửa nếu có.
 export function RecruitmentPostDetailsDialog({ post, lockReason, onClose, onEdit }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const totals = recruitmentTotals([post]);

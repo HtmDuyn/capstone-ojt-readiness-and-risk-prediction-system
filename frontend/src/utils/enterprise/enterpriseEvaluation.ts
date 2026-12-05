@@ -59,9 +59,14 @@ export function parseEvaluationScore(value: string): number | null {
 
 export function evaluationAverage(scores: EvaluationScores): number | null {
   if (!scores.criteria.length) return null;
-  const values = scores.criteria.map(field => parseEvaluationScore(scores.scoreDetails[field.key] ?? ''));
-  return values.some(value => value === null) ? null : Math.round(scores.criteria.reduce((sum, field, index) =>
-    sum + Math.round(values[index]! * 100) * Math.round(field.weight * 100), 0) / 10000) / 100;
+  let weightedTotal = 0;
+  for (const field of scores.criteria) {
+    const score = parseEvaluationScore(scores.scoreDetails[field.key] ?? '');
+    if (score === null) return null;
+    // Đổi điểm và trọng số sang số nguyên để giữ cách làm tròn đến hai chữ số.
+    weightedTotal += Math.round(score * 100) * Math.round(field.weight * 100);
+  }
+  return Math.round(weightedTotal / 10000) / 100;
 }
 
 export function taskScoreSuggestion(completed: number, total: number): number | null {

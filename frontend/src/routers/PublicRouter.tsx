@@ -313,7 +313,7 @@ export const router = createBrowserRouter([
     ],
   },
   {
-    // EnterpriseProvider load profile một lần, cung cấp companyId cho toàn bộ luồng doanh nghiệp
+    // Cổng Doanh nghiệp dùng chung EnterpriseLayout. EnterpriseProvider kiểm tra tài khoản và cung cấp hồ sơ cho các trang bên dưới.
     element: <PrivateRoute allowedRoles={["enterprise"]} />,
     children: [
       {
@@ -323,10 +323,12 @@ export const router = createBrowserRouter([
             path: "/enterprise",
             element: <Navigate to="/enterprise/dashboard" replace />,
           },
+          // Tổng quan hoạt động, chỉ tiêu còn trống và tiến độ thực tập.
           {
             path: "/enterprise/dashboard",
             element: <EnterpriseDashboard />,
           },
+          // Tạo, chỉnh sửa, công bố và xóa tin nháp theo lịch tuyển dụng của QHDN.
           {
             path: "/enterprise/jobs",
             element: <EnterpriseJobs />,
@@ -335,22 +337,27 @@ export const router = createBrowserRouter([
             path: "/enterprise/jobs/deleted",
             element: <Navigate to="/enterprise/jobs" replace />,
           },
+          // Xem hồ sơ và CV, kiểm tra chỉ tiêu, tiếp nhận hoặc từ chối sinh viên.
           {
             path: "/enterprise/candidates",
             element: <EnterpriseCandidates />,
           },
+          // Giao nhiệm vụ cho thực tập sinh, theo dõi tiến độ và xem bài nộp.
           {
             path: "/enterprise/interns",
             element: <EnterpriseInterns />,
           },
+          // Nhập điểm OJT, lưu nháp và xác nhận gửi kết quả đến QHDN.
           {
             path: "/enterprise/evaluation",
             element: <EnterpriseEvaluation />,
           },
+          // Xem và cập nhật thông tin doanh nghiệp, người đại diện và liên hệ.
           {
             path: "/enterprise/profile",
             element: <EnterpriseProfile />,
           },
+          // Hộp thông báo của tài khoản doanh nghiệp.
           {
             path: "/enterprise/notifications",
             element: <EnterpriseNotifications />,

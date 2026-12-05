@@ -9,15 +9,16 @@ import { useEnterprise } from '@/contexts/EnterpriseContext';
 import { WorkflowModal, workflowInput, workflowPrimary, workflowSecondary } from '@/components/qhdn/StudentWorkflowUi';
 import { enterprisePeriodLabels, formatRecruitmentDateTime } from '@/utils/enterprise/recruitment';
 import { friendlyErrorMessage } from '@/utils/shared/friendlyError';
-import { useEnterpriseCacheRefresh } from '@/hooks/enterprise/useEnterpriseCacheRefresh';
 import { subscribeVisibleRefresh } from '@/utils/shared/visibleRefresh';
 import { candidateFilterMetadata } from '@/utils/enterprise/candidateFilterMetadata';
 
 const candidateFilterInput = 'h-10 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 outline-none transition focus:border-orange-400 focus:ring-2 focus:ring-orange-100 disabled:bg-slate-50 disabled:text-slate-400';
 const candidateFilterLabel = 'mb-1.5 block text-xs font-semibold text-slate-600';
+// Chỉ thao tác với hồ sơ còn chờ phản hồi và thuộc lần điều phối mới nhất.
 const eligible = (candidate: EnterpriseCandidateItem) =>
   candidate.decision === 'PENDING' && candidate.isLatestCoordination && candidate.canRespond !== false;
 
+// Trang Duyệt hồ sơ cho phép xem CV, tiếp nhận và từ chối từng hồ sơ hoặc nhiều hồ sơ cùng lúc.
 export const EnterpriseCandidates: React.FC = () => {
   const { error: profileError } = useEnterprise();
   const [candidates, setCandidates] = useState<EnterpriseCandidateItem[]>([]);
@@ -48,16 +49,17 @@ export const EnterpriseCandidates: React.FC = () => {
   const [acceptanceMode,setAcceptanceMode]=useState<'single'|'bulk'>('bulk');
   const [bulkLoading,setBulkLoading]=useState(false),[allowOverCapacity,setAllowOverCapacity]=useState(false);
   const [singleLoadingId,setSingleLoadingId]=useState<number|null>(null);
-  const [cacheRevision,setCacheRevision]=useState(0);
-  useEnterpriseCacheRefresh(['/enterprise/candidate-periods:', '/enterprise/candidates:'],()=>setCacheRevision(value=>value+1),300);
+  const [refreshCount, setRefreshCount] = useState(0);
   const [acceptanceBusy,setAcceptanceBusy]=useState(false);
   const [acceptanceError,setAcceptanceError]=useState('');
   const decisionBusy = bulkLoading || singleLoadingId !== null || acceptanceBusy || rejectionBusy;
   const pauseAutoRefresh = useRef(false);
   pauseAutoRefresh.current = periodsLoading || loading || decisionBusy || acceptance !== null || rejection !== null;
-  useEffect(() => subscribeVisibleRefresh(() => setCacheRevision(value => value + 1), {
+  // Danh sách ứng viên đọc trực tiếp từ API. Tạm dừng làm mới khi đang xử lý hồ sơ.
+  useEffect(() => subscribeVisibleRefresh(() => setRefreshCount(value => value + 1), {
     interval: 60_000, canRefresh: () => !pauseAutoRefresh.current,
   }), []);
+  // Sau khi API xác nhận, cập nhật bảng ngay và bỏ chọn các hồ sơ vừa xử lý.
   const applyCompletedDecision=(ids:number[],decision:'ACCEPTED'|'REJECTED',reason?:string)=>{
     const completedIds=new Set(ids);
     const removeFromList=filterStatus!=='ALL'&&filterStatus!==decision;
@@ -72,8 +74,21 @@ export const EnterpriseCandidates: React.FC = () => {
     setSelectedIds(previous=>new Set([...previous].filter(id=>!completedIds.has(id))));
     setSelectedCandidate(previous=>previous&&completedIds.has(previous.id)?null:previous);
   };
-  useEffect(()=>{setSelectedIds(new Set());setPage(1);},[selectedYearId,selectedPeriodStatus,selectedRoundId,filterStatus,debouncedSearchTerm]);
-  useEffect(()=>{const timer=window.setTimeout(()=>{setDebouncedSearchTerm(searchTerm);setPage(1);},250);return()=>window.clearTimeout(timer);},[searchTerm]);
+  useEffect(() => {
+    setSelectedIds(new Set());
+  }, [selectedYearId, selectedPeriodStatus, selectedRoundId, filterStatus, debouncedSearchTerm]);
+
+  const searchQuery = searchTerm.trim();
+  useEffect(() => {
+    if (searchQuery === debouncedSearchTerm) return;
+    // Chờ người dùng ngừng gõ rồi đổi từ khóa và về trang đầu trong cùng lượt cập nhật.
+    const timer = window.setTimeout(() => {
+      setDebouncedSearchTerm(searchQuery);
+      setPage(1);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery, debouncedSearchTerm]);
+  // Xem trước chỉ tiêu còn lại và số sinh viên dự kiến tiếp nhận trước khi xác nhận.
   const previewAcceptance=async(ids:number[],mode:'single'|'bulk'='bulk')=>{
     if(decisionBusy||acceptance||rejection||!ids.length)return;
     if(mode==='bulk')setBulkLoading(true);else setSingleLoadingId(ids[0]);
@@ -83,6 +98,7 @@ export const EnterpriseCandidates: React.FC = () => {
     catch(err){notifyEnterprise(friendlyErrorMessage(err, 'Không kiểm tra được chỉ tiêu lúc này. Vui lòng thử lại.'), 'error');}
     finally{if(mode==='bulk')setBulkLoading(false);else setSingleLoadingId(null);}
   };
+  // Xác nhận theo kết quả xem trước. Khi hệ thống báo dữ liệu đã đổi, tải lại để người dùng kiểm tra.
   const confirmAcceptance=async()=>{
     if(!acceptance||(acceptanceMode==='bulk'?bulkLoading:acceptanceBusy)||(acceptance.overCapacity&&!allowOverCapacity))return;
     if(acceptanceMode==='bulk')setBulkLoading(true);else setAcceptanceBusy(true);
@@ -107,14 +123,15 @@ export const EnterpriseCandidates: React.FC = () => {
     if (!years.some(year => String(year.id) === selectedYearId)) {
       setSelectedYearId('');
       setSelectedRoundId('');
+      setPage(1);
     }
   }, [periodsLoading, periodsError, selectedYearId, years]);
 
-  const availablePeriods = useMemo(
-    () => candidatePeriods.filter((period) =>
+  const semesterIds = useMemo(
+    () => candidatePeriods.filter(period =>
       (!selectedYearId || String(period.academicYearId) === selectedYearId)
       && (!selectedPeriodStatus || period.periodStatus === selectedPeriodStatus)
-    ),
+    ).map(period => period.ojtSemesterId).join(','),
     [candidatePeriods, selectedYearId, selectedPeriodStatus]
   );
   const candidatePeriodStatuses = useMemo(
@@ -123,6 +140,7 @@ export const EnterpriseCandidates: React.FC = () => {
   );
   const availableRounds = candidateRounds;
 
+  // Tải danh sách năm học và đợt OJT trước để xác định phạm vi lọc hồ sơ.
   useEffect(() => {
     const controller = new AbortController();
     setPeriodsLoading(true);
@@ -152,13 +170,20 @@ export const EnterpriseCandidates: React.FC = () => {
         if (!controller.signal.aborted) setPeriodsLoading(false);
       });
     return () => controller.abort();
-  }, [cacheRevision]);
+  }, [refreshCount]);
 
   const candidatesRequest = useRef<AbortController | null>(null);
+  // Mỗi lần đổi bộ lọc hoặc trang, hủy yêu cầu trước để kết quả cũ không ghi đè danh sách mới.
   const fetchCandidates = useCallback(async (background = false) => {
-    if(periodsLoading)return;
+    if (periodsLoading) return;
     candidatesRequest.current?.abort();
-    if(!availablePeriods.length){setCandidates([]);setCandidateTotal(0);setCandidateRounds([]);setLoading(false);return;}
+    if (!semesterIds) {
+      setCandidates([]);
+      setCandidateTotal(0);
+      setCandidateRounds([]);
+      setLoading(false);
+      return;
+    }
     const controller = new AbortController();
     candidatesRequest.current = controller;
     setLoading(!background);
@@ -168,9 +193,9 @@ export const EnterpriseCandidates: React.FC = () => {
         page,limit,
         ...(selectedYearId ? { academicYearId: Number(selectedYearId) } : {}),
         ...(filterStatus!=='ALL'?{decision:filterStatus}:{}),
-        ...(debouncedSearchTerm.trim()?{search:debouncedSearchTerm.trim()}:{}),
+        ...(debouncedSearchTerm ? { search: debouncedSearchTerm } : {}),
         ...(selectedRoundId?{roundId:selectedRoundId}:{}),
-        ojtSemesterIds:availablePeriods.map(period=>period.ojtSemesterId).join(','),
+        ojtSemesterIds: semesterIds,
       }, controller.signal);
       if (!controller.signal.aborted && res?.success && res.data) {
         const items = res.data.items || [];
@@ -190,7 +215,7 @@ export const EnterpriseCandidates: React.FC = () => {
     } finally {
       if (!controller.signal.aborted) setLoading(false);
     }
-  }, [periodsLoading,availablePeriods,page,selectedYearId,filterStatus,debouncedSearchTerm,selectedRoundId,cacheRevision]);
+  }, [periodsLoading, semesterIds, page, selectedYearId, filterStatus, debouncedSearchTerm, selectedRoundId, refreshCount]);
 
   useEffect(() => {
     let active = true;
@@ -233,6 +258,7 @@ export const EnterpriseCandidates: React.FC = () => {
     }
   };
 
+  // Từ chối cần lý do. Số hồ sơ quyết định dùng API cho một hồ sơ hay xử lý hàng loạt.
   const submitRejection = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const reason = rejectionReason.trim();
@@ -283,7 +309,6 @@ export const EnterpriseCandidates: React.FC = () => {
         badge="Ứng tuyển OJT"
       />
 
-      {/* Hiển thị lỗi load profile nếu có */}
       {profileError && (
         <div className="p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl text-sm">
           Lỗi tải hồ sơ doanh nghiệp: {profileError}
@@ -306,7 +331,7 @@ export const EnterpriseCandidates: React.FC = () => {
           </button>
         </div>
       </div>}
-      {/* Filter and Search Bar */}
+      {/* Tìm theo tên hoặc mã sinh viên, lọc theo năm học, đợt OJT và trạng thái hồ sơ. */}
       <div role="search" aria-label="Bộ lọc hồ sơ ứng tuyển" className="grid min-w-0 grid-cols-1 gap-3 border-b border-slate-100 bg-slate-50/60 p-4 sm:grid-cols-2 xl:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,1.2fr)]">
         <div className="min-w-0 sm:col-span-2 xl:col-span-1">
           <label className={candidateFilterLabel} htmlFor="candidate-search">Tìm sinh viên</label>
@@ -419,7 +444,7 @@ export const EnterpriseCandidates: React.FC = () => {
         <p role="alert" className="px-4 py-3 text-xs text-rose-700">{periodsError}</p>
       )}
 
-      {/* Keep previously loaded rows visible while refreshing or recovering from an API error. */}
+      {/* Giữ các dòng đã tải trong lúc làm mới danh sách hoặc thử lại sau lỗi. */}
       {loading && candidates.length === 0 && (
         <div className="flex items-center justify-center py-16">
           <div className="flex flex-col items-center gap-3">
@@ -431,7 +456,6 @@ export const EnterpriseCandidates: React.FC = () => {
         </div>
       )}
 
-      {/* Error State */}
       {error && (
         <div className="p-6 bg-rose-50 text-center">
           <AlertCircle className="w-8 h-8 text-rose-400 mx-auto mb-2" />
@@ -453,7 +477,6 @@ export const EnterpriseCandidates: React.FC = () => {
         </p>
       )}
 
-      {/* Empty State */}
       {!loading && !error && candidateTotal === 0 && (
         <div className="p-12 text-center">
           <Users className="w-10 h-10 text-slate-300 mx-auto mb-3" />
@@ -466,7 +489,6 @@ export const EnterpriseCandidates: React.FC = () => {
         </div>
       )}
 
-      {/* Candidates Table List */}
       {filteredCandidates.length > 0 && (
           <div className="overflow-x-auto" aria-busy={loading}>
             <table className="w-full min-w-[900px] table-fixed text-left text-xs">
@@ -557,7 +579,6 @@ export const EnterpriseCandidates: React.FC = () => {
           </div>
       )}
 
-      {/* Pagination */}
       {candidateTotal > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 p-4">
           <span className="text-xs font-medium text-slate-500">

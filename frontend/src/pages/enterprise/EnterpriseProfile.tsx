@@ -23,23 +23,46 @@ import { notifyEnterprise } from '@/utils/enterprise/enterpriseToast';
 import { useAuth } from '@/hooks/shared/useAuth';
 import { useEnterprise } from '@/contexts/EnterpriseContext';
 
+const emptyDraft = {
+  name: '',
+  address: '',
+  industry: '',
+  contactPersonName: '',
+  contactPhone: '',
+  contactEmail: '',
+  positionTitle: '',
+};
+type ProfileDraft = typeof emptyDraft;
+
+// Trang Hồ sơ hiển thị thông tin doanh nghiệp, người liên hệ và số liệu tổng hợp từ hồ sơ chung.
 export const EnterpriseProfile: React.FC = () => {
   const { user: authUser } = useAuth();
   const { profile, loading, error, reload, updateProfile } = useEnterprise();
 
-  // Edit Profile Modal State
-  const [showEditModal, setShowEditModal] = useState<boolean>(false);
-  const [editCompanyName, setEditCompanyName] = useState<string>('');
-  const [editAddress, setEditAddress] = useState<string>('');
-  const [editIndustry, setEditIndustry] = useState<string>('');
-  const [editFullName, setEditFullName] = useState<string>('');
-  const [editPhone, setEditPhone] = useState<string>('');
-  const [editEmail, setEditEmail] = useState<string>('');
-  const [editPositionTitle, setEditPositionTitle] = useState<string>('');
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [draft, setDraft] = useState<ProfileDraft>(emptyDraft);
   const [isUpdating, setIsUpdating] = useState<boolean>(false);
   const [updateError, setUpdateError] = useState<string | null>(null);
 
-  // Toast Notification
+  const openEditor = () => {
+    if (!profile) return;
+    // Cả hai nút mở cùng một form. Mỗi lần mở đều lấy đủ dữ liệu từ hồ sơ hiện tại.
+    setDraft({
+      name: profile.name,
+      address: profile.address ?? '',
+      industry: profile.industry ?? '',
+      contactPersonName: profile.contactPersonName || authUser?.name || '',
+      contactPhone: profile.contactPhone ?? '',
+      contactEmail: profile.contactEmail ?? '',
+      positionTitle: profile.representative?.positionTitle ?? '',
+    });
+    setUpdateError(null);
+    setShowEditModal(true);
+  };
+
+  const updateDraft = (field: keyof ProfileDraft, value: string) => {
+    setDraft(current => ({ ...current, [field]: value }));
+  };
 
   useEffect(() => {
     if (!showEditModal) return;
@@ -57,13 +80,14 @@ export const EnterpriseProfile: React.FC = () => {
     return () => window.removeEventListener('keydown', closeOnEscape);
   }, [showEditModal, isUpdating]);
 
+  // Kiểm tra trường bắt buộc, cập nhật hồ sơ qua API rồi đồng bộ kết quả cho các trang doanh nghiệp.
   const handleUpdateProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!profile) {
       setUpdateError('Không tìm thấy hồ sơ doanh nghiệp để cập nhật.');
       return;
     }
-    if (!editCompanyName.trim() || !editFullName.trim() || !editEmail.trim()) {
+    if (!draft.name.trim() || !draft.contactPersonName.trim() || !draft.contactEmail.trim()) {
       setUpdateError('Vui lòng nhập tên doanh nghiệp, người đại diện và email liên hệ.');
       return;
     }
@@ -74,13 +98,13 @@ export const EnterpriseProfile: React.FC = () => {
     try {
       const res = await enterpriseService.updateEnterpriseProfile({
         companyId: profile.id,
-        name: editCompanyName.trim(),
-        address: editAddress.trim() || null,
-        industry: editIndustry.trim() || null,
-        contactPersonName: editFullName.trim(),
-        contactPhone: editPhone.trim() || null,
-        contactEmail: editEmail.trim(),
-        positionTitle: editPositionTitle.trim() || null,
+        name: draft.name.trim(),
+        address: draft.address.trim() || null,
+        industry: draft.industry.trim() || null,
+        contactPersonName: draft.contactPersonName.trim(),
+        contactPhone: draft.contactPhone.trim() || null,
+        contactEmail: draft.contactEmail.trim(),
+        positionTitle: draft.positionTitle.trim() || null,
       });
 
       if (res?.success && res.data) {
@@ -91,7 +115,7 @@ export const EnterpriseProfile: React.FC = () => {
       } else {
         setUpdateError(friendlyErrorMessage(res.message, 'Không thể cập nhật hồ sơ. Vui lòng thử lại.'));
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Error updating enterprise profile:', err);
       setUpdateError(friendlyErrorMessage(err, 'Đã xảy ra lỗi khi cập nhật hồ sơ. Vui lòng thử lại.'));
     } finally {
@@ -117,7 +141,6 @@ export const EnterpriseProfile: React.FC = () => {
 
   return (
     <div className="space-y-6 pb-16">
-      {/* Page Banner without buttons */}
       <PageBanner
         variant="enterprise"
         title="Hồ sơ Doanh nghiệp Đối tác"
@@ -125,7 +148,6 @@ export const EnterpriseProfile: React.FC = () => {
         badge="Thông tin Doanh nghiệp"
       />
 
-      {/* Loading State */}
       {loading && (
         <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs p-12 text-center space-y-4">
           <div className="w-12 h-12 border-4 border-orange-500 border-t-transparent rounded-full animate-spin mx-auto" />
@@ -135,7 +157,6 @@ export const EnterpriseProfile: React.FC = () => {
         </div>
       )}
 
-      {/* Error State */}
       {!loading && error && (
         <div className="p-6 bg-rose-50 border border-rose-200 rounded-3xl text-rose-800 space-y-3 shadow-xs">
           <div className="flex items-center space-x-2 text-rose-700 font-bold text-sm">
@@ -153,10 +174,8 @@ export const EnterpriseProfile: React.FC = () => {
         </div>
       )}
 
-      {/* Success / Profile View */}
       {!loading && profile && (
         <div className="space-y-6">
-          {/* Main Profile Header Card */}
           <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs p-6 md:p-8">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-6 border-b border-slate-100">
               <div className="flex items-start sm:items-center space-x-5">
@@ -192,17 +211,7 @@ export const EnterpriseProfile: React.FC = () => {
 
               <div className="flex-shrink-0">
                 <button
-                  onClick={() => {
-                    setEditCompanyName(profile.name);
-                    setEditAddress(profile.address ?? '');
-                    setEditIndustry(profile.industry ?? '');
-                    setEditFullName(profile.contactPersonName || authUser?.name || '');
-                    setEditPhone(profile.contactPhone ?? '');
-                    setEditEmail(profile.contactEmail ?? '');
-                    setEditPositionTitle(profile.representative?.positionTitle ?? '');
-                    setUpdateError(null);
-                    setShowEditModal(true);
-                  }}
+                  onClick={openEditor}
                   className="px-4 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold flex items-center space-x-1.5 shadow-sm transition-all"
                 >
                   <Edit3 className="w-3.5 h-3.5" />
@@ -212,7 +221,6 @@ export const EnterpriseProfile: React.FC = () => {
               </div>
             </div>
 
-            {/* Information Grid: Company Info & Contact Info */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-6">
               {/* Cột 1: Thông tin Doanh nghiệp */}
               <div className="space-y-4">
@@ -256,12 +264,7 @@ export const EnterpriseProfile: React.FC = () => {
                     <span>Đầu mối Liên hệ & Nhân sự</span>
                   </h3>
                   <button
-                    onClick={() => {
-                      setEditFullName(profile.contactPersonName || authUser?.name || 'Nguyen Van A');
-                      setEditPhone(profile.contactPhone || '0909123456');
-                      setUpdateError(null);
-                      setShowEditModal(true);
-                    }}
+                    onClick={openEditor}
                     className="text-xs font-semibold text-orange-600 hover:text-orange-700 hover:underline flex items-center space-x-1"
                   >
                     <Edit3 className="w-3 h-3" />
@@ -318,7 +321,7 @@ export const EnterpriseProfile: React.FC = () => {
         </div>
       )}
 
-      {/* MODAL CẬP NHẬT HỒ SƠ: PATCH /api/enterprise/profile */}
+      {/* Hộp chỉnh sửa dùng chung cho thông tin công ty và đầu mối liên hệ. */}
       {showEditModal && createPortal(
         <div
           className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-slate-900/60 p-4 backdrop-blur-sm animate-fadeIn"
@@ -327,7 +330,6 @@ export const EnterpriseProfile: React.FC = () => {
           }}
         >
           <div role="dialog" aria-modal="true" aria-labelledby="enterprise-profile-edit-title" className="my-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl">
-            {/* Header */}
             <div className="flex shrink-0 items-center justify-between gap-4 border-b border-slate-100 bg-gradient-to-r from-orange-50/70 via-white to-amber-50/50 px-5 py-4 sm:px-6">
               <div className="flex min-w-0 items-center gap-3">
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-500 text-white shadow-sm">
@@ -370,22 +372,22 @@ export const EnterpriseProfile: React.FC = () => {
                   <div className="grid gap-3.5 sm:grid-cols-2">
                     <label className="block text-xs font-semibold text-slate-600 sm:col-span-2">
                       Tên doanh nghiệp <span className="text-rose-500">*</span>
-                      <input type="text" required autoFocus value={editCompanyName} onChange={event=>setEditCompanyName(event.target.value)}
+                      <input type="text" required autoFocus value={draft.name} onChange={event => updateDraft('name', event.target.value)}
                         className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3.5 text-sm font-medium text-slate-800 outline-none transition focus:border-orange-400 focus:ring-4 focus:ring-orange-100" />
                     </label>
                     <label className="block text-xs font-semibold text-slate-600 sm:col-span-2">
                       Địa chỉ
-                      <input type="text" value={editAddress} onChange={event=>setEditAddress(event.target.value)}
+                      <input type="text" value={draft.address} onChange={event => updateDraft('address', event.target.value)}
                         className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3.5 text-sm font-medium text-slate-800 outline-none transition focus:border-orange-400 focus:ring-4 focus:ring-orange-100" />
                     </label>
                     <label className="block min-w-0 text-xs font-semibold text-slate-600">
                       Lĩnh vực
-                      <input type="text" value={editIndustry} onChange={event=>setEditIndustry(event.target.value)}
+                      <input type="text" value={draft.industry} onChange={event => updateDraft('industry', event.target.value)}
                         className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3.5 text-sm font-medium text-slate-800 outline-none transition focus:border-orange-400 focus:ring-4 focus:ring-orange-100" />
                     </label>
                     <label className="block min-w-0 text-xs font-semibold text-slate-600">
                       Email liên hệ <span className="text-rose-500">*</span>
-                      <input type="email" required value={editEmail} onChange={event=>setEditEmail(event.target.value)}
+                      <input type="email" required value={draft.contactEmail} onChange={event => updateDraft('contactEmail', event.target.value)}
                         className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3.5 text-sm font-medium text-slate-800 outline-none transition focus:border-orange-400 focus:ring-4 focus:ring-orange-100" />
                     </label>
                   </div>
@@ -399,17 +401,17 @@ export const EnterpriseProfile: React.FC = () => {
                   <div className="grid gap-3.5 sm:grid-cols-2">
                     <label className="block text-xs font-semibold text-slate-600 sm:col-span-2">
                       Họ và tên người đại diện <span className="text-rose-500">*</span>
-                      <input type="text" required placeholder="Họ và tên người đại diện" value={editFullName} onChange={event=>setEditFullName(event.target.value)}
+                      <input type="text" required placeholder="Họ và tên người đại diện" value={draft.contactPersonName} onChange={event => updateDraft('contactPersonName', event.target.value)}
                         className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3.5 text-sm font-medium text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-orange-400 focus:ring-4 focus:ring-orange-100" />
                     </label>
                     <label className="block min-w-0 text-xs font-semibold text-slate-600">
                       Chức vụ
-                      <input type="text" value={editPositionTitle} onChange={event=>setEditPositionTitle(event.target.value)}
+                      <input type="text" value={draft.positionTitle} onChange={event => updateDraft('positionTitle', event.target.value)}
                         className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3.5 text-sm font-medium text-slate-800 outline-none transition focus:border-orange-400 focus:ring-4 focus:ring-orange-100" />
                     </label>
                     <label className="block min-w-0 text-xs font-semibold text-slate-600">
                       Số điện thoại liên hệ
-                      <input type="tel" placeholder="Số điện thoại liên hệ" value={editPhone} onChange={event=>setEditPhone(event.target.value)}
+                      <input type="tel" placeholder="Số điện thoại liên hệ" value={draft.contactPhone} onChange={event => updateDraft('contactPhone', event.target.value)}
                         className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3.5 text-sm font-medium text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-orange-400 focus:ring-4 focus:ring-orange-100" />
                     </label>
                   </div>

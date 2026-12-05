@@ -1,6 +1,26 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useEffectEvent } from 'react';
 
-export function useEnterpriseCacheRefresh(prefixes:string[],refresh:()=>void,delayMs=180){
-  const callback=useRef(refresh);callback.current=refresh;const dependencyKey=prefixes.join('|');
-  useEffect(()=>{let timer:ReturnType<typeof setTimeout>|undefined;const onUpdate=(event:Event)=>{const key=(event as CustomEvent<{key?:string}>).detail?.key;if(!key||!prefixes.some(prefix=>key.startsWith(prefix)))return;if(timer)clearTimeout(timer);timer=setTimeout(()=>callback.current(),delayMs);};window.addEventListener('enterprise:read-cache-updated',onUpdate);return()=>{if(timer)clearTimeout(timer);window.removeEventListener('enterprise:read-cache-updated',onUpdate);};},[dependencyKey,delayMs]);
+export function useEnterpriseCacheRefresh(
+  prefixes: readonly string[],
+  refresh: () => void,
+  delayMs = 300,
+) {
+  const refreshLatest = useEffectEvent(refresh);
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const handleUpdate = (event: Event) => {
+      const key = (event as CustomEvent<{ key: string }>).detail?.key;
+      if (!key || !prefixes.some(prefix => key.startsWith(prefix))) return;
+      // Gộp các cập nhật cache liên tiếp, ví dụ khi nhiều trang dữ liệu tải xong gần nhau.
+      clearTimeout(timer);
+      timer = setTimeout(() => refreshLatest(), delayMs);
+    };
+
+    window.addEventListener('enterprise:read-cache-updated', handleUpdate);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('enterprise:read-cache-updated', handleUpdate);
+    };
+  }, [prefixes, delayMs]);
 }

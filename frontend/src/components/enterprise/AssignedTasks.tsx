@@ -1,5 +1,5 @@
 import { displayTaskTime } from '@/utils/shared/taskTime';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { CheckCircle2, ChevronDown, ClipboardList, Trash2, Users } from 'lucide-react';
 import type { InternTask } from '@/types/enterprise/enterpriseTypes';
 
@@ -12,13 +12,14 @@ const tones = {
 };
 const chip = 'inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium';
 
-function TaskCard({items,onDelete}:{items:InternTask[];onDelete:(task:InternTask)=>void}) {
+function TaskCard({ items, onDelete }: { items: InternTask[]; onDelete: (task: InternTask) => void }) {
+  const [expanded, setExpanded] = useState(false);
   const task = items[0];
   const completed = items.filter(item => item.status === 'DONE').length;
   const overdue = items.filter(item => item.status === 'OVERDUE').length;
   const percent = Math.round(completed * 100 / items.length);
   const students = new Set(items.map(item => item.internId)).size;
-  return <details className="group rounded-2xl border border-slate-200 bg-white">
+  return <details className="group rounded-2xl border border-slate-200 bg-white" onToggle={event => setExpanded(event.currentTarget.open)}>
     <summary className="cursor-pointer list-none rounded-2xl p-4 focus-visible:outline-2 focus-visible:outline-orange-500 sm:p-5 [&::-webkit-details-marker]:hidden">
       <span className="flex items-center justify-between gap-3">
         <strong className="break-words text-base sm:text-lg">{task.title}</strong>
@@ -38,7 +39,8 @@ function TaskCard({items,onDelete}:{items:InternTask[];onDelete:(task:InternTask
         <span className="text-xs font-semibold tabular-nums">{percent}%</span>
       </span>
     </summary>
-    <div className="mx-4 border-t border-slate-100 py-4 sm:mx-5">
+    {/* Chỉ dựng các dòng sinh viên khi nhóm nhiệm vụ được mở. */}
+    {expanded && <div className="mx-4 border-t border-slate-100 py-4 sm:mx-5">
       <div className="mb-3 flex flex-wrap justify-between gap-2 text-sm"><h3 className="font-semibold">Tiến độ từng sinh viên</h3><span className="text-slate-500">{students} người được giao</span></div>
       <table className="w-full text-left text-sm"><thead className="text-slate-500"><tr><th className="py-2">Sinh viên</th><th>Trạng thái</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
         <tbody>{items.map(item => <tr key={item.id} className="border-t border-slate-100">
@@ -47,20 +49,22 @@ function TaskCard({items,onDelete}:{items:InternTask[];onDelete:(task:InternTask
           <td className="text-right">{item.canDelete && <button aria-label={`Xóa nhiệm vụ của ${item.internName}`} title="Xóa nhiệm vụ" onClick={()=>onDelete(item)} className="rounded p-2 text-slate-500 hover:text-rose-700"><Trash2 size={15}/></button>}</td>
         </tr>)}</tbody>
       </table>
-    </div>
+    </div>}
   </details>;
 }
 
-export function useAssignedTasks(tasks:InternTask[]) {
+export function useAssignedTasks(tasks: InternTask[]) {
   const groups = useMemo(() => {
-    const result = new Map<string,InternTask[]>();
-    for (const t of tasks) {
-      const key = JSON.stringify([t.ojtSemesterId,t.title,t.description,t.createdAt,t.deadline,t.assignedBy]);
+    const result = new Map<string, InternTask[]>();
+    for (const task of tasks) {
+      // API trả một bản ghi cho mỗi sinh viên. Các bản ghi cùng thông tin giao được hiển thị chung.
+      const key = JSON.stringify([task.ojtSemesterId, task.title, task.description, task.createdAt, task.deadline, task.assignedBy]);
       const group = result.get(key);
-      if (group) group.push(t); else result.set(key,[t]);
+      if (group) group.push(task);
+      else result.set(key, [task]);
     }
     return [...result.entries()];
-  },[tasks]);
+  }, [tasks]);
   return {groups};
 }
 

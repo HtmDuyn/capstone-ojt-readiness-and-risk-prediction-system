@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 're
 import { createPortal } from 'react-dom';
 import { CalendarDays, Check, Eye, Loader2, LockKeyhole, Plus, Save, Trash2, X } from 'lucide-react';
 import { enterpriseService, type EnterpriseRecruitmentPostInput, type RecruitmentPost, type RecruitmentWindow } from '@/services/enterpriseService';
-import { canEditRecruitmentPost, canPublishRecruitmentPost, formatRecruitmentDate, postEditLockReason, postPublishLockReason, recruitmentError, windowAcceptsPosts, windowAllowsPostCreation } from '@/utils/enterprise/recruitment';
+import { formatRecruitmentDate, postEditLockReason, postPublishLockReason, recruitmentError, windowAcceptsPosts, windowAllowsPostCreation } from '@/utils/enterprise/recruitment';
 import { useRecruitmentFeedback } from './RecruitmentNoticeDialog';
 
 interface PositionDraft {
@@ -66,6 +66,7 @@ interface Props {
   onSaved: (post: RecruitmentPost) => void;
 }
 
+// Hộp nhập tin tuyển dụng dùng chung cho tạo mới và sửa bản nháp, gồm nội dung tin và các vị trí.
 export function RecruitmentPostDialog({ windows, initialWindowId, post, now, onClose, onSaved }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const submitting = useRef(false);
@@ -86,7 +87,8 @@ export function RecruitmentPostDialog({ windows, initialWindowId, post, now, onC
     : [newPosition()]);
   const selectedWindow = windows.find(w => w.id === windowId);
   const accepts = windowAcceptsPosts(selectedWindow, now);
-  const lockReason = post ? postEditLockReason(post, windows, now) : '';
+  const postWindow = post ? windows.find(window => window.id === post.windowId) : undefined;
+  const lockReason = post ? postEditLockReason(post, postWindow) : '';
   const canSave = post ? !lockReason : windowAllowsPostCreation(selectedWindow);
   const inputId = (suffix: string) => `recruitment-${suffix}`;
   const validationErrors: FormValidationErrors = validationAttempted ? validateForm(title, content, positions) : { positions: {} };
@@ -122,9 +124,13 @@ export function RecruitmentPostDialog({ windows, initialWindowId, post, now, onC
       setSubmitError(message);
       return;
     }
-    if (post && !canEditRecruitmentPost(post, windows)) { setSubmitError(postEditLockReason(post, windows)); return; }
-    if (status === 'PUBLISHED' && post && !canPublishRecruitmentPost(post, windows)) {
-      setSubmitError(postPublishLockReason(post, windows)); return;
+    if (post) {
+      // Kiểm tra lại thời hạn tại thời điểm bấm công bố vì hạn có thể vừa kết thúc.
+      const reason = status === 'PUBLISHED' ? postPublishLockReason(post, postWindow) : lockReason;
+      if (reason) {
+        setSubmitError(reason);
+        return;
+      }
     }
     setValidationAttempted(true);
     const errors = validateForm(title, content, positions);
