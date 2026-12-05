@@ -3,6 +3,7 @@ import { ChevronDown, FileText } from 'lucide-react';
 import { TaskSubmissionHistory } from '@/components/shared/TaskSubmissionHistory';
 import { getEnterpriseTaskSubmissions } from '@/services/taskSubmissionService';
 
+// Chỉ tải lịch sử bài nộp và tệp đính kèm khi mở phần chi tiết của nhiệm vụ.
 export function EnterpriseTaskSubmissionDetails({ taskId, initiallyOpen = false }: { taskId: number; initiallyOpen?: boolean }) {
   const [open, setOpen] = useState(initiallyOpen);
   return <details open={open} onToggle={event => setOpen(event.currentTarget.open)} className="group/submission min-w-0 rounded-xl border border-orange-100 bg-orange-50/30">

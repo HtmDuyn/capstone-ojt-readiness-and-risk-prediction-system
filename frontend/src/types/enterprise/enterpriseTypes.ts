@@ -36,6 +36,19 @@ export interface InternTask {
   createdAt?: string;
 }
 
+export interface InternshipRosterRow extends EnterpriseIntern {
+  taskStatus: InternTask['status'];
+}
+
+export type InternTaskStatusFilter = 'ALL' | InternTask['status'];
+
+export interface InternTaskDraft {
+  title: string;
+  description: string;
+  deadline: string;
+  assignedBy: string;
+}
+
 export interface EnterpriseProfileSummary {
   scope: string;
   publishedPosts: number;

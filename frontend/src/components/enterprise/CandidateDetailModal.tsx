@@ -29,6 +29,7 @@ function Fields({ items }: { items: [string, ReactNode][] }) {
   </dl>;
 }
 
+// Tải CV đúng theo hồ sơ ứng tuyển đang mở, dùng mã hồ sơ để gọi API có xác thực.
 function SubmittedCv({ candidate }: { candidate: EnterpriseCandidateItem }) {
   const cv = candidate.jobApplication?.cv;
   const [preview, setPreview] = useState(false), [url, setUrl] = useState('');
@@ -85,6 +86,7 @@ function SubmittedCv({ candidate }: { candidate: EnterpriseCandidateItem }) {
   </section>;
 }
 
+// Hộp xem hồ sơ hiển thị dữ liệu ứng viên và chuyển thao tác duyệt về trang danh sách.
 export function CandidateDetailModal({ candidate, busy, decisionLabel, onClose, onDecision }: {
   candidate: EnterpriseCandidateItem;
   busy: boolean;

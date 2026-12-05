@@ -35,7 +35,7 @@ export function InternshipEvaluationDetailsDialog({ internship, semesterLabel, c
   const { student, evaluation, template } = internship;
   const [certificateBusy,setCertificateBusy] = useState(false);
   const templateMatches = !evaluation || evaluation.templateId === template?.id;
-  // An older evaluation must keep its own issued criteria and weights.
+  // Khi xem phiếu cũ, ưu tiên tiêu chí và trọng số đã lưu cùng kết quả để phản ánh cách chấm lúc đó.
   const criteria = evaluation?.criteria?.length ? evaluation.criteria : templateMatches ? template?.criteria ?? [] : [];
   const complete = criteria.length > 0 && criteria.every(field => parseEvaluationScore(String(evaluation?.scoreDetails?.[field.key] ?? '')) !== null);
   const status = evaluation?.status === 'SUBMITTED' ? 'Đã chốt điểm' : evaluation && complete ? 'Đã lưu' : 'Thiếu điểm';

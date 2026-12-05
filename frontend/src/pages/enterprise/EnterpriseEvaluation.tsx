@@ -7,7 +7,8 @@ import { StudentDialog } from '@/components/student/StudentDialog';
 import { InternshipEvaluationDetailsDialog } from '@/components/enterprise/InternshipEvaluationDetailsDialog';
 import { enterpriseService, type EnterpriseInternshipItem, type EnterpriseInternshipTask } from '@/services/enterpriseService';
 import { useEnterprise } from '@/contexts/EnterpriseContext';
-import { enterprisePeriodLabels, loadAllPages } from '@/utils/enterprise/recruitment';
+import { enterprisePeriodLabels } from '@/utils/enterprise/recruitment';
+import { internshipCachePrefixes, loadEnterprisePages, loadInternshipTasks } from '@/utils/enterprise/enterpriseLists';
 import { friendlyErrorMessage } from '@/utils/shared/friendlyError';
 import { applyEvaluationScore, evaluationAverage, evaluationTableColumns, parseEvaluationScore, taskScoreSuggestion,
   type EvaluationScores } from '@/utils/enterprise/enterpriseEvaluation';
@@ -42,11 +43,13 @@ interface ScoreEditor {
   scoreDetails: Record<string,string>;
 }
 
+// Ghép hồ sơ thực tập, bộ tiêu chí và tiến độ nhiệm vụ thành một dòng chấm điểm.
 function makeRow(item: EnterpriseInternshipItem, tasks: EnterpriseInternshipTask[], tasksAvailable: boolean): EvaluationRow {
   const ev = item.evaluation;
   const criteria = item.template?.criteria ?? [];
   const templateId = item.template?.id ?? null;
   const submitted = ev?.status === 'SUBMITTED';
+  // Điểm nháp chỉ được điền lại khi bài đánh giá vẫn dùng cùng phiên bản bộ tiêu chí.
   const matchingTemplate = templateId !== null && ev?.templateId === templateId;
   const completed = tasks.filter(task => task.enterpriseStatus === 'DONE').length;
   const suggestion = tasksAvailable ? taskScoreSuggestion(completed, tasks.length) : null;
@@ -80,9 +83,12 @@ const inputClass = 'rounded-xl border border-slate-200 bg-white px-3 py-2 text-s
 const secondaryClass = 'inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50';
 const iconActionClass = secondaryClass + ' !h-9 !w-9 shrink-0 !rounded-lg !p-0';
 const primaryClass = 'inline-flex items-center justify-center gap-2 rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-50';
+const PAGE_SIZE = 20;
+const emptyCriteria: EvaluationScores['criteria'] = [];
 
+// Trang Đánh giá OJT hỗ trợ lưu điểm nháp từng sinh viên, nhập điểm hàng loạt và chốt điểm gửi QHDN.
 export function EnterpriseEvaluation() {
-  const { loading: profileLoading, companyId, profile } = useEnterprise();
+  const { companyId, profile } = useEnterprise();
   const [rows, setRows] = useState<EvaluationRow[]>([]);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [loading, setLoading] = useState(true);
@@ -107,22 +113,22 @@ export function EnterpriseEvaluation() {
   const savingRef = useRef(false);
   const selectAllRef = useRef<HTMLInputElement>(null);
   const selectedPageContext = useRef('');
-  const limit = 20;
-  const [cacheRevision,setCacheRevision]=useState(0);
-  useEnterpriseCacheRefresh(['/enterprise/internships:', '/internship-tasks:'],()=>setCacheRevision(value=>value+1),300);
+  const [cacheRevision, setCacheRevision] = useState(0);
+  useEnterpriseCacheRefresh(internshipCachePrefixes, () => setCacheRevision(value => value + 1));
 
-  const fetchRows = useCallback(async (background = false) => {
-    if (profileLoading || savingRef.current || (background && requestRef.current)) return;
+  const fetchRows = useCallback(async () => {
+    if (savingRef.current) return;
     requestRef.current?.abort();
     const controller = new AbortController();
     requestRef.current = controller;
-    if (!background) { setLoading(true); setError(''); }
+    setLoading(true);
+    setError('');
     try {
+      // Khi API nhiệm vụ lỗi, vẫn hiển thị danh sách và cho nhập điểm thủ công.
       const [rosterResult, taskResult] = await Promise.allSettled([
-        loadAllPages<EnterpriseInternshipItem>(
+        loadEnterprisePages(
           page => enterpriseService.listInternships({ page, limit: 100 }, controller.signal), controller.signal, 'sinh viên thực tập'),
-        companyId ? loadAllPages<EnterpriseInternshipTask>(
-          page => enterpriseService.listInternshipTasks(companyId, { page, limit: 100 }, controller.signal), controller.signal, 'tiến độ task')
+        companyId ? loadInternshipTasks(companyId, controller.signal)
           : Promise.reject(new Error('Không tìm thấy doanh nghiệp để tải task.')),
       ] as const);
       if (controller.signal.aborted) return;
@@ -145,33 +151,34 @@ export function EnterpriseEvaluation() {
       if (requestRef.current === controller) requestRef.current = null;
       if (!controller.signal.aborted) setLoading(false);
     }
-  }, [companyId, profileLoading,cacheRevision]);
+  }, [companyId]);
 
   useEffect(() => {
     let mounted = true;
     queueMicrotask(() => { if (mounted) void fetchRows(); });
     return () => { mounted = false; requestRef.current?.abort(); };
-  }, [fetchRows]);
-  const filtered = useMemo(() => rows.filter(row => {
+  }, [fetchRows, cacheRevision]);
+  const filtered = useMemo(() => {
     const query = search.trim().toLocaleLowerCase('vi');
-    return (!query || `${row.fullName} ${row.studentCode} ${row.position}`.toLocaleLowerCase('vi').includes(query))
+    return rows.filter(row => (!query || `${row.fullName} ${row.studentCode} ${row.position}`.toLocaleLowerCase('vi').includes(query))
       && (round === 'all' || (row.roundId === null ? 'unlinked' : String(row.roundId)) === round)
       && (roundStatus === 'all' || row.roundStatus === roundStatus)
-      && (status === 'all' || evaluationState(row) === status);
-  }), [rows, search, round, roundStatus, status]);
-  const totalPages = Math.max(1, Math.ceil(filtered.length / limit));
-  const visible = filtered.slice((page - 1) * limit, page * limit);
-  const editableVisible = visible.filter(row => !row.locked);
+      && (status === 'all' || evaluationState(row) === status));
+  }, [rows, search, round, roundStatus, status]);
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const visible = useMemo(() => filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), [filtered, page]);
+  const editableVisible = useMemo(() => visible.filter(row => !row.locked), [visible]);
   const checked = editableVisible.length > 0 && editableVisible.every(row => selected.has(row.id));
-  const selectedRows = filtered.filter(row => selected.has(row.id) && !row.locked);
+  const selectedRows = useMemo(() => filtered.filter(row => selected.has(row.id) && !row.locked), [filtered, selected]);
   const tableColumns = useMemo(() => evaluationTableColumns(filtered, { includeSubmittedCriteria: round !== 'all' }), [filtered, round]);
+  // Chỉ cho chọn một cột để nhập chung khi tất cả hồ sơ được chọn dùng cùng bộ tiêu chí.
   const bulkColumns = selectedRows.length && selectedRows.every(row => row.templateId === selectedRows[0].templateId)
-    ? selectedRows[0].criteria : [];
-  const detail = rows.find(row => row.id === detailId);
-  const evaluationDetail = rows.find(row => row.id === evaluationDetailId);
-  const editingRow = rows.find(row => row.id === editor?.id);
-  const rounds = Array.from(new Map(rows.filter(row => roundStatus === 'all' || row.roundStatus === roundStatus)
-    .map(row => [row.roundId === null ? 'unlinked' : String(row.roundId), row.roundName])).entries());
+    ? selectedRows[0].criteria : emptyCriteria;
+  const detail = detailId === null ? undefined : rows.find(row => row.id === detailId);
+  const evaluationDetail = evaluationDetailId === null ? undefined : rows.find(row => row.id === evaluationDetailId);
+  const editingRow = editor ? rows.find(row => row.id === editor.id) : undefined;
+  const rounds = useMemo(() => [...new Map(rows.filter(row => roundStatus === 'all' || row.roundStatus === roundStatus)
+    .map(row => [row.roundId === null ? 'unlinked' : String(row.roundId), row.roundName]))], [rows, roundStatus]);
   useEffect(() => { setPage(1); }, [search, status, round, roundStatus]);
   useEffect(() => {
     if (loading) return;
@@ -186,6 +193,7 @@ export function EnterpriseEvaluation() {
     if (selectAllRef.current) selectAllRef.current.indeterminate = !checked && editableVisible.some(row => selected.has(row.id));
   }, [checked, editableVisible, selected]);
 
+  // Mở phiếu chấm của một sinh viên. Chỉ điền điểm gợi ý vào ô còn trống.
   const openEditor = (row: EvaluationRow) => {
     if (busy || row.locked) return;
     const scoreDetails = { ...row.scoreDetails };
@@ -198,6 +206,7 @@ export function EnterpriseEvaluation() {
   const toggle = (id: number) => setSelected(current => {
     const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next;
   });
+  // Dùng cùng một API để lưu nháp hoặc chốt điểm. Kết quả đã chốt được khóa trên giao diện.
   const persistEvaluations = async (evaluations: EvaluationRow[], target: 'DRAFT' | 'SUBMITTED') => {
     if (savingRef.current) return false;
     if (!evaluations.length || evaluations.length > 300) throw new Error('Mỗi lần lưu cần chọn từ 1 đến 300 sinh viên.');
@@ -248,6 +257,7 @@ export function EnterpriseEvaluation() {
       setEditor(null);
     } catch (e) { setEditorError(errorText(e)); }
   };
+  // Áp dụng điểm nhập chung cho một tiêu chí được chọn hoặc cho tất cả tiêu chí, rồi lưu nháp.
   const saveBulkScores = async () => {
     if (savingRef.current) return;
     if (!selectedRows.length) { setError('Vui lòng chọn sinh viên cần lưu điểm.'); return; }
@@ -258,6 +268,7 @@ export function EnterpriseEvaluation() {
       notifyEnterprise(`Đã lưu điểm cho ${selectedRows.length} sinh viên. Bạn có thể tiếp tục chỉnh sửa trước khi xác nhận đánh giá.`);
     } catch (e) { notifyEnterprise(errorText(e), 'error'); }
   };
+  // Chỉ chốt các hồ sơ đã lưu đủ điểm để QHDN nhận kết quả hoàn chỉnh.
   const validateSubmission = () => {
     if (!selectedRows.length || selectedRows.length > 300) { setError('Vui lòng chọn từ 1 đến 300 sinh viên để xác nhận đánh giá.'); return false; }
     const invalid = selectedRows.find(row => evaluationState(row) !== 'saved');
@@ -326,7 +337,7 @@ export function EnterpriseEvaluation() {
                   && row.criteria.some(criterion => !tableColumns.some(field => field.key === criterion.key));
                 return <tr key={row.id} className={selected.has(row.id) ? 'bg-orange-50/40' : 'hover:bg-slate-50/50'}>
                   <td className="px-4 py-5 align-top"><input type="checkbox" aria-label={`Chọn ${row.fullName} (${row.studentCode})`} className="mt-1 h-4 w-4 accent-orange-500" checked={selected.has(row.id)} disabled={busy || row.locked} onChange={() => toggle(row.id)} /></td>
-                  <td className="px-3 py-4 text-center tabular-nums text-slate-500">{(page - 1) * limit + index + 1}</td>
+                  <td className="px-3 py-4 text-center tabular-nums text-slate-500">{(page - 1) * PAGE_SIZE + index + 1}</td>
                   <td className="px-3 py-4"><p className="font-semibold text-slate-900">{row.fullName}</p><p className="mt-0.5 text-xs text-slate-500">{row.studentCode} · {row.roundName}</p><p className="mt-1 text-xs text-slate-500">{row.position || 'Chưa có vị trí'}</p></td>
                   <td className="px-3 py-4">
                     <p className="text-sm font-semibold tabular-nums text-slate-700">{taskError ? '—' : `${completed}/${row.tasks.length}`}</p>
@@ -368,7 +379,7 @@ export function EnterpriseEvaluation() {
             </table>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-4 text-xs text-slate-500">
-            <span>{filtered.length ? `${(page - 1) * limit + 1}–${Math.min(page * limit, filtered.length)}` : '0'} / {filtered.length} sinh viên</span>
+            <span>{filtered.length ? `${(page - 1) * PAGE_SIZE + 1}–${Math.min(page * PAGE_SIZE, filtered.length)}` : '0'} / {filtered.length} sinh viên</span>
             <div className="flex items-center gap-3"><button type="button" aria-label="Trang trước" className="rounded-lg border p-2 disabled:opacity-40" disabled={busy || page <= 1} onClick={() => setPage(page - 1)}><ChevronLeft size={16} /></button><span>Trang {page} / {totalPages}</span><button type="button" aria-label="Trang sau" className="rounded-lg border p-2 disabled:opacity-40" disabled={busy || page >= totalPages} onClick={() => setPage(page + 1)}><ChevronRight size={16} /></button></div>
           </div>
         </>}

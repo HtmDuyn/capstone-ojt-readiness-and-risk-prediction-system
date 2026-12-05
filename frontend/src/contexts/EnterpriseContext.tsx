@@ -1,4 +1,4 @@
-import React, {
+import {
   createContext,
   useState,
   useEffect,
@@ -16,16 +16,17 @@ import { EnterpriseFirstPassword } from '@/components/enterprise/EnterpriseFirst
 import { friendlyErrorMessage } from '@/utils/shared/friendlyError';
 import { useEnterpriseCacheRefresh } from '@/hooks/enterprise/useEnterpriseCacheRefresh';
 
-// ─── Enterprise Context ────────────────────────────────────────────────────────
-// Lưu thông tin doanh nghiệp (bao gồm companyId) sau khi đăng nhập.
-// Tất cả các component enterprise dùng context này thay vì gọi API profile riêng lẻ.
+// Các trang đọc hồ sơ và mã doanh nghiệp ở đây để dùng chung kết quả tải hồ sơ sau đăng nhập.
+
+const profileCachePrefixes = ['/enterprise/profile:'];
+type EnterpriseAccess = 'checking' | 'password' | 'ready' | 'error';
 
 interface EnterpriseContextValue {
   profile: EnterpriseProfileData | null;
-  companyId: number | null;       // ID doanh nghiệp - bắt buộc truyền vào mọi API enterprise
+  companyId: number | null;
   loading: boolean;
   error: string | null;
-  reload: () => void;             // Cho phép load lại profile khi cần
+  reload: () => void;
   updateProfile: (profile: Partial<EnterpriseProfileData> & { id: number }) => void;
 }
 
@@ -36,8 +37,8 @@ interface EnterpriseProviderProps {
 }
 
 export function EnterpriseProvider({ children }: EnterpriseProviderProps) {
-  const {token,user}=useAuth();
-  const [access,setAccess]=useState<'checking'|'password'|'ready'|'error'>('checking');
+  const { token, user } = useAuth();
+  const [access, setAccess] = useState<EnterpriseAccess>('checking');
   const [profile, setProfile] = useState<EnterpriseProfileData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -62,7 +63,7 @@ export function EnterpriseProvider({ children }: EnterpriseProviderProps) {
       }
     } catch (err: unknown) {
       if (controller.signal.aborted) return;
-      // The profile endpoint already enforces the temporary-password gate.
+      // API hồ sơ yêu cầu đổi mật khẩu tạm trước khi mở các trang doanh nghiệp.
       if (isAxiosError<{ errorCode?: string }>(err) && err.response?.data?.errorCode === 'PASSWORD_CHANGE_REQUIRED') {
         setProfile(null);
         setAccess('password');
@@ -80,9 +81,12 @@ export function EnterpriseProvider({ children }: EnterpriseProviderProps) {
     }
   }, []);
 
+  // Khi đổi phiên, xóa hồ sơ cũ và hủy yêu cầu đang chạy để dữ liệu luôn thuộc tài khoản hiện tại.
   useEffect(() => {
     const controller = new AbortController();
-    setAccess('checking');setProfile(null);setError(null);
+    setAccess('checking');
+    setProfile(null);
+    setError(null);
     queueMicrotask(() => { if (!controller.signal.aborted) void loadProfile(true); });
     return () => {
       controller.abort();
@@ -93,6 +97,7 @@ export function EnterpriseProvider({ children }: EnterpriseProviderProps) {
 
   const updateProfile = useCallback((updated: Partial<EnterpriseProfileData> & { id: number }) => {
     if (localStorage.getItem('ojt_auth_token') !== token) return;
+    // Hủy yêu cầu đọc đang chạy để dữ liệu trước khi lưu không ghi đè kết quả vừa nhận.
     profileRequest.current?.abort();
     profileRequest.current = null;
     setProfile(current => current?.id === updated.id ? { ...current, ...updated } : current);
@@ -100,19 +105,30 @@ export function EnterpriseProvider({ children }: EnterpriseProviderProps) {
     setError(null);
   }, [token]);
   const reload = useCallback(() => { void loadProfile(); }, [loadProfile]);
-  useEnterpriseCacheRefresh(['/enterprise/profile:'],reload,300);
+  useEnterpriseCacheRefresh(profileCachePrefixes, reload);
   const value = useMemo<EnterpriseContextValue>(() => ({
     profile,
-    companyId: profile?.id ?? null,  // companyId lấy từ profile.id
+    companyId: profile?.id ?? null,
     loading,
     error,
     reload,
     updateProfile,
   }), [profile, loading, error, reload, updateProfile]);
 
-  if(access==='checking')return <div role="status" className="p-8 text-sm text-slate-600">Đang kiểm tra tài khoản doanh nghiệp…</div>;
-  if(access==='password')return <EnterpriseFirstPassword/>;
-  if(access==='error')return <div role="alert" className="space-y-3 p-8 text-sm text-slate-600"><p>{error}</p><button type="button" onClick={()=>void loadProfile(true)} className="rounded-xl bg-orange-500 px-4 py-2 text-white">Thử lại</button></div>;
+  if (access === 'checking') {
+    return <div role="status" className="p-8 text-sm text-slate-600">Đang kiểm tra tài khoản doanh nghiệp…</div>;
+  }
+  if (access === 'password') return <EnterpriseFirstPassword />;
+  if (access === 'error') {
+    return (
+      <div role="alert" className="space-y-3 p-8 text-sm text-slate-600">
+        <p>{error}</p>
+        <button type="button" onClick={() => void loadProfile(true)} className="rounded-xl bg-orange-500 px-4 py-2 text-white">
+          Thử lại
+        </button>
+      </div>
+    );
+  }
   return (
     <EnterpriseContext.Provider value={value}>
       {children}

@@ -14,8 +14,11 @@ import { useEnterpriseCacheRefresh } from '@/hooks/enterprise/useEnterpriseCache
 
 const PAGE_SIZE = 6;
 const currentStatuses = ['DRAFT', 'PUBLISHED', 'CLOSED'] as const;
+const recruitmentCachePrefixes = ['/enterprise/recruitment/posts:', '/enterprise/recruitment/windows:'];
 
+// Trang Tuyển dụng gồm lịch đăng tin, bộ lọc, danh sách tin và các thao tác với tin nháp.
 export function EnterpriseJobs() {
+  // Lưu bộ lọc trạng thái vào URL để mở đúng danh sách khi đi từ trang Tổng quan.
   const [params, setParams] = useSearchParams();
   const status = currentStatuses.find(value => value === params.get('status')) ?? '';
   const selectStatus = (next: string) => {
@@ -30,8 +33,9 @@ export function EnterpriseJobs() {
   const [error, setError] = useState('');
   const feedback = useRecruitmentFeedback();
   const [revision, setRevision] = useState(0);
-  useEnterpriseCacheRefresh(['/enterprise/recruitment/posts:', '/enterprise/recruitment/windows:'], () => setRevision(value => value + 1), 300);
-  const [now, setNow] = useState(Date.now());
+  const refresh = useCallback(() => setRevision(value => value + 1), []);
+  useEnterpriseCacheRefresh(recruitmentCachePrefixes, refresh);
+  const [now, setNow] = useState(Date.now);
   const [selectedWindowId, setSelectedWindowId] = useState<number>(-1);
   const [periodStatusFilter, setPeriodStatusFilter] = useState<'' | RecruitmentWindow['periodStatus']>('');
   const [search, setSearch] = useState('');
@@ -40,6 +44,7 @@ export function EnterpriseJobs() {
   const [detailPost, setDetailPost] = useState<RecruitmentPost | null>(null);
   const [actionBusy, setActionBusy] = useState<number | null>(null);
 
+  // Tải tin và đợt đăng tin. Khi mở lần đầu, ưu tiên đợt còn nhận tin.
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true); setError('');
@@ -53,13 +58,28 @@ export function EnterpriseJobs() {
     return () => controller.abort();
   }, [revision]);
 
+  const scheduleTimes = useMemo(() => {
+    const deadlines = posts.flatMap(post =>
+      post.status === 'PUBLISHED' && post.deadlineAt ? [post.deadlineAt] : [],
+    );
+    return windows.flatMap(window => [
+      window.postingStartsAt ?? window.startsAt,
+      window.postingDeadlineAt ?? window.endsAt,
+      window.applicationEndsAt ?? window.endsAt,
+      window.resultsEndsAt ?? window.endsAt,
+    ]).concat(deadlines).map(time => Date.parse(time));
+  }, [windows, posts]);
+
   useEffect(() => {
-    const deadlines = posts.flatMap(post => post.status === 'PUBLISHED' && post.deadlineAt ? [Date.parse(post.deadlineAt)] : []);
-    const next = windows.flatMap(w => [Date.parse(w.postingStartsAt ?? w.startsAt), Date.parse(w.postingDeadlineAt ?? w.endsAt), Date.parse(w.applicationEndsAt ?? w.endsAt), Date.parse(w.resultsEndsAt ?? w.endsAt)]).concat(deadlines).filter(time => time > now);
-    const delay = next.length ? Math.min(30000, Math.min(...next) - now + 20) : 30000;
+    // Cập nhật giao diện tại mốc mở hoặc đóng gần nhất và đồng bộ lại đồng hồ mỗi 30 giây.
+    const nextTime = scheduleTimes.reduce(
+      (earliest, time) => time > now && time < earliest ? time : earliest,
+      Infinity,
+    );
+    const delay = Math.min(30_000, nextTime - now + 20);
     const timer = setTimeout(() => setNow(Date.now()), delay);
     return () => clearTimeout(timer);
-  }, [windows, posts, now]);
+  }, [scheduleTimes, now]);
   const periodFilteredWindows = useMemo(
     () => windows.filter(window => !periodStatusFilter || window.periodStatus === periodStatusFilter),
     [windows, periodStatusFilter],
@@ -68,10 +88,11 @@ export function EnterpriseJobs() {
     () => new Set(periodFilteredWindows.map(window => window.id)),
     [periodFilteredWindows],
   );
-  const selectedWindow = windows.find(w => w.id === selectedWindowId);
+  const windowsById = useMemo(() => new Map(windows.map(window => [window.id, window])), [windows]);
+  const selectedWindow = windowsById.get(selectedWindowId);
   const postingStartsAt = selectedWindow?.postingStartsAt ?? selectedWindow?.startsAt;
   const postingDeadlineAt = selectedWindow?.postingEndsAt ?? selectedWindow?.postingDeadlineAt ?? selectedWindow?.endsAt;
-  const creationWindows = windows.filter(windowAllowsPostCreation);
+  const creationWindows = useMemo(() => windows.filter(windowAllowsPostCreation), [windows]);
   const canCreate = creationWindows.length > 0
     && (selectedWindow ? windowAllowsPostCreation(selectedWindow) : periodStatusFilter !== 'CLOSED');
   const filtered = useMemo(() => {
@@ -85,8 +106,8 @@ export function EnterpriseJobs() {
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
   const visible = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
-  const totals = recruitmentTotals(filtered);
-  const refresh = useCallback(() => setRevision(value => value + 1), []);
+  const totals = useMemo(() => recruitmentTotals(filtered), [filtered]);
+  // Phản ánh tin vừa lưu ngay trên danh sách rồi đồng bộ số liệu với API.
   const onSaved = (post: RecruitmentPost) => {
     notifyEnterprise(post.status === 'PUBLISHED'
       ? `Đã công bố tin “${post.title}”. Sinh viên có thể xem ngay.`
@@ -96,9 +117,10 @@ export function EnterpriseJobs() {
     refresh(); reloadProfile();
   };
 
+  // Kiểm tra quyền thao tác theo trạng thái tin và đợt đăng, sau đó yêu cầu xác nhận.
   const changePost = async (post: RecruitmentPost, action: 'publish' | 'delete') => {
     if (actionBusy !== null) return;
-    const lockReason = action === 'publish' ? postPublishLockReason(post, windows) : postDeleteLockReason(post);
+    const lockReason = action === 'publish' ? postPublishLockReason(post, windowsById.get(post.windowId)) : postDeleteLockReason(post);
     if (lockReason) { notifyEnterprise(lockReason, 'warning'); return; }
     const confirmation = action === 'publish' ? 'Sinh viên sẽ thấy tin sau khi công bố. Sau đó, bạn không thể xóa tin.'
       : `Tin nháp “${post.title}” và toàn bộ dữ liệu riêng liên quan sẽ bị xóa vĩnh viễn, không thể khôi phục. Vị trí còn được tin khác hoặc lịch sử OJT sử dụng sẽ được giữ lại.`;
@@ -209,7 +231,7 @@ export function EnterpriseJobs() {
         {search || status || periodStatusFilter ? <p className="mt-1 text-sm text-slate-400">Thử đổi từ khóa hoặc trạng thái.</p> :
           canCreate && <p className="mt-1 text-sm text-slate-400">Tạo tin đầu tiên để bắt đầu tuyển thực tập sinh.</p>}
       </div> : <section aria-label="Danh sách tin tuyển dụng" className="grid grid-cols-1 gap-3 bg-slate-50/70 p-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-        {visible.map(post => <RecruitmentPostCard key={post.id} post={post} windows={windows} now={now} busy={actionBusy !== null}
+        {visible.map(post => <RecruitmentPostCard key={post.id} post={post} window={windowsById.get(post.windowId)} busy={actionBusy !== null}
           onView={() => setDetailPost(post)} onEdit={() => setEditor({ post })} onAction={action => void changePost(post, action)} />)}
       </section>}
       {totalPages > 1 && <nav aria-label="Phân trang tin tuyển dụng" className="flex items-center justify-end gap-4 border-t border-slate-100 px-5 py-4 sm:px-7">
@@ -241,7 +263,7 @@ export function EnterpriseJobs() {
       {listContent}
     </section>
     {feedback.dialog}
-    {detailPost && <RecruitmentPostDetailsDialog post={detailPost} lockReason={postEditLockReason(detailPost, windows, now)} onClose={() => setDetailPost(null)}
+    {detailPost && <RecruitmentPostDetailsDialog post={detailPost} lockReason={postEditLockReason(detailPost, windowsById.get(detailPost.windowId))} onClose={() => setDetailPost(null)}
       onEdit={() => { setDetailPost(null); setEditor({ post: detailPost }); }} />}
     {editor && <RecruitmentPostDialog windows={editor.post ? windows : creationWindows} initialWindowId={selectedWindow?.id} post={editor.post} now={now} onClose={() => setEditor(null)} onSaved={onSaved} />}
   </div>;
