@@ -123,6 +123,7 @@ export function RecruitmentRounds({selection:catalog,createRequest=0,refreshKey=
   if(editing&&!reason){form.querySelector<HTMLTextAreaElement>('[name="reason"]')?.focus();return;}
   setFormDetails({name,reason});setPendingSave({name,reason});
  };
+ // Gửi lịch sau khi cán bộ đã xem lại các mốc tuyển dụng trong hộp xác nhận.
  const saveReviewed=async()=>{
   if(!pendingSave||submission.current||busy||(!editing&&!canCreate))return;
   const time=Date.now(),{errors,schedule}=validateDates(time,lastChanged);
@@ -149,6 +150,7 @@ export function RecruitmentRounds({selection:catalog,createRequest=0,refreshKey=
    if((e as {response?:{data?:{errorCode?:string}}})?.response?.data?.errorCode==='RECRUITMENT_WINDOW_CONFLICT')setRevision(v=>v+1);
   }finally{submission.current=false;setBusy(false);}
  };
+ // Gia hạn mốc tuyển dụng từ biểu mẫu hiện tại, sau đó đồng bộ danh sách đợt.
  const extend=async(e:FormEvent<HTMLFormElement>)=>{
   e.preventDefault();if(!extending||busy)return;
   const form=e.currentTarget,time=Date.now();
@@ -171,6 +173,7 @@ export function RecruitmentRounds({selection:catalog,createRequest=0,refreshKey=
   if(busy||!catalog.canOpenRecruitment||!round.canOpen)return;
   setError('');setPendingOpen(round);
  };
+ // Mở đợt cho doanh nghiệp hoặc sinh viên theo lựa chọn trong hộp xác nhận.
  const confirmOpen=async()=>{
   const round=items.find(item=>item.id===pendingOpen?.id);
   if(submission.current||busy||loading||!catalog.canOpenRecruitment||!round?.canOpen)return;
@@ -183,6 +186,7 @@ export function RecruitmentRounds({selection:catalog,createRequest=0,refreshKey=
    notifyQhdn('Đã mở đợt tuyển dụng.');
   }catch(e){setError(errorMessage(e));}finally{submission.current=false;setBusy(false);}
  };
+ // Gửi yêu cầu chốt kết quả hoặc xóa đợt sau khi người dùng xác nhận.
  const confirm=async(e:FormEvent<HTMLFormElement>)=>{
   e.preventDefault();if(!action)return;setBusy(true);setError('');
   try{

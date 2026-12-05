@@ -17,6 +17,7 @@ export async function coordinateBatch<T extends { id: number }>(
   const succeeded: T[] = [];
   const failed: { student: T; error: unknown }[] = [];
   const unique = [...new Map(students.map(student => [student.id, student])).values()];
+  // Backend ghi điều phối qua cùng một khóa học vụ. Gửi tuần tự để hạn chế chờ khóa và ghi nhận lỗi từng hồ sơ.
   for (const student of unique) {
     try { await submit(student); succeeded.push(student); }
     catch (error) { failed.push({ student, error }); }

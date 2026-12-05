@@ -29,11 +29,8 @@ import {
 } from "@/components/qhdn/EnterpriseDetailsModal";
 import { QhdnEnterpriseImportModal } from "@/components/qhdn/import/QhdnEnterpriseImportModal";
 import {
-  listCompanies,
-  listPositions,
   setCompanyAccess,
 } from "@/services/qhdnService";
-import { loadAllPages } from "@/utils/shared/loadAllPages";
 import { emailDeliveryMessage } from '@/utils/shared/emailDelivery';
 import { notifyQhdn } from '@/utils/qhdn/qhdnToast';
 import { positionTotals } from "@/utils/qhdn/qhdnEnterprise";
@@ -43,8 +40,9 @@ import type {
 } from "@/types/qhdn/qhdnTypes";
 import { useQhdnAcademicPeriods } from "@/hooks/qhdn/useQhdnAcademicPeriods";
 import { linkedOjtSemesterId } from "@/utils/qhdn/qhdnAcademicPeriods";
-import { useQhdnCacheRefresh } from '@/hooks/qhdn/useQhdnCacheRefresh';
+import { useQhdnEnterpriseCatalog } from '@/hooks/qhdn/useQhdnEnterpriseCatalog';
 
+const emptyPositionTotals = positionTotals([]);
 const cell = "px-5 py-4 align-middle sm:px-6";
 const filterInput = workflowInput + " h-11 min-w-0 truncate";
 function StatCard({
@@ -87,23 +85,21 @@ function StatCard({
     <div className={classes}>{content}</div>
   );
 }
+// Danh sách đối tác, chỉ tiêu theo kỳ và các thao tác nhập hoặc quản lý tài khoản doanh nghiệp.
 export default function QhdnEnterpriseManagement() {
   const catalog = useQhdnAcademicPeriods("", true, true);
   const { periods, semesterId: semester } = catalog;
   const scopeOjtIds = useMemo(() => new Set(catalog.filteredPeriods
     .map(linkedOjtSemesterId).filter((id): id is number => id !== null)), [catalog.filteredPeriods]);
-  const [companies, setCompanies] = useState<CompanyListItem[]>([]),
-    [positionCatalog, setPositions] = useState<PositionListItem[]>([]);
+  const loadPositions = !catalog.loading && (catalog.allPeriods ? scopeOjtIds.size > 0 : !!semester);
+  const {
+    companies, loading, error, updateCompany, refreshCompanies,
+    positionCatalog, positionsLoading, positionsError, refreshPositions,
+  } = useQhdnEnterpriseCatalog(semester, loadPositions, catalog.loading);
   const positions = useMemo(() => catalog.allPeriods
     ? positionCatalog.filter(position => scopeOjtIds.has(position.ojtSemesterId)) : positionCatalog,
-    [catalog.allPeriods, positionCatalog, scopeOjtIds]);
-  const loadPositions = !catalog.loading && (catalog.allPeriods ? scopeOjtIds.size > 0 : !!semester);
-  const [loading, setLoading] = useState(true),
-    [positionsLoading, setPositionsLoading] = useState(true);
-  const [error, setError] = useState(""),
-    [positionsError, setPositionsError] = useState("");
-  const [revision, setRevision] = useState(0);
-  useQhdnCacheRefresh(['/companies:','/positions:'],()=>setRevision(value=>value+1),300);
+    [catalog.allPeriods, positionCatalog, scopeOjtIds],
+  );
   const [search, setSearch] = useState(""),
     [status, setStatus] = useState(""),
     [companyType, setCompanyType] = useState(""),
@@ -118,16 +114,18 @@ export default function QhdnEnterpriseManagement() {
   const [accessBusy, setAccessBusy] = useState(false);
   const [accessError, setAccessError] = useState('');
 
+  // Dùng trạng thái trả về từ API để phản ánh khóa hoặc mở khóa ngay trên danh sách.
   const submitAccess = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!accessTask || accessBusy) return;
     setAccessBusy(true);
     setAccessError('');
     try {
-      await setCompanyAccess(accessTask.company.id, accessTask.status);
+      const company = await setCompanyAccess(accessTask.company.id, accessTask.status);
+      updateCompany(accessTask.company.id, company);
       notifyQhdn(`${accessTask.status === 'INACTIVE' ? 'Đã khóa' : 'Đã mở khóa'} tài khoản doanh nghiệp ${accessTask.company.name}.`);
       setAccessTask(null);
-      setRevision(value => value + 1);
+      refreshCompanies();
     } catch (error) {
       setAccessError(errorMessage(error));
     } finally {
@@ -135,94 +133,45 @@ export default function QhdnEnterpriseManagement() {
     }
   };
 
-  useEffect(() => {
-    const controller = new AbortController();
-    const { signal } = controller;
-    setLoading(true);
-    setError("");
-    Promise.resolve().then(() => loadAllPages(
-      page => listCompanies({ page, limit: 100 }, signal).then(response => response.data), signal,
-    ))
-      .then((c) => {
-        if (!signal.aborted) {
-          setCompanies(c);
-        }
-      })
-      .catch((e) => {
-        if (!signal.aborted) {
-          setError(errorMessage(e));
-          setCompanies([]);
-        }
-      })
-      .finally(() => {
-        if (!signal.aborted) setLoading(false);
-      });
-    return () => controller.abort();
-  }, [revision]);
-  useEffect(() => {
-    const controller = new AbortController();
-    const { signal } = controller;
-    setPositions([]);
-    setPositionsLoading(true);
-    setPositionsError("");
-    if (!loadPositions) {
-      setPositionsLoading(catalog.loading);
-      return;
-    }
-    // Tải chung vị trí cho toàn bảng, không gọi lặp theo từng doanh nghiệp.
-    Promise.resolve().then(() => loadAllPages(page =>
-      listPositions({
-        page,
-        limit: 100,
-        ...(semester ? { ojtSemesterId: Number(semester) } : {}),
-      }, signal).then(response => response.data), signal,
-    ))
-      .then(items => { if (!signal.aborted) setPositions(items); })
-      .catch((e) => {
-        if (!signal.aborted) setPositionsError(errorMessage(e));
-      })
-      .finally(() => {
-        if (!signal.aborted) setPositionsLoading(false);
-      });
-    return () => controller.abort();
-  }, [revision, semester, catalog.loading, loadPositions]);
   useEffect(() => setPage(1), [search, status, companyType, recruiting, catalog.periodId, catalog.yearId]);
   const scope = catalog.selectedPeriod?.name ||
     (catalog.yearId ? "Năm học " + catalog.years.find((y) => String(y.id) === catalog.yearId)?.code : "Tất cả học kỳ chính");
+  // Lập chỉ mục theo doanh nghiệp và tính chỉ tiêu một lần cho bộ lọc, thẻ tổng quan và bảng.
   const grouped = useMemo(() => {
     const map = new Map<number, PositionListItem[]>();
-    positions.forEach((p) => {
-      const id = p.companyId ?? p.company?.id;
-      if (id) map.set(id, [...(map.get(id) || []), p]);
-    });
+    for (const position of positions) {
+      const companyId = position.companyId ?? position.company?.id;
+      if (!companyId) continue;
+      const roles = map.get(companyId);
+      if (roles) roles.push(position);
+      else map.set(companyId, [position]);
+    }
     return map;
   }, [positions]);
-  const filtered = companies.filter((c) => {
-    const roles = grouped.get(c.id) || [],
-      totals = positionTotals(roles),
-      hasSlots = c.status === "ACTIVE" && totals.available > 0;
-    return (
-      (!status || c.status === status) &&
-      (!companyType || companyType === (c.isPriorityPartner ? "PRIORITY" : "STANDARD")) &&
-      (positionsLoading ||
-        !!positionsError ||
-        !recruiting ||
-        (recruiting === "AVAILABLE" ? hasSlots : !hasSlots)) &&
-      [c.name, c.code, c.industry, c.contactPersonName, c.contactEmail].some(
-        (v) =>
-          String(v || "")
-            .toLocaleLowerCase("vi")
-            .includes(search.trim().toLocaleLowerCase("vi")),
-      )
-    );
-  });
+  const totalsByCompany = useMemo(() => new Map(Array.from(grouped, ([id, roles]) =>
+    [id, positionTotals(roles)] as const,
+  )), [grouped]);
+  const ready = !positionsLoading && !positionsError;
+  const filtered = useMemo(() => {
+    const query = search.trim().toLocaleLowerCase('vi');
+    return companies.filter(company => {
+      const hasSlots = company.status === 'ACTIVE' && (totalsByCompany.get(company.id)?.available ?? 0) > 0;
+      return (!status || company.status === status)
+        && (!companyType || companyType === (company.isPriorityPartner ? 'PRIORITY' : 'STANDARD'))
+        && (!ready || !recruiting || (recruiting === 'AVAILABLE' ? hasSlots : !hasSlots))
+        && (!query || [company.name, company.code, company.industry, company.contactPersonName, company.contactEmail]
+          .some(value => String(value || '').toLocaleLowerCase('vi').includes(query)));
+    });
+  }, [companies, ready, totalsByCompany, search, status, companyType, recruiting]);
   const currentPage = Math.min(
     page,
     Math.max(1, Math.ceil(filtered.length / 10)),
   );
-  const totals = positionTotals(positions),
-    ready = !positionsLoading && !positionsError,
-    metricsReady = ready && !loading && !error;
+  const totals = useMemo(() => positionTotals(positions), [positions]);
+  const metricsReady = ready && !loading && !error;
+  const recruitingCompanies = useMemo(() => companies.filter(company =>
+    company.status === 'ACTIVE' && (totalsByCompany.get(company.id)?.available ?? 0) > 0,
+  ).length, [companies, totalsByCompany]);
   const reset = () => {
     setSearch("");
     setStatus("");
@@ -248,13 +197,7 @@ export default function QhdnEnterpriseManagement() {
         <StatCard
           label="Đang tuyển dụng"
           value={
-            metricsReady
-              ? companies.filter(
-                  (c) =>
-                    c.status === "ACTIVE" &&
-                    positionTotals(grouped.get(c.id) || []).available > 0,
-                ).length
-              : "—"
+            metricsReady ? recruitingCompanies : "—"
           }
           icon={<BriefcaseBusiness size={20} />}
           hint="Đối tác đang hợp tác còn slot tiếp nhận"
@@ -444,8 +387,8 @@ export default function QhdnEnterpriseManagement() {
                   filtered
                     .slice((currentPage - 1) * 10, currentPage * 10)
                     .map((c, index) => {
-                      const roles = grouped.get(c.id) || [],
-                        total = positionTotals(roles);
+                      const roles = grouped.get(c.id) ?? [];
+                      const total = totalsByCompany.get(c.id) ?? emptyPositionTotals;
                       return (
                         <tr
                           key={c.id}
@@ -645,7 +588,8 @@ export default function QhdnEnterpriseManagement() {
           onClose={() => setImporting(null)}
           onImported={(result) => {
             setImporting(null);
-            setRevision((v) => v + 1);
+            refreshCompanies();
+            refreshPositions();
             notifyQhdn(
               `Đã tạo ${result.created} tài khoản doanh nghiệp. ${emailDeliveryMessage(result.emailDelivery)}`,
               result.emailDelivery?.status === 'SENT' ? 'success' : 'warning',

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ArrowRightLeft, Eye, CircleX, BadgeCheck, Clock3, UserRound, Target, Users, BriefcaseBusiness, TriangleAlert, ChevronDown, Star } from 'lucide-react';
-import API from '@/services/apiService';
+import { submitQhdnCoordination } from '@/services/qhdnService';
 import { PageBanner } from '@/components/common/PageBanner';
 import { WorkflowModal, workflowInput, workflowPrimary, workflowSecondary } from '@/components/qhdn/StudentWorkflowUi';
 import { Field, Notice, Pager, errorMessage } from '@/components/qhdn/QhdnUi';
@@ -8,49 +8,18 @@ import { StudentProfileModal } from '@/components/qhdn/StudentProfileModal';
 import { isQhdnPlacement, placementStatus, placementStatuses, placementStatusLabels, placementStatusColors, type PlacementStatus } from '@/utils/qhdn/qhdnPlacement';
 import { canSelectForCoordination, coordinateBatch, coordinationStudentKey } from '@/utils/qhdn/qhdnCoordination';
 import { notifyQhdn } from '@/utils/qhdn/qhdnToast';
-import { summarizePlacementCompanies } from '@/utils/qhdn/qhdnCompanySummary';
+import { summarizePlacementCompanies, type CompanySummary } from '@/utils/qhdn/qhdnCompanySummary';
 import { paginateItems, selectPage } from '@/utils/qhdn/qhdnPagination';
-import { loadAllPages } from '@/utils/shared/loadAllPages';
-import { getCoordinationStudentsPage } from '@/services/qhdnService';
-import { useQhdnCacheRefresh } from '@/hooks/qhdn/useQhdnCacheRefresh';
-import type { QhdnCoordinationHistoryEntry } from '@/types/qhdn/qhdnTypes';
+import { useQhdnCoordinationBoard, type CoordinationStudent as Student } from '@/hooks/qhdn/useQhdnCoordinationBoard';
 
-type Student = {
-  id: number;
-  studentCode: string;
-  fullName: string;
-  majorName: string | null;
-  ojtSemesterId: number | null;
-  semesterName: string | null;
-  semesterStatus: string | null;
-  coordinationId?: number;
-  registrationId?: number | null;
-  registrationStatus?: string | null;
-  applicationId?: number | null;
-  applicationStatus?: string | null;
-  decision?: string;
-  source?: string | null;
-  history?: QhdnCoordinationHistoryEntry[];
-  companyName?: string;
-  companyId?:number;
-  positionId?:number;
-  positionTitle?: string;
-  receivedAt?: string;
-  hasAssignment: boolean;
-  needsFollowUp?: boolean;
-  rejectReason?: string;
-  canCoordinate?: boolean;
-  coordinationBlockedReason?: string | null;
-  bulkCoordinationBlockedReason?: string | null;
-};
-type Position = { id: number; title: string;companyId?:number; companyName: string; isPriorityPartner?:boolean; capacity: number | null; actualCount: number };
-type Company = { id:number;name:string;isPriorityPartner:boolean;availableSlots:number;capacity:number;actualCount:number };
-type SemesterBoard = { ojtSemesterId: number; canCoordinate: boolean; context: { roundCount: number; unfinished: number }; companies:Company[];positions: Position[]; items: Student[] };
 type SemesterStatusFilter = 'ALL' | 'ACTIVE' | 'CLOSED';
 type SlotFilter = 'ALL' | 'AVAILABLE' | 'FULL';
 type CompanyTypeFilter = 'ALL' | 'PRIORITY' | 'STANDARD';
-type Semester = { id: number; name: string; status: string };
-type Board = { items: Student[]; semesters: Semester[]; semesterBoards: SemesterBoard[]; total: number; limit: number; page: number };
+function filterCompanyType(companies: readonly CompanySummary[], filter: CompanyTypeFilter) {
+  if (filter === 'ALL') return companies;
+  return companies.filter(company => company.isPriorityPartner === (filter === 'PRIORITY'));
+}
+
 const canSelectForBulkCoordination = (student: Student) => student.bulkCoordinationBlockedReason === null;
 const cell = 'px-4 py-4 align-middle';
 const filterInput = workflowInput + ' h-11 min-w-0 truncate';
@@ -65,9 +34,8 @@ type CoordinationTab = typeof coordinationTabs[number][0];
 
 export default function QhdnOjtCoordination() {
   const [tab, setTab] = useState<CoordinationTab>('students');
-  const [data, setData] = useState<Board | null>(null), [loading, setLoading] = useState(false);
-  const [error, setError] = useState(''), [revision, setRevision] = useState(0);
-  useQhdnCacheRefresh(['/qhdn/coordination-students:'],()=>setRevision(value=>value+1),300);
+  const [error, setError] = useState('');
+  const submitting = useRef(false);
   const [search, setSearch] = useState(''), [filter, setFilter] = useState<PlacementStatus | 'ALL'>('ALL'), [busy, setBusy] = useState(false);
   const [semesterFilter, setSemesterFilter] = useState('ALL');
   const [semesterStatusFilter, setSemesterStatusFilter] = useState<SemesterStatusFilter>('ACTIVE');
@@ -83,130 +51,141 @@ export default function QhdnOjtCoordination() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [batchErrors, setBatchErrors] = useState<string[]>([]);
   const [completed, setCompleted] = useState(0);
-  const request = useRef<AbortController | null>(null);
-  const companies=useMemo(()=>data?data.semesterBoards.filter(board => {
-    const semester = data.semesters.find(item => item.id === board.ojtSemesterId);
-    return (semesterFilter === 'ALL' || String(board.ojtSemesterId) === semesterFilter)
-      && (semesterStatusFilter === 'ALL' || semester?.status === semesterStatusFilter);
-  }).flatMap(board=>{
-    const label=data.semesters.find(semester=>semester.id===board.ojtSemesterId)?.name??`Kỳ OJT #${board.ojtSemesterId}`;
-    return summarizePlacementCompanies(board).map(company => ({
-      ...company,
-      key: `${board.ojtSemesterId}:${company.key}`,
-      name: `${company.name} · ${label}`,
-      overCapacity: Math.max(0, company.actualCount - company.capacity),
-    }));
-  }):[],[data,semesterFilter,semesterStatusFilter]);
+  // Khi chọn một kỳ cụ thể, giới hạn yêu cầu tại API. Bộ lọc trạng thái vẫn áp dụng trên danh sách đã tải.
+  const semesterId = semesterFilter === 'ALL' ? undefined : Number(semesterFilter);
+  const {
+    data, semesters: semesterCatalog, loading, complete, error: boardError, reload: refresh,
+  } = useQhdnCoordinationBoard(semesterId, busy);
+  const semesters = useMemo(() => new Map(semesterCatalog?.map(semester => [semester.id, semester])), [semesterCatalog]);
+  const boards = useMemo(() => new Map(data?.semesterBoards.map(board => [board.ojtSemesterId, board])), [data?.semesterBoards]);
+  const studentsByKey = useMemo(() => new Map(data?.items.map(student => [coordinationStudentKey(student), student])), [data?.items]);
+
+  // Tổng hợp mỗi kỳ một lần để bảng chỉ tiêu và hộp điều phối dùng chung số liệu.
+  const companiesBySemester = useMemo(() => new Map(Array.from(boards, ([id, board]) =>
+    [id, summarizePlacementCompanies(board)] as const,
+  )), [boards]);
+  const companies = useMemo(() => {
+    if (!complete) return [];
+    return Array.from(companiesBySemester).flatMap(([id, list]) => {
+      const semester = semesters.get(id);
+      if (semesterStatusFilter !== 'ALL' && semester?.status !== semesterStatusFilter) return [];
+      return list.map(company => ({
+        ...company,
+        key: `${id}:${company.key}`,
+        name: `${company.name} · ${semester?.name ?? `Kỳ OJT #${id}`}`,
+        overCapacity: Math.max(0, company.actualCount - company.capacity),
+      }));
+    });
+  }, [complete, companiesBySemester, semesters, semesterStatusFilter]);
   const companyTotals = useMemo(() => companies.reduce((totals, company) => ({
     capacity: totals.capacity + company.capacity,
     actualCount: totals.actualCount + company.actualCount,
     availableSlots: totals.availableSlots + company.availableSlots,
     overCapacity: totals.overCapacity + company.overCapacity,
   }), { capacity: 0, actualCount: 0, availableSlots: 0, overCapacity: 0 }), [companies]);
+
   const taskSemesterId = task?.students[0]?.ojtSemesterId ?? null;
-  const taskBoard = data?.semesterBoards.find(board => board.ojtSemesterId === taskSemesterId);
-  const taskCompanies = taskBoard ? summarizePlacementCompanies(taskBoard) : [];
-  const filteredTaskCompanies = taskCompanies.filter(company =>
-    taskCompanyTypeFilter === 'ALL' ||
-    (taskCompanyTypeFilter === 'PRIORITY' ? company.isPriorityPartner : !company.isPriorityPartner),
-  );
+  const taskBoard = taskSemesterId === null ? undefined : boards.get(taskSemesterId);
+  const taskCompanies = taskSemesterId === null ? [] : companiesBySemester.get(taskSemesterId) ?? [];
+  const filteredTaskCompanies = filterCompanyType(taskCompanies, taskCompanyTypeFilter);
+  const currentTaskCompany = taskCompanies.find(company => String(company.id) === taskCompanyId);
 
   useEffect(() => { setSelectedIds(new Set()); }, [search, filter, followUpOnly, semesterFilter, semesterStatusFilter]);
   useEffect(() => { setPage(1); }, [search, filter, followUpOnly, semesterFilter, semesterStatusFilter, limit]);
   useEffect(() => { setCompanyPage(1); }, [semesterFilter, semesterStatusFilter, slotFilter, companyLimit]);
   useEffect(() => {
-    const selectable = new Set(data?.items.filter(canSelectForBulkCoordination).map(coordinationStudentKey));
-    setSelectedIds(previous => new Set([...previous].filter(id => selectable.has(id))));
-  }, [data]);
-
-  useEffect(() => {
-    setData(null);
-    setDetail(null);
-    setTask(null);
-    setLoading(true);
-  }, []);
-  useEffect(() => {
-    setError('');
-    const controller = new AbortController();
-    request.current = controller;
-    if (!data) setLoading(true);
-    Promise.resolve().then(() => {
-      controller.signal.throwIfAborted();
-      let firstPage: Board | null = null;
-      const semesterBoards = new Map<number, SemesterBoard>();
-      return loadAllPages(async page => {
-        const result = await getCoordinationStudentsPage<Board>({page,limit:100},controller.signal);
-        if (page === 1) firstPage = result;
-        for (const board of result.semesterBoards ?? []) semesterBoards.set(board.ojtSemesterId, board);
-        return result;
-      }, controller.signal).then(items => {
-        if (!firstPage) throw new Error('Không tải được danh sách sinh viên điều phối.');
-        return { ...(firstPage as Board), items, semesterBoards: [...semesterBoards.values()] };
+    if (!complete) return;
+    setSelectedIds(previous => {
+      const ids = [...previous].filter(id => {
+        const student = studentsByKey.get(id);
+        return student && canSelectForBulkCoordination(student);
       });
-    }).then(result => { if (!controller.signal.aborted) setData(result); })
-      .catch(e => { if (!controller.signal.aborted) setError(errorMessage(e)); })
-      .finally(() => {
-        if (request.current === controller) request.current = null;
-        if (!controller.signal.aborted) setLoading(false);
-      });
-    return () => controller.abort();
-  }, [revision]);
+      return ids.length === previous.size ? previous : new Set(ids);
+    });
+  }, [complete, studentsByKey]);
 
-  const refresh = () => setRevision(v => v + 1);
-  const submit = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    if (!task || busy) return;
+  // Xác nhận điều phối và giữ lại đúng các hồ sơ thất bại để gửi lại.
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!task || submitting.current) return;
+    submitting.current = true;
     setBusy(true);
     setError('');
     setBatchErrors([]);
     setCompleted(0);
-    const form = new FormData(e.currentTarget);
+    const form = new FormData(event.currentTarget);
     try {
-        if (task.students.some(student => !student.ojtSemesterId || student.ojtSemesterId !== task.students[0].ojtSemesterId))
-          throw new Error('Chỉ điều phối các sinh viên có cùng kỳ OJT.');
-        const companyId=Number(form.get('companyId'));
-        if(task.bulk){
-          const company=taskCompanies.find(item=>item.id===companyId);
-          if(!company)throw new Error('Chọn doanh nghiệp tiếp nhận hồ sơ.');
+      const semesterId = task.students[0]?.ojtSemesterId;
+      if (!semesterId || task.students.some(student => student.ojtSemesterId !== semesterId)) {
+        throw new Error('Chỉ điều phối các sinh viên có cùng kỳ OJT.');
+      }
+      const reason = String(form.get('reason') ?? '').trim();
+      const companyId = Number(form.get('companyId'));
+      const positionId = Number(form.get('positionId'));
+      if (task.bulk && !taskCompanies.some(company => company.id === companyId)) {
+        throw new Error('Chọn doanh nghiệp tiếp nhận hồ sơ.');
+      }
+      if (!task.bulk && !positionId) throw new Error('Chọn vị trí tiếp nhận sinh viên.');
+
+      const destination = task.bulk ? { companyId } : { positionId };
+      const result = await coordinateBatch(
+        task.students,
+        student => submitQhdnCoordination(student.id, semesterId, destination, reason),
+        setCompleted,
+      );
+      const succeeded = new Set(result.succeeded.map(coordinationStudentKey));
+      setSelectedIds(previous => new Set([...previous].filter(id => !succeeded.has(id))));
+      const sentCount = result.succeeded.length;
+      const failedCount = result.failed.length;
+      refresh();
+
+      if (failedCount) {
+        if (sentCount) {
+          notifyQhdn(`Đã gửi ${sentCount} hồ sơ đến doanh nghiệp. ${failedCount} hồ sơ chưa gửi được.`, 'warning');
+        } else {
+          notifyQhdn(`Không gửi được ${failedCount} hồ sơ điều phối. Xem lỗi từng hồ sơ để thử lại.`, 'error');
         }
-        const result = await coordinateBatch(task.students, student => API.post('/qhdn/placements', {
-          studentId: student.id, ojtSemesterId: Number(student.ojtSemesterId),
-          ...(task.bulk?{companyId}:{positionId:Number(form.get('positionId'))}), source: form.get('source'), reason: form.get('reason'),
-        }), setCompleted);
-        setSelectedIds(previous => new Set([...previous].filter(id => !result.succeeded.some(student => coordinationStudentKey(student) === id))));
-        const sentCount = result.succeeded.length;
-        const failedCount = result.failed.length;
-        refresh();
-        if (failedCount) {
-          if (sentCount) {
-            notifyQhdn(`Đã gửi ${sentCount} hồ sơ đến doanh nghiệp. ${failedCount} hồ sơ chưa gửi được.`, 'warning');
-          } else {
-            notifyQhdn(`Không gửi được ${failedCount} hồ sơ điều phối. Xem lỗi từng hồ sơ để thử lại.`, 'error');
-          }
-          setBatchErrors(result.failed.map(({ student, error }) => `${student.fullName} (${student.studentCode}): ${errorMessage(error)}`));
-          setTask({ students: result.failed.map(item => item.student),bulk:task.bulk });
-          return;
-        }
+        setBatchErrors(result.failed.map(({ student, error }) => `${student.fullName} (${student.studentCode}): ${errorMessage(error)}`));
+        setTask({ students: result.failed.map(item => item.student), bulk: task.bulk });
+        return;
+      }
       notifyQhdn(`Đã điều phối ${sentCount} sinh viên. Hồ sơ đang chờ doanh nghiệp phản hồi.`);
       setTask(null);
     } catch (e) { setError(errorMessage(e)); }
-    finally { setBusy(false); }
+    finally { submitting.current = false; setBusy(false); }
   };
-  const availableSemesters = (data?.semesters ?? []).filter(semester =>
-    semesterStatusFilter === 'ALL' || semester.status === semesterStatusFilter);
-  const semesterStudents = (data?.items ?? []).filter(student =>
-    (semesterFilter === 'ALL' || String(student.ojtSemesterId) === semesterFilter) &&
-    (semesterStatusFilter === 'ALL' || student.semesterStatus === semesterStatusFilter));
-  const students = semesterStudents.filter(s => (!followUpOnly || s.needsFollowUp) &&
-    (filter === 'ALL' || placementStatus(s) === filter) &&
-    `${s.studentCode} ${s.fullName}`.toLowerCase().includes(search.toLowerCase()),
-  );
-  const selectable = students.filter(canSelectForBulkCoordination);
-  const selected = selectable.filter(student => selectedIds.has(coordinationStudentKey(student)));
+  const availableSemesters = useMemo(() => (semesterCatalog ?? []).filter(semester =>
+    semesterStatusFilter === 'ALL' || semester.status === semesterStatusFilter,
+  ), [semesterCatalog, semesterStatusFilter]);
+
+  // Tính trạng thái và số liệu một lần trên phạm vi kỳ, rồi mới lọc bảng theo từ khóa.
+  const studentSummary = useMemo(() => {
+    const rows = [];
+    const counts: Record<PlacementStatus, number> = { ACCEPTED: 0, WAITING_RESPONSE: 0, NOT_APPLIED: 0, REJECTED: 0 };
+    let followUp = 0;
+    for (const student of data?.items ?? []) {
+      if (semesterStatusFilter !== 'ALL' && student.semesterStatus !== semesterStatusFilter) continue;
+      const status = placementStatus(student);
+      counts[status]++;
+      if (student.needsFollowUp) followUp++;
+      rows.push({ student, status });
+    }
+    return { rows, counts, followUp };
+  }, [data?.items, semesterStatusFilter]);
+  const students = useMemo(() => {
+    const query = search.toLowerCase();
+    return studentSummary.rows.filter(({ student, status }) =>
+      (!followUpOnly || student.needsFollowUp) &&
+      (filter === 'ALL' || status === filter) &&
+      (!query || `${student.studentCode} ${student.fullName}`.toLowerCase().includes(query)),
+    ).map(({ student }) => student);
+  }, [studentSummary.rows, followUpOnly, filter, search]);
+  const selectable = useMemo(() => students.filter(canSelectForBulkCoordination), [students]);
+  const selected = useMemo(() => selectable.filter(student => selectedIds.has(coordinationStudentKey(student))), [selectable, selectedIds]);
   const paged = paginateItems(students, page, limit);
-  const filteredCompanies = companies.filter(company =>
+  const filteredCompanies = useMemo(() => companies.filter(company =>
     slotFilter === 'ALL' || (slotFilter === 'AVAILABLE' ? company.availableSlots > 0 : company.availableSlots === 0),
-  );
+  ), [companies, slotFilter]);
   const pagedCompanies = paginateItems(filteredCompanies, companyPage, companyLimit);
   const selectedSemesterId = selected[0]?.ojtSemesterId ?? null;
   const pageCandidateStudents = paged.items.filter(canSelectForBulkCoordination);
@@ -219,8 +198,8 @@ export default function QhdnOjtCoordination() {
   const openCoordination = (students: Student[],bulk=false) => {
     setError(''); setBatchErrors([]); setCompleted(0);
     if (bulk) {
-      const board = data?.semesterBoards.find(item => item.ojtSemesterId === students[0]?.ojtSemesterId);
-      const companies = board ? summarizePlacementCompanies(board) : [];
+      const id = students[0]?.ojtSemesterId;
+      const companies = id == null ? [] : companiesBySemester.get(id) ?? [];
       setTaskCompanyTypeFilter('ALL');
       setTaskCompanyId(String(companies.find(company => company.id)?.id ?? ''));
       setTaskCompanyDropdownOpen(false);
@@ -231,7 +210,7 @@ export default function QhdnOjtCoordination() {
     ? placementStatuses.map(status => ({
       Icon: statusIcons[status],
       label: placementStatusLabels[status],
-      count: semesterStudents.filter(student => placementStatus(student) === status).length,
+      count: studentSummary.counts[status],
       tone: placementStatusColors[status],
     }))
     : [
@@ -243,13 +222,14 @@ export default function QhdnOjtCoordination() {
 
   return <div className="space-y-5 pb-10">
     <PageBanner variant="qhdn" title="Điều phối sinh viên và quản lý thực nhận" description="Theo dõi hồ sơ và phản hồi doanh nghiệp theo từng kỳ OJT; điều phối sinh viên có kết quả xét OJT hợp lệ." badge="Phòng QHDN" />
+    {boardError && <div className="space-y-2"><Notice>{boardError}</Notice><button type="button" className={workflowSecondary} onClick={refresh}>Tải lại danh sách</button></div>}
     {error && <Notice>{error}</Notice>}
     <section aria-label={tab === 'students' ? 'Thống kê trạng thái điều phối' : 'Thống kê chỉ tiêu và thực nhận'}
       className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       {summaryCards.map(({ Icon, label, count, tone }) => (
         <div key={label} className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <span className={'flex size-10 items-center justify-center rounded-xl border ' + tone}><Icon size={20} aria-hidden="true" /></span>
-          <p className="mt-3 text-3xl font-bold tracking-tight tabular-nums text-slate-900">{loading || !data ? '—' : count.toLocaleString('vi-VN')}</p>
+          <p className="mt-3 text-3xl font-bold tracking-tight tabular-nums text-slate-900">{complete ? count.toLocaleString('vi-VN') : '—'}</p>
           <p className="mt-1 text-sm font-medium leading-5 text-slate-600">{label}</p>
         </div>
       ))}
@@ -316,17 +296,19 @@ export default function QhdnOjtCoordination() {
         )}
       </fieldset>
     <section id="coordination-panel-students" role="tabpanel" aria-labelledby="coordination-tab-students" hidden={tab !== 'students'}>
+      {tab === 'students' && <>
       <p className="border-b border-slate-100 px-5 py-3 text-xs text-slate-500">Trước hạn kết thúc đợt 1, chỉ chọn hồ sơ đã bị từ chối. Sau hạn, có thể chọn thêm sinh viên chưa ứng tuyển hoặc hồ sơ doanh nghiệp chưa chốt kết quả. Chỉ chọn sinh viên đủ điều kiện trong cùng kỳ OJT đang mở.</p>
-      <label className="flex items-center gap-2 border-b border-slate-100 px-5 py-3 text-sm text-slate-600"><input type="checkbox" disabled={busy} checked={followUpOnly} onChange={e => setFollowUpOnly(e.target.checked)} />Chỉ hồ sơ doanh nghiệp quá hạn phản hồi ({semesterStudents.filter(s => s.needsFollowUp).length})</label>
+      <label className="flex items-center gap-2 border-b border-slate-100 px-5 py-3 text-sm text-slate-600"><input type="checkbox" disabled={busy} checked={followUpOnly} onChange={e => setFollowUpOnly(e.target.checked)} />Chỉ hồ sơ doanh nghiệp quá hạn phản hồi ({complete ? studentSummary.followUp : '—'})</label>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-orange-50/50 px-5 py-3">
-        <p className="text-sm text-slate-600" aria-live="polite">Đã chọn <strong className="text-orange-700">{selected.length}</strong> sinh viên <span className="text-slate-500">· {selectable.length} hồ sơ có thể điều phối hàng loạt</span></p>
+        <p className="text-sm text-slate-600" aria-live="polite">Đã chọn <strong className="text-orange-700">{selected.length}</strong> sinh viên <span className="text-slate-500">· {complete ? selectable.length : '—'} hồ sơ có thể điều phối hàng loạt</span></p>
         <div className="flex flex-wrap gap-2">
           {selected.length > 0 && <button type="button" className={workflowSecondary} disabled={busy} onClick={() => setSelectedIds(new Set())}>Bỏ chọn</button>}
-          <button type="button" className={workflowPrimary} disabled={!selected.length || busy || loading} onClick={() => openCoordination(selected,true)}><ArrowRightLeft size={16} className="shrink-0" aria-hidden="true" />Điều phối hàng loạt{selected.length > 0 && ` (${selected.length})`}</button>
+          <button type="button" className={workflowPrimary} disabled={!selected.length || busy || !complete} onClick={() => openCoordination(selected,true)}><ArrowRightLeft size={16} className="shrink-0" aria-hidden="true" />Điều phối hàng loạt{selected.length > 0 && ` (${selected.length})`}</button>
         </div>
       </div>
+      {!complete && data && !boardError && <p role="status" className="border-b border-slate-100 px-5 py-3 text-sm text-slate-600">Đang tải thêm hồ sơ để hoàn tất bộ lọc và số liệu.</p>}
       {loading ? <p className="p-8 text-center text-slate-500">Đang tải danh sách…</p> : !students.length ?
-        <p className="p-8 text-center text-slate-500">{!data ? 'Chưa tải được danh sách hồ sơ.' : semesterStudents.length
+        <p className="p-8 text-center text-slate-500">{!data || boardError && !complete ? 'Chưa tải được danh sách hồ sơ.' : !complete ? 'Chưa thấy hồ sơ phù hợp trong phần đã tải.' : studentSummary.rows.length
           ? 'Không có hồ sơ sinh viên phù hợp với bộ lọc.'
           : 'Chưa có hồ sơ điều phối trong các kỳ đã chọn.'}</p> :
         <div className="overflow-x-auto">
@@ -350,7 +332,7 @@ export default function QhdnOjtCoordination() {
                 return <tr key={coordinationStudentKey(student)} className={isSelected ? 'bg-orange-50/60 hover:bg-orange-50' : 'hover:bg-slate-50/60'}>
                   <td className="px-4 py-4 text-center"><input type="checkbox" className="size-4 accent-orange-600" aria-label={'Chọn điều phối ' + student.fullName + ' ' + student.studentCode}
                     title={bulkSelectionHint} disabled={!canSelectInBulk || busy || (selectedSemesterId !== null && student.ojtSemesterId !== selectedSemesterId)} checked={isSelected}
-                    onChange={e => { const checked = e.target.checked; setSelectedIds(previous => { const next = new Set(previous); if (checked) { for (const id of [...next]) { const existing = data?.items.find(item => coordinationStudentKey(item) === id); if (existing?.ojtSemesterId !== student.ojtSemesterId) next.delete(id); } next.add(coordinationStudentKey(student)); } else next.delete(coordinationStudentKey(student)); return next; }); }} /></td>
+                    onChange={e => { const checked = e.target.checked; setSelectedIds(previous => { const next = new Set(previous); if (checked) { for (const id of [...next]) { const existing = studentsByKey.get(id); if (existing?.ojtSemesterId !== student.ojtSemesterId) next.delete(id); } next.add(coordinationStudentKey(student)); } else next.delete(coordinationStudentKey(student)); return next; }); }} /></td>
                   <td className={cell + ' text-center tabular-nums text-slate-500'}>{paged.offset + index + 1}</td>
                   <td className={cell}><p className="font-semibold text-slate-800">{student.fullName}</p><p className="mt-1 text-xs text-slate-500">{student.studentCode}</p><p className="mt-1 text-xs text-orange-700">{student.semesterName ?? 'Chưa xác định kỳ OJT'}</p></td>
                   <td className={cell + ' break-words'}>{student.majorName || '—'}</td>
@@ -380,11 +362,13 @@ export default function QhdnOjtCoordination() {
             </tbody>
           </table>
         </div>}
-      <div className="border-t border-slate-100 bg-slate-50/50 px-5 py-4">
-        <Pager page={paged.page} total={students.length} limit={limit} busy={loading || busy} onChange={setPage} onLimitChange={setLimit} />
-      </div>
+      {complete && <div className="border-t border-slate-100 bg-slate-50/50 px-5 py-4">
+        <Pager page={paged.page} total={students.length} limit={limit} busy={busy} onChange={setPage} onLimitChange={setLimit} />
+      </div>}
+      </>}
     </section>
     <section id="coordination-panel-companies" role="tabpanel" aria-labelledby="coordination-tab-companies" hidden={tab !== 'companies'}>
+      {tab === 'companies' && <>
       <div className="p-5"><h2 className="font-bold text-slate-800">Chỉ tiêu và số lượng thực nhận</h2><p className="mt-1 text-sm text-slate-500">Số thực nhận tính sinh viên doanh nghiệp đã nhận hoặc đã có phân công, mỗi sinh viên một lần. Số này có thể thấp hơn, bằng hoặc vượt chỉ tiêu; chỉ tiêu ban đầu được giữ nguyên.</p></div>
       <div className="overflow-x-auto"><table className="w-full min-w-[740px] text-left text-sm">
         <thead className="bg-slate-50 text-xs text-slate-500"><tr>{['STT', 'Doanh nghiệp', 'Chỉ tiêu', 'Sinh viên thực nhận', 'Slot còn lại', 'Vượt chỉ tiêu'].map((label, index) => <th scope="col" key={label} className={'px-4 py-3 font-semibold ' + (index === 0 ? 'w-16 text-center' : index > 1 ? 'text-center' : '')}>{label}</th>)}</tr></thead>
@@ -397,11 +381,12 @@ export default function QhdnOjtCoordination() {
           <td className={cell + ' text-center tabular-nums'}>{company.overCapacity}</td>
         </tr>)}</tbody>
       </table></div>
-      {!companies.length && <p className="p-6 text-center text-sm text-slate-500">{loading?'Đang tải chỉ tiêu và số lượng thực nhận…':error?'Không tải được dữ liệu.':'Chưa có doanh nghiệp tiếp nhận trong các kỳ OJT này.'}</p>}
+      {!companies.length && <p className="p-6 text-center text-sm text-slate-500">{boardError ? 'Không tải được dữ liệu.' : !complete ? 'Đang tải chỉ tiêu và số lượng thực nhận…' : 'Chưa có doanh nghiệp tiếp nhận trong các kỳ OJT này.'}</p>}
       {companies.length > 0 && !filteredCompanies.length && <p className="p-6 text-center text-sm text-slate-500">Không có doanh nghiệp phù hợp với bộ lọc slot.</p>}
-      <div className="border-t border-slate-100 bg-slate-50/50 px-5 py-4">
-        <Pager page={pagedCompanies.page} total={filteredCompanies.length} limit={companyLimit} busy={loading} onChange={setCompanyPage} onLimitChange={setCompanyLimit} />
-      </div>
+      {complete && <div className="border-t border-slate-100 bg-slate-50/50 px-5 py-4">
+        <Pager page={pagedCompanies.page} total={filteredCompanies.length} limit={companyLimit} busy={busy} onChange={setCompanyPage} onLimitChange={setCompanyLimit} />
+      </div>}
+      </>}
     </section>
     </div>
     {detail?.ojtSemesterId && <StudentProfileModal key={detail.id + ':' + detail.ojtSemesterId} studentId={detail.id} ojtSemesterId={detail.ojtSemesterId} fullName={detail.fullName} history={detail.history} onClose={() => setDetail(null)} />}
@@ -415,13 +400,10 @@ export default function QhdnOjtCoordination() {
           <Notice>Hồ sơ điều phối được gửi ở trạng thái chờ phản hồi. Doanh nghiệp sẽ xác nhận việc tiếp nhận sinh viên.</Notice>
           {task.bulk?<>
             <p className="text-sm text-slate-500">Doanh nghiệp và lý do được áp dụng cho tất cả sinh viên đã chọn. Lượt gửi mới sẽ thay thế hồ sơ đang chờ trước đó. Có thể điều phối vượt chỉ tiêu, số thực nhận cập nhật khi doanh nghiệp đồng ý nhận.</p>
-            <input type="hidden" name="source" value="QHDN_COORDINATION"/>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Loại doanh nghiệp"><select className={workflowInput} value={taskCompanyTypeFilter} onChange={event => {
                 const nextFilter = event.target.value as CompanyTypeFilter;
-                const nextCompanies = taskCompanies.filter(company =>
-                  nextFilter === 'ALL' || (nextFilter === 'PRIORITY' ? company.isPriorityPartner : !company.isPriorityPartner),
-                );
+                const nextCompanies = filterCompanyType(taskCompanies, nextFilter);
                 setTaskCompanyTypeFilter(nextFilter);
                 if (!nextCompanies.some(company => String(company.id ?? '') === taskCompanyId))
                   setTaskCompanyId(String(nextCompanies.find(company => company.id)?.id ?? ''));
@@ -438,8 +420,8 @@ export default function QhdnOjtCoordination() {
                     onClick={() => setTaskCompanyDropdownOpen(open => !open)}
                     onKeyDown={event => { if (event.key === 'Escape') setTaskCompanyDropdownOpen(false); }}>
                     <span className="flex min-w-0 items-center gap-2 overflow-hidden">
-                      <span className="truncate">{taskCompanies.find(company => String(company.id) === taskCompanyId)?.name ?? 'Chọn doanh nghiệp tiếp nhận'}</span>
-                      {taskCompanies.find(company => String(company.id) === taskCompanyId)?.isPriorityPartner &&
+                      <span className="truncate">{currentTaskCompany?.name ?? 'Chọn doanh nghiệp tiếp nhận'}</span>
+                      {currentTaskCompany?.isPriorityPartner &&
                         <Star size={15} className="shrink-0 text-amber-300" aria-hidden="true" />}
                     </span>
                     <ChevronDown size={16} className="shrink-0 text-slate-500" aria-hidden="true" />
@@ -462,7 +444,6 @@ export default function QhdnOjtCoordination() {
             {taskCompanies.length>0&&!filteredTaskCompanies.length&&<p className="text-sm text-amber-700">Không có doanh nghiệp phù hợp với loại đã chọn.</p>}
             {taskCompanies.length>0&&!taskCompanies.some(company=>company.id)&&<p className="text-sm text-amber-700">Chưa thể xác định doanh nghiệp tiếp nhận. Vui lòng liên hệ quản trị viên.</p>}
           </>:<>
-            <input type="hidden" name="source" value="QHDN_COORDINATION"/>
             <Field label={'Doanh nghiệp và vị trí · ' + (task.students[0].semesterName ?? 'Kỳ OJT')}><select name="positionId" className={workflowInput} required defaultValue={String(taskBoard?.positions[0]?.id??'')}><option value="" disabled>Chọn doanh nghiệp / vị trí</option>{taskBoard?.positions.map(position => <option key={position.id} value={position.id}>{position.companyName} — {position.title} · Chỉ tiêu {position.capacity ?? 0}, thực nhận {position.actualCount}</option>)}</select></Field>
           </>}
         </>

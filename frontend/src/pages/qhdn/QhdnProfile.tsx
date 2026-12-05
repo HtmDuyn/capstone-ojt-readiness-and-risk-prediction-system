@@ -37,6 +37,7 @@ export default function QhdnProfile() {
   const [passwordError, setPasswordError] = useState('');
   const [revision, setRevision] = useState(0);
 
+  // Tải thông tin tài khoản hiện tại và hủy yêu cầu đọc khi rời trang.
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true); setLoadError('');
@@ -52,6 +53,7 @@ export default function QhdnProfile() {
     return () => controller.abort();
   }, [revision]);
 
+  // Lưu thông tin liên hệ và cập nhật tên hiển thị trong phiên đăng nhập.
   const saveProfile = async (event: FormEvent) => {
     event.preventDefault();
     if (busy || loading || !account || loadError) return;
@@ -71,6 +73,7 @@ export default function QhdnProfile() {
     finally { setBusy(null); }
   };
 
+  // Xác nhận mật khẩu mới tại biểu mẫu. Sau khi API cập nhật, yêu cầu đăng nhập lại.
   const changePassword = async (event: FormEvent) => {
     event.preventDefault();
     if (busy || loading || !account || loadError) return;

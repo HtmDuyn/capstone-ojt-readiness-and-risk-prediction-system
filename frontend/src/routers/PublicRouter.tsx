@@ -293,17 +293,21 @@ export const router = createBrowserRouter([
         element: <QhdnLayout />,
         children: [
           { path: "/qhdn", element: <Navigate to="/qhdn/dashboard" replace /> },
+          // Tổng quan theo kỳ, hồ sơ cá nhân và lịch tuyển dụng OJT.
           { path: "/qhdn/dashboard", element: <QhdnDashboard /> },
           { path: "/qhdn/profile", element: <AdminSettings variant="qhdn" /> },
           { path: "/qhdn/registration-windows", element: <QhdnRegistrationWindows /> },
           { path: "/qhdn/eligible-students", element: <Navigate to="/qhdn/registration-windows" replace /> },
           { path: "/qhdn/handoff", element: <Navigate to="/qhdn/registration-windows" replace /> },
+          // Quản lý đối tác, chỉ tiêu, tài khoản và nhập doanh nghiệp.
           { path: "/qhdn/enterprises", element: <QhdnEnterpriseManagement /> },
           { path: "/qhdn/enterprises/import", element: <Navigate to="/qhdn/enterprises" replace /> },
           { path: "/qhdn/enterprises/list", element: <Navigate to="/qhdn/enterprises" replace /> },
           { path: "/qhdn/partners", element: <Navigate to="/qhdn/enterprises" replace /> },
+          // Duyệt và gửi hồ sơ điều phối, theo dõi phản hồi và số thực nhận.
           { path: "/qhdn/coordination", element: <QhdnOjtCoordination /> },
           { path: "/qhdn/matching", element: <Navigate to="/qhdn/coordination" replace /> },
+          // Công bố kết quả đánh giá OJT cho sinh viên và xuất báo cáo.
           { path: "/qhdn/evaluations", element: <QhdnEnterpriseEvaluations /> },
           { path: "/qhdn/notifications", element: <QhdnNotifications /> },
           { path: "/qhdn/analytics", element: <Navigate to="/qhdn/dashboard" replace /> },

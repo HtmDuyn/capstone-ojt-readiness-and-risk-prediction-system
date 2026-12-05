@@ -24,13 +24,15 @@ const windowLabels: Record<string, string> = { OPEN: 'Đang mở', DRAFT: 'Bản
 const cell = 'px-4 py-4 align-middle';
 const openPeriodMessage = 'Chỉ mở đợt đăng ký OJT trong học kỳ đang diễn ra.';
 
+// Quản lý hai loại dữ liệu: lịch tuyển dụng theo kỳ và các đợt đăng ký cũ.
 export default function QhdnRegistrationWindows() {
   const [url] = useSearchParams();
   const semester = useQhdnAcademicPeriods(url.get('semester') || '', false, true);
   const [windows, setWindows] = useState<RegistrationWindowItem[]>([]);
   const [loading, setLoading] = useState(false), [error, setError] = useState('');
   const [revision, setRevision] = useState(0), [page, setPage] = useState(1);
-  useQhdnCacheRefresh(['/ojt-registration-windows:', '/recruitment/windows:'], () => setRevision(value => value + 1), 300);
+  const [roundRevision, setRoundRevision] = useState(0);
+  useQhdnCacheRefresh(['/ojt-registration-windows:'], () => setRevision(value => value + 1), 300);
   const [busy, setBusy] = useState(false), [taskError, setTaskError] = useState('');
   const [task, setTask] = useState<{ kind: 'extend' | 'toggle'; window: RegistrationWindowItem } | null>(null);
   const refresh = () => setRevision(value => value + 1);
@@ -56,6 +58,7 @@ export default function QhdnRegistrationWindows() {
     if (kind === 'toggle' && cannotOpen(window)) return;
     setTask({ kind, window }); setTaskError('');
   };
+  // Kiểm tra thời hạn và lý do trước khi gia hạn, mở hoặc đóng đợt đăng ký cũ.
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!task || busy || !semester.semesterId || (task.kind === 'toggle' && cannotOpen(task.window))) return;
@@ -73,9 +76,13 @@ export default function QhdnRegistrationWindows() {
         else await openRegistrationWindow(task.window.id, reason);
         notifyQhdn(task.window.status === 'OPEN' ? 'Đã đóng đợt đăng ký.' : 'Đã mở đợt đăng ký.');
       }
-      setTask(null); refresh();
-    } catch (error) { setTaskError(errorMessage(error)); refresh(); }
-    finally { setBusy(false); }
+      setTask(null);
+    } catch (error) { setTaskError(errorMessage(error)); }
+    finally {
+      refresh();
+      setRoundRevision(value => value + 1);
+      setBusy(false);
+    }
   };
   const safePage = Math.min(page, Math.max(1, Math.ceil(windows.length / 10)));
 
@@ -85,7 +92,7 @@ export default function QhdnRegistrationWindows() {
       <AcademicPeriodFilter selection={semester} disabled={busy} />
     </section>
     {semester.error && <Notice>{semester.error}</Notice>}
-    <RecruitmentRounds key={semester.periodId} selection={semester} refreshKey={revision} onChanged={refresh} />
+    <RecruitmentRounds key={semester.periodId} selection={semester} refreshKey={roundRevision} onChanged={refresh} />
     <details className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
       <summary className="cursor-pointer p-5 font-semibold text-slate-700">Các đợt đăng ký cũ <span className="ml-2 rounded-md bg-slate-100 px-2 py-1 text-xs tabular-nums text-slate-500">{windows.length}</span></summary>
       <div className="space-y-4 border-t border-slate-100 p-5">

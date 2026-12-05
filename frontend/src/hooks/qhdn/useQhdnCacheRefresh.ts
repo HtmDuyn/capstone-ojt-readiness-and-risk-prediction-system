@@ -1,6 +1,26 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useEffectEvent } from 'react';
 
-export function useQhdnCacheRefresh(prefixes:string[],refresh:()=>void,delayMs=180){
-  const callback=useRef(refresh);callback.current=refresh;const dependencyKey=prefixes.join('|');
-  useEffect(()=>{let timer:ReturnType<typeof setTimeout>|undefined;const onUpdate=(event:Event)=>{const key=(event as CustomEvent<{key?:string}>).detail?.key;if(!key||!prefixes.some(prefix=>key.startsWith(prefix)))return;if(timer)clearTimeout(timer);timer=setTimeout(()=>callback.current(),delayMs);};window.addEventListener('qhdn:read-cache-updated',onUpdate);return()=>{if(timer)clearTimeout(timer);window.removeEventListener('qhdn:read-cache-updated',onUpdate);};},[dependencyKey,delayMs]);
+export function useQhdnCacheRefresh(prefixes: readonly string[], refresh: () => void, delayMs = 180) {
+  const refreshLatest = useEffectEvent(refresh);
+  const prefixKey = JSON.stringify(prefixes);
+
+  useEffect(() => {
+    const keys: string[] = JSON.parse(prefixKey);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    const handleUpdate = (event: Event) => {
+      const key = (event as CustomEvent<{ key: string }>).detail?.key;
+      if (!key || !keys.some(prefix => key.startsWith(prefix))) return;
+
+      // Các trang API có thể cập nhật cache gần như cùng lúc. Gộp các sự kiện thành một lượt làm mới.
+      clearTimeout(timer);
+      timer = setTimeout(() => refreshLatest(), delayMs);
+    };
+
+    window.addEventListener('qhdn:read-cache-updated', handleUpdate);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('qhdn:read-cache-updated', handleUpdate);
+    };
+  }, [prefixKey, delayMs]);
 }

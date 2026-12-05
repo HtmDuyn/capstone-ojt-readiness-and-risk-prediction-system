@@ -1,5 +1,4 @@
-import { loadAllPages } from "@/utils/shared/loadAllPages";
-import { errorMessage, Notice } from "@/components/qhdn/QhdnUi";
+import { Notice } from "@/components/qhdn/QhdnUi";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -27,53 +26,31 @@ import { AcademicPeriodFilter } from "@/components/qhdn/StudentWorkflowUi";
 import { useQhdnAcademicPeriods } from "@/hooks/qhdn/useQhdnAcademicPeriods";
 import { useNearViewport } from "@/hooks/shared/useNearViewport";
 import { missingRecruitmentRounds } from "@/utils/shared/recruitmentSchedule";
-import {
-  listCoordinations,
-  getDashboardPlacementSummary,
-  getQhdnDashboardSummary,
-} from "@/services/qhdnService";
-import type { QhdnDashboardSummary, DashboardPlacementSummary } from '@/utils/qhdn/qhdnDashboard';
-import { OjtPipelineChart, EnterpriseQuotaChart } from "@/components/qhdn/QhdnDashboardCharts";
-import type {
-  CoordinationItem,
-} from "@/types/qhdn/qhdnTypes";
-import { useQhdnCacheRefresh } from '@/hooks/qhdn/useQhdnCacheRefresh';
+import { useQhdnDashboardData } from '@/hooks/qhdn/useQhdnDashboardData';
+import { OjtPipelineChart, EnterpriseQuotaChart } from '@/components/qhdn/QhdnDashboardCharts';
 
 export const QhdnDashboard: React.FC = () => {
   const navigate = useNavigate();
-  const [cacheRevision,setCacheRevision]=useState(0);
-  useQhdnCacheRefresh(['/qhdn/placements/summary:','/qhdn/dashboard/summary:','/companies:','/ojt-coordinations:'],()=>setCacheRevision(value=>value+1),300);
-
   const catalog = useQhdnAcademicPeriods("", false, true);
   const selectedSemesterId = catalog.ojtSemesterId;
   const selectedSemesterName = catalog.selectedPeriod?.name || "—";
-  const [placementStats, setPlacementStats] = useState<{ semesterId: number; stats: DashboardPlacementSummary['stats']; companies: DashboardPlacementSummary['companies'] } | null>(null);
-  const [internshipStats, setInternshipStats] = useState<{ semesterId: number; data: QhdnDashboardSummary } | null>(null);
-  const [internshipError, setInternshipError] = useState('');
-  const [eligibleError, setEligibleError] = useState('');
-  const [eligibleLoading, setEligibleLoading] = useState(false);
-  const dashboardRequest = useRef<AbortController | null>(null);
-
-  const quotas = internshipStats?.semesterId === selectedSemesterId ? internshipStats.data.quotas : undefined;
-  const hasRecruitmentRounds = internshipStats?.semesterId === selectedSemesterId ? internshipStats.data.hasRecruitmentRounds : undefined;
+  // Tải hoạt động điều phối khi người dùng cuộn gần tới danh sách ở cuối trang.
+  const { ref: coordinationSection, reached: loadCoordinations } = useNearViewport<HTMLDivElement>();
+  const {
+    placementStats, internshipStats, eligibleError, eligibleLoading, internshipError,
+    recent, coordinationsError, coordinationsLoading,
+  } = useQhdnDashboardData(selectedSemesterId, loadCoordinations);
+  const rejectedCoordinations = recent?.rejected ?? [];
+  const acceptedCoordinations = recent?.accepted ?? [];
+  const quotas = internshipStats?.quotas;
+  const hasRecruitmentRounds = internshipStats?.hasRecruitmentRounds;
   const periodNotice = !catalog.loading && !catalog.error && (
     !catalog.selectedPeriod ? 'Chưa có học kỳ phù hợp.' :
     !selectedSemesterId ? 'Học kỳ này chưa liên kết với kỳ OJT.' : hasRecruitmentRounds === false ? missingRecruitmentRounds : ''
   );
   const isLoading = !!selectedSemesterId && !quotas && !internshipError;
 
-  // Coordinations data for rejected & accepted widgets
-  const { ref: coordinationSection, reached: loadCoordinations } = useNearViewport<HTMLDivElement>();
-  const [coordinationsLoading, setCoordinationsLoading] = useState(true);
-  const [coordinationsError, setCoordinationsError] = useState('');
-  const [rejectedCoordinations, setRejectedCoordinations] = useState<
-    CoordinationItem[]
-  >([]);
-  const [acceptedCoordinations, setAcceptedCoordinations] = useState<
-    CoordinationItem[]
-  >([]);
-
-  // Quota view mode: Chart (Top 8) vs Table (Toàn bộ DN)
+  // Chọn biểu đồ Top 8 hoặc bảng toàn bộ doanh nghiệp.
   const [quotaViewMode, setQuotaViewMode] = useState<"chart" | "list">("chart");
   const [quotaSearch, setQuotaSearch] = useState("");
 
@@ -97,71 +74,11 @@ export const QhdnDashboard: React.FC = () => {
     return () => { observer.disconnect(); media.removeEventListener('change', update); };
   }, []);
 
-  // Count exactly the same students and current decisions as the coordination screen.
-  useEffect(() => {
-    setPlacementStats(null);
-    setInternshipStats(null);
-    setEligibleError('');
-    setInternshipError('');
-    setEligibleLoading(!!selectedSemesterId);
-    if (!selectedSemesterId) return;
-    const controller = new AbortController();
-    const { signal } = controller;
-    dashboardRequest.current = controller;
-    queueMicrotask(() => {
-      if (signal.aborted) return;
-      void Promise.allSettled([
-        getDashboardPlacementSummary(selectedSemesterId, signal)
-          .then(summary => { if (!signal.aborted) setPlacementStats({ semesterId: selectedSemesterId, ...summary }); })
-          .catch(error => { if (!signal.aborted) setEligibleError(errorMessage(error)); }),
-        getQhdnDashboardSummary(selectedSemesterId, signal)
-          .then(data => { if (!signal.aborted) setInternshipStats({ semesterId: selectedSemesterId, data }); })
-          .catch(error => { if (!signal.aborted) setInternshipError(errorMessage(error)); }),
-      ]).finally(() => {
-        if (dashboardRequest.current === controller) dashboardRequest.current = null;
-        if (!signal.aborted) setEligibleLoading(false);
-      });
-    });
-    return () => {
-      controller.abort();
-      if (dashboardRequest.current === controller) dashboardRequest.current = null;
-    };
-  }, [selectedSemesterId,cacheRevision]);
-
-  useEffect(() => {
-    setRejectedCoordinations([]);
-    setAcceptedCoordinations([]);
-    setCoordinationsError('');
-    setCoordinationsLoading(!!selectedSemesterId);
-    if (!selectedSemesterId || !loadCoordinations) return;
-
-    const controller = new AbortController();
-    loadAllPages(page => listCoordinations(
-      { page, limit: 100, ojtSemesterId: selectedSemesterId }, controller.signal,
-    ).then(r => r.data), controller.signal).then(items => {
-      if (controller.signal.aborted) return;
-      const latest = new Map<number, CoordinationItem>();
-      for (const item of items) {
-        const previous = latest.get(item.registrationId);
-        if (!previous || previous.id < item.id) latest.set(item.registrationId, item);
-      }
-      const current = Array.from(latest.values());
-      setRejectedCoordinations(current.filter(item => item.decision === 'REJECTED'));
-      setAcceptedCoordinations(current.filter(item => item.decision === 'ACCEPTED'));
-    }).catch(error => {
-      if (!controller.signal.aborted) setCoordinationsError(errorMessage(error));
-    }).finally(() => {
-      if (!controller.signal.aborted) setCoordinationsLoading(false);
-    });
-    return () => controller.abort();
-  }, [selectedSemesterId, loadCoordinations,cacheRevision]);
-
-  // Tính toán Quota của từng doanh nghiệp từ vị trí tuyển dụng
+  // Ghép chỉ tiêu tuyển với số thực nhận của từng doanh nghiệp trong kỳ đang xem.
   const enterpriseQuotaList = useMemo(() => {
     if (!selectedSemesterId || !quotas) return [];
     const byCompany = new Map(quotas.map(row => [row.companyId, row]));
-    const confirmed = new Map(placementStats?.semesterId === selectedSemesterId
-      ? placementStats.companies.map(row => [row.id, row]) : []);
+    const confirmed = new Map(placementStats?.companies.map(row => [row.id, row]));
     const ids = new Set([...byCompany.keys(), ...confirmed.keys()]);
     return Array.from(ids, id => {
         const quota = byCompany.get(id);
@@ -201,12 +118,12 @@ export const QhdnDashboard: React.FC = () => {
     );
   }, [enterpriseQuotaList, quotaSearch]);
 
-  // Keep a failed request distinct from a successful count of zero.
+  // Kết quả chưa tải được dùng null để giao diện hiển thị khác với số liệu bằng 0.
   const kpiStats = useMemo<Record<
     "handedOff" | "assigned" | "rejected" | "waiting" | "partnerCount" |
     "acceptanceRate" | "inProgress" | "completed", number | null>>(() => {
-    const roster = placementStats?.semesterId === selectedSemesterId ? placementStats.stats : null;
-    const summary = internshipStats?.semesterId === selectedSemesterId ? internshipStats.data : null;
+    const roster = placementStats?.stats;
+    const summary = internshipStats;
     return {
       handedOff: roster?.handedOff ?? null,
       assigned: roster?.assigned ?? null,
@@ -583,7 +500,7 @@ export const QhdnDashboard: React.FC = () => {
                 {coordinationsLoading ? 'Đang tải hồ sơ…' : coordinationsError ? 'Không tải được hồ sơ.' : 'Hiện không có hồ sơ nào bị doanh nghiệp từ chối.'}
               </p>
             ) : (
-              rejectedCoordinations.slice(0, 4).map((coor, index) => (
+              rejectedCoordinations.map((coor, index) => (
                 <div
                   key={coor.id}
                   className="p-3 rounded-xl border border-slate-200/80 bg-slate-50 flex items-center justify-between gap-3 text-xs"
@@ -654,7 +571,7 @@ export const QhdnDashboard: React.FC = () => {
                 {coordinationsLoading ? 'Đang tải hồ sơ…' : coordinationsError ? 'Không tải được hồ sơ.' : 'Chưa có phản hồi tiếp nhận mới từ doanh nghiệp trong kỳ này.'}
               </p>
             ) : (
-              acceptedCoordinations.slice(0, 4).map((coor, index) => (
+              acceptedCoordinations.map((coor, index) => (
                 <div
                   key={coor.id}
                   className="p-3 rounded-xl border border-slate-200/80 bg-slate-50 flex items-center justify-between gap-3 text-xs"

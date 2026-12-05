@@ -248,9 +248,25 @@ export const getEligibleStudentsPage = async <T>(params:{page:number;limit:numbe
   qhdnRead(qhdnReadKey('/qhdn/eligible-students',params),async requestSignal=>
     (await API.get<{data:T}>('/qhdn/eligible-students',{params,signal:requestSignal})).data.data,signal);
 
-export const getCoordinationStudentsPage = async <T>(params:{page:number;limit:number},signal?:AbortSignal):Promise<T> =>
+// Truyền kỳ OJT khi bộ lọc chọn một kỳ cụ thể để API chỉ đọc hồ sơ thuộc kỳ đó.
+export const getCoordinationStudentsPage = async <T>(params:{page:number;limit:number;ojtSemesterId?:number},signal?:AbortSignal):Promise<T> =>
   qhdnRead(qhdnReadKey('/qhdn/coordination-students',params),async requestSignal=>
     (await API.get<{data:T}>('/qhdn/coordination-students',{params,signal:requestSignal})).data.data,signal);
+
+type CoordinationDestination = { companyId: number } | { positionId: number };
+
+// Một hồ sơ được gửi tới doanh nghiệp khi điều phối hàng loạt hoặc tới vị trí khi chọn riêng.
+export async function submitQhdnCoordination(
+  studentId: number,
+  ojtSemesterId: number,
+  destination: CoordinationDestination,
+  reason: string,
+) {
+  const response = await API.post<{ success: boolean; message?: string }>('/qhdn/placements', {
+    studentId, ojtSemesterId, ...destination, source: 'QHDN_COORDINATION', reason,
+  });
+  if (!response.data.success) throw new Error(response.data.message || 'Không gửi được hồ sơ điều phối.');
+}
 
 export const publishOjtResults = async (
   payload: PublishOjtResultsRequest,

@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import type { Page } from "@/types/qhdn/workflowTypes";
+import { useRef, type ReactNode } from "react";
 import { pageNumbers } from '@/utils/qhdn/qhdnPagination';
 import { friendlyErrorMessage } from '@/utils/shared/friendlyError';
 
@@ -138,65 +137,5 @@ export function useIdempotencyKey() {
     if (last.current.signature !== signature)
       last.current = { signature, key: crypto.randomUUID() };
     return last.current.key;
-  };
-}
-
-// Bỏ phản hồi cũ khi đổi bộ lọc hoặc rời trang.
-export function usePaged<T>(
-  loader: (page: number, signal: AbortSignal) => Promise<Page<T>>,
-  key: string,
-  enabled = true,
-) {
-  const [selection, setSelection] = useState({ key, page: 1 }),
-    [data, setData] = useState<Page<T>>({
-      items: [],
-      total: 0,
-      page: 1,
-      limit: 10,
-    });
-  const [busy, setBusy] = useState(false),
-    [error, setError] = useState(""),
-    [revision, setRevision] = useState(0);
-  const latest = useRef(loader);
-  latest.current = loader;
-  const page = selection.key === key ? selection.page : 1;
-  const setPage = useCallback((next: number) => setSelection({ key, page: next }), [key]);
-  const reload = useCallback(() => setRevision(v => v + 1), []);
-  useEffect(() => {
-    const controller = new AbortController();
-    setSelection(current => current.key === key ? current : { key, page: 1 });
-    setData({ items: [], total: 0, page, limit: 10 });
-    setError("");
-    if (!enabled) {
-      setBusy(false);
-      return;
-    }
-    setBusy(true);
-    Promise.resolve().then(() => {
-      controller.signal.throwIfAborted();
-      return latest.current(page, controller.signal);
-    })
-      .then((value) => {
-        if (!controller.signal.aborted) {
-          setData(value);
-          const last = Math.max(1, Math.ceil(value.total / value.limit));
-          if (page > last) setPage(last);
-        }
-      })
-      .catch((e) => {
-        if (!controller.signal.aborted) setError(errorMessage(e));
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setBusy(false);
-      });
-    return () => controller.abort();
-  }, [key, page, revision, enabled, setPage]);
-  return {
-    page,
-    setPage,
-    data,
-    busy,
-    error,
-    reload,
   };
 }
