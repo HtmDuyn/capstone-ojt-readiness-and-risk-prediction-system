@@ -57,7 +57,10 @@ export async function summaryWithClient(c:PoolClient,studentId:number,semesterId
   const horizon=projectOjtHorizon(source,riskContext,groups);
   const potential=progress.credits.completeConfiguration?Math.max(0,horizon.enrolled.earnedCredits-current.earnedCredits):null;
   if(assessmentReads)assessmentReads.horizon=horizon;
+  const hasStudiedOjt202=results.some(result=>result.courseCode?.toUpperCase()==='OJT202'
+    && ['IN_PROGRESS','PASSED','FAILED','RECOGNIZED'].includes(result.status));
   const assessment=assessAcademicWarning({context:riskContext,horizon,available:warning.available,gateReasons:warning.reasons,semester:stage,status:current.status,
+    hasStudiedOjt202,
     earnedCredits:current.earnedCredits,missingCredits:current.missingCredits,debt:current.unpassedCourseCount,
     maxDebt:current.rule?.maxUnpassedCourses??null,
     overdueCredits:baselineComplete?due.reduce((sum,r)=>sum+(r.credits??0),0):null,overdueCourses:due.map(r=>r.courseCode??r.name),

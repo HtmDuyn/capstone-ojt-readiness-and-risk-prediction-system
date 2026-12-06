@@ -8,7 +8,8 @@ export function buildRiskAndRoadmap(profile:Row,plan:Row|null) {
     semester:profile.currentSemester??null,status:'REVIEW_REQUIRED',earnedCredits:profile.academicProgress?.credits?.earned??null,
     missingCredits:null,debt:0,maxDebt:null,overdueCredits:null,overdueCourses:[],blockingCourses:null,
     projectedStatus:null,projectedCredits:null,projectedDebt:null,deadline:null});
-  const available=!!academic?.earlyWarning?.available&&warning.level!=='INSUFFICIENT_DATA'&&warning.level!=='NOT_APPLICABLE';
+  const assessed=warning.level!=='INSUFFICIENT_DATA'&&warning.level!=='NOT_APPLICABLE';
+  const available=!!academic?.earlyWarning?.available&&assessed;
   const status=!available?'NOT_AVAILABLE':plan?.status==='READY'?'READY':'DATA_INCOMPLETE';
   const horizon=academic?.academicWarning?.evidence?.horizon;
   const items=status==='READY'?plan!.items.map((item:Row)=>{
@@ -18,7 +19,7 @@ export function buildRiskAndRoadmap(profile:Row,plan:Row|null) {
       feasibility:candidate?'CONDITIONAL':'NOT_SCHEDULED_BEFORE_DEADLINE'};
   }):[];
   return {
-    status:available?'ASSESSED':'INSUFFICIENT_DATA',
+    status:assessed?'ASSESSED':'INSUFFICIENT_DATA',
     student:{id:profile.id,fullName:profile.fullName,studentCode:profile.studentCode,currentSemester:profile.currentSemester??null,actualSemester:profile.actualSemester??null},
     ojtSemesterId:profile.ojtSemesterId??null,
     risk:{...warning,label:({LOW:'Thấp',MEDIUM:'Trung bình',HIGH:'Cao',INSUFFICIENT_DATA:'Chưa đủ dữ liệu',NOT_APPLICABLE:'Không áp dụng'} as Record<string,string>)[warning.level],

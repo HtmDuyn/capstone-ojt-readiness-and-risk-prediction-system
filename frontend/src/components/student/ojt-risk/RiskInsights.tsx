@@ -6,6 +6,7 @@ const labels:Record<string,{title:string;icon:LucideIcon}>={
   CREDIT_SHORTFALL:{title:'Tín chỉ cần bổ sung',icon:Layers3},EXCESS_DEBT:{title:'Số môn chưa đạt vượt giới hạn',icon:BookOpenCheck},
   CURRENT_REQUIREMENTS_MET:{title:'Đáp ứng ngưỡng hiện tại',icon:CheckCircle2},ON_TRACK_FOR_CURRENT_STAGE:{title:'Tiến độ phù hợp',icon:Route},
   MONITORING_UNAVAILABLE:{title:'Cần bổ sung thông tin học vụ',icon:TriangleAlert},ASSESSMENT_DEADLINE_PASSED:{title:'Đã đến hạn xét OJT',icon:CalendarClock},
+  OJT202_NOT_STARTED_ON_TIME:{title:'Trễ OJT',icon:CalendarClock},
   OJT_STAGE_REACHED:{title:'Đã đến giai đoạn thực tập',icon:CalendarClock},CURRENT_COURSES_COULD_CLOSE_GAP:{title:'Theo dõi kết quả môn đang học',icon:BookOpenCheck},
   CURRENT_COURSES_DO_NOT_CLOSE_GAP:{title:'Cần bổ sung kế hoạch học tập',icon:Route},LATE_STAGE_PREREQUISITE_BOTTLENECK:{title:'Môn tiên quyết đang chặn lộ trình',icon:GitBranch},
   PATHWAY_FOLLOW_UP_REQUIRED:{title:'Tiến độ cần được theo dõi',icon:Route},SCENARIO_UNAVAILABLE:{title:'Chưa đủ dữ liệu môn đang học',icon:TriangleAlert},

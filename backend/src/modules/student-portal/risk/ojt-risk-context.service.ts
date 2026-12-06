@@ -11,11 +11,11 @@ export type RiskContext={referenceDate:string;ojtSemesterId:number|null;rule:Row
   remainingByCurriculum:number|null;remainingByDeadline:number|null;periods:RiskPeriod[];issues:string[]};
 
 export async function loadRiskContext(c:PoolClient,studentId:number,target:number|null,now:Date):Promise<RiskContext>{
-  const row=await riskRepo.riskPlacement(c,studentId);
+  const row=await riskRepo.riskPlacement(c,studentId,now);
   const issues:string[]=[];
   const stage=Number.isInteger(row?.stage)?row.stage:null;
   const actual=Number.isInteger(row?.actual)&&row.actual>=0?row.actual:null;
-  const expected=row?.entry_date&&row?.current_date&&Number.isInteger(row.expected)?row.expected:null;
+  const expected=Number.isInteger(row?.expected)?row.expected:null;
   if(stage===null)issues.push('CURRICULUM_SEMESTER_UNAVAILABLE');
   if(actual===null||expected===null)issues.push('ACTUAL_SEMESTER_UNAVAILABLE');
   else if(actual!==expected)issues.push('ACTUAL_SEMESTER_STALE');
