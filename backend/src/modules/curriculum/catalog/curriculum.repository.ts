@@ -1,3 +1,4 @@
+import { refreshProgramStudentSemesters } from '../../students/profiles/student-semester.repository';
 import type { PoolClient } from 'pg';
 import { query } from '../../../config/database';
 import { enrichListRows } from '../../list-context/list-context.repository';
@@ -98,6 +99,7 @@ export async function writeCourses(client:PoolClient,id:number,rows:Row[]) {
   // Keep stable ProgramCourseIDs for prerequisite/slot references on retained courses.
   await client.query('DELETE FROM "ProgramCourses" WHERE "ProgramID"=$1 AND NOT ("CourseID"=ANY($2::int[]))',[id,ids]);
   for(const r of rows)await client.query(`INSERT INTO "ProgramCourses" ("ProgramID","CourseID","CourseName","Credits","RecommendedSemester","IsRequired","EntryKind","PrerequisiteText") VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT ("ProgramID","CourseID") DO UPDATE SET "CourseName"=EXCLUDED."CourseName","Credits"=EXCLUDED."Credits","RecommendedSemester"=EXCLUDED."RecommendedSemester","IsRequired"=EXCLUDED."IsRequired","EntryKind"=EXCLUDED."EntryKind","PrerequisiteText"=EXCLUDED."PrerequisiteText"`,[id,r.courseId,r.name,r.credits,r.semester,r.isRequired,r.entryKind,r.prerequisiteText]);
+  await refreshProgramStudentSemesters(client,id);
 }
 
 export async function writePrerequisites(client:PoolClient,id:number,rows:Row[]) {
@@ -129,4 +131,5 @@ export async function writeComboCourses(client:PoolClient,id:number,comboId:numb
     for(const course of g.courseIds)await client.query(`INSERT INTO "ComboCourseChoiceMembers" ("ProgramComboID","ChoiceGroupID","ComboCourseID") VALUES ($1,$2,$3)`,[comboId,group.ChoiceGroupID,courseMap.get(course)]);
   }
   await client.query('UPDATE "ProgramCombos" SET "CoursesReviewed"=true WHERE "ProgramComboID"=$1',[comboId]);
+  await refreshProgramStudentSemesters(client,id);
 }

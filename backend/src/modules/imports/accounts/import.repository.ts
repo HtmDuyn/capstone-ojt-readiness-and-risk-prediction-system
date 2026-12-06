@@ -3,6 +3,9 @@ import { type ImportInput } from './import.validation';
 
 type ImportRow = ImportInput['rows'][number];
 
+export const existingImportCourseCodes = async (client: PoolClient, codes: string[]) =>
+  (await client.query<{ code: string }>('SELECT DISTINCT upper(btrim("CourseCode")) AS code FROM "Courses" WHERE upper(btrim("CourseCode")) = ANY($1::text[])', [codes])).rows.map(row => row.code);
+
 export const highestReservedEnterpriseCode = async (client: PoolClient): Promise<string> => {
   const result = await client.query<{ value: string }>(`SELECT COALESCE(max(reserved.number),0)::text AS value FROM (
     SELECT substring("EnterpriseCode" from 3)::numeric AS number FROM "Enterprises"
@@ -63,9 +66,6 @@ export const notifyImportedAccount = (client: PoolClient, userId: number) =>
 
 export const createImportedStudent = async (client: PoolClient, userId: number, code: string) =>
   (await client.query<{ StudentID: number }>('INSERT INTO "Students" ("UserID","StudentCode","Status") VALUES ($1,$2,\'ACTIVE\') RETURNING "StudentID"', [userId, code])).rows[0].StudentID;
-
-export const updateImportedStudentCode = (client: PoolClient, studentId: number, code: string) =>
-  client.query('UPDATE "Students" SET "StudentCode"=$2 WHERE "StudentID"=$1', [studentId, code]);
 
 export const updateImportedUserName = (client: PoolClient, userId: number, fullName: string) =>
   client.query('UPDATE "Users" SET "FullName"=$2,"UpdatedAt"=now() WHERE "UserID"=$1', [userId, fullName]);

@@ -20,7 +20,7 @@ export function RiskLevelChart({ level }: { level: RiskLevel }) {
   }));
   return <div className="mt-4">
     <div className="relative mx-auto h-[136px] w-full max-w-[240px]">
-      <ChartContainer config={{}} className="h-full w-full aspect-auto" role="img" aria-label={'Mức cảnh báo OJT: ' + riskTheme[level].label}>
+      <ChartContainer config={{}} className="h-full w-full aspect-auto" role="img" aria-label={'Mức cảnh báo OJT: ' + (riskTheme[level]??riskTheme.INSUFFICIENT_DATA).label}>
         <PieChart accessibilityLayer>
           <Pie data={data} dataKey="value" nameKey="name" cx="50%" cy="82%" innerRadius={78} outerRadius={98}
             startAngle={180} endAngle={0} paddingAngle={5} cornerRadius={6} stroke="none"
@@ -29,7 +29,7 @@ export function RiskLevelChart({ level }: { level: RiskLevel }) {
       </ChartContainer>
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-3 text-center">
         <p className="text-xs text-slate-500">Hiện tại</p>
-        <p className="mt-1 text-base font-bold" style={{ color: active?.color ?? '#64748b' }}>{active?.label ?? (level === 'NOT_APPLICABLE' ? 'Không áp dụng' : 'Chưa đủ dữ liệu')}</p>
+        <p className="mt-1 text-base font-bold" style={{ color: active?.color ?? '#64748b' }}>{active?.label ?? 'Chưa đủ dữ liệu'}</p>
       </div>
     </div>
     <div aria-hidden="true" className="mt-1 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-slate-600">

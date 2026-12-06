@@ -5,6 +5,7 @@ import { academicTransaction } from '../../academic/academic-transaction.service
 import { assignPlacementWithClient } from '../../academic/resources/academic.service';
 import { audit } from '../../system/audit.repository';
 import * as studentRepo from './student.repository';
+import { refreshStudentSemesters } from './student-semester.repository';
 export { resultSelect } from '../course-results/course-result.repository';
 export { studentSelect } from './student.repository';
 
@@ -56,6 +57,7 @@ export async function patchStudent(id: number, body: unknown, actorId: number) {
       await assignPlacementWithClient(client,id,{...placement,reason},actorId);
     }
     await audit(client,actorId,'Students',id,'UPDATE_PROFILE',{...before,...beforeUser},{...before,...beforeUser,...fields,...userFields},reason);
+    await refreshStudentSemesters(client,[id]);
     return studentRepo.studentById(id,false,client);
   });
 }

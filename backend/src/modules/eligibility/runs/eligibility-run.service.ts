@@ -38,8 +38,10 @@ export async function checkBatch(body:unknown,actorId:number) {
  const existing=await runRepo.runByKey(c,key);if(existing){if(existing.CreatedBy!==actorId||existing.RequestHash!==hash)throw invalid('Idempotency key belongs to a different request.',409,'IDEMPOTENCY_CONFLICT');if(existing.Status!=='COMPLETED')throw invalid('This key belongs to an unfinished legacy batch; use a new key.',409,'LEGACY_ELIGIBILITY_RUN');return batchSummary(c,existing.RunID,semesterId,true);}
  if(!(await runRepo.semesterExists(c,semesterId)))throw invalid('OJT semester not found.',404);
  for(const [kind,table,values] of [['program','TrainingPrograms',programIds],['cohort','Cohorts',cohortIds]] as const)if(values&&(await runRepo.scopeCount(c,kind,values))!==values.length)throw invalid(`${table} scope contains missing IDs.`,404);
- const students=await runRepo.scopedStudents(c,programIds,cohortIds,studentIds,groupCodes);
- if(studentIds&&students.length!==studentIds.length)throw invalid('Explicit students must exist, be active and match every scope filter.',409,'BATCH_SCOPE_MISMATCH');if(!students.length)throw invalid('No active students match this scope.',422,'BATCH_SCOPE_EMPTY');
+ const scoped=await runRepo.scopedStudents(c,programIds,cohortIds,studentIds,groupCodes);
+ if(studentIds&&scoped.length!==studentIds.length)throw invalid('Explicit students must exist, be active and match every scope filter.',409,'BATCH_SCOPE_MISMATCH');if(!scoped.length)throw invalid('No active students match this scope.',422,'BATCH_SCOPE_EMPTY');
+ const passedIds=new Set(await runRepo.passedOjt202StudentIds(c,scoped.map(student=>student.StudentID)));
+ const students=scoped.filter(student=>!passedIds.has(student.StudentID));
  if(students.length>1000)throw invalid('Limit a batch to 1000 students.',422,'BATCH_TOO_LARGE');
  for(const programId of [...new Set(students.map(student=>student.ProgramID))])await ensureFixedRule(c,programId,semesterId,actorId);
  const run=await runRepo.createRun(c,semesterId,scope,key,hash,actorId);

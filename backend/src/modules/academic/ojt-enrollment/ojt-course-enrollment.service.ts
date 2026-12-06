@@ -2,6 +2,7 @@ import type { PoolClient } from 'pg';
 import { inputError as invalid } from '../../../shared/errors';
 import { audit } from '../../system/audit.repository';
 import * as enrollmentRepo from './ojt-course-enrollment.repository';
+import { refreshStudentSemesters } from '../../students/profiles/student-semester.repository';
 
 /** Record curriculum OJT202 only after a successful OJT registration. */
 export async function recordOjt202InProgress(
@@ -16,7 +17,7 @@ export async function recordOjt202InProgress(
 
   const relativeSemester = await enrollmentRepo.relativeSemester(client,studentId,target.AcademicPeriodID);
   if (!Number.isInteger(relativeSemester))
-    throw invalid('Chưa ánh xạ kỳ học trong khung chương trình cho kỳ OJT.',409,'ACTUAL_PATHWAY_REQUIRED');
+    throw invalid('Chưa có mốc môn kỳ 0 hoặc kỳ 1 hợp lệ trong lịch sử học vụ để xác định kỳ chương trình tại học kỳ OJT.',409,'ACTUAL_PATHWAY_REQUIRED');
 
   const student = await enrollmentRepo.activeStudentForUpdate(client,studentId);
   if (!student) throw invalid('Không tìm thấy sinh viên đang hoạt động.', 409, 'REGISTRATION_STUDENT_INACTIVE');
@@ -33,7 +34,7 @@ export async function recordOjt202InProgress(
   const existing = await enrollmentRepo.existingEnrollment(client,studentId,target.RootPeriodID);
   if (existing) return { resultId: existing.ResultID, inserted: false };
 
-  const inserted = await enrollmentRepo.insertEnrollment(client,studentId,course.CourseID,target.AcademicYearID,target.AcademicPeriodID,target.RootPeriodID,actorId,relativeSemester);
+  const inserted = await enrollmentRepo.insertEnrollment(client,studentId,course.CourseID,target.AcademicYearID,target.AcademicPeriodID,target.RootPeriodID,actorId,course.RecommendedSemester);
 
   if (!inserted) {
     if (await enrollmentRepo.hasPassedOjt202(client,studentId))
@@ -43,10 +44,11 @@ export async function recordOjt202InProgress(
   }
 
   await audit(client, actorId, 'StudentCourseResults', inserted.ResultID, 'RECORD_OJT202_IN_PROGRESS', null, {
-    studentId, courseId: course.CourseID, semesterTaken: relativeSemester,
+    studentId, courseId: course.CourseID, semesterTaken: course.RecommendedSemester,
     academicYearId: target.AcademicYearID, academicPeriodId: target.AcademicPeriodID,
     attemptNumber: inserted.AttemptNumber,
     status: 'IN_PROGRESS', sourceReference: 'AUTO_OJT_ENROLLMENT',
   });
+  await refreshStudentSemesters(client,[studentId]);
   return { resultId: inserted.ResultID, inserted: true };
 }

@@ -1,5 +1,10 @@
 import type { PoolClient } from 'pg';
 
+// Shared by the QHDN "Kết quả" column, its filters, and transcript publication.
+export const ojtOutcomeSql = (evaluation='ev',program='curriculum') => `CASE
+ WHEN ${program}."OjtPassScore" IS NULL OR ${evaluation}."OverallScore" IS NULL THEN NULL
+ WHEN ${evaluation}."OverallScore">=${program}."OjtPassScore" THEN 'PASSED' ELSE 'FAILED' END`;
+
 export const currentScoringPeriod = async (c:PoolClient) => (await c.query(`SELECT period."AcademicPeriodID",
  to_char(statement_timestamp() AT TIME ZONE 'Asia/Ho_Chi_Minh',
  'YYYY-MM-DD"T"HH24:MI:SS.US') AS "EvaluatedAt"

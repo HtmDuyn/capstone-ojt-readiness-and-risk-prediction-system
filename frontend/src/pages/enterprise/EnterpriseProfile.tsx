@@ -15,7 +15,6 @@ import {
   Edit3,
   X,
   Save,
-  Check,
 } from 'lucide-react';
 import { enterpriseService } from '@/services/enterpriseService';
 import { friendlyErrorMessage } from '@/utils/shared/friendlyError';

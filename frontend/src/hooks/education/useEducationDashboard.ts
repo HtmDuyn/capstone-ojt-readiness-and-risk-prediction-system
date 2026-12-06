@@ -1,7 +1,7 @@
 import { clearSharedReads, sharedRead } from '@/utils/shared/sharedRead';
 import { educationOverviewService } from '@/services/educationService';
 import { academicReportingService } from '@/services/educationService';
-import { getAllItems, getJson } from '@/services/educationService';
+import { getAllItems } from '@/services/educationService';
 import type { AcademicPeriod, AcademicYear, QueryParams } from '@/types/education/dashboard.types';
 import type { Major } from '@/types/education/curriculum.types';
 import type { RetakeClassReport } from '@/types/education/reporting.types';
@@ -60,7 +60,6 @@ export function useEducationDashboard() {
 
   const [dashboardLoading, setDashboardLoading] = useState(true);
 
-
   /* ---------------- ERRORS ---------------- */
 
   const [filtersError, setFiltersError] = useState("");
@@ -68,7 +67,6 @@ export function useEducationDashboard() {
   const [dashboardError, setDashboardError] = useState("");
 
   const [supportProposalError, setSupportProposalError] = useState("");
-
 
   const [refreshKey, setRefreshKey] = useState(0);
   useEducationCacheRefresh(['/academic-years:','/academic-periods:','/majors:','/retake-class-proposals:'],()=>{clearSharedReads();setRefreshKey(value=>value+1);});
@@ -155,18 +153,6 @@ export function useEducationDashboard() {
     return academicPeriods.filter(isUpcoming).sort((a, b) => (a.startDate ?? '').localeCompare(b.startDate ?? '') || a.id.localeCompare(b.id));
   }, [academicPeriods]);
   const supportPeriod = supportPeriods.find(period => period.id === supportPeriodId) ?? supportPeriods[0] ?? null;
-
-  const dashboardParams = useMemo<QueryParams>(() => {
-    const params: QueryParams = {};
-
-    if (selectedPeriod) params.academicPeriodId = toApiId(selectedPeriod);
-    if (selectedOjtSemesterId) {
-      params.ojtSemesterId = toApiId(selectedOjtSemesterId);
-    }
-    if (selectedMajor) params.majorId = toApiId(selectedMajor);
-
-    return params;
-  }, [selectedOjtSemesterId, selectedPeriod, selectedMajor]);
 
   // Scope the overview roster by its current academic placement when a period is selected.
   const overviewParams = useMemo<QueryParams>(() => ({
@@ -272,7 +258,6 @@ export function useEducationDashboard() {
     "dashboard.ineligibleStudents",
   ]);
   const reviewRequiredStudents = readNumber(dashboardData, ["summary.insufficientData", "summary.currentEvaluation.reviewRequired"]);
-
 
   const assessedStudents =
     eligibleStudents !== null && ineligibleStudents !== null && reviewRequiredStudents !== null

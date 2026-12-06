@@ -1,14 +1,13 @@
 import { useEducationOjtFinalResults } from '@/hooks/education/useEducationOjtFinalResults';
 import { PageBanner } from "@/components/common/PageBanner";
-import { Award, BookOpen, Building2, CalendarDays, CheckCircle2, MessageSquareText, Search, UserRound } from 'lucide-react';
+import { CheckCircle2, Search } from 'lucide-react';
 import { StudentDialog } from '@/components/student/StudentDialog';
-import { ojtFinalResultLabel } from '@/utils/education/ojtFinalResultLabel';
+
 import React from "react";
 
 const statuses: Record<string, string> = {
-  PENDING_ACADEMIC_CONFIRMATION: "Chờ xác nhận",
-  REVISION_REQUESTED: "Chờ QHDN đối soát",
-  CONFIRMED: "Đã xác nhận",
+  PASSED: "PASSED",
+  FAILED: "FAILED",
 };
 const EducationOjtFinalResults: React.FC = () => {
   const { data, allTotal, totalError, selected, setSelected, semesterId, setSemesterId, search, setSearch, status, setStatus, page, setPage, loading, error, setError, semesters, semesterError } = useEducationOjtFinalResults();
@@ -18,13 +17,13 @@ const EducationOjtFinalResults: React.FC = () => {
       <PageBanner
         variant="education"
         title="Kết quả OJT cuối kỳ"
-        description="Kết quả OJT do Phòng Quan hệ Doanh nghiệp công bố."
+        description="Kết quả môn OJT202 trong lịch sử học vụ của sinh viên."
         badge="Phòng Đào tạo"
       />
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 px-5 py-4 sm:px-6">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-600"><CheckCircle2 size={20}/></span>
-          <div className="mr-auto"><h2 className="font-bold text-slate-900">Danh sách kết quả</h2><p className="mt-0.5 text-xs text-slate-500">Tra cứu và xem chi tiết kết quả OJT đã công bố</p></div>
+          <div className="mr-auto"><h2 className="font-bold text-slate-900">Danh sách kết quả</h2><p className="mt-0.5 text-xs text-slate-500">Lần học OJT202 mới nhất của sinh viên trong từng kỳ học</p></div>
           {data && <span className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold tabular-nums text-slate-600">{data.total} kết quả</span>}
         </div>
         <div className="grid gap-3 border-b border-slate-100 bg-slate-50/70 p-4 sm:grid-cols-2 lg:grid-cols-[minmax(240px,1fr)_220px_220px] sm:p-5">
@@ -66,7 +65,7 @@ const EducationOjtFinalResults: React.FC = () => {
               setPage(1);
             }}
           >
-            <option value="">Tất cả trạng thái</option>
+            <option value="">Tất cả</option>
             {Object.entries(statuses).map(([value, name]) => (
               <option key={value} value={value}>
                 {name}
@@ -87,23 +86,23 @@ const EducationOjtFinalResults: React.FC = () => {
                 <table className="w-full min-w-[900px] text-left text-sm">
                   <thead className="sticky top-0 border-b border-slate-200 bg-slate-50 text-slate-600">
                     <tr>
+                      <th scope="col" className="w-16 px-3 py-3 text-center font-semibold">STT</th>
                       <th scope="col" className="w-36 px-5 py-3 font-semibold">MSSV</th>
                       <th scope="col" className="min-w-48 px-4 py-3 font-semibold">Họ và tên</th>
-                      <th scope="col" className="min-w-48 px-4 py-3 font-semibold">Doanh nghiệp</th>
                       <th scope="col" className="w-44 px-4 py-3 font-semibold">Kỳ học</th>
-                      <th scope="col" className="w-40 px-4 py-3 font-semibold">Điểm chính thức</th>
+                      <th scope="col" className="w-40 px-4 py-3 text-center font-semibold">Điểm OJT202</th>
                       <th scope="col" className="w-48 px-4 py-3 font-semibold">Trạng thái</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200">
-                    {data.items.map((r) => (
+                    {data.items.map((r, index) => (
                       <tr key={r.id} role="button" tabIndex={0} aria-label={`Xem chi tiết kết quả OJT của ${r.fullName}`} onClick={() => { setSelected(r); setError(''); }} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelected(r); setError(''); } }} className="cursor-pointer bg-white align-middle transition-colors hover:bg-orange-50/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-orange-500">
+                        <td className="px-3 py-3 text-center tabular-nums text-slate-600">{(page - 1) * 20 + index + 1}</td>
                         <td className="whitespace-nowrap px-5 py-3 font-semibold text-orange-700">{r.studentCode}</td>
                         <td className="px-4 py-3 font-medium text-slate-900">{r.fullName}</td>
-                        <td className="px-4 py-3">{r.enterpriseName}</td>
                         <td className="whitespace-nowrap px-4 py-3 font-medium text-slate-800">{r.academicPeriodCode ?? r.semesterCode}</td>
-                        <td className="px-4 py-3"><span className="font-bold tabular-nums text-slate-900">{r.officialScore ?? "—"}</span><span className="ml-1 text-xs text-slate-500">/ 10</span></td>
-                        <td className="px-4 py-3"><span className={`inline-block rounded-full px-2.5 py-1 text-xs font-medium ${r.status === 'CONFIRMED' ? 'bg-emerald-50 text-emerald-700' : r.status === 'REVISION_REQUESTED' ? 'bg-amber-50 text-amber-700' : 'bg-blue-50 text-blue-700'}`}>{statuses[r.status] ?? r.status}</span></td>
+                        <td className="px-4 py-3 text-center"><span className="font-bold tabular-nums text-slate-900">{r.officialScore ?? "—"}</span><span className="ml-1 text-xs text-slate-500">/ 10</span></td>
+                        <td className="px-4 py-3"><span className={`inline-block rounded-full px-2.5 py-1 text-xs font-medium ${r.outcome === 'PASSED' ? 'bg-emerald-50 text-emerald-700' : r.outcome === 'FAILED' ? 'bg-rose-50 text-rose-700' : 'text-slate-500'}`}>{statuses[r.outcome ?? ''] ?? '-'}</span></td>
                       </tr>
                     ))}
                   </tbody>
@@ -126,19 +125,19 @@ const EducationOjtFinalResults: React.FC = () => {
       </section>
       {selected && (
         <StudentDialog title="Chi tiết kết quả OJT" onClose={() => setSelected(null)}>
-          <div className="relative overflow-hidden rounded-2xl border border-orange-100 bg-gradient-to-br from-orange-50 via-white to-amber-50 p-4 sm:p-5">
-            <div className="flex flex-wrap items-center gap-4"><span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-white text-orange-600 shadow-sm ring-1 ring-orange-100"><UserRound size={22}/></span><div className="min-w-0 flex-1"><h3 className="truncate text-lg font-bold text-slate-900">{selected.fullName}</h3><p className="mt-0.5 text-sm text-slate-500">Mã sinh viên <span className="font-semibold text-slate-700">{selected.studentCode}</span></p></div><span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold ${selected.outcome === 'PASSED' ? 'bg-emerald-100 text-emerald-800' : selected.outcome === 'FAILED' ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-700'}`}><span className={`size-1.5 rounded-full ${selected.outcome === 'PASSED' ? 'bg-emerald-500' : selected.outcome === 'FAILED' ? 'bg-rose-500' : 'bg-slate-400'}`}/>{ojtFinalResultLabel(selected)}</span></div>
-            <div className="mt-4 flex flex-wrap gap-2 border-t border-orange-100/80 pt-3 text-xs text-slate-600"><span className="inline-flex items-center gap-1.5 rounded-lg bg-white/80 px-2.5 py-1.5"><Building2 size={14} className="text-slate-400"/>{selected.enterpriseName}</span><span className="inline-flex items-center gap-1.5 rounded-lg bg-white/80 px-2.5 py-1.5"><BookOpen size={14} className="text-slate-400"/>{selected.academicPeriodCode ?? selected.semesterCode}</span></div>
-          </div>
-          <div className="space-y-4 p-1 text-sm leading-6 text-slate-700">
-          <div className="grid gap-3 sm:grid-cols-[1fr_1.4fr]">
-            <div className="flex flex-col justify-center rounded-2xl bg-slate-900 p-4 text-white sm:p-5"><p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-300"><Award size={15}/>Điểm chính thức</p><div className="mt-2 flex items-baseline gap-1.5"><strong className="text-4xl font-bold tabular-nums tracking-tight">{selected.officialScore ?? '—'}</strong><span className="text-sm text-slate-400">/ 10</span></div><p className="mt-1 text-xs text-slate-400">{selected.officialScore == null ? 'Chưa có điểm xác nhận' : 'Kết quả đã được công bố'}</p></div>
-            <div className="rounded-2xl border border-slate-200 p-4 sm:p-5"><p className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500"><CheckCircle2 size={15}/>Điểm thành phần</p><div className="grid grid-cols-3 gap-2">{[['Hoàn thành',selected.completionScore],['Thái độ',selected.attitudeScore],['Kỹ năng',selected.skillScore]].map(([label,value])=><div key={label} className="rounded-xl bg-slate-50 px-2 py-3 text-center"><p className="text-[11px] leading-4 text-slate-500">{label}</p><p className="mt-1 text-lg font-bold tabular-nums text-slate-800">{value ?? '—'}</p></div>)}</div></div>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-stretch">
-            <div className="rounded-2xl border border-slate-200 bg-white p-4"><p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500"><MessageSquareText size={15}/>Nhận xét của doanh nghiệp</p><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-700">{selected.comments?.trim() || 'Chưa có nhận xét.'}</p></div>
-            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:min-w-48"><p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500"><CalendarDays size={15}/>Ngày xác nhận</p><p className="mt-2 text-sm font-semibold text-slate-800">{selected.confirmedAt ? new Date(selected.confirmedAt).toLocaleString('vi-VN') : 'Chưa xác nhận'}</p></div>
-          </div>
+          <div className="space-y-4 p-2">
+            <h3 className="text-lg font-semibold text-slate-900">{selected.fullName} · {selected.studentCode}</h3>
+            <dl className="grid grid-cols-2 gap-4 text-sm">
+              {[
+                ['Môn học', 'OJT202'],
+                ['Kỳ học', selected.academicPeriodCode ?? '—'],
+                ['Lần học', selected.attemptNumber ?? '—'],
+                ['Điểm OJT202', selected.officialScore ?? '—'],
+                ['Điểm chữ', selected.grade ?? '—'],
+                ['Kết quả', statuses[selected.outcome ?? ''] ?? '-'],
+                ['Ngày ghi nhận', selected.recordedAt ? new Date(selected.recordedAt).toLocaleString('vi-VN') : '—'],
+              ].map(([label, value]) => <div key={label} className="rounded-xl bg-slate-50 p-3"><dt className="text-xs text-slate-500">{label}</dt><dd className="mt-1 font-semibold text-slate-800">{value}</dd></div>)}
+            </dl>
           </div>
         </StudentDialog>
       )}

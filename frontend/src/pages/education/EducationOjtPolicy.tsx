@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertCircle, BookOpenCheck, FilterX, GraduationCap, Layers3, RotateCcw, Search, X } from 'lucide-react';
+import { AlertCircle, BookOpenCheck, GraduationCap, Layers3, RotateCcw, Search, X } from 'lucide-react';
 import { PageBanner } from '@/components/common/PageBanner';
 import { getAllItems } from '@/services/educationService';
 import type { CurriculumSummary, Major } from '@/types/education/curriculum.types';

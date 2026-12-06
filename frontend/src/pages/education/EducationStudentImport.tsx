@@ -1,6 +1,6 @@
 import { PageBanner } from "@/components/common/PageBanner";
 import { ImportedStudents } from '@/components/education/ImportedStudents';
-import { StudentImportEmailStatus } from '@/components/education/StudentImportEmailStatus';
+import { StudentImportResults } from '@/components/education/StudentImportResults';
 import { loadAcademicCatalogs } from '@/services/educationService';
 import { importService } from '@/services/educationService';
 import type { AcademicCatalogs, ImportCommitResponse, ImportPreviewResponse, StudentImportRow } from '@/types/education/import.types';
@@ -59,6 +59,7 @@ const EducationStudentImport: React.FC = () => {
   }, []);
   const keptRows = rows.filter(row => !skipped.has(row.code));
   const rowErrors = (row: StudentImportRow) => reviewErrors[row.code] ?? [];
+  const semesterPreview = (code: string) => preview?.rows?.find(row => row.code === code);
   const gradeCount = keptRows.reduce(
     (n, row) => n + row.academic.courseResults.length,
     0,
@@ -129,9 +130,14 @@ const EducationStudentImport: React.FC = () => {
       return response.importId;
     } catch (e) {
       const message = e instanceof Error ? e.message : "Không kiểm tra được dữ liệu.";
+        const issues = (e as { issues?: { studentCode: string; courseCodes: string[] }[] })?.issues;
+        if (Array.isArray(issues)) {
+          setReviewErrors(Object.fromEntries(issues.map(issue => [issue.studentCode,
+            [`Mã môn không tồn tại: ${issue.courseCodes.join(', ')}.`]])));
+        }
       const match = message.match(/(?:Row|Dòng)\s+(\d+)\s*:/i);
       const row = match ? keptRows[Number(match[1]) - 1] : undefined;
-      if (row) setReviewErrors(previous => ({ ...previous, [row.code]: [message] }));
+        if (row && !Array.isArray(issues)) setReviewErrors(previous => ({ ...previous, [row.code]: [message] }));
       setError(message);
     }
   }
@@ -340,7 +346,13 @@ const EducationStudentImport: React.FC = () => {
                         )?.label ?? row.academic.placement.cohortCode ?? row.academic.placement.cohortId}
                       </td>
                       <td className="px-4 py-3">{row.academic.placement.groupCode}</td>
-                      <td className="px-4 py-3">{row.academic.courseResults.length} kết quả</td>
+                      <td className="px-4 py-3">
+                        {row.academic.courseResults.length} kết quả
+                        {semesterPreview(row.code)?.currentSemester !== undefined && <div className="mt-1 whitespace-nowrap text-xs text-slate-500">
+                          <p>Kỳ chương trình: {semesterPreview(row.code)?.currentSemester ?? 'Chưa xác định'}</p>
+                          <p>Kỳ thực tế: {semesterPreview(row.code)?.actualSemester ?? 'Chưa xác định'}</p>
+                        </div>}
+                      </td>
                       <td className="px-4 py-3"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${rowErrors(row).length ? 'bg-red-100 text-red-700' : previewSignature ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-800'}`}>{rowErrors(row).length ? 'Có lỗi' : previewSignature ? 'Hợp lệ' : 'Chờ kiểm tra'}</span></td>
                       <td className="max-w-64 px-4 py-3 text-red-700">{rowErrors(row).join('; ') || '—'}</td>
                       <td className="px-4 py-3"><input type="checkbox" aria-label={`Bỏ qua ${row.code}`} className="h-4 w-4 accent-orange-600" checked={skipped.has(row.code)} disabled={!!busy} onChange={() => toggleSkip(row.code)} /></td>
@@ -375,7 +387,7 @@ const EducationStudentImport: React.FC = () => {
             {!!result.students?.some(student => student.ojt202EligibilityAssigned) && <p role="status" className="font-semibold">
               {result.students.filter(student => student.ojt202EligibilityAssigned).length} sinh viên được gán đủ điều kiện OJT vì lần học OJT202 mới nhất đã đạt.
             </p>}
-            <StudentImportEmailStatus result={result} />
+            <StudentImportResults result={result} />
             <Link to="/education/ojt-conditions" className="inline-flex rounded-lg bg-orange-600 px-4 py-2 font-semibold text-white hover:bg-orange-700">
               Xét điều kiện
             </Link>
@@ -401,7 +413,7 @@ function StudentImportCourseResults({ student, catalogs }: { student: StudentImp
         <td className="break-words px-3 py-2 font-medium">{result.courseCode}</td>
         <td className="break-words px-3 py-2">{catalogs?.periods.find(p => p.id === result.academicPeriodId)?.label ?? result.academicPeriodId}</td>
         <td className="px-3 py-2">{result.attemptNumber ?? 1}</td>
-        <td className="px-3 py-2">{result.status ? resultStatusLabels[result.status] ?? result.status : 'Theo ngưỡng đạt OJT của khung'}</td>
+        <td className="px-3 py-2">{resultStatusLabels[result.status] ?? result.status}</td>
         <td className="px-3 py-2">{result.score ?? '—'}</td>
       </tr>)}</tbody>
     </table>}

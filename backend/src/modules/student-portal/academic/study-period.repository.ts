@@ -1,3 +1,4 @@
+import { currentProgramSemesterSql } from '../../students/profiles/student-semester.sql';
 import type { PoolClient } from 'pg';
 
 export const findStudyPeriodOwner = (c:PoolClient, params:any[]) => c.query(`WITH owner AS (
@@ -9,10 +10,7 @@ export const findStudyPeriodOwner = (c:PoolClient, params:any[]) => c.query(`WIT
     WHERE s."StudentID"=$1
   ), candidates AS (
     SELECT p.*,owner.current_id,ojt.enrolled AS "hasOjtEnrollment",
-      COALESCE("StudentCurriculumSemester"($1,p."AcademicPeriodID"),
-        (SELECT max(r."SemesterTaken") FROM "StudentCourseResults" r JOIN "AcademicPeriods" rp ON rp."AcademicPeriodID"=r."AcademicPeriodID"
-          WHERE r."StudentID"=$1 AND COALESCE(rp."ParentPeriodID",rp."AcademicPeriodID")=p."AcademicPeriodID"),
-        CASE WHEN p."AcademicPeriodID"=owner.current_id THEN $2::int END) AS stage
+      ${currentProgramSemesterSql('owner','p."AcademicPeriodID"')} AS stage
     FROM "AcademicPeriods" p CROSS JOIN owner
     CROSS JOIN LATERAL (
       SELECT EXISTS (

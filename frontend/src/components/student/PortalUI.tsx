@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
 import { StudentBanner } from '@/components/student/StudentBanner';
 import { useStudentPortal } from '@/contexts/StudentPortalContext';
 import type {

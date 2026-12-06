@@ -66,7 +66,16 @@ export function semesterDraft(calendar: AcademicCalendar): SemesterDates[] | nul
   });
   return rows.every((row): row is SemesterDates => row !== null) ? rows : null;
 }
-export const formatCalendarDate = (date: string) => date ? date.split('-').reverse().join('/') : '—';
+export const formatCalendarDate = (date: string) => {
+  const match = /^(\d{4})-(\d{2})-(\d{2})(?:T|$)/.exec(date);
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : '—';
+};
+export function parseCalendarDate(value: string): string | null {
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(value);
+  if (!match) return null;
+  const iso = `${match[3]}-${match[2]}-${match[1]}`;
+  return validCalendarDate(iso) ? iso : null;
+}
 export function currentCalendarDate() {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 }

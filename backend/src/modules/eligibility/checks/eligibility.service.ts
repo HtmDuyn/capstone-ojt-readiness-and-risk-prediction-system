@@ -54,9 +54,13 @@ export function evaluateEligibility(input:Row) {
  return {studentId:student.StudentID,ojtSemesterId:input.semester.OJTSemesterID,status,ruleSetId:rule?.RuleSetID??null,rule:rule?ruleApi(rule):null,earnedCredits:eligibleCredits,missingCredits,unpassedCourseCount:unpassedCourses.length,unpassedCourses,excessUnpassedCourses:rule?.MaxUnpassedCourses!=null?Math.max(0,unpassedCourses.length-rule.MaxUnpassedCourses):null,reasons,academicIssues:[]};
 }
 
-export async function prospectiveEligibility(c:PoolClient,studentId:number,semesterId:number,progress:Row) {return evaluateEligibility(await inputSnapshot(c,studentId,semesterId,undefined,progress));}
+export async function prospectiveEligibility(c:PoolClient,studentId:number,semesterId:number,progress:Row) {
+ if(await eligibilityRepo.hasPassedOjt202(c,studentId))throw invalid('Sinh viên đã đạt OJT202 ở lần học mới nhất, không xét lại điều kiện OJT.',409,'OJT202_ALREADY_PASSED');
+ return evaluateEligibility(await inputSnapshot(c,studentId,semesterId,undefined,progress));
+}
 
 export async function performEligibilityCheck(c:PoolClient,studentId:number,semesterId:number,actorId:number,source='MANUAL',runId:number|null=null,eventId:number|null=null,pinnedRule?:Row|null) {
+ if(await eligibilityRepo.hasPassedOjt202(c,studentId))throw invalid('Sinh viên đã đạt OJT202 ở lần học mới nhất, không xét lại điều kiện OJT.',409,'OJT202_ALREADY_PASSED');
  const input=await inputSnapshot(c,studentId,semesterId,pinnedRule),result=evaluateEligibility(input),hash=fingerprint(input);
  const row=await eligibilityRepo.createCheck(c,[studentId,semesterId,result.ruleSetId,runId,eventId,source,result.status,hash,JSON.stringify(input),JSON.stringify(result),actorId]);
  await eligibilityRepo.upsertStudentEligibility(c,[studentId,semesterId,result.status,actorId,result.missingCredits,result.unpassedCourses.map(r=>r.courseCode).join(',').slice(0,1000),JSON.stringify({...result,checkId:row.CheckID})]);
@@ -92,7 +96,7 @@ export async function eligibility(id:number,params:Row,existingClient?:PoolClien
  },existingClient);
 }
 
-export async function confirmEligibilityWithClient(c:PoolClient,id:number,actor:number,reason:string) {const r=await eligibilityRepo.checkById(c,id);if(!r)throw invalid('Eligibility check not found.',404);if(r.Status==='REVIEW_REQUIRED')throw invalid('Resolve missing configuration before official confirmation.',409,'ELIGIBILITY_REVIEW_REQUIRED');const input=await inputSnapshot(c,r.StudentID,r.OJTSemesterID);if(fingerprint(input)!==r.SourceHash)throw invalid('Academic data or active rules changed. Run a new check.',409,'ELIGIBILITY_CHECK_STALE');if(r.ConfirmedAt){if(r.ConfirmedBy===actor&&r.Reason===reason)return checkApi(r);throw invalid('This check has already been confirmed.',409,'ELIGIBILITY_ALREADY_CONFIRMED');}
+export async function confirmEligibilityWithClient(c:PoolClient,id:number,actor:number,reason:string) {const r=await eligibilityRepo.checkById(c,id);if(!r)throw invalid('Eligibility check not found.',404);if(await eligibilityRepo.hasPassedOjt202(c,r.StudentID))throw invalid('Sinh viên đã đạt OJT202 ở lần học mới nhất, không xét lại điều kiện OJT.',409,'OJT202_ALREADY_PASSED');if(r.Status==='REVIEW_REQUIRED')throw invalid('Resolve missing configuration before official confirmation.',409,'ELIGIBILITY_REVIEW_REQUIRED');const input=await inputSnapshot(c,r.StudentID,r.OJTSemesterID);if(fingerprint(input)!==r.SourceHash)throw invalid('Academic data or active rules changed. Run a new check.',409,'ELIGIBILITY_CHECK_STALE');if(r.ConfirmedAt){if(r.ConfirmedBy===actor&&r.Reason===reason)return checkApi(r);throw invalid('This check has already been confirmed.',409,'ELIGIBILITY_ALREADY_CONFIRMED');}
  const assessment=await assertOfficialAssessment(c,r);
  const newer=await eligibilityRepo.newerOfficialCheck(c,r.StudentID,r.OJTSemesterID,id);if(newer)throw invalid('A newer check is already official.',409,'NEWER_OFFICIAL_CHECK');
  await eligibilityRepo.confirmCheck(c,id,actor,reason,assessment);await audit(c,actor,'EligibilityChecks',id,'CONFIRM',null,{status:r.Status,reason});return checkApi(await eligibilityRepo.checkById(c,id));}

@@ -1,6 +1,6 @@
 import type { PoolClient } from 'pg';
 import { inputError as invalid } from '../../../shared/errors';
-import { enumValue,inputObject,optionalText,positiveId,requiredText,score } from '../../../shared/validation/primitives';
+import { enumValue,inputObject,optionalText,positiveId,requiredText } from '../../../shared/validation/primitives';
 import { assignPlacementWithClient } from '../../academic/resources/academic.service';
 import { audit } from '../../system/audit.repository';
 import { resultValues } from '../course-results/course-result.validation';
@@ -30,7 +30,7 @@ async function resolveImportCohort(c: PoolClient, code: string, entryPeriodId: n
 export async function importAcademicProfile(c: PoolClient, studentId: number, raw: unknown, actorId: number) {
   const b = inputObject(raw, ['programId','phone','status','placement','courseResults']);
   const programId = positiveId(b.programId, 'programId');
-  const placement = inputObject(b.placement, ['cohortId','cohortCode','groupCode','entryAcademicPeriodId']);
+  const placement = inputObject(b.placement, ['cohortId','cohortCode','groupCode','entryAcademicPeriodId','currentAcademicPeriodId']);
   if (placement.cohortId === undefined && placement.cohortCode === undefined) throw invalid('cohortId or cohortCode is required.');
   const explicitEntryId = placement.entryAcademicPeriodId === undefined ? undefined : positiveId(placement.entryAcademicPeriodId, 'entryAcademicPeriodId');
   const resolvedCohort = placement.cohortId !== undefined
@@ -73,25 +73,14 @@ export async function importAcademicProfile(c: PoolClient, studentId: number, ra
     const key = `${code}:${attempt}`;
     if (seen.has(key)) throw invalid('Duplicate course/attempt in student history.');
     seen.add(key);
-    return { code, periodId, attempt, key, row:r };
-  });
-  const needsOjtThreshold = results.some(result => result.code === 'OJT202' && result.row.status === undefined);
-  const ojtPassScore = needsOjtThreshold ? await importRepo.ojtPassScoreForProgram(c,programId) : null;
-  const gradedResults = results.map(({row,...result}) => {
-    if (result.code === 'OJT202' && row.status === undefined) {
-      const grade = score(row.score,10,'score');
-      if (grade === null) throw invalid('Nhập điểm hoặc trạng thái cho môn OJT202.');
-      if (ojtPassScore === null) throw invalid('Khung chương trình chưa có ngưỡng đạt OJT.');
-      return {...result,values:resultValues({...row,status:grade >= ojtPassScore ? 'PASSED' : 'FAILED'})};
-    }
-    return {...result,values:resultValues(row)};
+    return { code, periodId, attempt, key, values: resultValues(r) };
   });
 
   // Resolve workbook codes directly against the catalog in batches. Imported
-  // periods are authoritative; do not derive a curriculum stage or validate
-  // whether a course belongs in that stage.
+  // periods describe when the attempt happened; course semesters come only from
+  // the assigned curriculum and do not change when the student retakes a course.
   const courseCodes = [...new Set(results.map(result => result.code))];
-  const courseRows = courseCodes.length?await importRepo.coursesByCode(c,courseCodes):[];
+  const courseRows = courseCodes.length?await importRepo.coursesByCode(c,courseCodes,studentId):[];
   const courseIds = new Map<string, number>();
   for (const row of courseRows) {
     const code = String(row.CourseCode).trim().toUpperCase();
@@ -100,7 +89,8 @@ export async function importAcademicProfile(c: PoolClient, studentId: number, ra
       throw invalid(`Course code is ambiguous after case-insensitive matching: ${code}.`);
     courseIds.set(code, Number(row.CourseID));
   }
-  for (const code of courseCodes) if (!courseIds.has(code)) throw invalid(`Unknown courseCode: ${code}.`);
+  const missingCodes = courseCodes.filter(code => !courseIds.has(code));
+  if (missingCodes.length) throw invalid(`Mã môn không tồn tại: ${missingCodes.join(', ')}.`, 422, 'COURSE_CODE_NOT_FOUND');
 
   const periodIds = [...new Set(results.map(result => result.periodId))];
   const periodRows = periodIds.length?await importRepo.periodsById(c,periodIds):[];
@@ -114,17 +104,20 @@ export async function importAcademicProfile(c: PoolClient, studentId: number, ra
   const existing = new Map(existingRows.map(row =>
     [`${row.CourseID}:${row.AttemptNumber}`, row]));
 
-  const newResults: typeof gradedResults = [];
-  for (const { code, periodId, attempt, values } of gradedResults) {
+  const courseSemesters = new Map(courseRows.map(row => [Number(row.CourseID), row.SemesterTaken ?? null]));
+  const newResults: typeof results = [];
+  for (const { code, periodId, attempt, values } of results) {
     const courseId = courseIds.get(code)!;
     const period = periods.get(periodId)!;
     const old = existing.get(`${courseId}:${attempt}`);
     if (old) {
       const previous = {status:old.Status,score:old.Score===null?null:Number(old.Score),gradePoints:old.GradePoints===null?null:Number(old.GradePoints),grade:old.Grade,sourceReference:old.SourceReference};
       const periodChanged = Number(old.AcademicPeriodID) !== periodId;
-      if (periodChanged || JSON.stringify(previous)!==JSON.stringify(values)) {
+      const semesterTaken = courseSemesters.get(courseId) ?? null;
+      const semesterChanged = old.SemesterTaken !== semesterTaken;
+      if (periodChanged || semesterChanged || JSON.stringify(previous)!==JSON.stringify(values)) {
         if (old.OJTResultID) throw invalid('Official OJT results must be corrected through the OJT result workflow.',409,'OFFICIAL_OJT_GRADE_IMMUTABLE');
-        const updated=await importRepo.updateImportedResult(c,[old.ResultID,periodId,period.AcademicYearID,values.status,values.score,values.gradePoints,values.grade,values.sourceReference,actorId]);
+        const updated=await importRepo.updateImportedResult(c,[old.ResultID,periodId,period.AcademicYearID,values.status,values.score,values.gradePoints,values.grade,values.sourceReference,actorId,semesterTaken]);
         await audit(c,actorId,'StudentCourseResults',old.ResultID,'IMPORT_UPDATE_RESULT',old,updated,'Overwrite an existing course attempt from the student import file.');
       }
       continue;
@@ -144,9 +137,10 @@ export async function importAcademicProfile(c: PoolClient, studentId: number, ra
       newResults.map(result => result.values.grade),
       newResults.map(result => result.values.sourceReference),
       newResults.map(result => periods.get(result.periodId)!.AcademicYearID),
-      newResults.map(() => null),
+      newResults.map(result => courseSemesters.get(courseIds.get(result.code)!) ?? null),
       actorId,
     ]);
     if (insertAuditCount !== newResults.length) throw invalid('Not all course results could be imported.');
   }
+  return importRepo.refreshImportedSemester(c,studentId);
 }

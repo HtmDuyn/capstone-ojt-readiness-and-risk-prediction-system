@@ -321,7 +321,6 @@ export const curriculumService = {
   commitCurriculumImport,
 };
 
-const getString = (value: unknown) => value == null ? '' : String(value).trim();
 type DataObject = Record<string, unknown>;
 
 const asObject = (value: unknown): DataObject | null =>
@@ -495,7 +494,7 @@ export const educationOverviewService = {
 
 export const educationOjtWorkflowService = {
   getFinalResults: (query: Query, signal?: AbortSignal) =>
-    getPage<OjtFinalResult>('/ojt-results', query, signal),
+    getPage<OjtFinalResult>('/ojt-results', { ...query, source: 'ACADEMIC_HISTORY' }, signal),
 };
 
 const sendImportRequest = <T>(
@@ -633,12 +632,6 @@ const requestJson = async <T>(
     );
   }
 };
-
-const postJson = <T>(path: string, body: unknown) =>
-  requestJson<T>(path, {
-    method: "POST",
-    body: JSON.stringify(body),
-  });
 
 const patchJson = <T>(path: string, body: unknown) =>
   requestJson<T>(path, {
@@ -816,7 +809,6 @@ async function loadStudent(
     curriculumCode: progressText(program.code),
     currentCurriculumSemester: number(profile.currentSemester),
     actualSemester: number(profile.actualSemester),
-    courseSemesterTag: number(profile.courseSemesterTag),
     currentTerm: progressText(profile.systemCurrentAcademicPeriod?.name),
     currentTermStartDate: profile.systemCurrentAcademicPeriod?.startDate ?? null,
     gpa: number(progress.gpa),
@@ -829,6 +821,7 @@ async function loadStudent(
     delayTerms: null,
     progressStatus: "Chưa xác định",
     eligibilityStatus,
+    latestOjt202Status: profile.latestOjt202Status ?? null,
     eligibilitySource: saved ? (saved.source ?? 'BACKEND') : official || ['ELIGIBLE', 'NOT_ELIGIBLE', 'REVIEW_REQUIRED'].includes(decision) ? 'OFFICIAL' : null,
     subjects,
     courseHistory: attempts.map((attempt: Row) => ({
@@ -875,7 +868,6 @@ function progressSummary(row: Row): StudentProgress {
     curriculumCode: progressText(row.program?.code),
     currentCurriculumSemester: number(row.currentSemester),
     actualSemester: number(row.actualSemester),
-    courseSemesterTag: number(row.courseSemesterTag),
     currentTerm: progressText(row.systemCurrentAcademicPeriod?.name),
     currentTermStartDate: row.systemCurrentAcademicPeriod?.startDate ?? null,
     gpa: gpaLoaded ? number(row.cachedGpa) : null,
@@ -888,6 +880,7 @@ function progressSummary(row: Row): StudentProgress {
     delayTerms: null,
     progressStatus: 'Chưa xác định',
     eligibilityStatus: savedOjtProgressLabel(saved ?? undefined),
+    latestOjt202Status: row.latestOjt202Status ?? null,
     eligibilitySource: saved?.source ?? (saved ? 'BACKEND' : null),
     subjects: [],
     detailsLoaded: false,

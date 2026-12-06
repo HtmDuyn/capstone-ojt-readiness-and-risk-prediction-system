@@ -11,24 +11,19 @@ import { downloadFile } from '@/utils/shared/downloadFile';
 import { validateTaskAttachment } from './taskSubmissionService';
 import type { StudentCurrentUserResponse } from '@/types/student/portal';
 import type {
-  AcademicSummary,
   Application,
-  Assignment,
   CourseResult,
   Curriculum,
   Dashboard,
   DashboardOverview,
   DashboardSummary,
   Internships,
-  OjtResult,
   Opportunities,
   Page,
   Profile,
   StudentIdentityProfile,
   StudyPeriod,
   Registration,
-  Supplementary,
-  Task,
   TaskSubmission,
   Window,
   CV,
@@ -227,7 +222,7 @@ export const getStudentAcademicProgress = (id: number, signal?: AbortSignal) =>
   ).then(profile => profile.academicProgress);
 export interface StudyOverview {
   currentSemester: number | null;
-  /** Current placement only; historical views return null. Entry semester is 0. */
+  /** Highest curriculum course semester with at least two distinct transcript courses. */
   actualSemester: number | null;
   period: StudyPeriod;
   historical: boolean;
@@ -503,21 +498,18 @@ export async function matchStudentJobs(windowId:number, signal:AbortSignal, incl
 }
 
 export interface RiskAssessment {
-  status:'ASSESSED'|'INSUFFICIENT_DATA'|'NOT_APPLICABLE';
-  ojtSemesterId?:number|null;
-  ojtProgress?:{status:'PASSED'|'FAILED'|'IN_PROGRESS'|'RETAKING';label:string;message:string;actions:string[];score:number|null;periodName?:string|null;periodEndDate?:string|null}|null;
-  eligibilityStatus?:'ELIGIBLE'|'NOT_ELIGIBLE'|'REVIEW_REQUIRED'|'NOT_APPLICABLE';
+  status:'ASSESSED'|'INSUFFICIENT_DATA'|'COMPLETED';
   student:{id:number;fullName:string;studentCode:string;currentSemester:number|null;actualSemester:number|null};
-  risk:{level:'LOW'|'MEDIUM'|'HIGH'|'INSUFFICIENT_DATA'|'NOT_APPLICABLE';label:string;computedAt:string;
+  risk:{level:'LOW'|'MEDIUM'|'HIGH'|'INSUFFICIENT_DATA';completed:boolean;label:string;computedAt:string;
     reasons:{code:string;message:string}[];limitations:string[];
     evidence:{earnedCredits:number|null;missingCredits:number|null;failedCourseCount:number;maxUnpassedCourses?:number|null;assessmentDeadline:string|null;
-      currentSemester?:number|null;actualSemester?:number|null;expectedActualSemester?:number|null;delayedSemesters?:number|null;
+      ojtTargetSemester?:number;inProgressCourseCount?:number|null;semesterFiveHighRiskCreditGap?:number;currentSemester?:number|null;actualSemester?:number|null;expectedActualSemester?:number|null;delayedSemesters?:number|null;
       progressStatus?:'ON_TRACK'|'DELAYED'|'AHEAD'|'UNKNOWN';remainingByCurriculum?:number|null;remainingByDeadline?:number|null;
       rule?:{id:number;version:number;minCredits:number;maxUnpassedCourses:number|null;ojtSemesterId:number|null}|null;
       horizon?:{available:boolean;timingUnknown:boolean;issues:string[];actual:{earnedCredits:number;failedCourseCount:number};
         enrolled:{earnedCredits:number;failedCourseCount:number};scheduled:{earnedCredits:number;failedCourseCount:number};
         recovery:{kind:'OPTIMISTIC_BOUND';feasibility:string};lateCourses:number[]}|null}};
-  roadmap:{status:'READY'|'NOT_AVAILABLE'|'DATA_INCOMPLETE';targetSemester:number;objective:string;message:string;actions:string[];limitations:string[];
+  roadmap:{status:'READY'|'NOT_AVAILABLE'|'DATA_INCOMPLETE'|'COMPLETED';targetSemester:number;objective:string;message:string;actions:string[];limitations:string[];
     items:{courseId:number;courseCode:string|null;name:string|null;requirementId?:number;credits?:number|null;recommendedSemester:number;priority:number;action:string;stage:string;
       canPlan:boolean;explanation:string;isAlternative:boolean;earliestPeriodId?:number|null;earliestSemester?:number|null;feasibility?:string;
       dependentCourses?:{courseId:number;courseCode:string|null;name:string|null;unlocksAfterPassing:boolean;mandatory:boolean}[];

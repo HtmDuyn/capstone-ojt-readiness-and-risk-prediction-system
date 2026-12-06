@@ -1,6 +1,5 @@
-import { Building2, CheckCircle2, GraduationCap, MessageSquareText } from 'lucide-react';
+import { Building2, CheckCircle2, MessageSquareText } from 'lucide-react';
 import { dateText } from '@/components/student/PortalUI';
-import type { RiskAssessment } from '@/services/studentService';
 import type { OjtResult } from '@/types/student/portal';
 
 const scoreValue = (value: number | null | undefined) => value == null || !Number.isFinite(Number(value)) ? null : Number(value);
@@ -19,11 +18,7 @@ export function OjtOutcomeBadge({ outcome }: { outcome: string | null | undefine
   </span>;
 }
 
-type EvaluationCardProps =
-  | { result: OjtResult; academicResult?: never }
-  | { academicResult: NonNullable<RiskAssessment['ojtProgress']>; result?: never };
-
-export function PublishedOjtEvaluation({ result, academicResult }: EvaluationCardProps) {
+export function PublishedOjtEvaluation({ result }: { result: OjtResult }) {
   const criteria = result?.template?.criteria?.length
     ? result.template.criteria.map(field => ({ ...field, score: result.scoreDetails?.[field.key] }))
     : [
@@ -33,12 +28,12 @@ export function PublishedOjtEvaluation({ result, academicResult }: EvaluationCar
     ];
   const comments = result?.comments?.trim();
   const heading = result?.enterpriseName ?? 'Kết quả OJT';
-  const period = result?.semesterName ?? academicResult?.periodName;
+  const period = result.semesterName ?? result.semesterCode;
   const date = result?.publishedAt ? `Ngày công bố: ${dateText(result.publishedAt)}` : null;
   const details = [period, date].filter(Boolean).join(' · ');
-  const outcome = result?.outcome ?? academicResult?.status;
-  const score = result?.overallScore ?? academicResult?.score;
-  const Icon = result ? Building2 : GraduationCap;
+  const outcome = result.outcome;
+  const score = result.overallScore;
+  const Icon = Building2;
 
   return <article aria-label={heading} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
     <header className="flex flex-wrap items-start justify-between gap-3 bg-gradient-to-r from-slate-50 via-white to-orange-50/50 px-4 py-4 sm:px-5">
@@ -79,9 +74,8 @@ export function PublishedOjtEvaluation({ result, academicResult }: EvaluationCar
     </div>
 
     <div className="mx-4 mb-4 rounded-2xl border border-blue-100 bg-blue-50/60 px-4 py-3.5 sm:mx-5">
-      <h4 className="flex items-center gap-2 text-sm font-semibold text-slate-800"><MessageSquareText size={16} className="text-slate-400" aria-hidden="true"/>{result ? 'Nhận xét của doanh nghiệp' : 'Nhận xét'}</h4>
-      <p className={`mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed ${comments ? 'text-slate-600' : 'italic text-slate-400'}`}>{comments || (result ? 'Doanh nghiệp chưa ghi nhận nhận xét.' : '—')}</p>
+      <h4 className="flex items-center gap-2 text-sm font-semibold text-slate-800"><MessageSquareText size={16} className="text-slate-400" aria-hidden="true"/>Nhận xét của doanh nghiệp</h4>
+      <p className={`mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed ${comments ? 'text-slate-600' : 'italic text-slate-400'}`}>{comments || 'Doanh nghiệp chưa ghi nhận nhận xét.'}</p>
     </div>
-    {academicResult?.actions.map(action => <p key={action} className="mx-4 mb-4 text-sm text-slate-600 sm:mx-5">{action}</p>)}
   </article>;
 }

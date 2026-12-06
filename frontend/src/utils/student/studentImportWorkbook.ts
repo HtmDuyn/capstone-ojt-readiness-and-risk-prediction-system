@@ -395,6 +395,8 @@ const parseCourseResultImportWorkbook = (
       number,
     );
 
+    const status = parseStatus(getCell(row, ["Trạng thái", "status"]), number);
+
     const rawAttempt = getCell(row, ["Lần học", "attemptNumber"]);
     const attemptNumber = rawAttempt ? Number(rawAttempt) : 1;
     if (
@@ -421,10 +423,6 @@ const parseCourseResultImportWorkbook = (
       "Điểm số",
       number,
     );
-    const rawStatus = getCell(row, ["Trạng thái", "status"]);
-    const status = !rawStatus && courseCode === 'OJT202' && score !== undefined
-      ? undefined
-      : parseStatus(rawStatus, number);
 
     const gradePoints = parseNumber(
       getCell(row, ["Điểm hệ 4", "gradePoints"]),
@@ -446,7 +444,7 @@ const parseCourseResultImportWorkbook = (
       rowNumber: number,
       courseCode,
       academicPeriodId,
-      ...(status ? { status } : {}),
+      status,
       attemptNumber,
       ...(getCell(row, ["Nguồn dữ liệu", "sourceReference"])
         ? {

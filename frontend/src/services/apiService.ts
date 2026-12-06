@@ -109,7 +109,10 @@ export async function apiRequest<T>(
   if (write && ((response.ok && body?.success !== false) || needsReadRefresh(response.status))) invalidateRecordReads(token);
   if (response.status === 401 && !(path === '/auth/change-password' && body?.errorCode === 'INVALID_CREDENTIALS')) expireSession(token);
   if (!response.ok || body?.success === false) {
-    throw new Error(friendlyErrorMessage({ response: { status: response.status, data: body } }, 'Chưa thể hoàn thành yêu cầu. Vui lòng thử lại.'));
+    throw Object.assign(new Error(friendlyErrorMessage({ response: { status: response.status, data: body } }, 'Chưa thể hoàn thành yêu cầu. Vui lòng thử lại.')), {
+      errorCode: body?.errorCode,
+      issues: body?.issues,
+    });
   }
   if (response.status === 204) return undefined as T;
   if (!body) {

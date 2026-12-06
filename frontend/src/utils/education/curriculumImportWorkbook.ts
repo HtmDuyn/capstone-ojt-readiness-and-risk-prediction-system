@@ -257,18 +257,6 @@ const getRows = (
   );
 };
 
-const setWidths = (
-  sheet: XLSX.WorkSheet,
-  widths: number[],
-) => {
-  sheet["!cols"] =
-    widths.map(
-      (width) => ({
-        wch: width,
-      }),
-    );
-};
-
 /* =========================================================
    COMPONENT
    ========================================================= */
@@ -1637,7 +1625,6 @@ export function createCurriculumWorkbookTools(majors: Major[], selectedMajorCode
               name:
                 curriculumName,
 
-
               majorId:
                 major.id,
 
@@ -1645,7 +1632,6 @@ export function createCurriculumWorkbookTools(majors: Major[], selectedMajorCode
 
               eligibilityCredits,
               ojtPassScore,
-
 
               gpaScale,
             },

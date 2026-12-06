@@ -5,12 +5,12 @@ import { academicTransaction } from '../../academic/academic-transaction.service
 import { audit } from '../../system/audit.repository';
 import * as courseResultRepo from './course-result.repository';
 import { resultValues } from './course-result.validation';
+import { refreshStudentSemesters } from '../profiles/student-semester.repository';
 
-export async function resultPeriod(client: PoolClient, studentId: number, periodId: number) {
+export async function resultPeriod(client: PoolClient, studentId: number, periodId: number, courseId: number) {
   const period=await courseResultRepo.academicPeriod(client,periodId);
   if (!period) throw invalid('Academic period not found.');
-  const stage=await courseResultRepo.curriculumStage(client,studentId,periodId);
-  if(stage===null||stage===undefined)throw invalid('Map the cohort curriculum stage to this calendar semester before importing results.');
+  const stage=await courseResultRepo.curriculumStage(client,studentId,courseId);
   return {academicYearId:period.AcademicYearID,semesterTaken:stage};
 }
 
@@ -27,9 +27,10 @@ export async function patchResult(id: number, body: unknown, actorId: number) {
     const periodId=positiveId(input.academicPeriodId??old.AcademicPeriodID,'academicPeriodId');
     const attempt=positiveId(input.attemptNumber??old.AttemptNumber,'attemptNumber');
     if (attempt>100) throw invalid('attemptNumber must not exceed 100.');
-    const period=await resultPeriod(client,old.StudentID,periodId);
+    const period=await resultPeriod(client,old.StudentID,periodId,courseId);
     const after=await courseResultRepo.updateCourseResult(client,[id,courseId,periodId,attempt,values.score,values.grade,values.gradePoints,values.status,values.sourceReference,period.academicYearId,period.semesterTaken,actorId]);
     await audit(client,actorId,'StudentCourseResults',id,'CORRECT_RESULT',old,after,reason);
+    await refreshStudentSemesters(client,[old.StudentID]);
     return courseResultRepo.courseResultById(client,id);
   });
 }

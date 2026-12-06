@@ -1,4 +1,8 @@
 import type { PoolClient } from 'pg';
+import { latestOjt202PassedSql } from '../official-results/frontend-results.repository';
+
+export const passedOjt202StudentIds = async (c:PoolClient,ids:number[]) =>
+  (await c.query(`SELECT s."StudentID" FROM "Students" s WHERE s."StudentID"=ANY($1::int[]) AND ${latestOjt202PassedSql('s')}`,[ids])).rows.map(row=>row.StudentID as number);
 
 export const programPolicySource = async (c:PoolClient,id:number) => (await c.query('SELECT p."Status",eligibility."Credits" FROM "TrainingPrograms" p LEFT JOIN "ProgramEligibilityCredits" eligibility USING("ProgramID") WHERE p."ProgramID"=$1',[id])).rows[0];
 

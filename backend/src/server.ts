@@ -1,6 +1,8 @@
+import './config/env';
+import { refreshStudentSemesters } from './modules/students/profiles/student-semester.repository';
+import { writeTransaction } from './database/write-transaction';
 import app from './app';
 import { closeDatabaseConnection,testDatabaseConnection } from './config/database';
-import './config/env';
 import { logger } from './config/logger';
 import { startEligibilityWorker } from './jobs/eligibility';
 import { startProvisioningJobs } from './jobs/provisioning';
@@ -23,6 +25,7 @@ const startServer =
     try {
       const databaseCheckStartedAt = performance.now();
       await testDatabaseConnection();
+      await writeTransaction(client=>refreshStudentSemesters(client),undefined,{advisoryLock:'academic-calendar'});
       const databaseCheckMs = Math.round(performance.now() - databaseCheckStartedAt);
       const stopExtraction = startRecruitmentExtractionWorker();
       const stopRecruitment = startRecruitmentWorker();

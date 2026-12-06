@@ -1,3 +1,4 @@
+import { studentProgramSemesterSql } from '../../students/profiles/student-semester.sql';
 import type { PoolClient } from 'pg';
 import { latestOjt202PassedSql } from '../../eligibility/official-results/frontend-results.repository';
 
@@ -6,11 +7,11 @@ export const enrollmentPeriod = async (c:PoolClient,id:number) => (await c.query
  FROM "OJTSemesters" term JOIN "AcademicPeriods" period ON period."AcademicPeriodID"=term."AcademicPeriodID"
  WHERE term."OJTSemesterID"=$1 FOR SHARE OF term,period`,[id])).rows[0];
 
-export const relativeSemester = async (c:PoolClient,studentId:number,periodId:number) => (await c.query('SELECT "StudentCurriculumSemester"($1,$2) AS relative',[studentId,periodId])).rows[0]?.relative;
+export const relativeSemester = async (c:PoolClient,studentId:number,periodId:number) => (await c.query(`SELECT ${studentProgramSemesterSql('$1','$2')} AS relative`,[studentId,periodId])).rows[0]?.relative;
 
 export const activeStudentForUpdate = async (c:PoolClient,id:number) => (await c.query(`SELECT s."ProgramID" FROM "Students" s WHERE s."StudentID"=$1 AND s."DeletedAt" IS NULL AND s."Status"='ACTIVE' FOR UPDATE`,[id])).rows[0];
 
-export const ojt202Course = async (c:PoolClient,programId:number) => (await c.query(`SELECT pc."CourseID" FROM "ProgramCourses" pc JOIN "Courses" course USING ("CourseID")
+export const ojt202Course = async (c:PoolClient,programId:number) => (await c.query(`SELECT pc."CourseID",pc."RecommendedSemester" FROM "ProgramCourses" pc JOIN "Courses" course USING ("CourseID")
  WHERE pc."ProgramID"=$1 AND pc."EntryKind"='COURSE' AND pc."RecommendedSemester"=6
  AND upper(btrim(course."CourseCode"))='OJT202' ORDER BY pc."CourseID" LIMIT 1`,[programId])).rows[0];
 

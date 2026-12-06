@@ -7,12 +7,12 @@ import { accountEmail } from '../../../shared/account-email';
 import { markImportedPassedOjt202 } from '../../eligibility/official-results/frontend-results.service';
 import { recordRejected,safeRow,saveHistory } from '../../students/imports/academic-import.service';
 import { importAcademicProfile } from '../../students/imports/complete-import.service';
-import { audit } from '../../system/audit.repository';
 import { deliverAccountEmailsNow } from '../email-delivery/account-email-delivery.service';
 import { emailKey,encryptEmail } from '../email-delivery/email.crypto';
 import { assignEnterpriseCodes } from './enterprise-code';
-import { createAccountImportBatch,createImportedEnterprise,createImportedStudent,createImportedUser,findAcademicImportBatchId,findAccountImportBatch,findActiveImportActorRole,findEnterpriseIdentities,findStudentIdentities,findUserIdByEmail,linkImportedEnterpriseUser,lockImportResources,notifyImportedAccount,queueImportedAccountEmail,recordAccountImportRow,updateImportedStudentCode,updateImportedUserName,usernameExists } from './import.repository';
+import { createAccountImportBatch,createImportedEnterprise,createImportedStudent,createImportedUser,findAcademicImportBatchId,findAccountImportBatch,findActiveImportActorRole,findEnterpriseIdentities,findStudentIdentities,findUserIdByEmail,linkImportedEnterpriseUser,lockImportResources,notifyImportedAccount,queueImportedAccountEmail,recordAccountImportRow,updateImportedUserName,usernameExists } from './import.repository';
 import { fail,validateImport } from './import.validation';
+import { existingImportCourseCodes } from './import.repository';
 
 export type ImportCommitHook=(client:PoolClient,result:Record<string,any>)=>Promise<void>;
 
@@ -54,20 +54,44 @@ async function performAccountImport(body: unknown, actorId: number, preview = fa
         return result;
       }
       if (input.kind === 'ENTERPRISE') await assignEnterpriseCodes(client, input.rows);
-      const plans: { row: typeof input.rows[number]; userId?: number; entityId?: number; previousCode?: string; action: string }[] = [];
+      if (input.kind === 'STUDENT') {
+        const rows = input.rows.map((row, index) => ({
+          rowNumber: index + 1,
+          studentCode: row.code,
+          courseCodes: Array.isArray(row.academic?.courseResults)
+            ? [...new Set<string>(row.academic.courseResults.flatMap((result: any) =>
+              typeof result?.courseCode === 'string' && result.courseCode.trim()
+                ? [result.courseCode.trim().toUpperCase()] : []))]
+            : [],
+        }));
+        const codes = [...new Set(rows.flatMap(row => row.courseCodes))];
+        const existing = new Set(codes.length ? await existingImportCourseCodes(client, codes) : []);
+        const issues = rows.map(row => ({ ...row, courseCodes: row.courseCodes.filter(code => !existing.has(code)) }))
+          .filter(row => row.courseCodes.length);
+        if (issues.length) {
+          throw Object.assign(fail(issues.map(issue =>
+            `Dòng ${issue.rowNumber}: Sinh viên ${issue.studentCode}, mã môn không tồn tại: ${issue.courseCodes.join(', ')}.`
+          ).join('\n'), 422, 'COURSE_CODE_NOT_FOUND'), { issues });
+        }
+      }
+      const plans: { row: typeof input.rows[number]; userId?: number; entityId?: number; action: string; academicSummary?: Awaited<ReturnType<typeof importAcademicProfile>> }[] = [];
       for (let i = 0; i < input.rows.length; i++) {
         const row = input.rows[i];
         if (input.kind === 'STUDENT') {
-          // Email identifies the account; a changed student code must not provision it again.
+          // Email identifies the account; imports must preserve its student code.
           const identities = await findStudentIdentities(client,row.code,row.email);
+          const emailMatch = identities.find(identity => identity.Email.toLowerCase() === row.email);
+          if (emailMatch?.RoleCode === 'STUDENT' && emailMatch.entity_id && !emailMatch.DeletedAt
+            && String(emailMatch.StudentCode).trim().toUpperCase() !== row.code)
+            throw fail(`Dòng ${i+1}: Sai MSSV. Email ${row.email} đã tồn tại trên hệ thống nhưng MSSV ${row.code} không khớp với MSSV đã đăng ký.`,409,'STUDENT_CODE_MISMATCH');
           if (new Set(identities.map(identity=>identity.UserID)).size > 1)
-            throw fail(`Row ${i+1}: student code and email identify different accounts.`,409,'IDENTITY_CONFLICT');
+            throw fail(`Dòng ${i+1}: MSSV và email thuộc các tài khoản khác nhau.`,409,'IDENTITY_CONFLICT');
           const match=identities[0];
-          if (match && (match.RoleCode!=='STUDENT' || match.Email.toLowerCase()!==row.email || match.DeletedAt))
-            throw fail(`Row ${i+1}: existing account is not a matching student identity.`,409,'IDENTITY_CONFLICT');
+          if (match && (match.RoleCode!=='STUDENT' || !match.entity_id || match.Email.toLowerCase()!==row.email || match.DeletedAt))
+            throw fail(`Dòng ${i+1}: Email hoặc MSSV đã được sử dụng bởi tài khoản không phù hợp để cập nhật sinh viên.`,409,'IDENTITY_CONFLICT');
           if (!match && await usernameExists(client,`student_${row.code}`))
             throw fail(`Row ${i+1}: username already exists.`,409,'IDENTITY_CONFLICT');
-          plans.push({row,userId:match?.UserID,entityId:match?.entity_id,previousCode:match?.StudentCode,action:match?'UPDATED':'CREATED'});
+          plans.push({row,userId:match?.UserID,entityId:match?.entity_id,action:match?'UPDATED':'CREATED'});
           continue;
         }
         const existing = await findEnterpriseIdentities(client,row.code,row.email);
@@ -118,12 +142,8 @@ async function performAccountImport(body: unknown, actorId: number, preview = fa
         }
         if (input.kind === 'STUDENT') {
           if (!p.entityId) p.entityId = await createImportedStudent(client,p.userId,row.code);
-          else if (p.previousCode !== row.code) {
-            await updateImportedStudentCode(client,p.entityId,row.code);
-            await audit(client,actorId,'Students',p.entityId,'IMPORT_UPDATE_CODE',{studentCode:p.previousCode},{studentCode:row.code},'Student import matched the existing email.');
-          }
           await updateImportedUserName(client,p.userId,row.fullName);
-          await importAcademicProfile(client,p.entityId!,row.academic,actorId);
+          p.academicSummary=await importAcademicProfile(client,p.entityId!,row.academic,actorId);
         } else {
           if (!p.entityId) {
             const contactPersonName = row.contactPersonName ?? (row.fullName.length <= 100 ? row.fullName : null);
@@ -137,9 +157,9 @@ async function performAccountImport(body: unknown, actorId: number, preview = fa
       let academicImportId:string|undefined;
       if (preview) {
         commit=false;
-        return {...summary,preview:true,rows:plans.map((p,i)=>({rowNumber:i+1,code:p.row.code,action:p.action}))};
+        return {...summary,preview:true,rows:plans.map((p,i)=>({rowNumber:i+1,code:p.row.code,action:p.action,...p.academicSummary}))};
       }
-      if (input.kind==='STUDENT') academicImportId=await saveHistory(client,{kind:'STUDENT',key:input.idempotencyKey,hash:payloadHash,status:'COMPLETED',summary,sourceAccountBatchId:batchId},actorId,plans.map(p=>({raw:safeRow(p.row,'STUDENT'),normalized:{userId:p.userId,action:p.action},status:'IMPORTED'})));
+      if (input.kind==='STUDENT') academicImportId=await saveHistory(client,{kind:'STUDENT',key:input.idempotencyKey,hash:payloadHash,status:'COMPLETED',summary,sourceAccountBatchId:batchId},actorId,plans.map(p=>({raw:safeRow(p.row,'STUDENT'),normalized:{userId:p.userId,action:p.action,...p.academicSummary},status:'IMPORTED'})));
       const completedOjt202Count = input.kind === 'STUDENT'
         ? await markImportedPassedOjt202(client, actorId, batchId, plans.map(plan => plan.entityId!)) : 0;
       const result={ ...summary, batchId, academicImportId, completedOjt202Count, replayed: false };

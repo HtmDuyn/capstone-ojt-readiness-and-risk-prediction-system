@@ -37,7 +37,6 @@ export interface StudentProgress {
   curriculumCode: string;
   currentCurriculumSemester: number | null;
   actualSemester?: number | null;
-  courseSemesterTag?: number | null;
   currentTerm: string;
   currentTermStartDate: string | null;
   gpa: number | null;
@@ -52,6 +51,7 @@ export interface StudentProgress {
   delayTerms: number | null;
   progressStatus: ProgressStatus;
   eligibilityStatus: OjtEligibilityStatus;
+  latestOjt202Status?: string | null;
   eligibilitySource?: 'BACKEND' | 'FRONTEND' | 'OFFICIAL' | null;
   subjects: StudentSubject[];
   courseHistory?: StudentCourseAttempt[];

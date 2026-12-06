@@ -1,5 +1,9 @@
 import type { PoolClient } from 'pg';
 import { resultSelect } from '../../students/course-results/course-result.repository';
+import { latestOjt202PassedSql } from '../official-results/frontend-results.repository';
+
+export const hasPassedOjt202 = async (c:PoolClient,id:number) =>
+  (await c.query(`SELECT ${latestOjt202PassedSql('s')} AS passed FROM "Students" s WHERE s."StudentID"=$1 FOR UPDATE OF s`,[id])).rows[0]?.passed === true;
 
 export const semester = async (c:PoolClient,id:number) => (await c.query('SELECT * FROM "OJTSemesters" WHERE "OJTSemesterID"=$1',[id])).rows[0];
 

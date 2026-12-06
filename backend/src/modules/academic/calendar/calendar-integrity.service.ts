@@ -1,3 +1,4 @@
+import { refreshStudentSemesters } from '../../students/profiles/student-semester.repository';
 import type { PoolClient } from 'pg';
 import { inputError as academicError } from '../../../shared/errors';
 import * as calendarRepo from './calendar-integrity.repository';
@@ -12,8 +13,9 @@ export async function validateCalendar(client:PoolClient) {
  if(await calendarRepo.hasInvalidStudentPlacement(client))throw academicError('A placement must start in a semester on or after enrollment, and cannot be later than the current specialized semester.',409,'ACADEMIC_CALENDAR_CONFLICT');
 }
 
-export async function syncStudentProgress(client:PoolClient) {
- if(await calendarRepo.hasMissingCurriculumMapping(client))throw academicError('Configure the cohort curriculum mapping before assigning a student to this calendar period.',409,'ACADEMIC_CALENDAR_CONFLICT');
- await calendarRepo.updateStudentProgress(client);
- await calendarRepo.updatePlacementProgress(client);
+export async function syncStudentProgress(client:PoolClient,studentIds?:number[]) {
+ // Missing both stage-0 and stage-1 history leaves CurrentSemester unknown. Importing results
+ // can establish that history and refresh the persisted semester afterwards.
+ await calendarRepo.updateStudentProgress(client,studentIds);
+ await refreshStudentSemesters(client,studentIds);
 }

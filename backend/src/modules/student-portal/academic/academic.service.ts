@@ -9,11 +9,10 @@ import { detail as curriculumDetail } from '../../curriculum/catalog/catalog.ser
 import { eligibility,evaluateEligibility } from '../../eligibility/checks/eligibility.service';
 import { enrichListRows } from '../../list-context/list-context.repository';
 import { loadAcademicProgress,progressFromData,type AcademicProgressData } from '../../students/progress/academic-progress';
-import { assessAcademicWarning } from '../risk/academic-warning.policy';
+import { assessAcademicWarning,countInProgressCourses } from '../risk/academic-warning.policy';
 import { earlyWarning } from '../risk/early-warning.policy';
 import { projectOjtHorizon } from '../risk/ojt-horizon.policy';
 import { loadRiskContext,type RiskContext } from '../risk/ojt-risk-context.service';
-import { resolveOjtProgress } from '../risk/ojt-progress.policy';
 import { ownStudent,publicEligibility,type Row } from '../student-context.service';
 import * as academicRepo from './academic.repository';
 import type { AssessmentReadContext } from './assessment-read-context';
@@ -22,18 +21,16 @@ export async function summaryWithClient(c:PoolClient,studentId:number,semesterId
   const source=loaded??await loadAcademicProgress(c,studentId);
   const progress=progressFromData(source,false,false);
   const decision=eligibilityData??await eligibility(studentId,{ojtSemesterId:semesterId},c,progress,source);
+  // Semester 6 is the OJT target; students behind that target still need assessment.
   const referenceDate=assessmentReads?.studyPeriod?.referenceDate??new Date();
   const riskContext:RiskContext=assessmentReads?.historical?{
     referenceDate:referenceDate.toISOString(),ojtSemesterId:semesterId,rule:_warningRule??null,
     curriculumSemester:assessmentReads.studyPeriod?.curriculumSemester??null,actualSemester:null,expectedActualSemester:null,
     delayedSemesters:null,progressStatus:'UNKNOWN',deadline:null,remainingByCurriculum:null,remainingByDeadline:null,
     periods:[],issues:['HISTORICAL_VIEW_NOT_ASSESSED'],
-  }:await loadRiskContext(c,studentId,semesterId,referenceDate,source.attempts);
+  }:await loadRiskContext(c,studentId,semesterId,referenceDate);
   if(assessmentReads)assessmentReads.riskContext=riskContext;
-  const ojtProgress=resolveOjtProgress(source.attempts);
-  const current=ojtProgress
-    ? {...decision.current,status:'NOT_APPLICABLE',rule:null,missingCredits:null}
-    :riskContext.rule?evaluateEligibility({student:{StudentID:studentId,Status:'ACTIVE',AccountStatus:'ACTIVE'},
+  const current=riskContext.rule?evaluateEligibility({student:{StudentID:studentId,Status:'ACTIVE',AccountStatus:'ACTIVE'},
     semester:{OJTSemesterID:semesterId},rule:riskContext.rule,progress,attempts:source.attempts,aliases:source.aliases}):decision.current;
   const official=decision.official;
   const warningIssues=progress.issues.filter(issue=>!issue.startsWith('GPA_'));
@@ -58,7 +55,8 @@ export async function summaryWithClient(c:PoolClient,studentId:number,semesterId
   const horizon=projectOjtHorizon(source,riskContext,groups);
   const potential=progress.credits.completeConfiguration?Math.max(0,horizon.enrolled.earnedCredits-current.earnedCredits):null;
   if(assessmentReads)assessmentReads.horizon=horizon;
-  const assessment=assessAcademicWarning({context:riskContext,horizon,ojtProgress,available:warning.available,gateReasons:warning.reasons,semester:stage,status:current.status,
+  const assessment=assessAcademicWarning({context:riskContext,horizon,available:warning.available,gateReasons:warning.reasons,semester:stage,status:current.status,
+    inProgressCourseCount:countInProgressCourses(source.attempts),
     earnedCredits:current.earnedCredits,missingCredits:current.missingCredits,debt:current.unpassedCourseCount,
     maxDebt:current.rule?.maxUnpassedCourses??null,
     overdueCredits:baselineComplete?due.reduce((sum,r)=>sum+(r.credits??0),0):null,overdueCourses:due.map(r=>r.courseCode??r.name),
@@ -68,7 +66,7 @@ export async function summaryWithClient(c:PoolClient,studentId:number,semesterId
     now:assessmentReads?.studyPeriod?.referenceDate});
   const result={studentId,programId:progress.program?.id,ojtSemesterId:semesterId,earnedCredits:current.earnedCredits,missingCredits:current.missingCredits,failedCourseCount:current.unpassedCourseCount,failedCourses:current.unpassedCourses,outstandingCourses:outstanding,inProgressCredits:potential,currentEligibility:publicEligibility(current),officialEligibility:publicEligibility(official),academicProgress:progress,scenario:{assumption:'ALL_CURRENT_COURSES_PASSED',potentialCredits:potential===null?null:current.earnedCredits+potential,isAiPrediction:false},gpa:progress.gpa,gpaScale:progress.gpaScale,issues:progress.issues,deadline,computedAt:progress.computedAt};
   const data=assessmentReads?result:(await enrichListRows(c,[result]))[0];
-  return {...data,currentSemester:stage,ojtProgress,academicWarning:assessment,earlyWarning:{...warning,riskLevel:assessment.level,assessment},
+  return {...data,currentSemester:warning.currentSemester,academicWarning:assessment,earlyWarning:{...warning,riskLevel:assessment.level,assessment},
     failedCourses:assessmentReads?current.unpassedCourses:await enrichListRows(c,current.unpassedCourses),
     outstandingCourses:assessmentReads?outstanding:await enrichListRows(c,outstanding)};
 }
