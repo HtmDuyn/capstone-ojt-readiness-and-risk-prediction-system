@@ -1,8 +1,4 @@
-import { currentProgramSemesterSql } from '../../students/profiles/student-semester.sql';
 import type { PoolClient } from 'pg';
-
-export const findStudentProgramSemester = (client:PoolClient, params:any[]) => client.query(`SELECT ${currentProgramSemesterSql('p')} AS stage
-    FROM "StudentAcademicPlacements" p WHERE p."StudentID"=$1`, params);
 
 export const findEligibilityCredits = (client:PoolClient, params:any[]) => client.query('SELECT "Credits" FROM "ProgramEligibilityCredits" WHERE "ProgramID"=$1', params);
 

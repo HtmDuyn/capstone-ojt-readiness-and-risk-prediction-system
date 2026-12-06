@@ -58,7 +58,7 @@ export async function studyOverview(params: Row, actor: Actor) {
     // Risk and the personal roadmap are evaluated only for the ongoing semester.
     let assessment: ReturnType<typeof buildRiskAndRoadmap> | null = null;
     if (!historical) {
-      const canPlan = academic.earlyWarning.available && academic.academicWarning.level !== 'INSUFFICIENT_DATA';
+      const canPlan = !academic.academicWarning.completed && academic.earlyWarning.available && academic.academicWarning.level !== 'INSUFFICIENT_DATA';
       const plan = canPlan ? await coursePlanWithClient(c, student.StudentID, reads) : null;
       const identity = (await findPeriodStaffName(c, [actor.userId])).rows[0];
       assessment = buildRiskAndRoadmap({ id: student.StudentID, fullName: identity.FullName, studentCode: student.StudentCode,

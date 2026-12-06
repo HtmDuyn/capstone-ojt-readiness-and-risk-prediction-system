@@ -51,6 +51,7 @@ export function describeStudentRest(spec: Schema): Schema {
   notifications.properties.unreadCount = {type: 'integer', minimum: 0};
   const warningLevel={type:'string',enum:['LOW','MEDIUM','HIGH','INSUFFICIENT_DATA']};
   const warningSchema=object({level:warningLevel,label:text,method:{type:'string',enum:['ACADEMIC_RULES']},policyVersion:text,
+    completed:{type:'boolean',description:'Latest OJT202 attempt is PASSED; show the completion celebration instead of a risk warning.'},
     isAiPrediction:{type:'boolean',enum:[false]},riskScore:{type:'number',nullable:true,enum:[null]},
     reasons:array(object({code:text,message:text})),actions:array(text),limitations:array(text),computedAt:time,
     evidence:{type:'object',additionalProperties:true}});
@@ -158,10 +159,10 @@ export function describeStudentRest(spec: Schema): Schema {
 
   spec.paths['/api/students/me/ojt-risk-assessment']={get:{tags:['Sinh viên'],'x-roles':['STUDENT'],security:[{bearerAuth:[]}],
     summary:'Đánh giá rủi ro OJT và đề xuất lộ trình tương ứng',
-    description:'Luồng mới: đánh giá rủi ro theo quy tắc học vụ trước, sau đó đề xuất môn học từ chương trình đã đối soát. Không nhận body hoặc query; tự lấy sinh viên và kỳ OJT từ JWT. Kỳ dưới 2, chưa có tín chỉ hoặc dữ liệu không hợp lệ: INSUFFICIENT_DATA, roadmap NOT_AVAILABLE và không gợi ý môn. Thiếu dữ liệu tiên quyết: roadmap DATA_INCOMPLETE. Không gọi Gemini, không tính xác suất hoặc ghi kết quả chính thức. Lộ trình là thứ tự ưu tiên, chưa phải lịch mở lớp hay đăng ký môn. Các API cảnh báo, tư vấn, hỏi đáp và mô phỏng cũ đã được bỏ.',
-    responses:{200:envelope(object({status:{type:'string',enum:['ASSESSED','INSUFFICIENT_DATA']},
+    description:'Luồng mới: đánh giá rủi ro theo quy tắc học vụ trước, sau đó đề xuất môn học từ chương trình đã đối soát. Không nhận body hoặc query; tự lấy sinh viên và kỳ OJT từ JWT. So sánh kỳ thực tế, kỳ chương trình dự kiến và mốc kỳ 6 OJT theo nhóm H01–H10, M01–M09, L01–L06. Thiếu dữ liệu: INSUFFICIENT_DATA. OJT202 lần mới nhất PASSED: completed=true, status và roadmap.status=COMPLETED. Thiếu dữ liệu tiên quyết: roadmap DATA_INCOMPLETE. Không gọi Gemini, không tính xác suất hoặc ghi kết quả chính thức. Lộ trình là thứ tự ưu tiên, chưa phải lịch mở lớp hay đăng ký môn. Các API cảnh báo, tư vấn, hỏi đáp và mô phỏng cũ đã được bỏ.',
+    responses:{200:envelope(object({status:{type:'string',enum:['ASSESSED','INSUFFICIENT_DATA','COMPLETED']},
       student:object({id,fullName:text,studentCode:text,currentSemester:number,actualSemester:{type:"integer",minimum:0,nullable:true}}),ojtSemesterId:nullable(id),
-      risk:reference('AcademicRuleWarning'),roadmap:object({status:{type:'string',enum:['READY','NOT_AVAILABLE','DATA_INCOMPLETE']},
+      risk:reference('AcademicRuleWarning'),roadmap:object({status:{type:'string',enum:['READY','NOT_AVAILABLE','DATA_INCOMPLETE','COMPLETED']},
         basedOnRiskLevel:warningLevel,targetSemester:{type:'integer',enum:[5]},objective:text,message:text,actions:array(text),limitations:array(text),
         items:array(object({courseId:id,courseCode:nullableText,name:nullableText,priority:id,
           action:{type:'string',enum:['RETAKE','STUDY']},stage:{type:'string',enum:['PRIORITIZE_NOW','AFTER_PREREQUISITES']},

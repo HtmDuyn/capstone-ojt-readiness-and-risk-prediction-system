@@ -53,6 +53,7 @@ export function projectOjtHorizon(source:AcademicProgressData,context:RiskContex
   };
   const enrolledAttempts=source.attempts.map(a=>a.status==='IN_PROGRESS'&&!lateCourses.includes(canonical(a.courseId))?{...a,status:'RECOGNIZED'}:a);
   const enrolled=projection(enrolledAttempts,false);
+  const includingLate=projection(source.attempts.map(a=>a.status==='IN_PROGRESS'?{...a,status:'RECOGNIZED'}:a),false);
   const simulate=(recovery:boolean)=>{
     const achieved=new Set(passed),attempts=[...source.attempts];
     const scheduled=new Set<number>();
@@ -97,7 +98,7 @@ export function projectOjtHorizon(source:AcademicProgressData,context:RiskContex
   return {available:issues.length===0,issues,actual:{status:actual.status,earnedCredits:actual.earnedCredits,
     missingCredits:actual.missingCredits,failedCourseCount:actual.unpassedCourseCount},enrolled,scheduled,
     recovery:{...recovery,kind:'OPTIMISTIC_BOUND' as const,feasibility:issues.length?'UNKNOWN':recovery.status==='ELIGIBLE'?'CONDITIONAL':'IMPOSSIBLE'},
-    lateCourses,timingUnknown,blocked,
+    lateCourses,timingUnknown,blocked,includingLate,
     limitations:['Kịch bản dự kiến giả định đạt môn đang học và môn theo lộ trình; chưa phải kết quả thực tế.',
       'Phương án bù là giới hạn lạc quan theo chuỗi tiên quyết, chưa xác nhận lớp mở, tải tín chỉ hoặc ngày công bố điểm; không phải đăng ký học lại.',
       'Ngày kết thúc học kỳ chỉ là mốc sớm nhất có thể hoàn thành, không thay thế ngày chốt điểm.']};

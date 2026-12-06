@@ -792,3 +792,13 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .login-bubble { animation: none; }
 }
+
+/* Decorative fireworks stop automatically; reduced motion shows static sparks. */
+.ojt-firework { position: absolute; width: 1px; height: 1px; }
+.ojt-firework span { position: absolute; width: 4px; height: 7px; border-radius: 999px; opacity: 0; animation: ojt-firework 2.4s ease-out var(--delay) 4; }
+@keyframes ojt-firework {
+  0% { opacity: 0; transform: rotate(var(--ray)) translateX(3px) scale(.4); }
+  15% { opacity: 1; }
+  65%, 100% { opacity: 0; transform: rotate(var(--ray)) translateX(34px) scale(.3); }
+}
+@media (prefers-reduced-motion: reduce) { .ojt-firework span { animation: none; opacity: .5; transform: rotate(var(--ray)) translateX(20px) scale(.5); } }

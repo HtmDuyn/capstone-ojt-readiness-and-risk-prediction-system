@@ -15,11 +15,10 @@ import { currentAssignment as findCurrentAssignment } from '../academic/academic
 import { studentAdmission } from '../admission.service';
 import { ownStudent,publicEligibility,type Row } from '../student-context.service';
 import { enrichStudentTasks,studentTaskProgress } from '../tasks/task.service';
-import { findAssessmentDeadline,findAssignmentSemester,findEligibilityCredits,findStudentProgramSemester,ojtSemesterExistsForOverview } from './overview.repository';
+import { findAssessmentDeadline,findAssignmentSemester,findEligibilityCredits,ojtSemesterExistsForOverview } from './overview.repository';
 
 async function currentConditionDecision(c:PoolClient,s:Row,term:number,source:Awaited<ReturnType<typeof loadAcademicProgress>>) {
-  const stage=(await findStudentProgramSemester(c, [s.StudentID])).rows[0]?.stage??null;
-  const condition=stage!==null&&stage<6?(await findEligibilityCredits(c, [s.ProgramID])).rows[0]:null;
+  const condition=(await findEligibilityCredits(c, [s.ProgramID])).rows[0];
   const rule=condition?{
     RuleSetID:null,ProgramID:s.ProgramID,OJTSemesterID:null,
     Version:0,Name:'Ngưỡng OJT theo khung chương trình',
@@ -27,7 +26,7 @@ async function currentConditionDecision(c:PoolClient,s:Row,term:number,source:Aw
   }:null;
   const evaluated=evaluateEligibility({student:{StudentID:s.StudentID,Status:s.Status,AccountStatus:s.AccountStatus},
     semester:{OJTSemesterID:term},rule,progress:progressFromData(source,false,false),attempts:source.attempts,aliases:source.aliases});
-  const current=stage!==null&&stage>=6?{...evaluated,status:'NOT_APPLICABLE',rule:null,missingCredits:null}:evaluated;
+  const current=evaluated;
   return {current,rule};
 }
 

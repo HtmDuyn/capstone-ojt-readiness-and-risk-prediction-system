@@ -37,13 +37,14 @@ export const StudentDashboard = () => {
     internship: { assignment: resource.data?.internship.assignment ?? null },
   } : null;
   const assignment = data?.internship.assignment ?? null;
-  const complete = !!assignment;
+  const completedOjt = assessment.data?.risk.completed === true;
+  const complete = !!assignment || completedOjt;
   const admission = data?.academic.admissionEligibility;
   const eligible = admission?.status === 'ELIGIBLE' && !admission.isStale;
   const steps = [
     { title: 'Xét điều kiện', description: eligible ? 'Có kết quả đủ điều kiện hiện hành' : 'Theo kết quả xác nhận của nhà trường', status: eligible || complete ? 'completed' : 'current' },
     { title: 'Đăng ký OJT', description: 'Nộp hồ sơ theo đợt đăng ký', status: complete ? 'completed' : eligible ? 'current' : 'upcoming' },
-    { title: 'Thực tập', description: assignment?.enterpriseName ?? 'Chờ doanh nghiệp tiếp nhận', status: complete ? 'current' : 'upcoming' },
+    { title: 'Thực tập', description: completedOjt ? 'Đã hoàn thành OJT202' : assignment?.enterpriseName ?? 'Chờ doanh nghiệp tiếp nhận', status: completedOjt ? 'completed' : complete ? 'current' : 'upcoming' },
   ];
 
   return <StudentPage title={'Xin chào, ' + (profile?.fullName ?? 'bạn') + '!'}
@@ -89,7 +90,7 @@ export const StudentDashboard = () => {
             <div className="flex h-full min-w-0 flex-col border-t border-slate-200 pt-5 md:border-l md:border-t-0 md:px-5 md:pt-0"><h3 className={heading}>Nhiệm vụ thực tập</h3><p className="mt-3 text-sm leading-relaxed text-slate-600">Xem nhiệm vụ được doanh nghiệp giao và gửi bài làm của bạn.</p><div className="mt-auto pt-3"><Link className={link} to="/student/internship-progress">Xem nhiệm vụ</Link></div></div>
             <div className="flex h-full min-w-0 flex-col border-t border-slate-200 pt-5 md:border-l md:border-t-0 md:pl-5 md:pt-0"><h3 className={heading}>Tư vấn lộ trình</h3><p className="mt-3 text-sm leading-relaxed text-slate-600">Xem các môn cần hoàn thành và yêu cầu tư vấn từ dịch vụ AI.</p><div className="mt-auto pt-3"><Link className={link} to="/student/risk-prediction">Xem rủi ro và lộ trình OJT</Link></div></div>
           </div>
-          {risk && <div className="mt-5 border-t border-slate-200 pt-5"><RecommendationSummary data={risk} embedded /></div>}
+          {risk && !risk.risk.completed && <div className="mt-5 border-t border-slate-200 pt-5"><RecommendationSummary data={risk} embedded /></div>}
         </section>
       </div>} />
   </StudentPage>;

@@ -7,7 +7,7 @@ import { type RiskAssessment } from '@/services/studentService';
 import { RiskOverview } from '../ojt-risk/RiskOverview';
 import { AcademicMetrics } from '../ojt-risk/AcademicMetrics';
 import { RiskInsights } from '../ojt-risk/RiskInsights';
-import { RiskSummaryGauge } from '../ojt-risk/RiskInsights';
+import { OjtRiskSummaryCard } from '../ojt-risk/OjtRiskSummaryCard';
 import { LearningRoadmap } from '../ojt-risk/LearningRoadmap';
 import { RoadmapNotes } from '../ojt-risk/LearningRoadmap';
 import { RecommendationSummary } from '../ojt-risk/RecommendationSummary';
@@ -41,6 +41,7 @@ export function OjtRiskPanel({showRefreshAction=true,compactTop=false,compactLay
   const resource=assessment??fallback;
   const {data,error,reload:refresh,currentAcademic}=resource;
   const loading=resource.pending;
+  if(data?.risk.completed)return <section id="ojt-risk" aria-label="Hoàn thành OJT" className="space-y-4">{renderDashboard?renderDashboard(data):<OjtRiskSummaryCard risk={data}/>}</section>;
   return <section id="ojt-risk" aria-label="Rủi ro và lộ trình OJT" aria-busy={loading} className={renderDashboard||compactLayout?'min-w-0 scroll-mt-6 space-y-4':`min-w-0 scroll-mt-6 space-y-5 rounded-[24px] bg-[#F8FAFC] sm:space-y-6 ${compactTop ? 'px-3 pb-3 pt-0 sm:px-5 sm:pb-5 lg:px-6 lg:pb-6' : 'p-3 sm:p-5 lg:p-6'}`}>
     {error&&<div role="alert" className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-rose-200 bg-rose-50 p-4"><div className="flex items-start gap-3"><CircleAlert size={20} className="mt-0.5 shrink-0 text-rose-600" aria-hidden="true"/><div><p className="text-sm font-semibold text-rose-900">{data?'Chưa thể cập nhật đánh giá':'Không tải được đánh giá OJT'}</p><p className="mt-1 max-w-xl text-sm leading-relaxed text-rose-700">{error}</p>{data&&<p className="mt-1 text-xs text-rose-700">Đang hiển thị kết quả đã tải trước đó.</p>}</div></div><div className="flex flex-wrap items-end gap-3"><button type="button" disabled={loading} onClick={refresh} className={`inline-flex items-center gap-2 rounded-xl border border-rose-200 bg-white px-3 py-2 text-sm font-semibold text-rose-800 disabled:opacity-50 ${focusClass}`}><RefreshCw size={14} aria-hidden="true"/>Thử lại</button></div></div>}
     {renderDashboard&&resource.refreshing&&<p role="status" className="text-xs text-slate-500">Đang cập nhật đánh giá rủi ro và lộ trình…</p>}
@@ -49,7 +50,7 @@ export function OjtRiskPanel({showRefreshAction=true,compactTop=false,compactLay
         <div className="mb-2 flex items-center gap-2"><span className="grid size-8 place-items-center rounded-lg bg-blue-50 text-blue-700"><Activity size={17} aria-hidden="true"/></span><h2 className="text-base font-bold tracking-tight text-slate-900">Tiến độ học tập</h2></div>
         <div className="grid min-w-0 gap-3 xl:grid-cols-3 xl:items-stretch">
           <div className="min-w-0 xl:col-span-2"><AcademicMetrics data={data} academicProgress={currentAcademic?.academicProgress} profileStyle /></div>
-          <RiskSummaryGauge data={data}/>
+          <OjtRiskSummaryCard risk={data}/>
         </div>
       </section>
       <section id="risk-insights" className={`${cardClass} min-w-0 scroll-mt-24 p-5 sm:p-6`} aria-label="Nguyên nhân rủi ro"><RiskInsights data={data} embedded profileStyle /></section>
