@@ -10,6 +10,7 @@ const item = {type:'object',properties:{
   studentCode:text,fullName:text,enterpriseName:text,
   ojtSemesterId:{...id,nullable:true,description:'Kỳ chứa ngày doanh nghiệp gửi điểm chính thức (giờ Việt Nam), không dùng kỳ tuyển dụng/phân công. null nếu dữ liệu cũ không có lịch kỳ tương ứng.'},
   semesterCode:{...text,nullable:true},
+  semesterName:{...text,nullable:true},
   status:{type:'string',enum:['SUBMITTED','PUBLISHED','CONFIRMED']},officialScore:{...score,nullable:true},overallScore:{...score,nullable:true},
   completionScore:{...score,nullable:true},attitudeScore:{...score,nullable:true},skillScore:{...score,nullable:true},
   publishedToStudent:{type:'boolean',description:'true after QHDN has published this evaluation to the student.'},
@@ -22,7 +23,7 @@ const item = {type:'object',properties:{
 }};
 
 const parameters = [
-  {in:'query',name:'source',schema:{type:'string',enum:['ACADEMIC_HISTORY']},description:'Read all OJT202 academic history, latest attempt per student and academic semester, without requiring enterprise evaluation or publication. outcome filters transcript status; scores come from the transcript.'},
+  {in:'query',name:'source',schema:{type:'string',enum:['ACADEMIC_HISTORY']},description:'Read OJT202 academic history, latest attempt per student and academic semester, only when that latest attempt is PASSED or FAILED, without requiring enterprise evaluation or publication. outcome filters transcript status; scores come from the transcript.'},
   {in:'query',name:'outcome',schema:{type:'string',enum:['PASSED','FAILED']},description:'Filter by OJT202 transcript outcome in the corresponding scoring semester.'},
   ...['resultId','studentId','ojtSemesterId','page','limit'].map(name=>({in:'query',name,schema:id})),
   {in:'query',name:'status',schema:{type:'string',enum:['SUBMITTED','PUBLISHED','CONFIRMED','PENDING_ACADEMIC_CONFIRMATION','REVISION_REQUESTED']},description:'QHDN: SUBMITTED/PUBLISHED. ACADEMIC: CONFIRMED reads published results; old pending/revision filters return empty lists.'},
@@ -40,11 +41,11 @@ const officialResultPaths: Record<string,any> = {
     description:'ADMIN/OJT_COORD xem điểm doanh nghiệp đã gửi: SUBMITTED chờ công bố, PUBLISHED đã công bố. ACADEMIC chỉ xem điểm QHDN đã công bố, trả status=CONFIRMED, officialScore=overallScore và confirmedAt=publishedAt để tương thích màn hình Đào tạo hiện có; không cần xác nhận. id/evaluationId là EvaluationID, resultId=null. Sinh viên chỉ xem điểm của mình sau công bố qua students/me/internships.',
     security:[{bearerAuth:[]}],parameters,responses}},
   '/api/ojt-results/publish':{post:{tags:['OJT results'],summary:'Công bố điểm OJT cho sinh viên',
-    description:'QHDN công bố trực tiếp tất cả đánh giá đủ điều kiện trong kỳ hoặc chỉ định evaluationIds. Sau commit sinh viên xem ngay điểm/nhận xét. Tạo thông báo hệ thống, xếp email nếu có địa chỉ email; không cần xác nhận Đào tạo và không ghi StudentCourseResults. Lặp lại không công bố trùng; toàn bộ thao tác trong cùng transaction.',
+    description:'QHDN công bố các đánh giá đủ điều kiện trong kỳ hoặc chỉ định evaluationIds. Trong cùng transaction, ghi điểm tổng và PASSED/FAILED của cột Kết quả QHDN vào lịch sử OJT202 (StudentCourseResults), cập nhật bản ghi đang học nếu có, giữ các lần học trước và tính lại kỳ. Dùng chung công thức ngưỡng OjtPassScore của khung với danh sách QHDN. Thiếu môn OJT202, ngưỡng đạt hoặc học kỳ sẽ rollback. Tạo thông báo và xếp email sau khi ghi lịch sử; không cần xác nhận Đào tạo. Lặp lại không thêm lần học hoặc thông báo trùng. Các kết quả đã công bố trước khi có đồng bộ không tự ghi bù.',
     security:[{bearerAuth:[]}],requestBody:{required:true,content:{'application/json':{schema:{type:'object',additionalProperties:false,
       required:['ojtSemesterId','reason'],properties:{ojtSemesterId:id,evaluationIds:{type:'array',minItems:1,maxItems:500,items:id},reason:{type:'string',minLength:1,maxLength:2000}}}}}},
     responses:{202:{description:'Notifications created and emails queued',content:{'application/json':{schema:{type:'object',properties:{success:{type:'boolean'},data:{type:'object',properties:{
-      ojtSemesterId:id,eligible:{type:'integer'},published:{type:'integer'},alreadyPublished:{type:'integer'},skipped:{type:'integer'},queuedEmails:{type:'integer'}
+      ojtSemesterId:id,eligible:{type:'integer'},published:{type:'integer'},alreadyPublished:{type:'integer'},skipped:{type:'integer'},queuedEmails:{type:'integer'},recordedCourseResults:{type:'integer',description:'Number of inserted or updated OJT202 academic history records.'}
     }}}}}}},401:{description:'Authentication required'},403:{description:'Role not permitted'}}}},
   '/api/ojt-semesters/{id}/results/export':{get:{tags:['OJT results'],summary:'Xuất danh sách điểm OJT chính thức',
     security:[{bearerAuth:[]}],parameters:[{in:'path',name:'id',required:true,schema:id},

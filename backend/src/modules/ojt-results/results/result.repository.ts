@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg';
 import { scoringSemesterJoin } from '../scoring/scoring-semester.repository';
+import { ojtOutcomeSql } from '../scoring/scoring.repository';
 
 export type ResultFilters = {
   status?: string;
@@ -15,7 +16,7 @@ export type ResultFilters = {
 };
 
 export async function transcriptResultPage(client:PoolClient,filter:ResultFilters,exportAll:boolean,limit:number,offset:number) {
-  const args:unknown[]=[],conditions:string[]=[];
+  const args:unknown[]=[],conditions:string[]=[`latest."Status" IN ('PASSED','FAILED')`];
   const add=(condition:string,value:unknown)=>{args.push(value);conditions.push(condition.replace('?',`$${args.length}`));};
   if(filter.outcome)add('latest."Status"=?',filter.outcome);
   if(filter.studentId!==undefined)add('latest."StudentID"=?',filter.studentId);
@@ -42,11 +43,11 @@ export async function transcriptResultPage(client:PoolClient,filter:ResultFilter
 
 const resultSelect = `SELECT ev.*,a."AssignmentID",a."StudentID",a."EnterpriseID",a."PositionID",
   scoring_term."OJTSemesterID",s."ProgramID",s."StudentCode",u."FullName",e."Name" AS "EnterpriseName",scoring_term."SemesterCode",
+  scoring_term."Name" AS "SemesterName",
   scoring_period."PeriodCode" AS "AcademicPeriodCode",scoring_period."Name" AS "AcademicPeriodName",scoring_year."YearCode" AS "AcademicYearCode",
   publication."SentAt" AS "PublishedAt",publication."NotificationID" IS NOT NULL AS "PublishedToStudent",ojt_history."Status" AS "Outcome",
   curriculum."OjtPassScore"::float8 AS "OjtPassScore",
-  CASE WHEN curriculum."OjtPassScore" IS NULL THEN NULL
-    WHEN ev."OverallScore">=curriculum."OjtPassScore" THEN 'PASSED' ELSE 'FAILED' END AS "CurriculumOutcome",
+  ${ojtOutcomeSql()} AS "CurriculumOutcome",
   CASE WHEN publication."NotificationID" IS NOT NULL THEN 'PUBLISHED' ELSE 'SUBMITTED' END AS "Status",
   CASE WHEN template."TemplateID" IS NULL THEN NULL ELSE jsonb_build_object('id',template."TemplateID",'code',template."Code",'name',template."Name",'version',template."Version",'criteria',template."Criteria") END AS "EvaluationTemplate"
   FROM "InternshipEvaluations" ev JOIN "InternshipAssignments" a ON a."AssignmentID"=ev."AssignmentID"
@@ -79,7 +80,7 @@ const buildQuery = (filter: ResultFilters) => {
   else if (filter.status) add(`CASE WHEN publication."NotificationID" IS NOT NULL THEN 'PUBLISHED' ELSE 'SUBMITTED' END`, filter.status);
   if (filter.publishedOnly) conditions.push('publication."NotificationID" IS NOT NULL');
   if (filter.outcome) add(filter.useCurriculumOutcome
-    ? `CASE WHEN curriculum."OjtPassScore" IS NULL THEN NULL WHEN ev."OverallScore">=curriculum."OjtPassScore" THEN 'PASSED' ELSE 'FAILED' END`
+    ? ojtOutcomeSql()
     : 'ojt_history."Status"', filter.outcome);
   if (filter.resultId !== undefined) add('ev."EvaluationID"', filter.resultId);
   if (filter.studentId !== undefined) add('a."StudentID"', filter.studentId);

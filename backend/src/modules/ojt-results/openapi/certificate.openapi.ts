@@ -3,7 +3,7 @@ export function describeOjtCertificates(spec: Record<string, any>) {
   const certificate = {type:'object',properties:{
     id,assignmentId:id,fileName:{type:'string'},mimeType:{type:'string',enum:['application/pdf','image/jpeg','image/png']},
     size:{type:'integer',maximum:10485760},sha256:{type:'string'},uploadedAt:{type:'string',format:'date-time'},
-    uploadedRole:{type:'string',enum:['ENTERPRISE','OJT_COORD','ADMIN']},enterpriseName:{type:'string'},semesterCode:{type:'string'},
+    uploadedRole:{type:'string',enum:['ENTERPRISE','OJT_COORD','ADMIN']},enterpriseName:{type:'string'},semesterCode:{type:'string'},semesterName:{type:'string'},
   }};
   const response = (data: unknown) => ({description:'Thành công',content:{'application/json':{schema:{type:'object',properties:{success:{type:'boolean'},data}}}}});
   const base = {tags:['OJT certificates'],security:[{bearerAuth:[]}],responses:{401:{description:'Chưa đăng nhập'},403:{description:'Sai vai trò hoặc không có quyền với sinh viên'},404:{description:'Không tìm thấy'},409:{description:'Hồ sơ thực tập không hợp lệ'}}};

@@ -315,6 +315,7 @@ export interface OjtResult {
   id: number;
   enterpriseName: string;
   semesterCode: string;
+  semesterName?: string | null;
   officialScore: number | null;
   overallScore: number | null;
   publishedAt: string | null;

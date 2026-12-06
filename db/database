@@ -1434,7 +1434,7 @@ CREATE TABLE public."StudentCourseResults" (
   CONSTRAINT "StudentCourseResults_pkey" PRIMARY KEY ("ResultID")
 );
 COMMENT ON COLUMN public."StudentCourseResults"."SemesterTaken" IS 'Course stage 0..9 from the assigned training program (ProgramCourses.RecommendedSemester or approved ComboCourses.Semester), independent of the calendar academic period.';
-COMMENT ON COLUMN public."StudentCourseResults"."Status" IS 'New API values: PASSED, FAILED, IN_PROGRESS, WITHDRAWN, RECOGNIZED. Imported status is authoritative; the API does not guess a passing score.';
+COMMENT ON COLUMN public."StudentCourseResults"."Status" IS 'PASSED, FAILED, IN_PROGRESS, WITHDRAWN, RECOGNIZED. Imported status is authoritative. QHDN publication stores the same PASSED/FAILED outcome shown in its result list, using the configured curriculum OjtPassScore.';
 CREATE TABLE public."StudentEnterpriseCoordination" (
   "CoordinationID" integer GENERATED ALWAYS AS IDENTITY (SEQUENCE NAME public."StudentEnterpriseCoordination_CoordinationID_seq" START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 CACHE 1) NOT NULL,
   "RegistrationID" integer NOT NULL,
