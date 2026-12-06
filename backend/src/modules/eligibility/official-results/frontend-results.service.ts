@@ -110,6 +110,7 @@ export async function saveOjtEligibilityResults(
     const ids = input.results.map(result => result.studentId);
     const students = await resultRepo.lockResultStudents(client,ids);
     if (students.length !== ids.length) throw invalid('One or more students do not exist or have been deleted.', 409, 'RESULT_STUDENT_NOT_FOUND');
+    if (students.some(row => row.HasPassedOjt202)) throw invalid('Sinh viên đã đạt OJT202 ở lần học mới nhất, không xét lại điều kiện OJT.', 409, 'OJT202_ALREADY_PASSED');
     if (students.some(row => row.Status !== 'ACTIVE' || row.AccountStatus !== 'ACTIVE')) throw invalid('All students and their accounts must be active.', 409, 'RESULT_STUDENT_INACTIVE');
     const inputTimes = new Map(input.results.map(row => [row.studentId, new Date(row.checkedAt).getTime()]));
     if (students.some(row => row.HistoryUpdatedAt && new Date(row.HistoryUpdatedAt).getTime() > inputTimes.get(row.StudentID)!)) throw invalid('Course history changed after calculation. Recalculate before saving.', 409, 'ELIGIBILITY_RESULT_STALE');
@@ -130,14 +131,11 @@ export async function saveOjtEligibilityResults(
       const minCredits = creditsByProgram.get(student.ProgramID)!;
       const meetsCondition = result.earnedCredits !== null && result.earnedCredits >= minCredits
         && (active.maxUnpassedCourses === undefined || result.unpassedCourseCount <= active.maxUnpassedCourses);
-      const status = student.HasPassedOjt202 ? 'ELIGIBLE'
-        : result.academicIssues.length ? 'REVIEW_REQUIRED'
+      const status = result.academicIssues.length ? 'REVIEW_REQUIRED'
         : meetsCondition ? 'ELIGIBLE' : 'NOT_ELIGIBLE';
-      if (result.status !== status && !student.HasPassedOjt202)
+      if (result.status !== status)
         throw invalid('OJT eligibility changed while the results were calculated. Recalculate before saving.', 409, 'ELIGIBILITY_STATUS_CHANGED');
-      const reasons = student.HasPassedOjt202
-        ? [...new Set([...result.reasons, PASSED_OJT202_REASON])]
-        : result.reasons;
+      const reasons = result.reasons;
       return { ...result, status, reasons, source: input.source, policyVersion: active.version, rule: { ...savedRule, minCredits }, programId: programs.get(result.studentId) ?? null };
     });
     await resultRepo.saveResults(client,records,batch.BatchID,batch.SavedAt,actorId);

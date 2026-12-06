@@ -3,7 +3,7 @@ import type { PoolClient } from 'pg';
 import { academicTransaction } from '../../academic/academic-transaction.service';
 import { loadAcademicProgress,progressFromData } from '../../students/progress/academic-progress';
 import { evaluateEligibility } from '../checks/eligibility.service';
-import { PASSED_OJT202_REASON,saveOjtEligibilityResults } from '../official-results/frontend-results.service';
+import { saveOjtEligibilityResults } from '../official-results/frontend-results.service';
 import * as assessmentRepo from './automatic-assessment.repository';
 
 type Milestone = 'BLOCK10' | 'BLOCK3' | 'SEMESTER';
@@ -71,9 +71,6 @@ export async function assessOjtStudents(
   await assessmentRepo.lockEligibilityAssessment(client);
 
   const excludedPassedOjt202Count = await assessmentRepo.passedOjt202StudentCount(client);
-  const passedReason = PASSED_OJT202_REASON;
-  const rule = { version: 0, minCredits: 0, defaultRule: true };
-  await assessmentRepo.markPassedOjt202Eligible(client,passedReason,actorId,rule);
 
   const students = await assessmentRepo.lockAssessmentStudents(client);
 

@@ -32,17 +32,6 @@ export const lockEligibilityAssessment = (c:PoolClient) => c.query("SELECT pg_ad
 export const passedOjt202StudentCount = async (c:PoolClient) => Number((await c.query(`SELECT count(*)::int AS count FROM "Students" s JOIN "Users" u USING ("UserID")
  WHERE s."DeletedAt" IS NULL AND s."Status"='ACTIVE' AND u."Status"='ACTIVE' AND ${latestOjt202PassedSql('s')}`)).rows[0].count);
 
-export const markPassedOjt202Eligible = (c:PoolClient,reason:string,actorId:number,rule:unknown) => c.query(`UPDATE "StudentOJTCalculatedResults" saved
- SET "Status"='ELIGIBLE',"ProgramID"=s."ProgramID","CheckedAt"=clock_timestamp(),"SavedAt"=clock_timestamp(),"SavedBy"=$2,
- "Result"=jsonb_set(jsonb_set(jsonb_set(jsonb_set(jsonb_set(COALESCE(saved."Result",'{}'::jsonb),'{status}','"ELIGIBLE"'::jsonb,true),
- '{checkedAt}',to_jsonb(clock_timestamp()),true),'{rule}',$3::jsonb || jsonb_build_object('minCredits',eligibility."Credits",'ruleSource','PROGRAM_ELIGIBILITY_CREDITS'),true),
- '{source}','"BACKEND"'::jsonb,true),'{reasons}',
- CASE WHEN COALESCE(saved."Result"->'reasons','[]'::jsonb) @> jsonb_build_array($1::text)
-  THEN COALESCE(saved."Result"->'reasons','[]'::jsonb)
-  ELSE COALESCE(saved."Result"->'reasons','[]'::jsonb) || jsonb_build_array($1::text) END,true)
- FROM "Students" s LEFT JOIN "ProgramEligibilityCredits" eligibility ON eligibility."ProgramID"=s."ProgramID"
- WHERE s."StudentID"=saved."StudentID" AND ${latestOjt202PassedSql('s')}`,[reason,actorId,JSON.stringify(rule)]);
-
 export const lockAssessmentStudents = async (c:PoolClient) => (await c.query(`SELECT s."StudentID",s."ProgramID",s."Status",u."Status" AS "AccountStatus",eligibility."Credits"::float8 AS "ProgramMinCredits"
  FROM "Students" s JOIN "Users" u USING ("UserID") LEFT JOIN "ProgramEligibilityCredits" eligibility ON eligibility."ProgramID"=s."ProgramID"
  WHERE s."DeletedAt" IS NULL AND s."Status"='ACTIVE' AND u."Status"='ACTIVE' AND NOT ${latestOjt202PassedSql('s')}
