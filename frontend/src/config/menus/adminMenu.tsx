@@ -6,6 +6,7 @@ import {
 import {
   Users,
   Activity,
+  SlidersHorizontal,
 } from 'lucide-react';
 
 import type { NavItem } from '@/types/common.types';
@@ -50,4 +51,10 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
     },
   },
 
+  {
+    id: 'ai-config',
+    label: 'Cấu hình AI',
+    path: '/admin/ai-config',
+    icon: <SlidersHorizontal size={20} />,
+  },
 ];

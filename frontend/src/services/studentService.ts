@@ -5,6 +5,7 @@ import { studentRead } from '../utils/student/studentReads';
 import { initializeStudentSnapshots, studentSnapshots } from '../utils/student/studentSnapshots';
 import { invalidateRecordReads, isRecordWrite, needsReadRefresh } from '../utils/shared/recordReadCache';
 import { friendlyErrorMessage } from '@/utils/shared/friendlyError';
+import type { MatchingWeights } from '@/utils/shared/matchingCriteria';
 
 import { downloadFile } from '@/utils/shared/downloadFile';
 import { validateTaskAttachment } from './taskSubmissionService';
@@ -480,7 +481,6 @@ export const cvAnalysisApi={
  })).data,
 };
 
-export type MatchingWeights={requiredSkills:number;suitableMajors:number;preferredSkills:number;otherRequirements:number};
 export interface JobMatch {
   rank:number; positionId:number; postId:number; title:string; company:{id:number;name:string};
   location:string|null; workMode:string|null; remainingSlots:number; deadlineAt:string|null;
@@ -495,9 +495,9 @@ export interface JobMatchingResult {
   analysisId:number; cvRevision:number; candidateCount:number; blockers:string[];
   zeroWeightedCandidateCount?:number; additionalPositionsPending?:boolean; weights?:MatchingWeights; matches:JobMatch[]; model?:string; generatedAt?:string; cached?:boolean; scoreMeaning:string;
 }
-export async function matchStudentJobs(windowId:number, signal:AbortSignal, weights?:MatchingWeights, includeExplanations=true) {
+export async function matchStudentJobs(windowId:number, signal:AbortSignal, includeExplanations=true) {
   const response = await apiRequest<{data:JobMatchingResult}>('/students/me/job-matches',{
-    method:'POST',data:{windowId,consent:true,weights,includeExplanations},signal,timeout:90000,
+    method:'POST',data:{windowId,consent:true,includeExplanations},signal,timeout:90000,
   });
   return response.data;
 }

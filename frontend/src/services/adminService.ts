@@ -1,6 +1,7 @@
 import { apiRequest } from './apiService';
 import { adminRead, ADMIN_SUMMARY_TTL } from '@/utils/admin/adminReadCache';
 import type { EmailDeliveryResult } from '@/utils/shared/emailDelivery';
+import type { MatchingWeights } from '@/utils/shared/matchingCriteria';
 export const ROLE_NAMES: Record<string, string> = { ADMIN: 'Quản trị viên', ACADEMIC: 'Phòng Đào tạo', OJT_COORD: 'Phòng Quan hệ Doanh nghiệp', STUDENT: 'Sinh viên', ENTERPRISE: 'Doanh nghiệp' };
 export interface Account { id: number; username: string; full_name: string; email: string; phone: string | null; role_id: number; role_code: string; status: string; created_at?: string; last_login_at?: string; studentId?: number | null; enterpriseId?: number | null }
 export interface AccountRole { id: number; code: 'STUDENT' | 'ACADEMIC' | 'OJT_COORD' | 'ENTERPRISE' | 'ADMIN'; name: string }
@@ -24,3 +25,24 @@ export const createAccount = (input: CreateAccountInput) => apiRequest<{ account
 export const updateAccount = (input: UpdateAccountInput) => apiRequest('/accounts/update', { method: 'PATCH', body: JSON.stringify(input) });
 export const resetAccountPassword = (userId: number) => apiRequest<{ data: { status: 'QUEUED' | 'SENT' } }>('/auth/users/password-reset', { method: 'POST', body: JSON.stringify({userId}) });
 export const resendAccountEmail = (email: string) => apiRequest('/imports/emails/resend', { method: 'POST', body: JSON.stringify({email}) });
+
+interface MatchingSettings {
+  weights: MatchingWeights;
+  defaults: MatchingWeights;
+}
+
+export interface AiProviderSettings {
+  enabled: boolean;
+  model: string | null;
+  apiKeyConfigured: boolean;
+  timeoutSeconds: number;
+}
+
+export const getAiProviderSettings = (signal: AbortSignal) =>
+  apiRequest<{ data: AiProviderSettings }>('/admin/ai-config/provider', { signal });
+
+const matchingSettingsPath = '/admin/ai-config/job-matching';
+export const getMatchingSettings = (signal: AbortSignal) =>
+  apiRequest<{ data: MatchingSettings }>(matchingSettingsPath, { signal });
+export const saveMatchingSettings = (weights: MatchingWeights) =>
+  apiRequest<{ data: MatchingSettings }>(matchingSettingsPath, { method: 'PUT', body: JSON.stringify(weights) });
