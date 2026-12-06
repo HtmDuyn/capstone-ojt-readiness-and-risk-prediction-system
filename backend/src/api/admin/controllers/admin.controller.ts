@@ -42,6 +42,6 @@ export const getMatchingSettings = handle(async () => ({
 export const getAiProviderSettings = handle(async () => geminiConfigurationSummary());
 
 export const updateMatchingSettings = handle(async req => ({
-  weights: await saveMatchingWeights(validateWeights(req.body)),
+  weights: await saveMatchingWeights(validateWeights(req.body), req.user!.userId),
   defaults: DEFAULT_WEIGHTS,
 }));

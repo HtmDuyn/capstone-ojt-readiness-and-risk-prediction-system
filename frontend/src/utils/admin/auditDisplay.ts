@@ -20,6 +20,7 @@ export const AUDIT_ENTITIES: Record<string, string> = {
   JobApplications: 'Hồ sơ ứng tuyển', ComboRegistrationWindows: 'Đợt đăng ký combo',
   StudentComboChoices: 'Lựa chọn combo', StudentCVFiles: 'Hồ sơ CV sinh viên',
   CVs: 'Hồ sơ CV sinh viên', Notifications: 'Thông báo',
+  JobMatchingSettings: 'Cấu hình AI',
 };
 
 export function entityLabel(entityType: string): string {
@@ -56,6 +57,7 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   SET_OJT_GRADE_MAPPING: 'Thiết lập quy đổi điểm OJT', SUBMIT: 'Nộp',
   SUBMIT_COMBO_CHOICE: 'Nộp lựa chọn combo', SYNC_OFFICIAL_OJT_GRADE: 'Đồng bộ điểm OJT chính thức',
   TRANSFER: 'Chuyển giao', UPDATE_ACADEMIC_PLACEMENT: 'Cập nhật phân nhóm học vụ',
+  UPDATE_AI_MATCHING_SETTINGS: 'Cập nhật trọng số AI',
   UPDATE_COMBO_WINDOW: 'Cập nhật đợt đăng ký combo', UPDATE_COURSE: 'Cập nhật môn học',
   UPLOAD: 'Tải tệp lên', UPLOAD_CV: 'Tải CV lên',
 };
@@ -77,6 +79,8 @@ const FIELD_NAMES: Record<string, string> = {
   mincredits: 'Tín chỉ tối thiểu', maxunpassedcourses: 'Số môn chưa đạt tối đa',
   mustchangepassword: 'Bắt buộc đổi mật khẩu', createdby: 'Người tạo', updatedby: 'Người cập nhật',
   actorrole: 'Vai trò thực hiện', enteredonbehalf: 'Nhập thay', source: 'Nguồn dữ liệu',
+  requiredskills: 'Kỹ năng bắt buộc', suitablemajors: 'Chuyên ngành phù hợp',
+  preferredskills: 'Kỹ năng ưu tiên', otherrequirements: 'Yêu cầu khác',
 };
 
 export const actionLabel = (action: string) => AUDIT_ACTIONS[action] || action;

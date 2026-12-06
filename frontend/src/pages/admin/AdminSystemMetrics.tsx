@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Activity, FileText, RefreshCw } from 'lucide-react';
 import AuditLogDetails from '@/components/admin/AuditLogDetails';
-import { accountActionLabel, entityLabel } from '@/components/admin/audit-display';
+import { accountActionLabel, entityLabel } from '@/utils/admin/auditDisplay';
 import { PageBanner } from '@/components/common/PageBanner';
 import { formatDate, getAuditLogs, type AuditFilters, type AuditLog } from '@/services/adminService';
 
