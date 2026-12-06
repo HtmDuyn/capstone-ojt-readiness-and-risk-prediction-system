@@ -109,10 +109,12 @@ export function Table({
   headers,
   children,
   align = "left",
+  leftAlignedHeaders = [],
 }: {
   headers: string[];
   children: ReactNode;
   align?: "left" | "center";
+  leftAlignedHeaders?: string[];
 }) {
   return (
     <div className="overflow-x-auto">
@@ -120,7 +122,11 @@ export function Table({
         <thead className="border-b bg-slate-50">
           <tr>
             {headers.map((h) => (
-              <th scope="col" className={'whitespace-nowrap p-3 ' + (h === 'STT' ? 'w-16 text-center' : '')} key={h}>
+              <th
+                scope="col"
+                className={'whitespace-nowrap p-3 ' + (h === 'STT' ? 'w-16 text-center' : leftAlignedHeaders.includes(h) ? 'text-left' : '')}
+                key={h}
+              >
                 {h}
               </th>
             ))}
