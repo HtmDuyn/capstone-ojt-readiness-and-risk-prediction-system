@@ -2121,6 +2121,7 @@ END IF;
 RETURN NULL;
 END $function$
 ;
+-- BEGIN STUDENT COURSE SEMESTER TAG
 CREATE OR REPLACE FUNCTION public."StudentCourseSemesterTag"(student_id integer)
 RETURNS integer
 LANGUAGE sql
@@ -2139,6 +2140,7 @@ JOIN LATERAL (
 WHERE s."StudentID"=student_id AND s."DeletedAt" IS NULL
 $function$
 ;
+-- END STUDENT COURSE SEMESTER TAG
 CREATE OR REPLACE VIEW public."TrainingProgramCohorts" WITH (security_invoker=true) AS
 SELECT p."ProgramID",
     c."CohortID",
