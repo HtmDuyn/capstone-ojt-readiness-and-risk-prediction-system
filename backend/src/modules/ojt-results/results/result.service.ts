@@ -28,7 +28,8 @@ export async function list(params:Row,semesterId?:number,exportAll=false,student
   const transcript=params.source===undefined?false:enumValue(params.source,['ACADEMIC_HISTORY'],'source')==='ACADEMIC_HISTORY';
   // Accept the previous query flag for older clients; all QHDN reads now include submitted scores.
   if(params.includeUntransferred!==undefined)enumValue(params.includeUntransferred,['true','false'],'includeUntransferred');
-  const filter: ResultFilters = { publishedOnly: studentUserId !== undefined || academicView };
+  const filter: ResultFilters = { publishedOnly: studentUserId !== undefined || academicView,
+    useCurriculumOutcome: !transcript && !academicView && studentUserId === undefined && !exportAll };
   if(params.outcome!==undefined)filter.outcome=enumValue(params.outcome,['PASSED','FAILED'],'outcome');
   if(params.status!==undefined){
     const status=enumValue(params.status,academicView?['CONFIRMED','PENDING_ACADEMIC_CONFIRMATION','REVISION_REQUESTED','PUBLISHED','SUBMITTED']:['SUBMITTED','PUBLISHED'],'status');
@@ -63,7 +64,9 @@ export async function list(params:Row,semesterId?:number,exportAll=false,student
     const items=rows.map(row=>{
       const result=resultApi(row);
       // Preserve the existing read contract of the Education screen without requiring its confirmation action.
-      return academicView?{...result,status:'CONFIRMED',confirmedAt:result.publishedAt,confirmedBy:null}:result;
+      if (academicView) return {...result,status:'CONFIRMED',confirmedAt:result.publishedAt,confirmedBy:null};
+      if (studentUserId !== undefined || exportAll) return result;
+      return {...result,ojtPassScore:row.OjtPassScore??null,outcome:row.CurriculumOutcome??null};
     });
     return {items:await enrichListRows(c,items),total,...(exportAll?{ojtSemesterId:semesterId}:{page:p.page,limit:p.limit})};
   },existingClient);

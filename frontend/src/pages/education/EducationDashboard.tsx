@@ -3,8 +3,7 @@ import { CohortResultsChart } from '@/components/education/CohortResultsChart';
 import { OjtResultDonut } from '@/components/education/OjtResultDonut';
 import { PageBanner } from '@/components/common/PageBanner';
 import { useEducationDashboard } from '@/hooks/education/useEducationDashboard';
-import { formatNumber, formatPercent } from '@/utils/education/educationDashboard';
-import { AlertTriangle, BarChart3, BookOpen, CalendarDays, CheckCircle2, FileDown, Info, PieChart, Users } from 'lucide-react';
+import { AlertTriangle, BarChart3, CalendarDays, CheckCircle2, FileDown, Info, PieChart, Users } from 'lucide-react';
 import React from 'react';
 import { EducationLearningStatistics } from '@/components/education/EducationLearningStatistics';
 

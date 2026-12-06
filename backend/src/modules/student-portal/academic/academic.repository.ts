@@ -1,6 +1,6 @@
 import type { PoolClient } from 'pg';
 
-export const assessmentDeadline = async (c: PoolClient, semesterId: number) => (await c.query('SELECT "ClosesAt" AS "assessmentDeadline","AssessmentAcademicPeriodID" AS "assessmentAcademicPeriodId" FROM "OJTAssessmentWindows" WHERE "OJTSemesterID"=$1',[semesterId])).rows[0]??null;
+export const assessmentDeadline = async (c: PoolClient, semesterId: number) => (await c.query(`SELECT "ClosesAt" AS "assessmentDeadline","AssessmentAcademicPeriodID" AS "assessmentAcademicPeriodId" FROM "OJTAssessmentWindows" WHERE "OJTSemesterID"=$1 AND "Status" IN ('OPEN','CLOSED')`,[semesterId])).rows[0]??null;
 
 export const prerequisiteGroups = async (c: PoolClient, programId: number) => (await c.query(`SELECT g."ProgramCourseID" AS "requirementId",g."MinimumPassed" AS "minimumPassed",
   COALESCE(jsonb_agg(m."CourseID") FILTER(WHERE m."CourseID" IS NOT NULL),'[]'::jsonb) AS "courseIds"
@@ -27,7 +27,7 @@ export const setNotificationRead = async (c: PoolClient, id: number, userId: num
 
 export const unreadNotifications = async (c: PoolClient, userId: number) => (await c.query('SELECT count(*)::int AS n FROM "Notifications" WHERE "UserID"=$1 AND COALESCE("IsRead",false)=false',[userId])).rows[0].n;
 
-export const currentAssignment = async (c: PoolClient, studentId: number, semesterId: number | null, assignmentId: number | null) => (await c.query(`SELECT a."AssignmentID" AS id,a."StudentID" AS "studentId",a."EnterpriseID" AS "enterpriseId",
+export const currentAssignment = async (c: PoolClient, studentId: number, semesterId: number | null, assignmentId: number | null, activeOnly = false) => (await c.query(`SELECT a."AssignmentID" AS id,a."StudentID" AS "studentId",a."EnterpriseID" AS "enterpriseId",
   e."Name" AS "enterpriseName",a."PositionID" AS "positionId",p."Title" AS title,p."OJTSemesterID" AS "ojtSemesterId",
   a."CoordinationID" AS "coordinationId",co."RegistrationID" AS "registrationId",
   jsonb_build_object('id',registration."RegistrationID",'studentId',registration."StudentID",'ojtSemesterId',registration."OJTSemesterID",'windowId',registration."WindowID",'status',registration."Status",'registeredAt',registration."RegisteredAt",'application',registration."Application"-'cvUrl') AS registration,
@@ -40,5 +40,9 @@ export const currentAssignment = async (c: PoolClient, studentId: number, semest
   JOIN "OJTRegistrations" registration ON registration."RegistrationID"=co."RegistrationID"
   LEFT JOIN "Users" supervisor ON supervisor."UserID"=a."AcademicSupervisorID"
   WHERE a."StudentID"=$1 AND ($3::int IS NOT NULL OR COALESCE(UPPER(a."Status"),'') NOT IN ('CANCELLED','CANCELED'))
-  AND ($2::int IS NULL OR p."OJTSemesterID"=$2) AND ($3::int IS NULL OR a."AssignmentID"=$3) ORDER BY a."AssignmentID" DESC LIMIT 1`,
-  [studentId,semesterId,assignmentId])).rows[0];
+  AND ($2::int IS NULL OR p."OJTSemesterID"=$2) AND ($3::int IS NULL OR a."AssignmentID"=$3)
+  AND (NOT $4::boolean OR UPPER(a."Status") IN ('ACTIVE','IN_PROGRESS') OR (
+    UPPER(a."Status")='ASSIGNED' AND (statement_timestamp() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date BETWEEN a."StartDate" AND a."EndDate"
+  ))
+  ORDER BY a."AssignmentID" DESC LIMIT 1`,
+  [studentId,semesterId,assignmentId,activeOnly])).rows[0];

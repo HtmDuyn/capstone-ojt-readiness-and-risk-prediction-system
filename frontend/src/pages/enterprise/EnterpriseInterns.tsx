@@ -5,12 +5,9 @@ import { AssignedTasks, TaskSummary, taskStatusLabels, useAssignedTasks } from '
 import { PageBanner } from '@/components/common/PageBanner';
 import {
   CheckSquare,
-  Square,
   Search,
-  AlertTriangle,
   Users,
   Trash2,
-  Check,
   Briefcase,
   ListTodo,
   Eye,
@@ -89,11 +86,7 @@ const getApiErrorMessage = (error: unknown): string | null => {
   return friendlyErrorMessage(error, 'Không thể hoàn thành yêu cầu lúc này. Vui lòng thử lại.');
 };
 
-type InternStatusFilter = 'ALL' | 'ONGOING' | 'RISK';
 type TaskStatusFilter = 'ALL' | InternTask['status'];
-
-const isInternStatusFilter = (value: string): value is InternStatusFilter =>
-  value === 'ALL' || value === 'ONGOING' || value === 'RISK';
 
 const isTaskStatusFilter = (value: string): value is TaskStatusFilter =>
   value === 'ALL' || value === 'TODO' || value === 'OVERDUE' || value === 'DONE';
@@ -177,7 +170,6 @@ export const EnterpriseInterns: React.FC = () => {
     };
   }, [fetchInternships]);
 
-
   // Selected intern for task detail modal
   const [viewingId, setViewingId] = useState<string | null>(null);
   const viewingIntern = interns.find(intern => intern.id === viewingId);
@@ -190,8 +182,6 @@ export const EnterpriseInterns: React.FC = () => {
   // Modal State for task assignment
   const [showAddTaskModal, setShowAddTaskModal] = useState(false);
   const [modalSelectedInternIds, setModalSelectedInternIds] = useState<string[]>([]);
-  const [modalSearchTerm, setModalSearchTerm] = useState('');
-  const [modalStatusFilter, setModalStatusFilter] = useState<InternStatusFilter>('ALL');
   const [taskSubmitting, setTaskSubmitting] = useState(false);
   const [taskSubmitError, setTaskSubmitError] = useState<string | null>(null);
   const taskRequestRef = useRef<{ signature: string; idempotencyKey: string } | null>(null);
@@ -356,8 +346,6 @@ export const EnterpriseInterns: React.FC = () => {
         ? null
         : 'Chưa có thực tập sinh có thể nhận nhiệm vụ.'
     );
-    setModalSearchTerm('');
-    setModalStatusFilter('ALL');
     setShowAddTaskModal(true);
   };
 
@@ -407,42 +395,6 @@ export const EnterpriseInterns: React.FC = () => {
       deadline: deadline+'T23:59',
     }));
     setTaskSubmitError(null);
-  };
-
-  // Filtered interns for modal checkbox list
-  const filteredModalInterns = useMemo(() => {
-    return periodInterns.filter((intern) => {
-      if (!isTaskAssignable(intern)) return false;
-      const matchSearch =
-        intern.fullName.toLowerCase().includes(modalSearchTerm.toLowerCase()) ||
-        intern.studentCode.toLowerCase().includes(modalSearchTerm.toLowerCase()) ||
-        intern.position.toLowerCase().includes(modalSearchTerm.toLowerCase());
-      const matchStatus = modalStatusFilter === 'ALL' || intern.status === modalStatusFilter;
-      return matchSearch && matchStatus;
-    });
-  }, [periodInterns, modalSearchTerm, modalStatusFilter]);
-
-  const allFilteredModalSelected =
-    filteredModalInterns.length > 0 &&
-    filteredModalInterns.every((i) => modalSelectedInternIds.includes(i.id));
-
-  const handleToggleSelectAllModal = () => {
-    if (allFilteredModalSelected) {
-      const filteredIds = new Set(filteredModalInterns.map((i) => i.id));
-      setModalSelectedInternIds((prev) => prev.filter((id) => !filteredIds.has(id)));
-    } else {
-      const newIds = new Set([
-        ...modalSelectedInternIds,
-        ...filteredModalInterns.map((i) => i.id),
-      ]);
-      setModalSelectedInternIds(Array.from(newIds));
-    }
-  };
-
-  const handleToggleModalSelectIntern = (id: string) => {
-    setModalSelectedInternIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
   };
 
   // Handle task submission (bulk or single)

@@ -16,12 +16,12 @@ import { CV_SCHEMA_VERSION, validateCvProfile } from "../cv/cv-profile.schema";
 import { ownStudent, type Row } from "../student-context.service";
 import { currentAssessedCandidates } from "./matching-snapshot";
 import { assessmentStore } from "./assessment-cache";
+import { readMatchingWeights } from "./matching-settings.repository";
 import { geminiConfig } from "../../../shared/gemini";
 import {
   assessJobs,
   explainJobs,
   rankAssessments,
-  validateWeights,
 } from "./gemini-matching.provider";
 import {
   matchingCvContext,
@@ -273,12 +273,11 @@ const cache = new Map<string, { expires: number; result: Row }>();
 const running = new Map<string, Promise<Row>>();
 
 export async function matchStudentJobs(body: unknown, actor: Actor) {
-  const b = inputObject(body, ["windowId", "consent", "weights", "includeExplanations"]);
+  const b = inputObject(body, ["windowId", "consent", "includeExplanations"]);
   if (b.includeExplanations !== undefined && typeof b.includeExplanations !== 'boolean')
     throw invalid('includeExplanations phải là boolean.', 400, 'MATCHING_INVALID_OPTIONS');
   const includeExplanations = b.includeExplanations !== false;
   const windowId = positiveId(b.windowId, "windowId");
-  const weights = validateWeights(b.weights);
   if (b.consent !== true)
     throw invalid(
       "Cần đồng ý gửi hồ sơ nghề nghiệp đã xác nhận đến Gemini để xếp hạng.",
@@ -300,6 +299,7 @@ export async function matchStudentJobs(body: unknown, actor: Actor) {
     };
     if (!before.candidates.length)
       return { ...base, status: before.status, matches: [] };
+    const weights = await readMatchingWeights();
     const config = geminiConfig();
     const key = digest({
       student: before.studentId,

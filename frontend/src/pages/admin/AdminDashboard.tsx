@@ -91,7 +91,7 @@ export default function AdminDashboard() {
     { title: 'Tài khoản mới trong 30 ngày', value: summary?.newAccounts30 ?? null, description: 'Được tạo trong 30 ngày gần nhất', icon: UserRoundPlus },
   ];
   return <div className="mx-auto max-w-[1440px] space-y-5">
-    <PageBanner title="Trung tâm Quản trị Hệ thống" badge={<span className="rounded-full border border-white/25 bg-white/15 px-2.5 py-1 text-xs font-semibold text-white">Quản trị viên</span>}
+    <PageBanner variant="admin" title="Trung tâm Quản trị Hệ thống"
       description="Tổng quan tài khoản, sinh viên và doanh nghiệp" />
     {error && <div role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">{error} <button type="button" onClick={() => void load()} className="font-semibold underline">Thử lại</button></div>}
     <section aria-label="Tổng quan tài khoản" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{cards.map(({ title, value, description, icon: Icon }) =>

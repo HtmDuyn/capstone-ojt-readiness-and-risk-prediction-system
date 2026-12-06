@@ -38,7 +38,7 @@ function StudentShell() {
     <div className="app-background" aria-hidden="true" />
     <Sidebar navItems={navItems} title="FPT University" subtitle="Cổng Sinh viên" homePath="/student/dashboard"
       isOpenMobile={menuOpen} onCloseMobile={() => setMenuOpen(false)} onLogout={handleLogout} />
-    <div className="relative z-10 flex min-h-screen flex-1 flex-col transition-all duration-300 lg:pl-[76px] lg:peer-hover:pl-[260px]">
+    <div className="relative z-10 flex min-h-screen flex-1 flex-col transition-all duration-300 lg:pl-[260px]">
       <StudentHeader user={{
         fullName:profile?.fullName || user?.name || 'Sinh viên', email:profile?.email || user?.email || '',
         code:profile?.studentCode, subtitle:[profile?.studentCode,profile?.currentSemester != null ? `Kỳ ${profile.currentSemester}` : null].filter(Boolean).join(' - ') || 'Sinh viên',

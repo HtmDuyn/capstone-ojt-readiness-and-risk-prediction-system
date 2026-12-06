@@ -1,5 +1,5 @@
 import {RecruitmentRequirements} from '@/components/common/RecruitmentRequirements';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { CheckCircle2, Download, Eye, FileText, Loader2, RefreshCw, XCircle } from 'lucide-react';
 import { enterpriseService, type EnterpriseCandidateItem } from '@/services/enterpriseService';
 import { WorkflowModal, workflowSecondary } from '@/components/qhdn/StudentWorkflowUi';
@@ -19,15 +19,6 @@ async function cvError(error: unknown) {
     try { const body = JSON.parse(await data.text()); if (body.message) return friendlyErrorMessage(body.message, 'Không thể tải CV lúc này. Vui lòng thử lại.'); } catch { /* Dùng thông báo mặc định nếu Blob không phải JSON. */ }
   }
   return friendlyErrorMessage(error, 'Không thể tải CV lúc này. Vui lòng thử lại.');
-}
-
-function Fields({ items }: { items: [string, ReactNode][] }) {
-  return <dl className="grid min-w-0 gap-3 text-sm sm:grid-cols-2">
-    {items.map(([label, value]) => <div key={label} className="min-w-0 rounded-xl bg-slate-50 p-3">
-      <dt className="text-xs text-slate-500">{label}</dt>
-      <dd className="mt-1 whitespace-pre-wrap font-medium text-slate-800 [overflow-wrap:anywhere]">{value}</dd>
-    </div>)}
-  </dl>;
 }
 
 // Tải CV đúng theo hồ sơ ứng tuyển đang mở, dùng mã hồ sơ để gọi API có xác thực.

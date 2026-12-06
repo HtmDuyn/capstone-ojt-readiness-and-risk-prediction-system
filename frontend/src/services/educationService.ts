@@ -321,7 +321,6 @@ export const curriculumService = {
   commitCurriculumImport,
 };
 
-const getString = (value: unknown) => value == null ? '' : String(value).trim();
 type DataObject = Record<string, unknown>;
 
 const asObject = (value: unknown): DataObject | null =>
@@ -633,12 +632,6 @@ const requestJson = async <T>(
     );
   }
 };
-
-const postJson = <T>(path: string, body: unknown) =>
-  requestJson<T>(path, {
-    method: "POST",
-    body: JSON.stringify(body),
-  });
 
 const patchJson = <T>(path: string, body: unknown) =>
   requestJson<T>(path, {

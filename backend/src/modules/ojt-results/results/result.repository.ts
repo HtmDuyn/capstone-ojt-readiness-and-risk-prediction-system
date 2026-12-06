@@ -4,6 +4,7 @@ import { scoringSemesterJoin } from '../scoring/scoring-semester.repository';
 export type ResultFilters = {
   status?: string;
   outcome?: string;
+  useCurriculumOutcome?: boolean;
   noMatches?: boolean;
   publishedOnly: boolean;
   resultId?: number;
@@ -43,11 +44,15 @@ const resultSelect = `SELECT ev.*,a."AssignmentID",a."StudentID",a."EnterpriseID
   scoring_term."OJTSemesterID",s."ProgramID",s."StudentCode",u."FullName",e."Name" AS "EnterpriseName",scoring_term."SemesterCode",
   scoring_period."PeriodCode" AS "AcademicPeriodCode",scoring_period."Name" AS "AcademicPeriodName",scoring_year."YearCode" AS "AcademicYearCode",
   publication."SentAt" AS "PublishedAt",publication."NotificationID" IS NOT NULL AS "PublishedToStudent",ojt_history."Status" AS "Outcome",
+  curriculum."OjtPassScore"::float8 AS "OjtPassScore",
+  CASE WHEN curriculum."OjtPassScore" IS NULL THEN NULL
+    WHEN ev."OverallScore">=curriculum."OjtPassScore" THEN 'PASSED' ELSE 'FAILED' END AS "CurriculumOutcome",
   CASE WHEN publication."NotificationID" IS NOT NULL THEN 'PUBLISHED' ELSE 'SUBMITTED' END AS "Status",
   CASE WHEN template."TemplateID" IS NULL THEN NULL ELSE jsonb_build_object('id',template."TemplateID",'code',template."Code",'name',template."Name",'version',template."Version",'criteria',template."Criteria") END AS "EvaluationTemplate"
   FROM "InternshipEvaluations" ev JOIN "InternshipAssignments" a ON a."AssignmentID"=ev."AssignmentID"
   JOIN "StudentEnterpriseCoordination" co ON co."CoordinationID"=a."CoordinationID"
   JOIN "Students" s ON s."StudentID"=a."StudentID" JOIN "Users" u ON u."UserID"=s."UserID"
+  LEFT JOIN "TrainingPrograms" curriculum ON curriculum."ProgramID"=s."ProgramID"
   JOIN "Enterprises" e ON e."EnterpriseID"=a."EnterpriseID" JOIN "OJTSemesters" t ON t."OJTSemesterID"=co."OJTSemesterID"
   ${scoringSemesterJoin()}
   LEFT JOIN LATERAL (
@@ -73,7 +78,9 @@ const buildQuery = (filter: ResultFilters) => {
   if (filter.noMatches) conditions.push('false');
   else if (filter.status) add(`CASE WHEN publication."NotificationID" IS NOT NULL THEN 'PUBLISHED' ELSE 'SUBMITTED' END`, filter.status);
   if (filter.publishedOnly) conditions.push('publication."NotificationID" IS NOT NULL');
-  if (filter.outcome) add('ojt_history."Status"', filter.outcome);
+  if (filter.outcome) add(filter.useCurriculumOutcome
+    ? `CASE WHEN curriculum."OjtPassScore" IS NULL THEN NULL WHEN ev."OverallScore">=curriculum."OjtPassScore" THEN 'PASSED' ELSE 'FAILED' END`
+    : 'ojt_history."Status"', filter.outcome);
   if (filter.resultId !== undefined) add('ev."EvaluationID"', filter.resultId);
   if (filter.studentId !== undefined) add('a."StudentID"', filter.studentId);
   if (filter.studentUserId !== undefined) add('s."UserID"', filter.studentUserId);

@@ -17,7 +17,8 @@ const item = {type:'object',properties:{
   confirmedAt:{type:'string',format:'date-time',nullable:true,description:'Compatibility alias for publication time in the unchanged Education view.'},
   comments:{type:'string',nullable:true},evaluatedBy:id,
   source:{type:'string',enum:['ENTERPRISE_EVALUATION','QHDN_PUBLICATION']},
-  outcome:{type:'string',enum:['PASSED','FAILED'],nullable:true,description:'Latest OJT202 attempt in the scoring academic semester, including its Block 3. Null when no PASSED/FAILED result is recorded; never inferred from a score.'}
+  outcome:{type:'string',enum:['PASSED','FAILED'],nullable:true,description:'ACADEMIC_HISTORY reads the latest OJT202 transcript attempt per academic semester; no score threshold is inferred. QHDN/Admin evaluation lists compare enterprise scores with the curriculum pass threshold.'},
+  ojtPassScore:{...score,nullable:true,description:'Curriculum score threshold for QHDN/Admin evaluation lists, not used to infer academic-history results.'}
 }};
 
 const parameters = [

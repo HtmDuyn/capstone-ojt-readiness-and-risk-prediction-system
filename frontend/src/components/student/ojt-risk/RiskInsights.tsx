@@ -1,6 +1,6 @@
 import { BookOpenCheck,CalendarClock,CheckCircle2,GitBranch,Layers3,Route,TriangleAlert,type LucideIcon } from 'lucide-react';
 import type { RiskAssessment } from '@/services/studentService';
-import { Badge,cardClass,SectionTitle } from './risk-ui';
+import { Badge,cardClass,riskTheme,SectionTitle } from './risk-ui';
 
 const labels:Record<string,{title:string;icon:LucideIcon}>={
   CREDIT_SHORTFALL:{title:'Tín chỉ cần bổ sung',icon:Layers3},EXCESS_DEBT:{title:'Số môn chưa đạt vượt giới hạn',icon:BookOpenCheck},
@@ -31,7 +31,7 @@ export function RiskInsights({data,embedded=false,rows=false,profileStyle=false}
 export function RiskSummaryGauge({data}:{data:RiskAssessment}){
   const level=data.risk.level;
   const tone=level==='LOW'?'#10b981':level==='MEDIUM'?'#f59e0b':level==='HIGH'?'#f43f5e':'#94a3b8';
-  const label=level==='LOW'?'Thấp':level==='MEDIUM'?'Trung bình':level==='HIGH'?'Cao':'Chưa đủ dữ liệu';
+  const label=riskTheme[level].label;
   const progress=level==='LOW'?34:level==='MEDIUM'?67:level==='HIGH'?100:0;
   return <aside aria-label="Đánh giá rủi ro tổng quan" className="flex h-full min-w-0 flex-col items-center justify-center rounded-2xl border border-slate-200 bg-gradient-to-b from-white to-slate-50 p-3 text-center sm:p-4"><h3 className="self-start text-sm font-bold text-slate-800">Đánh giá tổng quan</h3><svg viewBox="0 0 160 100" className="mt-1 w-40 max-w-full" role="img" aria-label={`Mức độ rủi ro OJT: ${label}`}><path d="M 15 85 A 65 65 0 0 1 145 85" fill="none" stroke="#e2e8f0" strokeWidth="12" strokeLinecap="round"/><path d="M 15 85 A 65 65 0 0 1 145 85" fill="none" stroke={tone} strokeWidth="12" strokeLinecap="round" pathLength="100" strokeDasharray={`${progress} 100`}/></svg><p className="-mt-9 text-lg font-extrabold" style={{color:tone}}>{label}</p><p className="mt-3 text-[11px] text-slate-500">Mức độ rủi ro OJT</p><p className="mt-2 text-xs leading-relaxed text-slate-600">{level==='LOW'?'Bạn đang ở mức rủi ro thấp. Tiếp tục theo dõi kết quả học tập.':level==='INSUFFICIENT_DATA'?'Cần bổ sung dữ liệu để đánh giá chính xác hơn.':'Ưu tiên xử lý các yếu tố được nêu trong phân tích.'}</p></aside>;
 }
