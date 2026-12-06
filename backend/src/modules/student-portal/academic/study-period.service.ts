@@ -1,3 +1,4 @@
+import { inferTranscriptSemester } from '../../students/profiles/student-semester.policy';
 import type { PoolClient } from 'pg';
 import { readTransaction } from '../../../database/read-transaction';
 import { type Actor } from '../../../shared/actor.types';
@@ -14,28 +15,13 @@ import { findCurrentPeriodDate,findPeriodStaffName,findStudentOjtSemester,findSt
 
 // Show this student's study periods and any upcoming semester with a recorded OJT enrollment.
 export async function studyPeriodsWithClient(c: PoolClient, student: Row) {
-  const items = (await findStudyPeriodOwner(c, [student.StudentID, student.CurrentSemester])).rows;
+  const items = (await findStudyPeriodOwner(c, [student.StudentID])).rows;
   return { items, currentAcademicPeriodId: items.find(item => item.isCurrent)?.id ?? items[0]?.id ?? null };
 }
 
 export async function studyPeriods(params: Row, actor: Actor) {
   if (Object.keys(params).length) throw invalid('This endpoint does not accept query parameters.');
   return readTransaction(async c => studyPeriodsWithClient(c, await ownStudent(c, actor)));
-}
-
-// A retake does not count as a second subject in the same recorded semester.
-export function inferStudySemester(attempts: Awaited<ReturnType<typeof loadAcademicProgress>>['attempts']): number | null {
-  const subjectsBySemester = new Map<number, Set<number>>();
-  let latest: number | null = null;
-  for (const { courseId, semesterTaken, status } of attempts) {
-    if (!Number.isInteger(semesterTaken) || semesterTaken < 0 || semesterTaken > 9
-      || !['IN_PROGRESS', 'PASSED', 'FAILED', 'RECOGNIZED'].includes(status)) continue;
-    const subjects = subjectsBySemester.get(semesterTaken) ?? new Set<number>();
-    subjects.add(courseId);
-    subjectsBySemester.set(semesterTaken, subjects);
-    if (subjects.size >= 2 && (latest === null || semesterTaken > latest)) latest = semesterTaken;
-  }
-  return latest;
 }
 
 export async function studyOverview(params: Row, actor: Actor) {
@@ -56,7 +42,8 @@ export async function studyOverview(params: Row, actor: Actor) {
     // Live reads include the latest grades, retakes and confirmed choices, with
     // no cutoff inherited from an expired academic period.
     const source = await loadAcademicProgress(c, student.StudentID, undefined, cutoff ?? undefined);
-    const currentSemester = historical ? period!.curriculumSemester : inferStudySemester(source.attempts);
+    const currentSemester = historical ? period!.curriculumSemester : student.CurrentSemester ?? null;
+    const actualSemester = inferTranscriptSemester(source.attempts);
     const progress = progressFromData(source,false,false);
     // Resolve the single OJT target internally; it is not the student's study filter.
     const target = (await findStudentOjtSemester(c, [student.StudentID,student.ProgramID])).rows[0]?.OJTSemesterID ?? null;
@@ -75,7 +62,7 @@ export async function studyOverview(params: Row, actor: Actor) {
       const plan = canPlan ? await coursePlanWithClient(c, student.StudentID, reads) : null;
       const identity = (await findPeriodStaffName(c, [actor.userId])).rows[0];
       assessment = buildRiskAndRoadmap({ id: student.StudentID, fullName: identity.FullName, studentCode: student.StudentCode,
-        currentSemester, actualSemester: student.ActualSemester ?? null, ojtSemesterId: target, academic, academicProgress: progress }, plan);
+        currentSemester, actualSemester, ojtSemesterId: target, academic, academicProgress: progress }, plan);
     }
     const aliasMap = new Map<number, number>(source.aliases.map(alias => [alias.SourceCourseID, alias.TargetCourseID]));
     const canonicalCourseId = (courseId: number) => {
@@ -99,7 +86,7 @@ export async function studyOverview(params: Row, actor: Actor) {
       : item.periodStartDate }));
     // The student transcript displays a weighted average of stored ten-point scores.
     const displayProgress = progressFromData({ ...source, policy: { GpaScale: 10 } }, false, false);
-    return { period, currentSemester, actualSemester: historical ? null : student.ActualSemester ?? null, historical, cutoff,
+    return { period, currentSemester, actualSemester, historical, cutoff,
       academic: { ...academic, academicProgress: displayProgress, gpa: displayProgress.gpa,
         gpaScale: displayProgress.gpaScale, issues: displayProgress.issues,
         academicWarning: historical ? null : academic.academicWarning,
@@ -109,6 +96,6 @@ export async function studyOverview(params: Row, actor: Actor) {
         ? 'Học kỳ này có bản ghi OJT202 đang học.'
         : historical
         ? 'Tiến độ và bảng điểm kỳ cũ được tính lại từ dữ liệu đang lưu theo khung hiện hành. Đánh giá rủi ro và lộ trình đề xuất luôn sử dụng học kỳ đang học.'
-        : 'Tín chỉ, điều kiện, rủi ro và lộ trình được tính từ dữ liệu học vụ mới nhất và kỳ cao nhất có ít nhất hai môn khác nhau trong lịch sử học vụ.' };
+        : 'Tín chỉ, điều kiện, rủi ro và lộ trình được tính từ dữ liệu học vụ mới nhất và số học kỳ tính từ học kỳ ghi nhận môn kỳ 0 đầu tiên (hoặc môn kỳ 1 nếu thiếu kỳ 0) đến học kỳ được gán. Kỳ thực tế là kỳ cao nhất có ít nhất hai môn khác nhau trong bảng điểm.' };
   });
 }

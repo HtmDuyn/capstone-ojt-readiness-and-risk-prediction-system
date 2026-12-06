@@ -1,3 +1,4 @@
+import { courseProgramSemesterSql } from '../../students/profiles/student-semester.sql';
 import type { PoolClient } from 'pg';
 import { calculatedEligibilitySql } from '../../eligibility/official-results/frontend-results.repository';
 import { recruitmentRoundForStudentSql } from '../../eligibility/recruitment-roster/recruitment-roster.repository';
@@ -83,9 +84,9 @@ export async function findEligibleStudents(client: PoolClient, params: Row, page
       CASE WHEN target."Status"='OPEN' THEN 'ACTIVE' ELSE target."Status" END AS "semesterStatus",
       COALESCE((SELECT jsonb_agg(jsonb_build_object(
         'resultId',history."ResultID",'courseCode',course."CourseCode",'courseName',course."CourseName",
-        'semesterTaken',history."SemesterTaken",'periodName',period."Name",'score',history."Score",
+        'semesterTaken',${courseProgramSemesterSql('history."StudentID"','history."CourseID"')},'periodName',period."Name",'score',history."Score",
         'grade',history."Grade",'status',history."Status")
-        ORDER BY history."SemesterTaken",course."CourseCode",history."AttemptNumber")
+        ORDER BY ${courseProgramSemesterSql('history."StudentID"','history."CourseID"')},course."CourseCode",history."AttemptNumber")
         FROM "StudentCourseResults" history
         JOIN "Courses" course USING ("CourseID")
         LEFT JOIN "AcademicPeriods" period USING ("AcademicPeriodID")

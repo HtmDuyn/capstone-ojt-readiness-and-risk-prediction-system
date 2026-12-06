@@ -1,4 +1,5 @@
 import type { PoolClient } from 'pg';
+import { currentProgramSemesterSql,transcriptSemesterSql } from '../../students/profiles/student-semester.sql';
 import { latestOjt202PassedSql,PASSED_OJT202_REASON } from '../../eligibility/official-results/frontend-results.repository';
 
 export type ImportKind = 'STUDENT' | 'CURRICULUM';
@@ -13,6 +14,7 @@ export const findImportRequests = async (client: PoolClient, kind: ImportKind, l
 export const findImportedStudents = async (client: PoolClient, batchId: string) =>
   (await client.query(`SELECT r."RowNumber" AS "rowNumber",r."SourceCode" AS "studentCode",r."UserID" AS "userId",s."StudentID" AS "studentId",s."Status" AS "studentStatus",ojt."OJTSemesterID" AS "ojtSemesterId",r."Action" AS action,
     ${latestOjt202PassedSql('s')} AS "hasPassedOjt202",
+    ${currentProgramSemesterSql('placement')} AS "currentSemester",${transcriptSemesterSql()} AS "actualSemester",
     COALESCE(saved."Status"='ELIGIBLE' AND saved."Result"->'reasons' @> jsonb_build_array($2::text),false) AS "ojt202EligibilityAssigned",
     u."FullName" AS "fullName",u."Email" AS email,u."Status" AS "accountStatus",u."MustChangePassword" AS "mustChangePassword",u."TemporaryPasswordExpiresAt" AS "temporaryPasswordExpiresAt",
     mail."EmailID"::text AS "emailId",CASE WHEN r."Action"='CREATED' THEN COALESCE(mail."Status",'NOT_QUEUED') ELSE 'NOT_QUEUED' END AS "emailStatus",mail."SentAt" AS "emailSentAt",

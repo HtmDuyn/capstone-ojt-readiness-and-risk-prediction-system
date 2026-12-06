@@ -22,7 +22,7 @@ const meanings: Record<string, string> = {
   studentCode: 'Mã sinh viên.', courseCode: 'Mã môn học.', reason: 'Lý do thực hiện.',
   resultsFinalized: 'Xác nhận đã hoàn tất cập nhật điểm.', assessmentDeadline: 'Hạn xét điều kiện, gồm múi giờ.',
   relativeSemester: 'Kỳ chuyên ngành tương đối.', requiredRelativeSemester: 'Kỳ chương trình yêu cầu: chuẩn bị/xét ở kỳ 5; đăng ký OJT ở kỳ 6.',
-  currentSemester: 'Kỳ chương trình hiện tại từ 0 đến 9, lấy từ lộ trình khóa/nhóm; khác tag môn đang học.', attemptNumber: 'Lần học, từ 1 đến 100.',
+  currentSemester: 'Kỳ chương trình hiện tại: số học kỳ SEMESTER sau học kỳ ghi nhận môn kỳ 0 đầu tiên trong lịch sử học vụ đến học kỳ được gán, tối đa 9. Block 3 dùng kỳ cha; thiếu mốc kỳ 0 thì dùng học kỳ ghi nhận môn kỳ 1 sớm nhất làm mốc 1; thiếu cả hai thì null.', attemptNumber: 'Lần học, từ 1 đến 100.',
   gradeBands: 'Mức quy đổi điểm; bắt đầu từ 0, không trùng mốc.', gradePoints: 'Điểm quy đổi theo thang 4.',
   isRequired: 'Môn bắt buộc.', scope: 'Phạm vi áp dụng; các bộ lọc kết hợp đồng thời.',
   page: 'Trang, bắt đầu từ 1.', limit: 'Số bản ghi mỗi trang.'

@@ -36,21 +36,7 @@ export const hasInvalidStudentPlacement = async(client:PoolClient) => Boolean((a
     WHERE entry."Kind"<>'SEMESTER' OR EXTRACT(YEAR FROM entry."StartDate")<c."EnrollmentYear"
     OR entry."StartDate">CASE WHEN current."Kind"='BLOCK3' THEN parent."StartDate" ELSE current."StartDate" END LIMIT 1`)).rowCount);
 
-export const hasMissingCurriculumMapping = async(client:PoolClient) => Boolean((await client.query('SELECT 1 FROM "StudentAcademicPlacements" p WHERE "StudentCurriculumSemester"(p."StudentID",p."CurrentAcademicPeriodID") IS NULL LIMIT 1')).rowCount);
-
-export const updateStudentProgress = (client:PoolClient) => client.query(`UPDATE "Students" student SET "EnrollmentYear"=cohort."EnrollmentYear", "CurrentSemester"=(
-    SELECT "StudentCurriculumSemester"(student."StudentID",placement."CurrentAcademicPeriodID")
-    ) FROM "StudentAcademicPlacements" placement JOIN "Cohorts" cohort ON cohort."CohortID"=placement."CohortID"
-    JOIN "AcademicPeriods" entry ON entry."AcademicPeriodID"=placement."EntryAcademicPeriodID"
-    JOIN "AcademicPeriods" current ON current."AcademicPeriodID"=placement."CurrentAcademicPeriodID"
-    LEFT JOIN "AcademicPeriods" parent ON parent."AcademicPeriodID"=current."ParentPeriodID"
-    WHERE student."StudentID"=placement."StudentID"`);
-
-export const updatePlacementProgress = (client:PoolClient) => client.query(`UPDATE "StudentAcademicPlacements" placement SET "ActualSemester"=(
-    SELECT count(*)::integer FROM "AcademicPeriods" semester
-    JOIN "AcademicPeriods" entry ON entry."AcademicPeriodID"=placement."EntryAcademicPeriodID"
-    JOIN "AcademicPeriods" current ON current."AcademicPeriodID"=placement."CurrentAcademicPeriodID"
-    LEFT JOIN "AcademicPeriods" parent ON parent."AcademicPeriodID"=current."ParentPeriodID"
-    WHERE semester."Kind"='SEMESTER' AND semester."StartDate">entry."StartDate"
-      AND semester."StartDate"<=CASE WHEN current."Kind"='BLOCK3' THEN parent."StartDate" ELSE current."StartDate" END
-  )`);
+export const updateStudentProgress = (client:PoolClient,studentIds?:number[]) => client.query(`UPDATE "Students" student
+ SET "EnrollmentYear"=cohort."EnrollmentYear" FROM "StudentAcademicPlacements" placement JOIN "Cohorts" cohort ON cohort."CohortID"=placement."CohortID"
+ WHERE student."StudentID"=placement."StudentID" AND student."EnrollmentYear" IS DISTINCT FROM cohort."EnrollmentYear"
+ ${studentIds?'AND student."StudentID"=ANY($1::int[])':''}`,studentIds?[studentIds]:[]);

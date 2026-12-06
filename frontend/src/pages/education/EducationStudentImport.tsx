@@ -59,6 +59,7 @@ const EducationStudentImport: React.FC = () => {
   }, []);
   const keptRows = rows.filter(row => !skipped.has(row.code));
   const rowErrors = (row: StudentImportRow) => reviewErrors[row.code] ?? [];
+  const semesterPreview = (code: string) => preview?.rows?.find(row => row.code === code);
   const gradeCount = keptRows.reduce(
     (n, row) => n + row.academic.courseResults.length,
     0,
@@ -340,7 +341,13 @@ const EducationStudentImport: React.FC = () => {
                         )?.label ?? row.academic.placement.cohortCode ?? row.academic.placement.cohortId}
                       </td>
                       <td className="px-4 py-3">{row.academic.placement.groupCode}</td>
-                      <td className="px-4 py-3">{row.academic.courseResults.length} kết quả</td>
+                      <td className="px-4 py-3">
+                        {row.academic.courseResults.length} kết quả
+                        {semesterPreview(row.code)?.currentSemester !== undefined && <div className="mt-1 whitespace-nowrap text-xs text-slate-500">
+                          <p>Kỳ chương trình: {semesterPreview(row.code)?.currentSemester ?? 'Chưa xác định'}</p>
+                          <p>Kỳ thực tế: {semesterPreview(row.code)?.actualSemester ?? 'Chưa xác định'}</p>
+                        </div>}
+                      </td>
                       <td className="px-4 py-3"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${rowErrors(row).length ? 'bg-red-100 text-red-700' : previewSignature ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-800'}`}>{rowErrors(row).length ? 'Có lỗi' : previewSignature ? 'Hợp lệ' : 'Chờ kiểm tra'}</span></td>
                       <td className="max-w-64 px-4 py-3 text-red-700">{rowErrors(row).join('; ') || '—'}</td>
                       <td className="px-4 py-3"><input type="checkbox" aria-label={`Bỏ qua ${row.code}`} className="h-4 w-4 accent-orange-600" checked={skipped.has(row.code)} disabled={!!busy} onChange={() => toggleSkip(row.code)} /></td>

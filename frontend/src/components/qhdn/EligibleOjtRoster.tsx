@@ -3,7 +3,7 @@ import { Notice, Pager, errorMessage } from './QhdnUi';
 import { getEligibleStudentsPage } from '@/services/qhdnService';
 import { useQhdnCacheRefresh } from '@/hooks/qhdn/useQhdnCacheRefresh';
 
-type AcademicHistory = { resultId: number; courseCode: string; courseName: string; semesterTaken: number; periodName: string | null; score: number | null; grade: string | null; status: string };
+type AcademicHistory = { resultId: number; courseCode: string; courseName: string; semesterTaken: number | null; periodName: string | null; score: number | null; grade: string | null; status: string };
 type Student = { id: number; studentCode: string; fullName: string; programName: string | null; semesterName: string | null; academicHistory: AcademicHistory[] };
 
 export function EligibleOjtRoster({ refreshKey }: { refreshKey: number }) {
@@ -42,7 +42,7 @@ export function EligibleOjtRoster({ refreshKey }: { refreshKey: number }) {
                   {['Môn học','Kỳ','Điểm','Trạng thái'].map(label => <th key={label} scope="col" className="px-2 py-1.5">{label}</th>)}
                 </tr></thead><tbody className="divide-y divide-slate-100">{student.academicHistory.map(course => <tr key={course.resultId}>
                   <td className="px-2 py-1.5">{course.courseCode} · {course.courseName}</td>
-                  <td className="px-2 py-1.5">{course.periodName ?? `Học kỳ ${course.semesterTaken}`}</td>
+                  <td className="px-2 py-1.5">{course.periodName ?? 'Chưa có học kỳ ghi nhận'}<span className="block text-slate-500">{course.semesterTaken == null ? 'Chưa xác định kỳ môn' : `Môn kỳ ${course.semesterTaken}`}</span></td>
                   <td className="px-2 py-1.5">{course.grade ?? course.score ?? '—'}</td>
                   <td className="px-2 py-1.5">{course.status}</td>
                 </tr>)}</tbody></table>

@@ -36,6 +36,11 @@ async function main() {
   if (!/^BEGIN;/m.test(sql) || !/^COMMIT;/m.test(sql)) {
     throw new Error('Expected db/database to contain an atomic BEGIN/COMMIT transaction.');
   }
+  const commitOffset = sql.lastIndexOf('\nCOMMIT;');
+  if (commitOffset < 0) throw new Error('Expected the final COMMIT in db/database.');
+  // Load the current backend policy before changing schema; there is no SQL copy of this rule.
+  require('tsx/cjs');
+  const { refreshStudentSemesters } = require('../src/modules/students/profiles/student-semester.repository.ts');
 
   const { connectionString, ssl } = connectionSettings();
   const host = new URL(connectionString).hostname;
@@ -54,7 +59,9 @@ async function main() {
   try {
     const target = await client.query('SELECT current_database() AS name, current_setting(\'server_version_num\') AS version');
     console.log(`Connected to Supabase PostgreSQL ${target.rows[0].version}; running db/database (${Buffer.byteLength(sql)} bytes).`);
-    const results = await client.query(sql);
+    const results = await client.query(sql.slice(0, commitOffset));
+    await refreshStudentSemesters(client);
+    await client.query(sql.slice(commitOffset));
     console.log(`db/database completed successfully (${Array.isArray(results) ? results.length : 1} statement results).`);
 
     const summary = await client.query(`

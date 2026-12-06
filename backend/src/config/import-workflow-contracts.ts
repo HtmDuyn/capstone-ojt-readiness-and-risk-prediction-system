@@ -8,7 +8,7 @@ export function describeImportWorkflow(spec: Record<string,any>) {
   const integer={type:'integer',minimum:1};
   const academic={type:'object',additionalProperties:false,required:['programId','placement','courseResults'],properties:{
     programId:integer,phone:{type:'string',nullable:true},status:{type:'string',enum:['ACTIVE','INACTIVE','SUSPENDED','GRADUATED','DROPPED_OUT']},
-    placement:{type:'object',additionalProperties:false,required:['cohortId','groupCode','currentAcademicPeriodId'],properties:{cohortId:integer,groupCode:{type:'string',enum:['A','B','C','D']},entryAcademicPeriodId:integer,currentAcademicPeriodId:integer}},
+    placement:{type:'object',additionalProperties:false,required:['cohortId','groupCode'],properties:{cohortId:integer,groupCode:{type:'string',enum:['A','B','C','D']},entryAcademicPeriodId:integer,currentAcademicPeriodId:integer}},
     courseResults:{type:'array',maxItems:1000,items:{type:'object',additionalProperties:false,required:['courseCode','academicPeriodId','status'],properties:{courseCode:{type:'string'},academicPeriodId:integer,attemptNumber:{...integer,maximum:100},status:{type:'string',enum:['PASSED','FAILED','IN_PROGRESS','WITHDRAWN','RECOGNIZED']},score:{type:'number',minimum:0,maximum:10,nullable:true},gradePoints:{type:'number',minimum:0,maximum:4,nullable:true},grade:{type:'string',nullable:true},sourceReference:{type:'string',nullable:true}}}},
   }};
   const schema=spec.components.schemas.AccountImportRequest;

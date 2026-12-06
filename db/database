@@ -150,6 +150,16 @@ BEGIN
   DROP SEQUENCE IF EXISTS public."OJTRuleSets_RuleSetID_seq" CASCADE;
 END $reset_ojt_tables$;
 DROP FUNCTION IF EXISTS public."GuardAcademicHandoff"();
+-- Semester calculations are owned by backend; remove obsolete routines from older builds.
+-- Table reset above has already removed their statement triggers.
+DROP FUNCTION IF EXISTS public."RefreshSemestersAfterInputChange"();
+DROP FUNCTION IF EXISTS public."RefreshStudentSemesterState"(integer[]);
+DROP FUNCTION IF EXISTS public."StudentActualSemester"(integer);
+DROP FUNCTION IF EXISTS public."StudentCourseProgramSemester"(integer,integer);
+DROP FUNCTION IF EXISTS public."GuardFixedOJTSemester6"();
+DROP FUNCTION IF EXISTS public."AssertStudentOJTTerm6"(integer,integer);
+DROP FUNCTION IF EXISTS public."StudentCurriculumSemester"(integer,integer);
+DROP FUNCTION IF EXISTS public."StudentCourseSemesterTag"(integer);
 
 CREATE SEQUENCE public."EligibilityCheckRuns_RunID_seq" AS integer START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 CACHE 1;
 CREATE SEQUENCE public."EligibilityChecks_CheckID_seq" AS integer START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 CACHE 1;
@@ -1297,7 +1307,7 @@ CREATE TABLE public."StudentAcademicPlacements" (
   "GroupCode" character(1) NOT NULL,
   "EntryAcademicPeriodID" integer NOT NULL,
   "CurrentAcademicPeriodID" integer NOT NULL,
-  "ActualSemester" integer NOT NULL DEFAULT 0,
+  "ActualSemester" integer,
   CONSTRAINT "StudentAcademicPlacements_ActualSemester_nonnegative" CHECK ("ActualSemester" >= 0),
   "UpdatedBy" integer NOT NULL,
   "UpdatedAt" timestamp with time zone DEFAULT now() NOT NULL,
@@ -1422,7 +1432,7 @@ CREATE TABLE public."StudentCourseResults" (
   CONSTRAINT "StudentCourseResults_OJTResultID_key" UNIQUE ("OJTResultID"),
   CONSTRAINT "StudentCourseResults_pkey" PRIMARY KEY ("ResultID")
 );
-COMMENT ON COLUMN public."StudentCourseResults"."SemesterTaken" IS 'Curriculum stage 0..9, mapped explicitly by cohort/group to the actual calendar semester. Block 3 retains the parent stage.';
+COMMENT ON COLUMN public."StudentCourseResults"."SemesterTaken" IS 'Course stage 0..9 from the assigned training program (ProgramCourses.RecommendedSemester or approved ComboCourses.Semester), independent of the calendar academic period.';
 COMMENT ON COLUMN public."StudentCourseResults"."Status" IS 'New API values: PASSED, FAILED, IN_PROGRESS, WITHDRAWN, RECOGNIZED. Imported status is authoritative; the API does not guess a passing score.';
 CREATE TABLE public."StudentEnterpriseCoordination" (
   "CoordinationID" integer GENERATED ALWAYS AS IDENTITY (SEQUENCE NAME public."StudentEnterpriseCoordination_CoordinationID_seq" START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 CACHE 1) NOT NULL,
@@ -1966,111 +1976,6 @@ AND EXISTS (SELECT 1 FROM "PredictionJobs" WHERE "ModelID"=OLD."ModelID") THEN
 END IF; RETURN NEW;
 END $function$
 ;
-CREATE OR REPLACE FUNCTION public."StudentCurriculumSemester"(student_id integer, period_id integer)
-RETURNS integer
-LANGUAGE sql
-STABLE
-SET search_path TO 'public', 'pg_catalog'
-AS $function$
-WITH target AS (
-  SELECT CASE WHEN p."Kind"='BLOCK3' THEN parent."AcademicPeriodID" ELSE p."AcademicPeriodID" END AS "AcademicPeriodID",
-    CASE WHEN p."Kind"='BLOCK3' THEN parent."StartDate" ELSE p."StartDate" END AS "StartDate"
-  FROM "AcademicPeriods" p
-  LEFT JOIN "AcademicPeriods" parent ON parent."AcademicPeriodID"=p."ParentPeriodID"
-  WHERE p."AcademicPeriodID"=period_id
-), mapped AS (
-  SELECT plan."CurriculumSemester", plan."AcademicPeriodID", period."StartDate"
-  FROM "StudentAcademicPlacements" placement
-  JOIN "CohortCurriculumPeriods" plan ON plan."CohortID"=placement."CohortID" AND plan."GroupCode"=placement."GroupCode"
-  JOIN "AcademicPeriods" period ON period."AcademicPeriodID"=plan."AcademicPeriodID"
-  WHERE placement."StudentID"=student_id AND plan."AcademicPeriodID" IS NOT NULL
-)
-SELECT COALESCE(
-  (SELECT mapped."CurriculumSemester" FROM mapped,target WHERE mapped."AcademicPeriodID"=target."AcademicPeriodID" LIMIT 1),
-  (SELECT mapped."CurriculumSemester" FROM mapped,target
-   WHERE mapped."StartDate"=(SELECT max(last_map."StartDate") FROM mapped last_map)
-     AND target."StartDate">mapped."StartDate"
-   ORDER BY mapped."CurriculumSemester" DESC LIMIT 1)
-)
-$function$
-;
-CREATE OR REPLACE FUNCTION public."AssertStudentOJTTerm6"(student_id integer, semester_id integer)
-RETURNS void
-LANGUAGE plpgsql
-SET search_path TO 'public', 'pg_catalog'
-AS $function$
-DECLARE entry_start date; target_start date; target_kind text; relative_term int;
-BEGIN
-SELECT entry."StartDate" INTO entry_start FROM "StudentAcademicPlacements" placement
-JOIN "AcademicPeriods" entry ON entry."AcademicPeriodID"=placement."EntryAcademicPeriodID"
-WHERE placement."StudentID"=student_id AND entry."Kind"='SEMESTER';
-SELECT target."StartDate",target."Kind" INTO target_start,target_kind FROM "OJTSemesters" term
-JOIN "AcademicPeriods" target ON target."AcademicPeriodID"=term."AcademicPeriodID"
-WHERE term."OJTSemesterID"=semester_id;
-IF entry_start IS NULL OR target_start IS NULL OR target_kind<>'SEMESTER' THEN
-  RAISE EXCEPTION 'OJT requires an actual student entry semester and a target semester.' USING ERRCODE='23514';
-END IF;
-SELECT "StudentCurriculumSemester"(student_id,"AcademicPeriodID") INTO relative_term FROM "OJTSemesters" WHERE "OJTSemesterID"=semester_id;
-IF relative_term IS NULL OR relative_term<6 THEN
-  RAISE EXCEPTION 'OJT may start from relative semester 6 or later; student % is in semester % for this target.',student_id,relative_term USING ERRCODE='23514';
-END IF;
-END $function$
-;
-CREATE OR REPLACE FUNCTION public."GuardFixedOJTSemester6"()
-RETURNS trigger
-LANGUAGE plpgsql
-SET search_path TO 'public', 'pg_catalog'
-AS $function$
-DECLARE term_id int; period_id int; root_period int; relative_term int; entry_start date; target_start date; is_ojt boolean;
-BEGIN
-IF TG_TABLE_NAME='ProgramCourses' THEN
-  SELECT upper("CourseCode")='OJT202' INTO is_ojt FROM "Courses" WHERE "CourseID"=NEW."CourseID";
-  IF is_ojt AND (NEW."RecommendedSemester" IS DISTINCT FROM 6 OR NEW."EntryKind"<>'COURSE') THEN
-  RAISE EXCEPTION 'OJT202 must be a concrete curriculum course in semester 6.' USING ERRCODE='23514';
-  END IF;
-ELSIF TG_TABLE_NAME='OJTRegistrationWindows' THEN
-  SELECT "AcademicPeriodID" INTO period_id FROM "OJTSemesters" WHERE "OJTSemesterID"=NEW."OJTSemesterID";
-  IF NEW."RequiredRelativeSemester"<>6 OR NEW."AcademicPeriodID" IS DISTINCT FROM period_id OR period_id IS NULL THEN
-  RAISE EXCEPTION 'The registration window must target its selected calendar academic period; relative semester 6 is the minimum pathway.' USING ERRCODE='23514';
-  END IF;
-ELSIF TG_TABLE_NAME='OJTRegistrations' THEN
-  IF NOT (COALESCE(NEW."PathwaySnapshot" @> '{"activeQhdnCoordination":true}',false)
-    AND EXISTS (SELECT 1 FROM "OJTSemesters" t WHERE t."OJTSemesterID"=NEW."OJTSemesterID" AND t."Status" IN ('ACTIVE','OPEN'))) THEN
-    PERFORM "AssertStudentOJTTerm6"(NEW."StudentID",NEW."OJTSemesterID");
-  END IF;
-ELSIF TG_TABLE_NAME='InternshipAssignments' THEN
-  SELECT "OJTSemesterID" INTO term_id FROM "InternshipPositions" WHERE "PositionID"=NEW."PositionID";
-  IF NOT EXISTS (SELECT 1 FROM "StudentEnterpriseCoordination" c JOIN "OJTRegistrations" r USING ("RegistrationID")
-    WHERE c."CoordinationID"=NEW."CoordinationID" AND c."Source"='QHDN_COORDINATION' AND r."StudentID"=NEW."StudentID"
-      AND r."OJTSemesterID"=term_id AND r."PathwaySnapshot" @> '{"activeQhdnCoordination":true}') THEN
-    PERFORM "AssertStudentOJTTerm6"(NEW."StudentID",term_id);
-  END IF;
-ELSIF TG_TABLE_NAME='ProgramOJTGradeMappings' THEN
-  IF NOT EXISTS(SELECT 1 FROM "ProgramCourses" pc JOIN "Courses" c USING("CourseID") WHERE pc."ProgramID"=NEW."ProgramID" AND pc."CourseID"=NEW."CourseID" AND upper(c."CourseCode")='OJT202' AND pc."RecommendedSemester"=6 AND pc."EntryKind"='COURSE') THEN
-  RAISE EXCEPTION 'OJT grade mapping must use the curriculum OJT202 course in semester 6.' USING ERRCODE='23514';
-  END IF;
-  SELECT "AcademicPeriodID" INTO period_id FROM "OJTSemesters" WHERE "OJTSemesterID"=NEW."OJTSemesterID";
-  SELECT CASE WHEN "Kind"='BLOCK3' THEN "ParentPeriodID" ELSE "AcademicPeriodID" END INTO root_period FROM "AcademicPeriods" WHERE "AcademicPeriodID"=NEW."AcademicPeriodID";
-  IF root_period IS DISTINCT FROM period_id OR root_period IS NULL THEN
-  RAISE EXCEPTION 'OJT grades must be recorded in the target OJT semester, or its Block 3.' USING ERRCODE='23514';
-  END IF;
-ELSIF TG_TABLE_NAME='StudentCourseResults' THEN
-  SELECT upper("CourseCode")='OJT202' INTO is_ojt FROM "Courses" WHERE "CourseID"=NEW."CourseID";
-  IF is_ojt THEN
-  SELECT entry."StartDate" INTO entry_start FROM "StudentAcademicPlacements" placement JOIN "AcademicPeriods" entry ON entry."AcademicPeriodID"=placement."EntryAcademicPeriodID" WHERE placement."StudentID"=NEW."StudentID";
-  SELECT root."StartDate" INTO target_start FROM "AcademicPeriods" p JOIN "AcademicPeriods" root ON root."AcademicPeriodID"=CASE WHEN p."Kind"='BLOCK3' THEN p."ParentPeriodID" ELSE p."AcademicPeriodID" END WHERE p."AcademicPeriodID"=NEW."AcademicPeriodID" AND root."Kind"='SEMESTER';
-  relative_term := "StudentCurriculumSemester"(NEW."StudentID",NEW."AcademicPeriodID");
-  IF relative_term IS NULL OR (relative_term<6 AND NOT EXISTS (
-    SELECT 1 FROM "OJTRegistrations" r JOIN "OJTSemesters" t USING ("OJTSemesterID")
-    WHERE r."StudentID"=NEW."StudentID" AND t."AcademicPeriodID"=NEW."AcademicPeriodID"
-      AND r."PathwaySnapshot" @> '{"activeQhdnCoordination":true}')) OR entry_start IS NULL OR target_start IS NULL THEN
-    RAISE EXCEPTION 'OJT202 may be taken only in relative semester 6 or later.' USING ERRCODE='23514';
-  END IF;
-  END IF;
-END IF;
-RETURN NEW;
-END $function$
-;
 -- Legacy validation hook is intentionally a no-op; absent curriculum mappings do not block history writes.
 CREATE OR REPLACE FUNCTION public."ValidateStudentStudyHistory"(student_id integer)
 RETURNS void
@@ -2119,24 +2024,6 @@ IF cohort_code ~* '^K[0-9]{2}$' AND NOT EXISTS (
 END IF;
 RETURN NULL;
 END $function$
-;
-CREATE OR REPLACE FUNCTION public."StudentCourseSemesterTag"(student_id integer)
-RETURNS integer
-LANGUAGE sql
-STABLE
-SET search_path TO 'public', 'pg_catalog'
-AS $function$
-SELECT max(tag.stage) FROM "Students" s
-JOIN "StudentCourseResults" r ON r."StudentID"=s."StudentID" AND r."Status"='IN_PROGRESS'
-JOIN LATERAL (
-  SELECT pc."RecommendedSemester" AS stage FROM "ProgramCourses" pc
-  WHERE pc."ProgramID"=s."ProgramID" AND pc."CourseID"=r."CourseID" AND pc."EntryKind"='COURSE'
-  UNION ALL
-  SELECT cc."Semester" FROM "ProgramCombos" b JOIN "ComboCourses" cc USING("ProgramComboID")
-  WHERE b."ProgramID"=s."ProgramID" AND b."CoursesReviewed" AND cc."CourseID"=r."CourseID"
-) tag ON tag.stage BETWEEN 0 AND 9
-WHERE s."StudentID"=student_id AND s."DeletedAt" IS NULL
-$function$
 ;
 CREATE OR REPLACE VIEW public."TrainingProgramCohorts" WITH (security_invoker=true) AS
 SELECT p."ProgramID",
@@ -6566,20 +6453,14 @@ EXECUTE 'REVOKE ALL ON FUNCTION public."GuardUsedOJTMapping"() FROM PUBLIC';
 EXECUTE 'REVOKE ALL ON FUNCTION public."GuardWorkflowPeriod"() FROM PUBLIC';
 EXECUTE 'REVOKE ALL ON FUNCTION public."GuardAssessmentTemplate"() FROM PUBLIC';
 EXECUTE 'REVOKE ALL ON FUNCTION public."GuardPredictionModelVersion"() FROM PUBLIC';
-EXECUTE 'REVOKE ALL ON FUNCTION public."StudentCurriculumSemester"(student_id integer, period_id integer) FROM PUBLIC';
-EXECUTE 'REVOKE ALL ON FUNCTION public."AssertStudentOJTTerm6"(student_id integer, semester_id integer) FROM PUBLIC';
-EXECUTE 'REVOKE ALL ON FUNCTION public."GuardFixedOJTSemester6"() FROM PUBLIC';
 EXECUTE 'REVOKE ALL ON FUNCTION public."ValidateStudentStudyHistory"(student_id integer) FROM PUBLIC';
 EXECUTE 'REVOKE ALL ON FUNCTION public."GuardStudentStudyHistory"() FROM PUBLIC';
 EXECUTE 'REVOKE ALL ON FUNCTION public."CurriculumCohortCodes"(program_code text) FROM PUBLIC';
 EXECUTE 'REVOKE ALL ON FUNCTION public."GuardStudentProgramCohort"() FROM PUBLIC';
-EXECUTE 'REVOKE ALL ON FUNCTION public."StudentCourseSemesterTag"(student_id integer) FROM PUBLIC';
-EXECUTE 'GRANT EXECUTE ON FUNCTION public."AssertStudentOJTTerm6"(student_id integer, semester_id integer) TO PUBLIC';
 EXECUTE 'GRANT EXECUTE ON FUNCTION public."CheckActiveOJTRule"() TO PUBLIC';
 EXECUTE 'GRANT EXECUTE ON FUNCTION public."CurriculumCohortCodes"(program_code text) TO PUBLIC';
 EXECUTE 'GRANT EXECUTE ON FUNCTION public."GuardAssessmentTemplate"() TO PUBLIC';
 EXECUTE 'GRANT EXECUTE ON FUNCTION public."GuardComboHistory"() TO PUBLIC';
-EXECUTE 'GRANT EXECUTE ON FUNCTION public."GuardFixedOJTSemester6"() TO PUBLIC';
 EXECUTE 'GRANT EXECUTE ON FUNCTION public."GuardHandedOffRegistration"() TO PUBLIC';
 EXECUTE 'GRANT EXECUTE ON FUNCTION public."GuardOJTGradeLink"() TO PUBLIC';
 EXECUTE 'GRANT EXECUTE ON FUNCTION public."GuardOJTResult"() TO PUBLIC';
@@ -6590,8 +6471,6 @@ EXECUTE 'GRANT EXECUTE ON FUNCTION public."GuardStudentProgramCohort"() TO PUBLI
 EXECUTE 'GRANT EXECUTE ON FUNCTION public."GuardStudentStudyHistory"() TO PUBLIC';
 EXECUTE 'GRANT EXECUTE ON FUNCTION public."GuardUsedOJTMapping"() TO PUBLIC';
 EXECUTE 'GRANT EXECUTE ON FUNCTION public."GuardWorkflowPeriod"() TO PUBLIC';
-EXECUTE 'GRANT EXECUTE ON FUNCTION public."StudentCourseSemesterTag"(student_id integer) TO PUBLIC';
-EXECUTE 'GRANT EXECUTE ON FUNCTION public."StudentCurriculumSemester"(student_id integer, period_id integer) TO PUBLIC';
 EXECUTE 'GRANT EXECUTE ON FUNCTION public."ValidateStudentStudyHistory"(student_id integer) TO PUBLIC';
 END $security$;
 
@@ -7686,20 +7565,12 @@ WHERE u."Email"=r."Email" AND u."RoleID"=(SELECT "RoleID" FROM public."Roles" WH
 -- Fix seed identities explicitly: materialized transcripts below refer to these StudentIDs.
 INSERT INTO public."Students" ("StudentID","UserID","StudentCode","ProgramID","EnrollmentYear","CurrentSemester","Status","CohortCode") OVERRIDING SYSTEM VALUE
 SELECT r."SeedStudentID",u."UserID",r."StudentCode",r."ProgramID",
-  cohort."EnrollmentYear",current_mapping."CurriculumSemester",
+  cohort."EnrollmentYear",NULL::integer,
   'ACTIVE',r."CohortCode"
 FROM qhdn_student_roster r JOIN public."Users" u ON u."Email"=r."Email" AND u."RoleID"=(SELECT "RoleID" FROM public."Roles" WHERE "RoleCode"='STUDENT')
 JOIN public."ProgramEligibilityCredits" eligibility ON eligibility."ProgramID"=r."ProgramID"
 JOIN public."Cohorts" cohort ON cohort."CohortCode"=r."CohortCode"
 JOIN public."CohortGroups" cohort_group ON cohort_group."CohortID"=cohort."CohortID" AND cohort_group."GroupCode"='A'
-JOIN LATERAL (
-  SELECT mapping."CurriculumSemester",mapping."AcademicPeriodID"
-  FROM public."CohortCurriculumPeriods" mapping
-  JOIN public."AcademicPeriods" mapped_period ON mapped_period."AcademicPeriodID"=mapping."AcademicPeriodID"
-  WHERE mapping."CohortID"=cohort."CohortID" AND mapping."GroupCode"=cohort_group."GroupCode"
-    AND mapped_period."StartDate"<=(SELECT "StartDate" FROM public."AcademicPeriods" WHERE "PeriodCode"='FALL2026')
-  ORDER BY mapped_period."StartDate" DESC LIMIT 1
-) current_mapping ON true
 WHERE NOT EXISTS (SELECT 1 FROM public."Students" s WHERE s."UserID"=u."UserID" OR s."StudentCode"=r."StudentCode")
 ON CONFLICT DO NOTHING;
 
@@ -7712,27 +7583,16 @@ JOIN public."ProgramEligibilityCredits" eligibility ON eligibility."ProgramID"=r
 WHERE student."UserID"=account."UserID" AND student."StudentCode"=roster."StudentCode"
   AND student."ProgramID" IS DISTINCT FROM roster."ProgramID";
 
--- Precomputed actual semesters for the fixed seed calendar (entry = 0).
--- K18/K19 stop at their last mapped stage 9; K20/K21/K22 are at Fall 2026.
+-- Derived semester counters remain NULL in seed; backend computes them from transcript history.
 INSERT INTO public."StudentAcademicPlacements" ("StudentID","CohortID","GroupCode","EntryAcademicPeriodID","CurrentAcademicPeriodID","ActualSemester","UpdatedBy")
 SELECT s."StudentID",c."CohortID",'A',entry."AcademicPeriodID",current_period."AcademicPeriodID",
-  seed_actual."ActualSemester",academic."UserID"
+  NULL::integer,academic."UserID"
 FROM qhdn_student_roster r JOIN public."Users" u ON u."Email"=r."Email"
 JOIN public."Students" s ON s."UserID"=u."UserID" AND s."ProgramID"=r."ProgramID"
 JOIN public."Cohorts" c ON c."CohortCode"=r."CohortCode"
-JOIN (VALUES ('K18',9),('K19',9),('K20',8),('K21',5),('K22',2))
-  AS seed_actual("CohortCode","ActualSemester") ON seed_actual."CohortCode"=c."CohortCode"
 JOIN public."CohortGroups" cohort_group ON cohort_group."CohortID"=c."CohortID" AND cohort_group."GroupCode"='A'
 JOIN public."AcademicPeriods" entry ON entry."AcademicPeriodID"=cohort_group."EntryAcademicPeriodID"
-JOIN LATERAL (
-  SELECT mapping."AcademicPeriodID",mapped_period."StartDate"
-  FROM public."CohortCurriculumPeriods" mapping
-  JOIN public."AcademicPeriods" mapped_period ON mapped_period."AcademicPeriodID"=mapping."AcademicPeriodID"
-  WHERE mapping."CohortID"=c."CohortID" AND mapping."GroupCode"=cohort_group."GroupCode"
-    AND mapped_period."StartDate"<=(SELECT "StartDate" FROM public."AcademicPeriods" WHERE "PeriodCode"='FALL2026')
-  ORDER BY mapped_period."StartDate" DESC LIMIT 1
-) current_period_row ON true
-JOIN public."AcademicPeriods" current_period ON current_period."AcademicPeriodID"=current_period_row."AcademicPeriodID"
+JOIN public."AcademicPeriods" current_period ON current_period."PeriodCode"='FALL2026'
 JOIN public."Users" academic ON academic."Username"='academic01'
 ON CONFLICT ("StudentID") DO UPDATE SET "CohortID"=EXCLUDED."CohortID","GroupCode"=EXCLUDED."GroupCode",
   "EntryAcademicPeriodID"=EXCLUDED."EntryAcademicPeriodID","CurrentAcademicPeriodID"=EXCLUDED."CurrentAcademicPeriodID",
@@ -7755,7 +7615,7 @@ WHERE role."RoleCode"='STUDENT'
 ON CONFLICT DO NOTHING;
 
 INSERT INTO public."Students" ("StudentID","UserID","StudentCode","ProgramID","EnrollmentYear","CurrentSemester","Status","CohortCode") OVERRIDING SYSTEM VALUE
-SELECT CASE seed."StudentCode" WHEN 'IS221621' THEN 31 WHEN 'IS221622' THEN 32 ELSE 33 END,account."UserID",seed."StudentCode",program."ProgramID",2026,2,'ACTIVE','K22'
+SELECT CASE seed."StudentCode" WHEN 'IS221621' THEN 31 WHEN 'IS221622' THEN 32 ELSE 33 END,account."UserID",seed."StudentCode",program."ProgramID",2026,NULL::integer,'ACTIVE','K22'
 FROM (VALUES ('IS221621'),('IS221622'),('IS221623')) AS seed("StudentCode")
 JOIN public."Users" account ON account."Username"=lower(seed."StudentCode")
 JOIN public."TrainingPrograms" program ON program."ProgramCode"='BIT_IS_K20D-21A_K22A'
@@ -7772,7 +7632,7 @@ WHERE student."StudentCode"=seed."StudentCode"
 
 INSERT INTO public."StudentAcademicPlacements"
   ("StudentID","CohortID","GroupCode","EntryAcademicPeriodID","CurrentAcademicPeriodID","ActualSemester","UpdatedBy")
-SELECT student."StudentID",cohort."CohortID",'B',entry."AcademicPeriodID",current_period."AcademicPeriodID",2,academic."UserID"
+SELECT student."StudentID",cohort."CohortID",'B',entry."AcademicPeriodID",current_period."AcademicPeriodID",NULL::integer,academic."UserID"
 FROM (VALUES ('IS221621'),('IS221622'),('IS221623')) AS seed("StudentCode")
 JOIN public."Students" student ON student."StudentCode"=seed."StudentCode"
 JOIN public."Cohorts" cohort ON cohort."CohortCode"='K22'
@@ -9692,83 +9552,6 @@ END $$;
 SET LOCAL lock_timeout='60s';
 SELECT pg_advisory_xact_lock(hashtext('academic-calendar'));
 
-CREATE OR REPLACE FUNCTION public."AssertStudentOJTTerm6"(student_id integer, semester_id integer)
-RETURNS void
-LANGUAGE plpgsql
-SET search_path TO 'public', 'pg_catalog'
-AS $function$
-DECLARE entry_start date; target_start date; target_kind text; relative_term int;
-BEGIN
-SELECT entry."StartDate" INTO entry_start FROM "StudentAcademicPlacements" placement
-JOIN "AcademicPeriods" entry ON entry."AcademicPeriodID"=placement."EntryAcademicPeriodID"
-WHERE placement."StudentID"=student_id AND entry."Kind"='SEMESTER';
-SELECT target."StartDate",target."Kind" INTO target_start,target_kind FROM "OJTSemesters" term
-JOIN "AcademicPeriods" target ON target."AcademicPeriodID"=term."AcademicPeriodID"
-WHERE term."OJTSemesterID"=semester_id;
-IF entry_start IS NULL OR target_start IS NULL OR target_kind<>'SEMESTER' THEN
-  RAISE EXCEPTION 'OJT requires an actual student entry semester and a target semester.' USING ERRCODE='23514';
-END IF;
-SELECT "StudentCurriculumSemester"(student_id,"AcademicPeriodID") INTO relative_term FROM "OJTSemesters" WHERE "OJTSemesterID"=semester_id;
-IF relative_term IS NULL OR relative_term<6 THEN
-  RAISE EXCEPTION 'OJT may start from relative semester 6 or later; student % is in semester % for this target.',student_id,relative_term USING ERRCODE='23514';
-END IF;
-END $function$
-;
-CREATE OR REPLACE FUNCTION public."GuardFixedOJTSemester6"()
-RETURNS trigger
-LANGUAGE plpgsql
-SET search_path TO 'public', 'pg_catalog'
-AS $function$
-DECLARE term_id int; period_id int; root_period int; relative_term int; entry_start date; target_start date; is_ojt boolean;
-BEGIN
-IF TG_TABLE_NAME='ProgramCourses' THEN
-  SELECT upper("CourseCode")='OJT202' INTO is_ojt FROM "Courses" WHERE "CourseID"=NEW."CourseID";
-  IF is_ojt AND (NEW."RecommendedSemester" IS DISTINCT FROM 6 OR NEW."EntryKind"<>'COURSE') THEN
-  RAISE EXCEPTION 'OJT202 must be a concrete curriculum course in semester 6.' USING ERRCODE='23514';
-  END IF;
-ELSIF TG_TABLE_NAME='OJTRegistrationWindows' THEN
-  SELECT "AcademicPeriodID" INTO period_id FROM "OJTSemesters" WHERE "OJTSemesterID"=NEW."OJTSemesterID";
-  IF NEW."RequiredRelativeSemester"<>6 OR NEW."AcademicPeriodID" IS DISTINCT FROM period_id OR period_id IS NULL THEN
-  RAISE EXCEPTION 'The registration window must target its selected calendar academic period; relative semester 6 is the minimum pathway.' USING ERRCODE='23514';
-  END IF;
-ELSIF TG_TABLE_NAME='OJTRegistrations' THEN
-  IF NOT (COALESCE(NEW."PathwaySnapshot" @> '{"activeQhdnCoordination":true}',false)
-    AND EXISTS (SELECT 1 FROM "OJTSemesters" t WHERE t."OJTSemesterID"=NEW."OJTSemesterID" AND t."Status" IN ('ACTIVE','OPEN'))) THEN
-    PERFORM "AssertStudentOJTTerm6"(NEW."StudentID",NEW."OJTSemesterID");
-  END IF;
-ELSIF TG_TABLE_NAME='InternshipAssignments' THEN
-  SELECT "OJTSemesterID" INTO term_id FROM "InternshipPositions" WHERE "PositionID"=NEW."PositionID";
-  IF NOT EXISTS (SELECT 1 FROM "StudentEnterpriseCoordination" c JOIN "OJTRegistrations" r USING ("RegistrationID")
-    WHERE c."CoordinationID"=NEW."CoordinationID" AND c."Source"='QHDN_COORDINATION' AND r."StudentID"=NEW."StudentID"
-      AND r."OJTSemesterID"=term_id AND r."PathwaySnapshot" @> '{"activeQhdnCoordination":true}') THEN
-    PERFORM "AssertStudentOJTTerm6"(NEW."StudentID",term_id);
-  END IF;
-ELSIF TG_TABLE_NAME='ProgramOJTGradeMappings' THEN
-  IF NOT EXISTS(SELECT 1 FROM "ProgramCourses" pc JOIN "Courses" c USING("CourseID") WHERE pc."ProgramID"=NEW."ProgramID" AND pc."CourseID"=NEW."CourseID" AND upper(c."CourseCode")='OJT202' AND pc."RecommendedSemester"=6 AND pc."EntryKind"='COURSE') THEN
-  RAISE EXCEPTION 'OJT grade mapping must use the curriculum OJT202 course in semester 6.' USING ERRCODE='23514';
-  END IF;
-  SELECT "AcademicPeriodID" INTO period_id FROM "OJTSemesters" WHERE "OJTSemesterID"=NEW."OJTSemesterID";
-  SELECT CASE WHEN "Kind"='BLOCK3' THEN "ParentPeriodID" ELSE "AcademicPeriodID" END INTO root_period FROM "AcademicPeriods" WHERE "AcademicPeriodID"=NEW."AcademicPeriodID";
-  IF root_period IS DISTINCT FROM period_id OR root_period IS NULL THEN
-  RAISE EXCEPTION 'OJT grades must be recorded in the target OJT semester, or its Block 3.' USING ERRCODE='23514';
-  END IF;
-ELSIF TG_TABLE_NAME='StudentCourseResults' THEN
-  SELECT upper("CourseCode")='OJT202' INTO is_ojt FROM "Courses" WHERE "CourseID"=NEW."CourseID";
-  IF is_ojt THEN
-  SELECT entry."StartDate" INTO entry_start FROM "StudentAcademicPlacements" placement JOIN "AcademicPeriods" entry ON entry."AcademicPeriodID"=placement."EntryAcademicPeriodID" WHERE placement."StudentID"=NEW."StudentID";
-  SELECT root."StartDate" INTO target_start FROM "AcademicPeriods" p JOIN "AcademicPeriods" root ON root."AcademicPeriodID"=CASE WHEN p."Kind"='BLOCK3' THEN p."ParentPeriodID" ELSE p."AcademicPeriodID" END WHERE p."AcademicPeriodID"=NEW."AcademicPeriodID" AND root."Kind"='SEMESTER';
-  relative_term := "StudentCurriculumSemester"(NEW."StudentID",NEW."AcademicPeriodID");
-  IF relative_term IS NULL OR (relative_term<6 AND NOT EXISTS (
-    SELECT 1 FROM "OJTRegistrations" r JOIN "OJTSemesters" t USING ("OJTSemesterID")
-    WHERE r."StudentID"=NEW."StudentID" AND t."AcademicPeriodID"=NEW."AcademicPeriodID"
-      AND r."PathwaySnapshot" @> '{"activeQhdnCoordination":true}')) OR entry_start IS NULL OR target_start IS NULL THEN
-    RAISE EXCEPTION 'OJT202 may be taken only in relative semester 6 or later.' USING ERRCODE='23514';
-  END IF;
-  END IF;
-END IF;
-RETURN NEW;
-END $function$
-;
 CREATE OR REPLACE FUNCTION public."ValidateStudentStudyHistory"(student_id integer)
 RETURNS void
 LANGUAGE plpgsql
@@ -9799,7 +9582,7 @@ WHERE enrollment."CourseID"=course."CourseID" AND enrollment."AcademicPeriodID"=
 INSERT INTO public."StudentCourseResults"
   ("StudentID","CourseID","SemesterTaken","AcademicYearID","Status","AcademicPeriodID","AttemptNumber","SourceReference","RecordedBy")
 SELECT registration."StudentID",pc."CourseID",
-  public."StudentCurriculumSemester"(registration."StudentID",period."AcademicPeriodID"),
+  pc."RecommendedSemester",
   period."AcademicYearID",'IN_PROGRESS',period."AcademicPeriodID",
   COALESCE((SELECT max(previous."AttemptNumber") FROM public."StudentCourseResults" previous
     JOIN public."AcademicPeriods" previous_period ON previous_period."AcademicPeriodID"=previous."AcademicPeriodID"
@@ -10178,10 +9961,8 @@ JOIN public."Users" academic ON academic."Username"='academic01'
 WHERE NOT EXISTS (SELECT 1 FROM public."StudentCourseResults" old
   WHERE old."StudentID"=student."StudentID" AND old."CourseID"=course."CourseID");
 
--- Four K18 students have transcript history through stage 5 but no active courses.
--- Keep their Spring 2025 placement (actual term 9) and record three distinct
--- stage-5 curriculum courses as IN_PROGRESS so CurrentSemester is derived
--- from active coursework rather than the old stage-9 placement fallback.
+-- Four K18 transcripts include three stage-5 courses recorded in Spring 2025.
+-- These are course attempts only; backend computes both semester counters independently.
 INSERT INTO public."StudentCourseResults"
   ("StudentID","CourseID","SemesterTaken","AcademicYearID","Status","AcademicPeriodID",
    "AttemptNumber","SourceReference","RecordedBy")
@@ -10279,70 +10060,8 @@ BEGIN
   END IF;
 END $verify_k21_69_credit_case$;
 
--- Use the highest curriculum stage with more than two distinct courses actively in progress.
--- If no stage meets that definition, preserve the stage from CurrentAcademicPeriodID.
-CREATE TEMP TABLE qhdn_current_course_stage ON COMMIT DROP AS
-SELECT roster."StudentCode",student."StudentID",student."CurrentSemester" AS "PreviousCurrentSemester",
-  COALESCE(active_stage."CurriculumSemester",
-    public."StudentCurriculumSemester"(student."StudentID",placement."CurrentAcademicPeriodID"),
-    student."CurrentSemester") AS "CurriculumSemester"
-FROM qhdn_student_roster roster
-JOIN public."Users" account ON account."Email"=roster."Email"
-JOIN public."Students" student ON student."UserID"=account."UserID"
-LEFT JOIN public."StudentAcademicPlacements" placement ON placement."StudentID"=student."StudentID"
-LEFT JOIN LATERAL (
-  SELECT max(stage_count."CurriculumSemester") FILTER (WHERE stage_count."CourseCount">2) AS "CurriculumSemester"
-  FROM (
-    SELECT active_course."CurriculumSemester",count(DISTINCT active_course."CourseID") AS "CourseCount"
-    FROM (
-      SELECT pc."RecommendedSemester" AS "CurriculumSemester",result."CourseID"
-      FROM public."StudentCourseResults" result
-      JOIN public."ProgramCourses" pc ON pc."ProgramID"=student."ProgramID" AND pc."CourseID"=result."CourseID" AND pc."EntryKind"='COURSE'
-      WHERE result."StudentID"=student."StudentID" AND result."Status"='IN_PROGRESS'
-      UNION
-      SELECT combo_course."Semester" AS "CurriculumSemester",result."CourseID"
-      FROM public."StudentCourseResults" result
-      JOIN public."StudentComboSelections" selection ON selection."StudentID"=student."StudentID"
-        AND selection."ProgramID"=student."ProgramID" AND selection."ConfirmedAt" IS NOT NULL
-      JOIN public."StudentComboCourseSelections" choice ON choice."SelectionID"=selection."SelectionID"
-      JOIN public."ComboCourses" combo_course ON combo_course."ComboCourseID"=choice."ComboCourseID"
-        AND combo_course."CourseID"=result."CourseID"
-      WHERE result."StudentID"=student."StudentID" AND result."Status"='IN_PROGRESS'
-    ) active_course
-    WHERE active_course."CurriculumSemester" BETWEEN 0 AND 9
-    GROUP BY active_course."CurriculumSemester"
-  ) stage_count
-) active_stage ON true
-;
+-- Semester counters are computed only by backend from recorded stage-0/stage-1 history.
 
-UPDATE public."Students" student
-SET "CurrentSemester"=stage."CurriculumSemester"
-FROM qhdn_current_course_stage stage
-WHERE stage."StudentID"=student."StudentID"
-  AND student."CurrentSemester" IS DISTINCT FROM stage."CurriculumSemester";
-
--- These four delayed K18 profiles must derive stage 5 from three active
--- curriculum courses while retaining actual calendar semester 9.
-DO $verify_k18_delayed_stage$
-BEGIN
-  IF (SELECT count(*) FROM public."Students" student
-      JOIN public."StudentAcademicPlacements" placement USING ("StudentID")
-      WHERE student."StudentCode" IN ('IS181613','SE181614','IS181617','SE181618')
-        AND student."CurrentSemester"=5 AND placement."ActualSemester"=9)<>4
-    OR EXISTS (
-      SELECT 1 FROM public."Students" student
-      WHERE student."StudentCode" IN ('IS181613','SE181614','IS181617','SE181618')
-        AND (SELECT count(DISTINCT result."CourseID")
-             FROM public."StudentCourseResults" result
-             JOIN public."ProgramCourses" mapped ON mapped."ProgramID"=student."ProgramID"
-               AND mapped."CourseID"=result."CourseID" AND mapped."EntryKind"='COURSE'
-             JOIN public."AcademicPeriods" period ON period."AcademicPeriodID"=result."AcademicPeriodID"
-             WHERE result."StudentID"=student."StudentID" AND result."Status"='IN_PROGRESS'
-               AND mapped."RecommendedSemester"=5 AND result."SemesterTaken"=5
-               AND period."PeriodCode"='SPRING2025')<>3
-    ) THEN RAISE EXCEPTION 'Delayed K18 seed must have three stage-5 active courses and actual semester 9.';
-  END IF;
-END $verify_k18_delayed_stage$;
 
 -- Audit the seeded account, academic, OJT and recruitment records. Application
 -- and registration event tables above retain their detailed workflow history.
@@ -10398,24 +10117,12 @@ WHERE roster."RecruitmentScenario" IS NOT NULL AND academic."Username"='academic
   AND NOT EXISTS (SELECT 1 FROM public."AuditLogs" old WHERE old."Action"='SEED_INSERT_COURSE_RESULT'
     AND old."EntityType"='StudentCourseResults' AND old."EntityID"=result."ResultID");
 
-INSERT INTO public."AuditLogs" ("UserID","Action","EntityType","EntityID","Detail")
-SELECT academic."UserID",'SEED_UPDATE_CURRICULUM_STAGE','Students',student."StudentID",
-  jsonb_build_object('seedKey','CURRICULUM_STAGE:'||student."StudentCode",'studentCode',student."StudentCode",
-    'before',stage."PreviousCurrentSemester",'after',stage."CurriculumSemester",
-    'rule','highest curriculum stage with more than two distinct IN_PROGRESS courses; otherwise mapped current period')::text
-FROM qhdn_current_course_stage stage
-JOIN public."Students" student ON student."StudentID"=stage."StudentID"
-JOIN public."Users" academic ON academic."Username"='academic01'
-WHERE stage."PreviousCurrentSemester" IS DISTINCT FROM stage."CurriculumSemester"
-  AND NOT EXISTS (SELECT 1 FROM public."AuditLogs" old WHERE old."Action"='SEED_UPDATE_CURRICULUM_STAGE'
-    AND old."EntityType"='Students' AND old."EntityID"=student."StudentID");
-
 -- READ ONLY: list all 30 QHDN seed students and show their OJT term assignment.
 SELECT s."StudentCode", roster."FullName", roster."Email", roster."CohortCode",
        program."ProgramCode", roster."SeedScenario",roster."RecruitmentScenario",
        NULL::text AS "AssignedOJTRound",
        placement_period."PeriodCode" AS "CurrentCalendarPeriod",
-       current_stage."CurriculumSemester" AS "CurrentCurriculumSemester",
+       s."CurrentSemester" AS "CurrentCurriculumSemester",
        CASE
          WHEN roster."HasOJTPlacement" THEN 'COMPLETED_OJT_AND_ELIGIBLE_TRANSCRIPT'
          WHEN roster."Number" IN (13,14,17,18,21,22,81,82,83,84) THEN 'EXISTING_NOT_ELIGIBLE_NO_OJT'
@@ -10429,7 +10136,6 @@ JOIN public."Students" s ON s."UserID"=account."UserID"
 JOIN public."TrainingPrograms" program ON program."ProgramID"=s."ProgramID"
 LEFT JOIN public."StudentAcademicPlacements" placement ON placement."StudentID"=s."StudentID"
 LEFT JOIN public."AcademicPeriods" placement_period ON placement_period."AcademicPeriodID"=placement."CurrentAcademicPeriodID"
-LEFT JOIN qhdn_current_course_stage current_stage ON current_stage."StudentID"=s."StudentID"
 ORDER BY s."StudentCode";
 
 -- Validate the sixteen moved K21A candidates against the actual inserted rows.
@@ -10447,21 +10153,19 @@ BEGIN
       WHERE roster."CohortCode"='K21' AND (
         student."StudentCode"<>roster."StudentCode" OR substring(student."StudentCode" FROM 3 FOR 2)<>'21'
         OR student."EnrollmentYear"<>2025 OR cohort."CohortCode"<>'K21' OR placement."GroupCode"<>'A'
-        OR student."CurrentSemester"<>5 OR placement."ActualSemester"<>5
         OR entry."PeriodCode"<>'SPRING2025' OR current_period."PeriodCode"<>'FALL2026'
         OR NOT ('K21'=ANY(public."CurriculumCohortCodes"(program."ProgramCode")))
       )
-    ) THEN RAISE EXCEPTION 'Expected sixteen K21A candidates at stage 5 in Fall 2026 with compatible curricula.';
+    ) THEN RAISE EXCEPTION 'Expected sixteen K21A candidates assigned to Fall 2026 with compatible curricula.';
   END IF;
   IF EXISTS (
     SELECT 1 FROM qhdn_student_roster roster
     JOIN public."StudentCourseResults" result ON result."StudentID"=roster."SeedStudentID"
     JOIN public."AcademicPeriods" period ON period."AcademicPeriodID"=result."AcademicPeriodID"
     WHERE roster."CohortCode"='K21' AND (
-      result."SemesterTaken" IS DISTINCT FROM public."StudentCurriculumSemester"(result."StudentID",result."AcademicPeriodID")
-      OR result."AcademicYearID" IS DISTINCT FROM period."AcademicYearID"
+      result."AcademicYearID" IS DISTINCT FROM period."AcademicYearID"
     )
-  ) THEN RAISE EXCEPTION 'K21 transcript semesters and academic years must match the cohort calendar.';
+  ) THEN RAISE EXCEPTION 'K21 transcript academic years must match their recorded calendar periods.';
   END IF;
 END $verify_k21_candidates$;
 
@@ -10705,7 +10409,7 @@ WITH seed("StudentID","StudentCode","ProgramCode") AS (VALUES
 )
 INSERT INTO public."Students" ("StudentID","UserID","StudentCode","ProgramID","EnrollmentYear","CurrentSemester","Status","CohortCode")
 OVERRIDING SYSTEM VALUE
-SELECT seed."StudentID",u."UserID",seed."StudentCode",program."ProgramID",2021,5,'ACTIVE','K21'
+SELECT seed."StudentID",u."UserID",seed."StudentCode",program."ProgramID",2021,NULL::integer,'ACTIVE','K21'
 FROM seed
 JOIN public."Users" u ON lower(u."Username")=lower(seed."StudentCode")
 JOIN public."TrainingPrograms" program ON program."ProgramCode"=seed."ProgramCode" AND program."Status"='PUBLISHED'
@@ -10725,13 +10429,12 @@ WHERE student."StudentCode"=seed."StudentCode"
   AND student."ProgramID" IS DISTINCT FROM program."ProgramID";
 
 INSERT INTO public."StudentAcademicPlacements" ("StudentID","CohortID","GroupCode","EntryAcademicPeriodID","CurrentAcademicPeriodID","ActualSemester","UpdatedBy")
-SELECT student."StudentID",cohort."CohortID",'A',entry."AcademicPeriodID",current_map."AcademicPeriodID",5,academic."UserID"
+SELECT student."StudentID",cohort."CohortID",'A',entry."AcademicPeriodID",current_map."AcademicPeriodID",NULL::integer,academic."UserID"
 FROM public."Students" student
 JOIN public."Cohorts" cohort ON cohort."CohortCode"='K21'
 JOIN public."CohortGroups" cohort_group ON cohort_group."CohortID"=cohort."CohortID" AND cohort_group."GroupCode"='A'
 JOIN public."AcademicPeriods" entry ON entry."AcademicPeriodID"=cohort_group."EntryAcademicPeriodID"
-JOIN public."CohortCurriculumPeriods" current_stage ON current_stage."CohortID"=cohort_group."CohortID" AND current_stage."GroupCode"='A' AND current_stage."CurriculumSemester"=5
-JOIN public."AcademicPeriods" current_map ON current_map."AcademicPeriodID"=current_stage."AcademicPeriodID"
+JOIN public."AcademicPeriods" current_map ON current_map."PeriodCode"='FALL2026'
 JOIN public."Users" academic ON academic."Username"='academic01'
 WHERE student."StudentCode" IN ('SE211711','IS211712')
 ON CONFLICT ("StudentID") DO UPDATE SET "CohortID"=EXCLUDED."CohortID","GroupCode"=EXCLUDED."GroupCode",
@@ -10755,6 +10458,10 @@ WHERE student."StudentCode" IN ('SE211711','IS211712')
 ORDER BY student."StudentID",course."RecommendedSemester",course."CourseID";
 
 SELECT setval(pg_get_serial_sequence('public."Students"','StudentID'), (SELECT max("StudentID") FROM public."Students"), true);
+
+
+COMMENT ON COLUMN public."Students"."CurrentSemester" IS 'Derived by backend from recorded stage 0, fallback stage 1; count regular semesters to assigned period, cap 9. Missing both anchors is NULL.';
+COMMENT ON COLUMN public."StudentAcademicPlacements"."ActualSemester" IS 'Derived by backend: highest curriculum course stage with at least two distinct CourseIDs in recorded history; retakes count once, unknown is NULL.';
 
 COMMIT;
 -- END OJT202 ELIGIBILITY GATE V1

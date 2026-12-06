@@ -37,7 +37,7 @@ export function describeAcademicRest(spec: Spec): Spec {
       delete schema.properties?.kind;
       if(schema.required) schema.required=schema.required.filter((name:string)=>name!=='kind');
       operation.requestBody.content={'application/json':{schema}};
-      operation.description='FE đọc hai sheet Danh sách sinh viên và Kết quả học tập thành rows JSON. Học kỳ thực tế được ánh xạ sang kỳ chương trình 0–9 theo khóa/nhóm. Bắt buộc chương trình PUBLISHED; sinh viên qua kỳ 0 phải có lịch sử kỳ trước (trong tệp hoặc đã lưu). Môn thuộc khung/combo được duyệt; được học vượt tag kỳ khi không có hoặc đã đạt đủ tiên quyết; nhóm tiên quyết phải đạt ở kỳ trước. Preview chạy cả ràng buộc deferred trước khi lưu yêu cầu VALIDATED. PATCH cùng tài nguyên với {id,status:"COMMITTED"} để nhập dữ liệu.';
+      operation.description='FE đọc hai sheet Danh sách sinh viên và Kết quả học tập thành rows JSON. Kỳ môn tra theo khung chương trình được gán, độc lập với academicPeriodId ghi nhận lần học. Kỳ chương trình hiện tại đếm học kỳ chính từ học kỳ sớm nhất có môn kỳ 0 trong lịch sử đã lưu và dữ liệu import (mốc 0) đến học kỳ được gán, tối đa 9; thiếu mốc kỳ 0 thì dùng học kỳ ghi nhận môn kỳ 1 sớm nhất làm mốc 1, thiếu cả hai trả null. Kỳ thực tế là kỳ môn cao nhất có ít nhất 2 môn khác nhau; học lại chỉ tính một môn. Preview tính sau khi áp dụng tạm toàn bộ bảng điểm, trả currentSemester và actualSemester trên từng dòng rồi rollback. PATCH {id,status:"COMMITTED"} tính lại và lưu trong cùng giao dịch.';
       operation.responses['422']={description:'Lịch sử học, kỳ chương trình hoặc môn tiên quyết không hợp lệ.'};
     }
     add('/'+path,'patch','/'+from+'/commit','post','Xác nhận nhập dữ liệu đã kiểm tra',commit);

@@ -20,8 +20,7 @@ export function assessAcademicWarning(input:Input){
    level='NOT_APPLICABLE';
    reason('OJT_CONDITION_NOT_APPLICABLE','Từ kỳ chương trình 6, không áp dụng xét điều kiện OJT.');
  }else if(!input.available||input.gateReasons.length||!context?.rule){
-   const messages:Record<string,string>={ACTUAL_SEMESTER_STALE:'Kỳ thực tế chưa đồng bộ với lịch học; cần Phòng Đào tạo cập nhật.',
-    ACTUAL_SEMESTER_UNAVAILABLE:'Chưa có kỳ thực tế hợp lệ.',OJT_RULE_INVALID:'Chưa có điều kiện OJT hợp lệ được công bố cho kỳ mục tiêu.',
+   const messages:Record<string,string>={ACTUAL_SEMESTER_UNAVAILABLE:'Chưa có kỳ thực tế hợp lệ.',OJT_RULE_INVALID:'Chưa có điều kiện OJT hợp lệ được công bố cho kỳ mục tiêu.',
     ASSESSMENT_DEADLINE_UNAVAILABLE:'Chưa có hạn xét OJT hợp lệ cho kỳ mục tiêu.',OJT_TARGET_UNAVAILABLE:'Chưa xác định được kỳ OJT mục tiêu.',
     PREREQUISITES_NOT_REVIEWED:'Chương trình chưa xác nhận dữ liệu tiên quyết.'};
    for(const code of [...new Set(issues)])reason(code,messages[code]??'Cần đối soát dữ liệu học vụ, lịch học hoặc lộ trình trước khi đánh giá.');
@@ -40,7 +39,7 @@ export function assessAcademicWarning(input:Input){
    level='LOW';reason('ON_TRACK_FOR_CURRENT_STAGE','Tiến độ hiện tại và kịch bản theo lộ trình có khả năng đáp ứng điều kiện OJT; tiếp tục theo dõi kết quả.');
  }
  if(context&&level!=='NOT_APPLICABLE'){
-   if(context.delayedSemesters!==null)reason('STUDY_PACE',context.progressStatus==='DELAYED'?`Chậm ${context.delayedSemesters} kỳ so với lộ trình; mức rủi ro còn xét tín chỉ, môn nợ và khả năng hoàn thành trước hạn.`:context.progressStatus==='AHEAD'?'Kỳ thực tế ít hơn kỳ theo lộ trình: đang vượt tiến độ.':'Kỳ thực tế phù hợp lộ trình.');
+   if(context.delayedSemesters!==null)reason('STUDY_PACE',context.progressStatus==='DELAYED'?`Chậm ${context.delayedSemesters} kỳ so với lộ trình; mức rủi ro còn xét tín chỉ, môn nợ và khả năng hoàn thành trước hạn.`:context.progressStatus==='AHEAD'?'Kỳ thực tế cao hơn kỳ chương trình: đang vượt tiến độ.':'Kỳ thực tế phù hợp lộ trình.');
    if(context.remainingByDeadline!==null)reason('REMAINING_STUDY_TIME',`Còn ${context.remainingByDeadline} kỳ tiếp theo trong lịch trước hạn mục tiêu; còn ${context.remainingByCurriculum??'chưa xác định'} kỳ theo lộ trình đến hết kỳ 5.`);
  }
  if(horizon?.available&&level!=='NOT_APPLICABLE'){

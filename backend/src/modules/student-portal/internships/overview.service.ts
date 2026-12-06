@@ -14,10 +14,10 @@ import { currentAssignment,notifications,summaryWithClient,supplementaryWithClie
 import { studentAdmission } from '../admission.service';
 import { ownStudent,publicEligibility,type Row } from '../student-context.service';
 import { enrichStudentTasks,studentTaskProgress } from '../tasks/task.service';
-import { findAssessmentDeadline,findAssignmentSemester,findEligibilityCredits,findStudentCurriculumSemester,ojtSemesterExistsForOverview } from './overview.repository';
+import { findAssessmentDeadline,findAssignmentSemester,findEligibilityCredits,findStudentProgramSemester,ojtSemesterExistsForOverview } from './overview.repository';
 
 async function currentConditionDecision(c:PoolClient,s:Row,term:number,source:Awaited<ReturnType<typeof loadAcademicProgress>>) {
-  const stage=(await findStudentCurriculumSemester(c, [s.StudentID])).rows[0]?.stage??null;
+  const stage=(await findStudentProgramSemester(c, [s.StudentID])).rows[0]?.stage??null;
   const condition=stage!==null&&stage<6?(await findEligibilityCredits(c, [s.ProgramID])).rows[0]:null;
   const rule=condition?{
     RuleSetID:null,ProgramID:s.ProgramID,OJTSemesterID:null,

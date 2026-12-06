@@ -54,7 +54,7 @@ async function performAccountImport(body: unknown, actorId: number, preview = fa
         return result;
       }
       if (input.kind === 'ENTERPRISE') await assignEnterpriseCodes(client, input.rows);
-      const plans: { row: typeof input.rows[number]; userId?: number; entityId?: number; previousCode?: string; action: string }[] = [];
+      const plans: { row: typeof input.rows[number]; userId?: number; entityId?: number; previousCode?: string; action: string; academicSummary?: Awaited<ReturnType<typeof importAcademicProfile>> }[] = [];
       for (let i = 0; i < input.rows.length; i++) {
         const row = input.rows[i];
         if (input.kind === 'STUDENT') {
@@ -123,7 +123,7 @@ async function performAccountImport(body: unknown, actorId: number, preview = fa
             await audit(client,actorId,'Students',p.entityId,'IMPORT_UPDATE_CODE',{studentCode:p.previousCode},{studentCode:row.code},'Student import matched the existing email.');
           }
           await updateImportedUserName(client,p.userId,row.fullName);
-          await importAcademicProfile(client,p.entityId!,row.academic,actorId);
+          p.academicSummary=await importAcademicProfile(client,p.entityId!,row.academic,actorId);
         } else {
           if (!p.entityId) {
             const contactPersonName = row.contactPersonName ?? (row.fullName.length <= 100 ? row.fullName : null);
@@ -137,9 +137,9 @@ async function performAccountImport(body: unknown, actorId: number, preview = fa
       let academicImportId:string|undefined;
       if (preview) {
         commit=false;
-        return {...summary,preview:true,rows:plans.map((p,i)=>({rowNumber:i+1,code:p.row.code,action:p.action}))};
+        return {...summary,preview:true,rows:plans.map((p,i)=>({rowNumber:i+1,code:p.row.code,action:p.action,...p.academicSummary}))};
       }
-      if (input.kind==='STUDENT') academicImportId=await saveHistory(client,{kind:'STUDENT',key:input.idempotencyKey,hash:payloadHash,status:'COMPLETED',summary,sourceAccountBatchId:batchId},actorId,plans.map(p=>({raw:safeRow(p.row,'STUDENT'),normalized:{userId:p.userId,action:p.action},status:'IMPORTED'})));
+      if (input.kind==='STUDENT') academicImportId=await saveHistory(client,{kind:'STUDENT',key:input.idempotencyKey,hash:payloadHash,status:'COMPLETED',summary,sourceAccountBatchId:batchId},actorId,plans.map(p=>({raw:safeRow(p.row,'STUDENT'),normalized:{userId:p.userId,action:p.action,...p.academicSummary},status:'IMPORTED'})));
       const completedOjt202Count = input.kind === 'STUDENT'
         ? await markImportedPassedOjt202(client, actorId, batchId, plans.map(plan => plan.entityId!)) : 0;
       const result={ ...summary, batchId, academicImportId, completedOjt202Count, replayed: false };

@@ -15,11 +15,10 @@ export async function loadRiskContext(c:PoolClient,studentId:number,target:numbe
   const issues:string[]=[];
   const stage=Number.isInteger(row?.stage)?row.stage:null;
   const actual=Number.isInteger(row?.actual)&&row.actual>=0?row.actual:null;
-  const expected=row?.entry_date&&row?.current_date&&Number.isInteger(row.expected)?row.expected:null;
+  const expected=stage;
   if(stage===null)issues.push('CURRICULUM_SEMESTER_UNAVAILABLE');
-  if(actual===null||expected===null)issues.push('ACTUAL_SEMESTER_UNAVAILABLE');
-  else if(actual!==expected)issues.push('ACTUAL_SEMESTER_STALE');
-  const delay=stage!==null&&actual!==null&&actual===expected?actual-stage:null;
+  if(actual===null)issues.push('ACTUAL_SEMESTER_UNAVAILABLE');
+  const delay=stage!==null&&actual!==null?stage-actual:null;
   const periods:RiskPeriod[]=row?.periods??[];
   const window=target===null?null:await riskRepo.riskWindow(c,target);
   const rawDeadline=window?.deadline?new Date(window.deadline):null;

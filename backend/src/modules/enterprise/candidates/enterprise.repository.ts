@@ -1,3 +1,4 @@
+import { currentProgramSemesterSql } from '../../students/profiles/student-semester.sql';
 import type { PoolClient } from 'pg';
 import { postSelect } from '../../recruitment/recruitment.repository';
 import { cvMetadataSql } from '../../students/cv/cv.repository';
@@ -67,7 +68,7 @@ export const student = `jsonb_build_object(
     'programCode',(SELECT tp."ProgramCode" FROM "TrainingPrograms" tp WHERE tp."ProgramID"=s."ProgramID"),
     'programName',(SELECT tp."ProgramName" FROM "TrainingPrograms" tp WHERE tp."ProgramID"=s."ProgramID"),
     'enrollmentYear',s."EnrollmentYear",
-    'currentSemester',s."CurrentSemester",
+    'currentSemester',(SELECT ${currentProgramSemesterSql('sap')} FROM "StudentAcademicPlacements" sap WHERE sap."StudentID"=s."StudentID"),
     'cohortId',(SELECT sap."CohortID" FROM "StudentAcademicPlacements" sap WHERE sap."StudentID"=s."StudentID"),
     'groupCode',(SELECT sap."GroupCode" FROM "StudentAcademicPlacements" sap WHERE sap."StudentID"=s."StudentID")
   )`;

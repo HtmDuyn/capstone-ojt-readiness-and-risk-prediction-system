@@ -33,6 +33,15 @@ Lệnh yêu cầu `--confirm-reset` vì nó xóa dữ liệu trong các bảng �
 
 `db/database` là nguồn SQL duy nhất để dựng schema và dữ liệu mẫu. Các thay đổi trước đây trong các migration riêng đã được đưa vào script này. Chạy lại script sẽ reset dữ liệu ứng dụng.
 
+### Quy tắc tính kỳ
+
+Công thức tính nằm tại backend trong `student-semester.sql.ts`; `student-semester.repository.ts` dùng công thức đó để cập nhật các giá trị lưu trong giao dịch hiện có. Không có trigger hoặc hàm đồng bộ kỳ trong database, không dùng migration.
+
+- **Kỳ chương trình hiện tại:** lấy học kỳ sớm nhất ghi nhận môn kỳ 0 làm mốc 0; thiếu kỳ 0 thì lấy môn kỳ 1 làm mốc 1. Đếm các học kỳ chính đến học kỳ được gán, tối đa 9; Block 3 dùng kỳ cha. Thiếu cả hai mốc trả `NULL`.
+- **Kỳ thực tế:** kỳ môn cao nhất trong khung được gán có ít nhất hai `CourseID` khác nhau trong bảng điểm. Các lần học lại cùng môn chỉ tính một lần; không đủ dữ liệu trả `NULL`.
+
+Backend cập nhật lại kỳ sau import, sửa bảng điểm, đổi chương trình/kỳ được gán, lưu khung/combo và lịch học; khi khởi động cũng đồng bộ dữ liệu seed. Các API đọc cùng công thức để trả kết quả mới nhất. `db/database` giữ định nghĩa cột và ràng buộc dữ liệu. Không giữ các hàm SQL hoặc field kỳ phiên bản cũ. Seed để hai cột kỳ là `NULL`; runner `db:backend:reset` gọi rule backend để tính lại trước khi `COMMIT` trong cùng giao dịch. Khi khởi động, backend cũng đồng bộ trước khi nhận request.
+
 ## 3. Chạy Backend
 
 Mở terminal riêng:

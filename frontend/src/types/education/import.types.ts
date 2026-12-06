@@ -46,6 +46,8 @@ export interface StudentImportPayload {
 }
 
 export interface ImportPreviewRow {
+  currentSemester?: number | null;
+  actualSemester?: number | null;
   rowNumber: number;
   code?: string;
   action?: string;
@@ -74,7 +76,7 @@ export interface ImportCommitResponse {
   completedOjt202Count?: number;
   ojtAssessment?: { status: 'COMPLETED' | 'NO_EFFECTIVE_CONDITION' | 'FAILED'; checkedCount: number };
   replayed?: boolean;
-  students?: { studentCode: string; email?: string; action: string; emailStatus: string; emailLastError?: string | null; hasPassedOjt202?: boolean; ojt202EligibilityAssigned?: boolean }[];
+  students?: { currentSemester?: number | null; actualSemester?: number | null; studentCode: string; email?: string; action: string; emailStatus: string; emailLastError?: string | null; hasPassedOjt202?: boolean; ojt202EligibilityAssigned?: boolean }[];
 }
 
 export interface CatalogOption {
@@ -110,7 +112,6 @@ export interface ImportedStudent {
   actualSemester: number | null;
   enrollmentYear: number | null;
   currentSemester: number | null;
-  courseSemesterTag: number | null;
   latestOjtCheck?: {status:'ELIGIBLE'|'NOT_ELIGIBLE'|'REVIEW_REQUIRED';checkedAt:string;isStale:boolean;ojtSemesterId:number} | null;
   calculatedEligibility?: SavedOjtEligibility | null;
   program: (ImportedRelation & { majorName?: string; majorCode?: string; eligibilityCredits?: number | null }) | null;

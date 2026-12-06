@@ -1,3 +1,4 @@
+import { currentProgramSemesterSql,transcriptSemesterSql } from '../../students/profiles/student-semester.sql';
 import type { PoolClient } from 'pg';
 import { query } from '../../../config/database';
 import { academicPeriodStatusSql } from '../calendar/period-status';
@@ -48,8 +49,8 @@ export const upsertPlacement = (c:PoolClient,studentId:number,cohortId:number,gr
  ON CONFLICT ("StudentID") DO UPDATE SET "CohortID"=EXCLUDED."CohortID","GroupCode"=EXCLUDED."GroupCode","EntryAcademicPeriodID"=EXCLUDED."EntryAcademicPeriodID","CurrentAcademicPeriodID"=EXCLUDED."CurrentAcademicPeriodID","UpdatedBy"=EXCLUDED."UpdatedBy","UpdatedAt"=now()`,[studentId,cohortId,groupCode,entryId,currentId,actorId]);
 
 export const placementSummary = async (c:PoolClient,studentId:number) => (await c.query(`SELECT p."StudentID" AS "studentId",p."CohortID" AS "cohortId",p."GroupCode" AS "groupCode",
- p."EntryAcademicPeriodID" AS "entryAcademicPeriodId",p."CurrentAcademicPeriodID" AS "currentAcademicPeriodId",p."ActualSemester" AS "actualSemester",
- s."CurrentSemester" AS "currentSemester",s."EnrollmentYear" AS "enrollmentYear",s."ProgramID" AS "programId",p."UpdatedAt" AS "updatedAt"
+ p."EntryAcademicPeriodID" AS "entryAcademicPeriodId",p."CurrentAcademicPeriodID" AS "currentAcademicPeriodId",${transcriptSemesterSql()} AS "actualSemester",
+ ${currentProgramSemesterSql('p')} AS "currentSemester",s."EnrollmentYear" AS "enrollmentYear",s."ProgramID" AS "programId",p."UpdatedAt" AS "updatedAt"
  FROM "StudentAcademicPlacements" p JOIN "Students" s ON s."StudentID"=p."StudentID" WHERE p."StudentID"=$1`,[studentId])).rows[0];
 
 const periodOjt = `, (SELECT jsonb_build_object('id',o."OJTSemesterID",'academicPeriodId',o."AcademicPeriodID",'academicYearId',o."AcademicYearID",'semesterCode',o."SemesterCode",'name',o."Name",'startDate',o."StartDate",'endDate',o."EndDate",'regStartDate',o."RegStartDate",'regEndDate',o."RegEndDate",'status',o."Status") FROM "OJTSemesters" o WHERE o."AcademicPeriodID"=t."AcademicPeriodID") AS ojt`;
