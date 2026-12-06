@@ -187,6 +187,7 @@ export interface CurriculumCombo {
 export interface CurriculumDetail {
   id: number;
   eligibilityCredits: number | null;
+  ojtPassScore: number | null;
 
   code: string;
   name: string;
@@ -256,6 +257,7 @@ export interface CurriculumImportPayload {
 
     totalCredits: number;
     eligibilityCredits: number;
+    ojtPassScore: number;
     gpaScale: number;
   };
 
@@ -364,6 +366,7 @@ export interface CurriculumImportPreviewResponse {
 
         totalCredits: number;
         eligibilityCredits: number;
+        ojtPassScore: number;
         gpaScale: number;
       };
 

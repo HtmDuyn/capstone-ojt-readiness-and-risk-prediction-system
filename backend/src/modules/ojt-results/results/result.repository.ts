@@ -15,12 +15,16 @@ export type ResultFilters = {
 const resultSelect = `SELECT ev.*,a."AssignmentID",a."StudentID",a."EnterpriseID",a."PositionID",
   scoring_term."OJTSemesterID",s."ProgramID",s."StudentCode",u."FullName",e."Name" AS "EnterpriseName",scoring_term."SemesterCode",
   scoring_period."PeriodCode" AS "AcademicPeriodCode",scoring_period."Name" AS "AcademicPeriodName",scoring_year."YearCode" AS "AcademicYearCode",
+  curriculum."OjtPassScore"::float8 AS "OjtPassScore",
+  CASE WHEN curriculum."OjtPassScore" IS NULL THEN NULL
+    WHEN ev."OverallScore">=curriculum."OjtPassScore" THEN 'PASSED' ELSE 'FAILED' END AS "CurriculumOutcome",
   publication."SentAt" AS "PublishedAt",publication."NotificationID" IS NOT NULL AS "PublishedToStudent",
   CASE WHEN publication."NotificationID" IS NOT NULL THEN 'PUBLISHED' ELSE 'SUBMITTED' END AS "Status",
   CASE WHEN template."TemplateID" IS NULL THEN NULL ELSE jsonb_build_object('id',template."TemplateID",'code',template."Code",'name',template."Name",'version',template."Version",'criteria',template."Criteria") END AS "EvaluationTemplate"
   FROM "InternshipEvaluations" ev JOIN "InternshipAssignments" a ON a."AssignmentID"=ev."AssignmentID"
   JOIN "StudentEnterpriseCoordination" co ON co."CoordinationID"=a."CoordinationID"
   JOIN "Students" s ON s."StudentID"=a."StudentID" JOIN "Users" u ON u."UserID"=s."UserID"
+  LEFT JOIN "TrainingPrograms" curriculum ON curriculum."ProgramID"=s."ProgramID"
   JOIN "Enterprises" e ON e."EnterpriseID"=a."EnterpriseID" JOIN "OJTSemesters" t ON t."OJTSemesterID"=co."OJTSemesterID"
   ${scoringSemesterJoin()}
   LEFT JOIN "AcademicPeriods" scoring_period ON scoring_period."AcademicPeriodID"=scoring_term."AcademicPeriodID"

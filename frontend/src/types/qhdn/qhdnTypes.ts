@@ -371,6 +371,7 @@ export interface OjtResultItem {
   skillScore?: number | null;
   comments?: string;
   outcome?: string | null;
+  ojtPassScore?: number | null;
   student?: any;
   company?: any;
   position?: any;

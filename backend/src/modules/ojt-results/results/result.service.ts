@@ -49,7 +49,9 @@ export async function list(params:Row,semesterId?:number,exportAll=false,student
     const items=rows.map(row=>{
       const result=resultApi(row);
       // Preserve the existing read contract of the Education screen without requiring its confirmation action.
-      return academicView?{...result,status:'CONFIRMED',confirmedAt:result.publishedAt,confirmedBy:null}:result;
+      if (academicView) return {...result,status:'CONFIRMED',confirmedAt:result.publishedAt,confirmedBy:null};
+      if (studentUserId !== undefined || exportAll) return result;
+      return {...result,ojtPassScore:row.OjtPassScore??null,outcome:row.CurriculumOutcome??null};
     });
     return {items:await enrichListRows(c,items),total,...(exportAll?{ojtSemesterId:semesterId}:{page:p.page,limit:p.limit})};
   },existingClient);

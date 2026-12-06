@@ -33,6 +33,8 @@ Lệnh yêu cầu `--confirm-reset` vì nó xóa dữ liệu trong các bảng �
 
 `db/database` là nguồn SQL duy nhất để dựng schema và dữ liệu mẫu. Các thay đổi trước đây trong các migration riêng đã được đưa vào script này. Chạy lại script sẽ reset dữ liệu ứng dụng.
 
+Với cơ sở dữ liệu đã có dữ liệu, chạy riêng khối `BEGIN CURRICULUM OJT PASS SCORE` đến `END CURRICULUM OJT PASS SCORE` trong `db/database`. Khối này đặt ngưỡng đạt OJT là 5/10 cho các khung chưa có ngưỡng và giữ các ngưỡng đã nhập.
+
 ## 3. Chạy Backend
 
 Mở terminal riêng:

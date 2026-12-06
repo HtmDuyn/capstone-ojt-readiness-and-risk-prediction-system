@@ -6860,6 +6860,19 @@ DO $matching_settings_permissions$ BEGIN
 END $matching_settings_permissions$;
 -- END JOB MATCHING SETTINGS
 
+-- BEGIN CURRICULUM OJT PASS SCORE
+ALTER TABLE public."TrainingPrograms"
+  ADD COLUMN IF NOT EXISTS "OjtPassScore" numeric(4,2)
+    DEFAULT 5 CHECK ("OjtPassScore" BETWEEN 0 AND 10);
+ALTER TABLE public."TrainingPrograms"
+  ALTER COLUMN "OjtPassScore" SET DEFAULT 5;
+UPDATE public."TrainingPrograms"
+  SET "OjtPassScore" = 5
+  WHERE "OjtPassScore" IS NULL;
+ALTER TABLE public."TrainingPrograms"
+  ALTER COLUMN "OjtPassScore" SET NOT NULL;
+-- END CURRICULUM OJT PASS SCORE
+
 ALTER TABLE public."AccountImportBatches"
   DROP CONSTRAINT IF EXISTS "AccountImportBatches_check";
 ALTER TABLE public."AccountImportBatches"

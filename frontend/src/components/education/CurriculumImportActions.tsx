@@ -667,6 +667,13 @@ export const CurriculumImportActions:
                             </p>
                           </div>
 
+                          <div>
+                            <p className="text-xs text-slate-400">Ngưỡng điểm đạt OJT</p>
+                            <p className="mt-1 font-semibold text-slate-700">
+                              {preview.normalized.curriculum.ojtPassScore}/10
+                            </p>
+                          </div>
+
                         </div>
                       </div>
 

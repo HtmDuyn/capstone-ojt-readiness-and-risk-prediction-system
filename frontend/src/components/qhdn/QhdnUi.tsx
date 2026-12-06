@@ -108,13 +108,15 @@ export function Pager({
 export function Table({
   headers,
   children,
+  align = "left",
 }: {
   headers: string[];
   children: ReactNode;
+  align?: "left" | "center";
 }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-left text-sm">
+      <table className={`w-full text-sm ${align === "center" ? "text-center" : "text-left"}`}>
         <thead className="border-b bg-slate-50">
           <tr>
             {headers.map((h) => (

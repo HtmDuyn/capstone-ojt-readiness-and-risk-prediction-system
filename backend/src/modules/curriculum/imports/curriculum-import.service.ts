@@ -16,6 +16,7 @@ async function prepare(client:PoolClient,body:unknown) {
   const existing=(await curriculumCodeExists(client, [meta.fields.ProgramCode])).rowCount;
   if(existing)throw invalid('Mã khung chương trình đã tồn tại.',409,'CURRICULUM_CODE_EXISTS');
   if(meta.eligibilityCredits===undefined)throw invalid('eligibilityCredits is required for curriculum import.');
+  if(meta.fields.OjtPassScore===undefined)throw invalid('Nhập ngưỡng điểm đạt OJT trong sheet 01_Curriculum.',400,'OJT_PASS_SCORE_REQUIRED');
   if(!(await curriculumSpecializationExists(client, [meta.fields.SpecializationID])).rowCount)throw invalid('Unknown curriculum majorId.');
   const rawCourses=array(b.courses,'courses'),rawCombos=array(b.combos,'combos',100),rawEquivalences=array(b.equivalences,'equivalences');
   const refs=b.courseRefs;

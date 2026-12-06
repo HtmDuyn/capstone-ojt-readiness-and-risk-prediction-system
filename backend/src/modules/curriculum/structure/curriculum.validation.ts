@@ -45,13 +45,18 @@ export async function courseId(client:PoolClient,row:Record<string,unknown>,look
 }
 
 export function metadata(body:unknown,patch=false,allowMissingYear=false) {
-  const b=inputObject(body,['code','name','version','majorId','totalCredits','eligibilityCredits','effectiveYear','gpaScale']);
+  const b=inputObject(body,['code','name','version','majorId','totalCredits','eligibilityCredits','ojtPassScore','effectiveYear','gpaScale']);
   const out:Record<string,unknown>={};
   for(const [key,col,max] of [['code','ProgramCode',100],['name','ProgramName',200]] as const) if(!patch||key in b)out[col]=requiredText(b[key],key,max);
   if(!patch||'majorId' in b)out.SpecializationID=positiveId(b.majorId,'majorId');
   if(!patch||'totalCredits' in b){out.TotalCredits=credits(b.totalCredits);if(Number(out.TotalCredits)<=0)throw invalid('totalCredits must be positive.');}
   let eligibilityCredits:number|undefined;
   if('eligibilityCredits' in b){eligibilityCredits=credits(b.eligibilityCredits);if(eligibilityCredits<=0)throw invalid('eligibilityCredits must be positive.');}
+  if ('ojtPassScore' in b) {
+    const threshold = score(b.ojtPassScore, 10, 'ojtPassScore');
+    if (threshold === null) throw invalid('Ngưỡng điểm đạt OJT là bắt buộc.', 400, 'OJT_PASS_SCORE_REQUIRED');
+    out.OjtPassScore = threshold;
+  }
   if((!patch&&!allowMissingYear)||'effectiveYear' in b)out.EffectiveYear=integer(b.effectiveYear,'effectiveYear',1900,2200);
   let gpaScale:number|undefined;
   if(!patch||'gpaScale' in b)gpaScale=integer(b.gpaScale,'gpaScale',4,10);

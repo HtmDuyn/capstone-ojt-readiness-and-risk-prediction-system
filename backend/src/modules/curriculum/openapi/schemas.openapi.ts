@@ -493,6 +493,12 @@
  *                 "exclusiveMinimum": true,
  *                 "description": "Minimum credits required for OJT eligibility, stored in ProgramEligibilityCredits."
  *               },
+ *               "ojtPassScore": {
+ *                 "type": "number",
+ *                 "minimum": 0,
+ *                 "maximum": 10,
+ *                 "description": "Minimum enterprise evaluation score for passing OJT in this curriculum."
+ *               },
  *               "effectiveYear": {
  *                 "type": "integer",
  *                 "minimum": 1900,
@@ -513,6 +519,7 @@
  *               "majorId",
  *               "totalCredits",
  *               "eligibilityCredits",
+ *               "ojtPassScore",
  *               "effectiveYear",
  *               "gpaScale"
  *             ]
