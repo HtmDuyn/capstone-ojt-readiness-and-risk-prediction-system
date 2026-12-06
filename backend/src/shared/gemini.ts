@@ -1,13 +1,6 @@
 import { inputError } from "./errors";
-const GEMINI_TIMEOUT_MS = 60_000;
-
-function readGeminiSettings() {
-  const enabled = process.env.OJT_GEMINI_ENABLED === "true";
-  const apiKey = process.env.GEMINI_API_KEY?.trim() || null;
-  const model = process.env.GEMINI_MODEL?.trim() || "";
-  return { enabled, apiKey, model: /^gemini-[a-zA-Z0-9._-]+$/.test(model) ? model : null };
-}
-
+import { logger } from "../config/logger";
+import { geminiFailureReason } from "./gemini-diagnostics";
 export function geminiConfig() {
   const { enabled, apiKey, model } = readGeminiSettings();
   if (!enabled || !apiKey || !model)
@@ -17,6 +10,15 @@ export function geminiConfig() {
       "GEMINI_NOT_CONFIGURED",
     );
   return { apiKey, model };
+}
+
+const GEMINI_TIMEOUT_MS = 60_000;
+
+function readGeminiSettings() {
+  const enabled = process.env.OJT_GEMINI_ENABLED === "true";
+  const apiKey = process.env.GEMINI_API_KEY?.trim() || null;
+  const model = process.env.GEMINI_MODEL?.trim() || "";
+  return { enabled, apiKey, model: /^gemini-[a-zA-Z0-9._-]+$/.test(model) ? model : null };
 }
 
 export function geminiConfigurationSummary() {
@@ -68,8 +70,13 @@ export async function generateGeminiJson(
       await response.body?.cancel();
     }
     if (!response.ok) {
-      await response.body?.cancel();
-      throw inputError(
+      const reason = await geminiFailureReason(response);
+      logger.error('[gemini.request.failed]', {
+        model: config.model,
+        httpStatus: response.status,
+        reason,
+      });
+      throw Object.assign(inputError(
         "Gemini từ chối yêu cầu (HTTP " + response.status + ").",
         502,
         response.status === 429
@@ -77,7 +84,7 @@ export async function generateGeminiJson(
           : [400, 401, 403].includes(response.status)
             ? "GEMINI_REQUEST_REJECTED"
             : "GEMINI_PROVIDER_FAILED",
-      );
+      ), { httpStatus: response.status });
     }
     const reader = response.body?.getReader();
     if (!reader) throw new Error();
