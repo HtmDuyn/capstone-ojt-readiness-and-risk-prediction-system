@@ -25,7 +25,8 @@ import {
   type EnterpriseInternshipTask,
 } from '@/services/enterpriseService';
 import { EnterpriseIntern, InternTask } from '@/types/enterprise/enterpriseTypes';
-import { enterprisePeriodLabels, loadAllPages } from '@/utils/enterprise/recruitment';
+import { enterprisePeriodLabels } from '@/utils/enterprise/recruitment';
+import { loadInternshipTasks } from '@/utils/enterprise/enterpriseLists';
 import { notifyEnterprise } from '@/utils/enterprise/enterpriseToast';
 import { friendlyErrorMessage } from '@/utils/shared/friendlyError';
 import { useEnterprise } from '@/contexts/EnterpriseContext';
@@ -140,8 +141,7 @@ export const EnterpriseInterns: React.FC = () => {
     try {
       const [internshipResponse, taskItems] = await Promise.all([
         enterpriseService.listInternships({}, controller.signal),
-        loadAllPages(page => enterpriseService.listInternshipTasks(companyId, {page, limit: 100}, controller.signal),
-          controller.signal, 'nhiệm vụ'),
+        loadInternshipTasks(companyId, controller.signal),
       ]);
       if (controller.signal.aborted) return;
       if (!internshipResponse?.success || !internshipResponse.data) {

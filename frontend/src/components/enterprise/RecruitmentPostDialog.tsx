@@ -31,8 +31,6 @@ import {
   type RecruitmentWindow,
 } from "@/services/enterpriseService";
 import {
-  canEditRecruitmentPost,
-  canPublishRecruitmentPost,
   formatRecruitmentDate,
   postEditLockReason,
   postPublishLockReason,
@@ -218,8 +216,9 @@ export function RecruitmentPostDialog({
       : [newPosition()],
   );
   const selectedWindow = windows.find((w) => w.id === windowId);
+  const postWindow = post ? windows.find((w) => w.id === post.windowId) : undefined;
   const accepts = windowAcceptsPosts(selectedWindow, now);
-  const lockReason = post ? postEditLockReason(post, windows, now) : "";
+  const lockReason = post ? postEditLockReason(post, postWindow) : "";
   const canSave = post ? !lockReason : windowAllowsPostCreation(selectedWindow);
   const inputId = (suffix: string) => `recruitment-${suffix}`;
   const validationErrors: FormValidationErrors = validationAttempted
@@ -271,16 +270,17 @@ export function RecruitmentPostDialog({
       setSubmitError(message);
       return;
     }
-    if (post && !canEditRecruitmentPost(post, windows)) {
-      setSubmitError(postEditLockReason(post, windows));
+    const currentPostWindow = post ? windows.find((w) => w.id === post.windowId) : undefined;
+    if (post && postEditLockReason(post, currentPostWindow)) {
+      setSubmitError(postEditLockReason(post, currentPostWindow));
       return;
     }
     if (
       status === "PUBLISHED" &&
       post &&
-      !canPublishRecruitmentPost(post, windows)
+      postPublishLockReason(post, currentPostWindow, now)
     ) {
-      setSubmitError(postPublishLockReason(post, windows));
+      setSubmitError(postPublishLockReason(post, currentPostWindow, now));
       return;
     }
     setValidationAttempted(true);
