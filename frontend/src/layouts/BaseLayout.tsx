@@ -66,7 +66,7 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
         />
 
         {/* Khu vực nội dung chính */}
-        <div className="relative z-10 lg:pl-[76px] lg:peer-hover:pl-[260px] flex flex-col min-h-screen flex-1 transition-all duration-300">
+        <div className="relative z-10 lg:pl-[260px] flex flex-col min-h-screen flex-1 transition-all duration-300">
           {/* Header trên cùng */}
           <Header
             user={resolvedUserSummary}
