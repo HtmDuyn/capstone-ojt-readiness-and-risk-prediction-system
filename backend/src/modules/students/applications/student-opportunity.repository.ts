@@ -5,7 +5,7 @@ export function opportunityListSql(history = false) {
   return `SELECT
   p."PositionID" AS id,p."OJTSemesterID" AS "ojtSemesterId",post."PostID" AS "postId",
   p."RecruitmentCode" AS code,p."Title" AS title,p."Description" AS description,
-  p."Requirements" AS requirements,p."Location" AS location,p."WorkMode" AS "workMode",p."Capacity" AS capacity,
+  p."RequiredSkills" AS "requiredSkills",p."PreferredSkills" AS "preferredSkills",p."SuitableMajors" AS "suitableMajors",p."OtherRequirements" AS "otherRequirements",p."Location" AS location,p."WorkMode" AS "workMode",p."Capacity" AS capacity,
   GREATEST(0,p."Capacity"-public."RecruitmentOccupiedSlots"(p."PositionID")) AS "remainingSlots",
   jsonb_build_object('id',e."EnterpriseID",'name',e."Name",'address',e."Address",
     'industry',e."Industry",'contactPersonName',e."ContactPersonName",

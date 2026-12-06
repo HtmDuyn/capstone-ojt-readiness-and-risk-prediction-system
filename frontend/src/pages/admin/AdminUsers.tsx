@@ -184,7 +184,7 @@ const AdminUsers: React.FC = () => {
      ========================================================= */
 
   const handleOpenAddModal = () => {
-    setAddForm({ name: 'Nguyễn Minh Châu', email: 'minh.chau@minhphat.vn', phone: '0903456789', role: 'Phòng Quan hệ Doanh nghiệp', status: 'Hoạt động' });
+    setAddForm({ name: 'Nhân viên QHDN mẫu', email: 'qhdn.mau@example.com', phone: '0900000000', role: 'Phòng Quan hệ Doanh nghiệp', status: 'Hoạt động' });
     setNotice(''); setAddError(''); setIsAddModalOpen(true);
   };
 

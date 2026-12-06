@@ -9,11 +9,11 @@ import type { AcademicPeriodItem, EnterpriseImportRow, EnterpriseImportPayload, 
 import type { RecruitmentWindow } from '@/types/qhdn/workflowTypes';
 const sampleRow = (index = 0): EnterpriseImportRow => {
  const samples: EnterpriseImportRow[] = [
-  { name: 'Công ty TNHH Giải pháp Phần mềm Minh Phát', fullName: 'Nguyễn Anh Tuấn', email: 'anh.tuan@minhphat.vn' },
-  { name: 'Công ty Cổ phần Công nghệ An Bình', fullName: 'Lê Hoàng Nam', email: 'nam.le@anbinhtech.vn' },
-  { name: 'Công ty TNHH Dịch vụ Số Phương Nam', fullName: 'Trần Ngọc Hà', email: 'ha.tran@phuongnamdigital.vn' },
+  { name: 'Doanh nghiệp công nghệ mẫu 1', fullName: 'Người phụ trách mẫu 1', email: 'doanhnghiep.mau1@example.com' },
+  { name: 'Doanh nghiệp phần mềm mẫu 2', fullName: 'Người phụ trách mẫu 2', email: 'doanhnghiep.mau2@example.com' },
+  { name: 'Doanh nghiệp dịch vụ số mẫu 3', fullName: 'Người phụ trách mẫu 3', email: 'doanhnghiep.mau3@example.com' },
  ];
- return samples[index] ?? { name: `Công ty TNHH Công nghệ Minh Phát ${index + 1}`, fullName: 'Nguyễn Anh Tuấn', email: `anh.tuan.${index + 1}@minhphat.vn` };
+ return samples[index] ?? { name: `Doanh nghiệp công nghệ mẫu ${index + 1}`, fullName: `Người phụ trách mẫu ${index + 1}`, email: `doanhnghiep.mau${index + 1}@example.com` };
 };
 export function QhdnEnterpriseImportModal({ isOpen, onClose, onImported, mode = 'manual' }: {
  isOpen:boolean;onClose:()=>void;onImported:(result:ImportCommitResponse)=>void;mode?:'manual'|'file';periods?:AcademicPeriodItem[];periodsLoading?:boolean;initialAcademicPeriodId?:number;initialWindow?:RecruitmentWindow|null;

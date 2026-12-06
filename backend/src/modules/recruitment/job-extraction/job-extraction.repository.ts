@@ -4,7 +4,7 @@ export const jobSourceCte = `WITH sources AS (
     'positions',positions.items) AS source
   FROM "RecruitmentPosts" p JOIN "Enterprises" e ON e."EnterpriseID"=p."EnterpriseID"
   CROSS JOIN LATERAL (SELECT jsonb_agg(jsonb_build_object('id',pos."PositionID",'title',pos."Title",
-    'description',pos."Description",'requirements',pos."Requirements",'location',pos."Location",'workMode',pos."WorkMode")
+    'description',pos."Description",'requiredSkills',pos."RequiredSkills",'preferredSkills',pos."PreferredSkills",'suitableMajors',pos."SuitableMajors",'otherRequirements',pos."OtherRequirements",'location',pos."Location",'workMode',pos."WorkMode")
     ORDER BY pos."PositionID") AS items FROM "RecruitmentPostPositions" pp
     JOIN "InternshipPositions" pos ON pos."PositionID"=pp."PositionID"
     WHERE pp."PostID"=p."PostID" AND pos."Status"='OPEN' AND pos."Capacity">0

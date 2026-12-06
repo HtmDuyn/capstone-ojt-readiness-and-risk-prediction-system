@@ -3,6 +3,7 @@ import {
   Pool,
   type QueryResult,
   type QueryResultRow,
+  type ClientBase,
 } from "pg";
 
 import type { DatabaseConfig } from "../database/database.types";
@@ -69,14 +70,34 @@ if (!Number.isInteger(idleTimeout) || idleTimeout < 1000 || idleTimeout > 600_00
 
 // LISTEN needs a dedicated session, independent of the API pool.
 const scheduleDatabaseUrl = process.env.OJT_SCHEDULE_DATABASE_URL || databaseConfig.url;
-export const createDatabaseListener = () => scheduleDatabaseUrl ? new Client({
+const failedClients = new WeakSet<ClientBase>();
+const guardedClients = new WeakSet<ClientBase>();
+
+// pg-pool removes its idle error listener while a client is checked out.
+// Keep a lifetime listener so a socket failure between queries cannot become
+// an unhandled EventEmitter error and terminate the HTTP process.
+function guardDatabaseClient<T extends ClientBase>(client: T): T {
+  if (!guardedClients.has(client)) {
+    guardedClients.add(client);
+    client.on('error', (error: Error & { code?: string }) => {
+      failedClients.add(client);
+      const code = String(error.code ?? 'UNKNOWN').replace(/[^A-Za-z0-9_]/g, '').slice(0, 80);
+      logger.error('PostgreSQL connection lost; the failed connection will be discarded.', { code });
+    });
+  }
+  return client;
+}
+
+export const hasDatabaseClientFailed = (client: ClientBase) => failedClients.has(client);
+
+export const createDatabaseListener = () => scheduleDatabaseUrl ? guardDatabaseClient(new Client({
   connectionString: scheduleDatabaseUrl,
   ssl: databaseConfig.ssl,
   application_name: 'ojt-schedule-listener',
   keepAlive: true,
   keepAliveInitialDelayMillis: 10_000,
   connectionTimeoutMillis: connectionTimeout,
-}) : null;
+})) : null;
 
 export const pool = databaseConfig.url
   ? new Pool({
@@ -93,6 +114,8 @@ export const pool = databaseConfig.url
       connectionTimeoutMillis: connectionTimeout,
     })
   : null;
+
+pool?.on('connect', guardDatabaseClient);
 
 // pg removes the failed idle client itself. Catch its error so a temporary
 // database/pooler disconnect does not terminate the HTTP server. Never log

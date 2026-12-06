@@ -26,7 +26,7 @@ export const previousPositionApplication = async (c:PoolClient,registrationId:nu
 export const applicationSelect=`SELECT a."ApplicationID" AS id,a."RegistrationID" AS "registrationId",a."StudentID" AS "studentId",s."StudentCode" AS "studentCode",u."FullName" AS "fullName",
  a."OJTSemesterID" AS "ojtSemesterId",a."PostID" AS "postId",a."PositionID" AS "positionId",a."EnterpriseID" AS "companyId",a."CVFileID" AS "cvFileId",a."OfficialCheckID" AS "officialCheckId",a."CoverLetter" AS "coverLetter",a."Status" AS status,a."AppliedAt" AS "appliedAt",a."UpdatedAt" AS "updatedAt",a."ReviewNote" AS "reviewNote",
  jsonb_build_object('id',e."EnterpriseID",'name',e."Name",'address',e."Address",'contactEmail',e."ContactEmail") AS company,
- jsonb_build_object('id',p."PositionID",'code',p."RecruitmentCode",'title',p."Title",'requirements',p."Requirements",'description',p."Description",'status',p."Status",'capacity',p."Capacity",'remainingSlots',GREATEST(0,p."Capacity"-public."RecruitmentOccupiedSlots"(p."PositionID"))) AS position,
+ jsonb_build_object('id',p."PositionID",'code',p."RecruitmentCode",'title',p."Title",'requiredSkills',p."RequiredSkills",'preferredSkills',p."PreferredSkills",'suitableMajors',p."SuitableMajors",'otherRequirements',p."OtherRequirements",'description',p."Description",'status',p."Status",'capacity',p."Capacity",'remainingSlots',GREATEST(0,p."Capacity"-public."RecruitmentOccupiedSlots"(p."PositionID"))) AS position,
  jsonb_build_object('id',post."PostID",'title',post."Title",'deadlineAt',post."DeadlineAt",'status',post."Status") AS post,
  CASE WHEN cv."CVFileID" IS NULL THEN NULL ELSE ${cvMetadataSql('cv')} END AS cv,
  a."CertificateLinks" AS certificates,
@@ -90,4 +90,14 @@ export const scopedOpportunities = async (c:PoolClient,semesterId:number,student
  const total=(await c.query(`SELECT count(*)::int AS n FROM (${sql}) x`,args)).rows[0].n;
  const rows=(await c.query(sql+' ORDER BY p."PositionID",post."PostID" LIMIT $4 OFFSET $5',[...args,limit,offset])).rows;
  return {rows,total};
+};
+
+export const scopedMatchingOpportunities = async (c:PoolClient,semesterId:number,studentId:number,roundId:number|null,historical:boolean,limit:number,offset:number):Promise<{rows:Record<string,any>[];total:number}> => {
+ const sql=opportunityListSql(historical);
+ const result=(await c.query(`WITH filtered AS MATERIALIZED (${sql}), paged AS (
+   SELECT * FROM filtered ORDER BY id,"postId" LIMIT $4 OFFSET $5
+ ) SELECT (SELECT count(*)::int FROM filtered) AS total,
+   COALESCE((SELECT jsonb_agg(to_jsonb(paged) ORDER BY id,"postId") FROM paged),'[]'::jsonb) AS rows`,
+ [semesterId,studentId,roundId,limit,offset])).rows[0];
+ return {rows:result.rows,total:result.total};
 };

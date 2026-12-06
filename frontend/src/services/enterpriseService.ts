@@ -103,7 +103,7 @@ export interface RecruitmentPostPosition {
   code: string | null;
   title: string;
   description: string;
-  requirements: string;
+  requiredSkills: string; preferredSkills: string; suitableMajors: string; otherRequirements: string;
   capacity: number;
   remainingSlots: number;
   location?: string | null;
@@ -147,7 +147,7 @@ export interface EnterpriseRecruitmentPositionInput {
   id?: number;
   title: string;
   description: string;
-  requirements: string;
+  requiredSkills: string; preferredSkills: string; suitableMajors: string; otherRequirements: string;
   capacity: number;
   location: string | null;
   workMode: 'ONSITE' | 'REMOTE' | 'HYBRID' | null;
@@ -193,7 +193,7 @@ export interface EnterpriseCandidatePosition {
   code: string;
   title: string;
   description: string;
-  requirements: string;
+  requiredSkills: string; preferredSkills: string; suitableMajors: string; otherRequirements: string;
   ojtSemesterId: number;
   location?: string | null;
   workMode?: string | null;
@@ -404,7 +404,7 @@ export interface EnterpriseInternshipTask {
     workMode?: string | null;
     companyId?: number;
     description?: string;
-    requirements?: string;
+    requiredSkills?: string; preferredSkills?: string; suitableMajors?: string; otherRequirements?: string;
     ojtSemesterId?: number;
     remainingSlots?: number;
   } | null;

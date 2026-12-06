@@ -6,7 +6,7 @@ export const staffContextFields=`
   e."EnterpriseID" AS "companyId",e."Name" AS "companyName",pos."PositionID" AS "positionId",pos."Title" AS "positionTitle",
   jsonb_build_object('id',s."StudentID",'studentCode',s."StudentCode",'fullName',u."FullName",'email',u."Email",'phone',u."Phone") AS student,
   jsonb_build_object('id',e."EnterpriseID",'code',e."EnterpriseCode",'name',e."Name",'contactEmail',e."ContactEmail",'contactPhone',e."ContactPhone") AS company,
-  jsonb_build_object('id',pos."PositionID",'code',pos."RecruitmentCode",'title',pos."Title",'description',pos."Description",'requirements',pos."Requirements",'location',pos."Location",'workMode',pos."WorkMode",'ojtSemesterId',pos."OJTSemesterID") AS position`;
+  jsonb_build_object('id',pos."PositionID",'code',pos."RecruitmentCode",'title',pos."Title",'description',pos."Description",'requiredSkills',pos."RequiredSkills",'preferredSkills',pos."PreferredSkills",'suitableMajors',pos."SuitableMajors",'otherRequirements',pos."OtherRequirements",'location',pos."Location",'workMode',pos."WorkMode",'ojtSemesterId',pos."OJTSemesterID") AS position`;
 
 export const templateField=`CASE WHEN tmpl."TemplateID" IS NULL THEN NULL ELSE jsonb_build_object('id',tmpl."TemplateID",'code',tmpl."Code",'name',tmpl."Name",'version',tmpl."Version",'criteria',tmpl."Criteria",'status',tmpl."Status") END AS template`;
 

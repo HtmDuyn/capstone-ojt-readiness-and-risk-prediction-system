@@ -144,7 +144,7 @@ export interface PositionListItem {
   recruitmentCode: string;
   title: string;
   description: string;
-  requirements: string;
+  requiredSkills: string; preferredSkills: string; suitableMajors: string; otherRequirements: string;
   capacity: number;
   remainingSlots: number;
   status: string;
@@ -346,6 +346,8 @@ export interface InternshipEvaluationListResponse {
  * Thông tin điểm OJT doanh nghiệp gửi và QHDN công bố cho sinh viên
  */
 export interface OjtResultItem {
+  template?: { criteria: { key: string; label: string; weight: number }[] } | null;
+  scoreDetails?: Record<string, number | null> | null;
   id: number;
   resultId?: number | null;
   evaluationId?: number;

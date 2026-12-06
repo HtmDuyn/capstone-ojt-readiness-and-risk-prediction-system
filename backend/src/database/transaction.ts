@@ -1,5 +1,5 @@
 import type { PoolClient } from 'pg';
-import { pool } from '../config/database';
+import { hasDatabaseClientFailed,pool } from '../config/database';
 import { applicationError } from '../shared/errors';
 
 export type TransactionOptions = {
@@ -39,7 +39,8 @@ export async function transaction<T>(work: (client: PoolClient) => Promise<T>, e
     await client.query(options.commit?.() === false ? 'ROLLBACK' : 'COMMIT');
     return result;
   } catch (error) {
-    try { await client.query('ROLLBACK'); } catch { discard = true; }
+    if (hasDatabaseClientFailed(client)) discard = true;
+    else try { await client.query('ROLLBACK'); } catch { discard = true; }
     throw error;
-  } finally { client.release(discard); }
+  } finally { client.release(discard || hasDatabaseClientFailed(client)); }
 }

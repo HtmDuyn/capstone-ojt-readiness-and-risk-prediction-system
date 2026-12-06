@@ -252,7 +252,7 @@ export interface Opportunity {
   id: number;
   title: string;
   description: string | null;
-  requirements: string | null;
+  requiredSkills: string | null; preferredSkills: string | null; suitableMajors: string | null; otherRequirements: string | null;
   location: string | null;
   workMode: string | null;
   capacity: number;

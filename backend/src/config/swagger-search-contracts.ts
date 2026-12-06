@@ -12,14 +12,14 @@ const history = {
   historyPagination:object({total:{type:'integer',minimum:0},page:id,limit:{...id,maximum:100}})
 };
 const company = object({id,...strings('code','name','address','industry','contactPersonName','contactPhone','contactEmail','status'),createdAt:time,...history});
-const position = object({id,companyId:id,companyName:text,ojtSemesterId:id,...strings('recruitmentCode','title','description','requirements','status','location','workMode'),capacity:{type:'integer'},remainingSlots:{type:'integer'},...history});
+const position = object({id,companyId:id,companyName:text,ojtSemesterId:id,...strings('recruitmentCode','title','description','requiredSkills','preferredSkills','suitableMajors','otherRequirements','status','location','workMode'),capacity:{type:'integer'},remainingSlots:{type:'integer'},...history});
 const evaluation = {...object({id,templateId:{...id,nullable:true},scoreDetails:{type:'object',nullable:true,additionalProperties:true},completionScore:score,attitudeScore:score,skillScore:score,overallScore:score,...strings('comments','status'),evaluatedBy:id,evaluatedAt:time}),nullable:true};
 const assignment = object({
   id,coordinationId:id,studentId:id,companyId:id,positionId:id,ojtSemesterId:id,academicSupervisorId:{...id,nullable:true},
   ...strings('studentCode','fullName','companyName','positionTitle','enterpriseSupervisorName','status'),startDate:date,endDate:date,
   student:object({id,...strings('studentCode','fullName','email','phone')}),company,
   academicSupervisor:{...object({id,...strings('fullName','email','phone')}),nullable:true},
-  position:object({id,...strings('code','title','description','requirements','location','workMode'),ojtSemesterId:id}),evaluation,
+  position:object({id,...strings('code','title','description','requiredSkills','preferredSkills','suitableMajors','otherRequirements','location','workMode'),ojtSemesterId:id}),evaluation,
   result:{...object({id,status:text,version:id,officialScore:score,outcome:{...text,nullable:true},confirmedAt:{...time,nullable:true},evaluationLocked:{type:'boolean'}}),nullable:true},...history
 });
 

@@ -1,3 +1,4 @@
+import {RecruitmentRequirements} from '@/components/common/RecruitmentRequirements';
 import { useEffect, useState } from "react";
 import { Building2, BriefcaseBusiness } from "lucide-react";
 import { errorMessage, Notice } from "./QhdnUi";
@@ -268,12 +269,7 @@ export function EnterpriseDetailsModal({
                           {p.description || "Chưa cập nhật"}
                         </p>
                       </div>
-                      <div>
-                        <p className="font-semibold text-slate-800">Yêu cầu</p>
-                        <p className="mt-1 whitespace-pre-wrap">
-                          {p.requirements || "Chưa cập nhật"}
-                        </p>
-                      </div>
+                      <RecruitmentRequirements value={p}/>
                       <p>
                         {p.location || "Chưa cập nhật địa điểm"}
                         {p.workMode ? ` · ${p.workMode}` : ""}

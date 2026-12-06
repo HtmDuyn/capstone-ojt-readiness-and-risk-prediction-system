@@ -126,6 +126,7 @@ DECLARE table_name text;
     'StudentComboSelectionEvents',
     'StudentComboSelections',
     'StudentCourseResults',
+    'StudentJobMatchCaches',
     'StudentCVExtractions',
     'StudentCVFiles',
     'StudentCVVersions',
@@ -658,7 +659,12 @@ CREATE TABLE public."InternshipPositions" (
   "OJTSemesterID" integer NOT NULL,
   "Title" character varying(150) NOT NULL,
   "Description" text,
-  "Requirements" text,
+  -- Matching defaults (student configurable): RequiredSkills 45%, SuitableMajors 30%, PreferredSkills 15%, OtherRequirements 10%.
+  -- Blank groups are excluded; backend renormalizes the remaining student weights for each position.
+  "RequiredSkills" text NOT NULL DEFAULT '',
+  "PreferredSkills" text NOT NULL DEFAULT '',
+  "SuitableMajors" text NOT NULL DEFAULT '',
+  "OtherRequirements" text NOT NULL DEFAULT '',
   "Capacity" integer,
   "RemainingSlots" integer,
   "Status" character varying(20),
@@ -675,6 +681,12 @@ CREATE TABLE public."InternshipPositions" (
   CONSTRAINT "UQ_Position_Semester" UNIQUE ("PositionID", "OJTSemesterID")
 );
 COMMENT ON COLUMN public."InternshipPositions"."RemainingSlots" IS 'Legacy mutable counter. Reserve slots in a backend transaction with a position row lock; do not decrement from client requests without locking.';
+CREATE OR REPLACE FUNCTION public."RecruitmentRequirementLinesValid"(value text) RETURNS boolean LANGUAGE sql IMMUTABLE AS $$
+ SELECT NOT EXISTS(SELECT 1 FROM regexp_split_to_table(replace(COALESCE(value,''),E'\r',''),E'\n') line WHERE char_length(btrim(line))>300)
+$$;
+ALTER TABLE public."InternshipPositions" ADD CONSTRAINT "CK_PositionRequirements_NonEmpty" CHECK (regexp_replace("RequiredSkills"||"PreferredSkills"||"SuitableMajors"||"OtherRequirements",'[[:space:]]','','g')<>'');
+ALTER TABLE public."InternshipPositions" ADD CONSTRAINT "CK_PositionRequirements_TotalLength" CHECK (char_length("RequiredSkills")+char_length("PreferredSkills")+char_length("SuitableMajors")+char_length("OtherRequirements")<=20000);
+ALTER TABLE public."InternshipPositions" ADD CONSTRAINT "CK_PositionRequirements_LineLength" CHECK (public."RecruitmentRequirementLinesValid"("RequiredSkills") AND public."RecruitmentRequirementLinesValid"("PreferredSkills") AND public."RecruitmentRequirementLinesValid"("SuitableMajors"));
 CREATE TABLE public."InternshipTasks" (
   "TaskID" integer GENERATED ALWAYS AS IDENTITY (SEQUENCE NAME public."InternshipTasks_TaskID_seq" START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 2147483647 CACHE 1) NOT NULL,
   "AssignmentID" integer NOT NULL,
@@ -6804,6 +6816,29 @@ IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname='authenticated') THEN REVOKE ALL 
 END $privileges$;
 
 
+-- BEGIN VERSIONED MATCHING CACHE
+CREATE TABLE IF NOT EXISTS public."StudentJobMatchCaches" (
+  "CacheKey" text PRIMARY KEY CHECK ("CacheKey" ~ '^[0-9a-f]{64}$'),
+  "StudentID" integer NOT NULL REFERENCES public."Students"("StudentID") ON DELETE CASCADE,
+  "CVFileID" integer NOT NULL,
+  "AnalysisID" integer NOT NULL REFERENCES public."StudentCVExtractions"("AnalysisID") ON DELETE CASCADE,
+  "CVRevision" integer NOT NULL CHECK ("CVRevision">0),
+  "Assessment" jsonb NOT NULL CHECK (jsonb_typeof("Assessment")='object'),
+  "ExpiresAt" timestamptz NOT NULL,
+  FOREIGN KEY ("CVFileID","StudentID") REFERENCES public."StudentCVFiles"("CVFileID","StudentID") ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS "IX_StudentJobMatchCaches_Version" ON public."StudentJobMatchCaches" ("StudentID","CVFileID","AnalysisID","CVRevision","ExpiresAt");
+ALTER TABLE public."StudentJobMatchCaches" ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public."StudentJobMatchCaches" FROM PUBLIC;
+DO $matching_cache_permissions$ BEGIN
+  IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname='service_role') THEN
+    GRANT SELECT,INSERT,UPDATE,DELETE ON public."StudentJobMatchCaches" TO service_role;
+  END IF;
+  IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname='anon') THEN REVOKE ALL ON public."StudentJobMatchCaches" FROM anon; END IF;
+  IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname='authenticated') THEN REVOKE ALL ON public."StudentJobMatchCaches" FROM authenticated; END IF;
+END $matching_cache_permissions$;
+-- END VERSIONED MATCHING CACHE
+
 ALTER TABLE public."AccountImportBatches"
   DROP CONSTRAINT IF EXISTS "AccountImportBatches_check";
 ALTER TABLE public."AccountImportBatches"
@@ -8740,11 +8775,137 @@ CROSS JOIN public."Users" coordinator
 WHERE coordinator."Username"='ojt.coord01'
 ON CONFLICT ("RegistrationID","IdempotencyKey") DO NOTHING;
 
-INSERT INTO public."InternshipPositions" ("EnterpriseID","OJTSemesterID","Title","Description","Requirements","Capacity","RemainingSlots","Status","Location","WorkMode","RecruitmentCode")
-SELECT 1,term."OJTSemesterID",'Thực tập phát triển phần mềm','Vị trí thực tập mẫu để ghi nhận sinh viên hoàn thành OJT.','Hoàn thành chương trình thực tập.',6,6,'ACTIVE','Hồ Chí Minh','HYBRID',
+-- Role-specific seed content shared by historical and Fall 2026 vacancies.
+-- Keep requirements separate so matching can distinguish technologies, domain knowledge and majors.
+CREATE TEMP TABLE seed_vacancy_profiles (
+  "ProfileCode" text PRIMARY KEY,"Description" text NOT NULL,"RequiredSkills" text NOT NULL,
+  "PreferredSkills" text NOT NULL,"SuitableMajors" text NOT NULL,"OtherRequirements" text NOT NULL,"WorkMode" text NOT NULL
+) ON COMMIT DROP;
+INSERT INTO seed_vacancy_profiles VALUES
+  ('TECHVIET','Phát triển module quản lý đơn hàng cho doanh nghiệp bán lẻ; xây dựng REST API, thiết kế dữ liệu và viết kiểm thử cho luồng đặt hàng.',
+    E'JavaScript\nNode.js\nSQL\nGit',E'Express\nPostgreSQL\nJest\nĐã xây dựng REST API',E'Kỹ thuật phần mềm\nHệ thống thông tin','Có thể trình bày một dự án web và giải thích phần mã do bản thân thực hiện.','HYBRID'),
+  ('TECHVIET-02','Xây dựng dịch vụ tồn kho bằng Java Spring Boot; tối ưu truy vấn, kiểm tra dữ liệu đầu vào và xử lý giao dịch nhập xuất hàng.',
+    E'Java\nLập trình hướng đối tượng\nSQL',E'Spring Boot\nJUnit\nRedis\nDocker',E'Kỹ thuật phần mềm\nCông nghệ thông tin','Đọc hiểu tài liệu API tiếng Anh; thực tập tối thiểu 4 ngày mỗi tuần.','ONSITE'),
+  ('TECHVIET-03','Kiểm thử website quản lý bán hàng; viết test case từ user story, ghi nhận lỗi và kiểm thử hồi quy cho luồng thanh toán.',
+    E'Viết test case\nKiểm thử chức năng\nBáo cáo lỗi',E'Postman\nSQL kiểm tra dữ liệu\nJira\nKiểm thử hồi quy',E'Kỹ thuật phần mềm\nHệ thống thông tin','Có thể chuẩn bị bộ test case cho một chức năng đăng nhập hoặc đặt hàng.','HYBRID'),
+  ('TECHVIET-04','Phát triển cổng quản trị nội bộ bằng React và Node.js; tích hợp API, phân quyền và hoàn thiện giao diện responsive.',
+    E'React\nJavaScript\nREST API\nSQL',E'TypeScript\nTailwind CSS\nExpress\nKiểm tra biểu mẫu',E'Kỹ thuật phần mềm\nHệ thống thông tin','Có sản phẩm web cá nhân hoặc đồ án có cả giao diện và API; mô tả rõ vai trò đóng góp.','HYBRID'),
+  ('DATAVIT','Phân tích doanh thu và hành vi mua hàng; làm sạch dữ liệu giao dịch, viết truy vấn tổng hợp và xây dựng dashboard cho bộ phận kinh doanh.',
+    E'SQL\nPython\nThống kê mô tả',E'Pandas\nPower BI\nDAX\nTrình bày kết quả bằng biểu đồ',E'Khoa học dữ liệu\nHệ thống thông tin\nThống kê','Nộp kèm notebook phân tích hoặc dashboard có giải thích chỉ số và nguồn dữ liệu.','HYBRID'),
+  ('SAIGONSOFT','Phát triển ứng dụng quản lý lịch hẹn bằng C# và ASP.NET Core; triển khai API, xử lý xác thực và truy vấn SQL Server.',
+    E'C#\nLập trình hướng đối tượng\nSQL',E'ASP.NET Core\nEntity Framework Core\nSQL Server\nLINQ',E'Kỹ thuật phần mềm\nCông nghệ thông tin','Có thể đọc hiểu mã C# và tham gia review mã nguồn với mentor hai lần mỗi tuần.','ONSITE'),
+  ('FINNEXT','Phát triển ứng dụng ví điện tử trên Android; xây dựng giao diện giao dịch, quản lý trạng thái và kết nối API tài chính trong môi trường thử nghiệm.',
+    E'Kotlin\nAndroid\nREST API',E'Jetpack Compose\nCoroutines\nMVVM\nKiểm thử trên thiết bị Android',E'Kỹ thuật phần mềm\nCông nghệ thông tin','Có ứng dụng Android mẫu; tuân thủ quy tắc bảo mật và không sử dụng dữ liệu khách hàng thật.','HYBRID'),
+  ('NEXUSLAB','Xây dựng dịch vụ quản lý tài liệu bằng Go; thiết kế API, xử lý tác vụ nền và theo dõi lỗi trong hệ thống dịch vụ nhỏ.',
+    E'Go\nHTTP\nGit\nSQL',E'gRPC\nDocker Compose\nKiểm thử tích hợp\nCấu trúc dữ liệu',E'Khoa học máy tính\nKỹ thuật phần mềm','Giải thích được xử lý lỗi và cách kiểm thử một API; có thể đọc tài liệu kỹ thuật tiếng Anh.','REMOTE'),
+  ('BLUEOCEAN','Phân tích quy trình mua hàng của khách hàng doanh nghiệp; phỏng vấn người dùng, lập sơ đồ BPMN và viết yêu cầu cho giải pháp chuyển đổi số.',
+    E'Phân tích yêu cầu\nMô hình hóa quy trình\nViết tài liệu',E'BPMN\nUser story và acceptance criteria\nFigma wireframe\nĐiều phối phỏng vấn người dùng',E'Hệ thống thông tin\nQuản trị kinh doanh\nKinh doanh số','Có tài liệu phân tích quy trình hoặc đặc tả chức năng mẫu; sẵn sàng tham dự workshop tại văn phòng khách hàng.','HYBRID'),
+  ('GREENBYTE','Xây dựng mô hình dự báo nhu cầu bán lẻ; chuẩn bị dữ liệu, tạo đặc trưng và so sánh mô hình học máy bằng các chỉ số phù hợp.',
+    E'Python\nPandas\nHọc máy cơ bản\nXác suất thống kê',E'scikit-learn\nXGBoost\nFeature engineering\nĐánh giá mô hình trên tập kiểm thử',E'Trí tuệ nhân tạo\nKhoa học dữ liệu\nToán ứng dụng','Có notebook huấn luyện mô hình và phân tích sai số; không yêu cầu kinh nghiệm triển khai sản phẩm thương mại.','HYBRID'),
+  ('CLOUDNOVA','Triển khai môi trường thử nghiệm trên AWS; cấu hình mạng, đóng gói ứng dụng và tự động hóa hạ tầng bằng Terraform.',
+    E'Linux\nMạng máy tính\nDocker',E'AWS EC2 và S3\nTerraform\nShell scripting\nTheo dõi chi phí cloud',E'Mạng máy tính và truyền thông dữ liệu\nCông nghệ thông tin\nKỹ thuật máy tính','Đã thực hành triển khai ứng dụng trên cloud hoặc máy ảo; ghi chép được các bước vận hành.','REMOTE'),
+  ('FINBRIDGE','Đối soát dữ liệu giao dịch thanh toán; phân tích chênh lệch giữa hệ thống nội bộ và ngân hàng, hỗ trợ đặc tả báo cáo tài chính.',
+    E'SQL\nExcel\nPhân tích dữ liệu giao dịch',E'Power Query\nKiến thức đối soát thanh toán\nKế toán căn bản\nTrình bày sai lệch số liệu',E'Hệ thống thông tin\nCông nghệ tài chính\nTài chính ngân hàng','Cẩn thận với số liệu và tuân thủ bảo mật dữ liệu giao dịch; có thể làm việc tại văn phòng trong giai đoạn hướng dẫn.','ONSITE'),
+  ('MEDTECHVN','Phát triển module đặt lịch khám và tra cứu hồ sơ trên nền tảng .NET; xử lý phân quyền theo vai trò nhân viên y tế.',
+    E'C#\nSQL\nREST API',E'ASP.NET Core\nPostgreSQL\nPhân quyền RBAC\nKiến thức dữ liệu y tế',E'Kỹ thuật phần mềm\nHệ thống thông tin\nTin học y sinh','Ký cam kết bảo mật; chỉ sử dụng hồ sơ y tế giả lập trong quá trình thực tập.','ONSITE'),
+  ('MEDTECHVN-02','Kiểm thử luồng đặt lịch và cấp quyền truy cập hồ sơ khám bệnh; thiết kế tình huống biên, kiểm tra tính riêng tư và tính nhất quán dữ liệu.',
+    E'Viết test case\nKiểm thử API\nKiểm thử phân quyền',E'Postman collections\nSQL đối chiếu dữ liệu\nKiểm thử khả năng truy cập\nQuy trình nghiệp vụ khám bệnh',E'Kỹ thuật phần mềm\nHệ thống thông tin\nTin học y sinh','Có báo cáo lỗi mẫu tái hiện được; không đưa thông tin bệnh nhân thật vào báo cáo.','HYBRID'),
+  ('GREENBYTE-02','Phát triển trợ lý tìm kiếm tài liệu bằng mô hình ngôn ngữ; xây dựng pipeline RAG, tạo bộ câu hỏi đánh giá và đo chất lượng câu trả lời.',
+    E'Python\nREST API\nXử lý văn bản',E'Embeddings\nVector database\nRAG\nĐánh giá độ chính xác câu trả lời',E'Trí tuệ nhân tạo\nKhoa học máy tính\nHệ thống thông tin','Có demo xử lý ngôn ngữ hoặc chatbot; trình bày rõ giới hạn và cách kiểm tra câu trả lời của mô hình.','REMOTE'),
+  ('FINBRIDGE-01','Phát triển API quản lý hạn mức giao dịch bằng Java; kiểm tra dữ liệu, xử lý lỗi và viết unit test cho dịch vụ tài chính.',
+    E'Java\nSQL\nREST API',E'Spring Boot\nJUnit 5\nRedis cache\nOpenAPI',E'Kỹ thuật phần mềm\nKhoa học máy tính','Có API mẫu chạy được và hướng dẫn sử dụng; đọc hiểu tài liệu kỹ thuật tiếng Anh.','HYBRID'),
+  ('FINBRIDGE-02','Xây dựng giao diện dashboard giao dịch bằng React và TypeScript; tích hợp API, hiển thị trạng thái tải và cải thiện trải nghiệm trên thiết bị di động.',
+    E'HTML\nCSS\nJavaScript\nReact',E'TypeScript\nTailwind CSS\nReact Query\nKiểm thử giao diện với Testing Library',E'Kỹ thuật phần mềm\nHệ thống thông tin','Nộp kèm đường dẫn sản phẩm web hoặc ảnh giao diện do bản thân xây dựng.','HYBRID'),
+  ('FINBRIDGE-03','Phát triển công cụ quản trị đối tác thanh toán từ giao diện đến API; thiết kế biểu mẫu, truy vấn dữ liệu và phân quyền quản trị viên.',
+    E'TypeScript\nReact\nNode.js\nSQL',E'NestJS\nPrisma\nDocker\nXác thực JWT',E'Kỹ thuật phần mềm\nHệ thống thông tin','Có đồ án full-stack và mô tả được luồng dữ liệu giữa frontend, backend và database.','HYBRID'),
+  ('FINBRIDGE-04','Kiểm thử thủ công luồng tạo giao dịch, hoàn tiền và xử lý thanh toán thất bại; lập test plan và báo cáo lỗi theo mức độ ảnh hưởng.',
+    E'Kiểm thử chức năng\nViết test case\nBáo cáo lỗi',E'Jira\nBoundary value analysis\nPostman\nNghiệp vụ hoàn tiền',E'Hệ thống thông tin\nKỹ thuật phần mềm','Chuẩn bị test case cho luồng chuyển tiền; chú ý kiểm tra trường hợp nhập số tiền và trạng thái giao dịch.','ONSITE'),
+  ('FINBRIDGE-05','Xây dựng bộ kiểm thử tự động cho cổng thanh toán web; tạo dữ liệu thử nghiệm và tích hợp bài kiểm thử vào pipeline CI.',
+    E'JavaScript\nKiểm thử phần mềm\nGit',E'Playwright\nCypress\nGitHub Actions\nPage Object Model',E'Kỹ thuật phần mềm\nKhoa học máy tính','Có script tự động hóa chạy được trên trình duyệt và báo cáo kết quả kiểm thử.','HYBRID'),
+  ('FINBRIDGE-06','Phân tích tỷ lệ thanh toán thành công theo kênh và thời gian; xây dựng truy vấn, dashboard và diễn giải nguyên nhân biến động.',
+    E'SQL\nPython\nThống kê mô tả',E'Power BI\nPandas\nPhân tích cohort\nData storytelling',E'Khoa học dữ liệu\nHệ thống thông tin\nToán thống kê','Có bài phân tích dữ liệu với biểu đồ và kết luận có thể kiểm tra lại.','REMOTE'),
+  ('FINBRIDGE-07','Xây dựng luồng ETL dữ liệu giao dịch; kiểm tra chất lượng dữ liệu, thiết kế bảng phân tích và theo dõi lịch chạy tác vụ.',
+    E'Python\nSQL\nMô hình dữ liệu',E'Apache Airflow\ndbt\nSpark\nKiểm tra chất lượng dữ liệu',E'Khoa học dữ liệu\nHệ thống thông tin\nKhoa học máy tính','Có pipeline dữ liệu mẫu; biết mô tả nguồn dữ liệu, phép biến đổi và cơ chế chạy lại khi lỗi.','HYBRID'),
+  ('FINBRIDGE-08','Thử nghiệm mô hình phát hiện giao dịch bất thường; xử lý dữ liệu mất cân bằng và đánh giá precision, recall trước khi đề xuất mô hình.',
+    E'Python\nXác suất thống kê\nHọc máy có giám sát',E'scikit-learn\nPyTorch\nXử lý dữ liệu mất cân bằng\nGiải thích mô hình',E'Trí tuệ nhân tạo\nKhoa học dữ liệu\nToán ứng dụng','Có báo cáo thử nghiệm so sánh mô hình; hiểu khác biệt giữa tập huấn luyện và tập kiểm thử.','HYBRID'),
+  ('FINBRIDGE-09','Phát triển giao diện ứng dụng theo dõi chi tiêu bằng Flutter; xử lý trạng thái, lưu dữ liệu cục bộ và kết nối API giao dịch giả lập.',
+    E'Dart\nFlutter\nREST API',E'Bloc hoặc Riverpod\nSQLite\nWidget test\nTối ưu giao diện di động',E'Kỹ thuật phần mềm\nCông nghệ thông tin','Có ứng dụng di động demo; chuẩn bị thiết bị hoặc trình giả lập để trình bày sản phẩm.','HYBRID'),
+  ('FINBRIDGE-10','Tự động hóa build và triển khai dịch vụ thanh toán trong môi trường staging; cấu hình CI/CD, container và giám sát lỗi triển khai.',
+    E'Linux\nDocker\nGit\nShell scripting',E'GitLab CI\nKubernetes\nHelm\nPrometheus',E'Mạng máy tính và truyền thông dữ liệu\nKỹ thuật phần mềm','Có repository chứa Dockerfile hoặc pipeline mẫu; làm việc theo quy trình thay đổi được mentor phê duyệt.','REMOTE'),
+  ('FINBRIDGE-11','Hỗ trợ thiết kế hạ tầng thử nghiệm trên Azure; cấu hình máy ảo, lưu trữ, mạng riêng và cảnh báo tài nguyên cho các dịch vụ nội bộ.',
+    E'Mạng máy tính\nLinux\nẢo hóa',E'Azure Virtual Machines\nAzure Monitor\nBicep\nQuản lý quyền IAM',E'Mạng máy tính và truyền thông dữ liệu\nKỹ thuật máy tính','Có bài lab triển khai máy ảo và tài liệu sơ đồ mạng; không yêu cầu chứng chỉ cloud bắt buộc.','HYBRID'),
+  ('FINBRIDGE-12','Kiểm tra bảo mật API và ứng dụng web trong môi trường thử nghiệm; phân tích lỗ hổng phân quyền, tổng hợp bằng chứng và đề xuất khắc phục.',
+    E'HTTP\nMạng máy tính\nKiến thức bảo mật web',E'OWASP Top 10\nBurp Suite\nPhân tích log\nViết báo cáo lỗ hổng',E'An toàn thông tin\nMạng máy tính và truyền thông dữ liệu','Chỉ kiểm tra mục tiêu được cho phép; có báo cáo lab bảo mật và tuân thủ quy trình công bố nội bộ.','ONSITE'),
+  ('FINBRIDGE-13','Phân tích hành vi sử dụng tính năng thanh toán; xác định funnel, chuẩn hóa chỉ số sản phẩm và đề xuất giả thuyết thử nghiệm A/B.',
+    E'SQL\nPhân tích chỉ số sản phẩm\nExcel',E'A/B testing\nPhân tích funnel\nAmplitude hoặc Mixpanel\nTrình bày đề xuất sản phẩm',E'Hệ thống thông tin\nKinh tế\nThống kê\nQuản trị kinh doanh','Có ví dụ phân tích hành vi người dùng hoặc giải thích được cách đo hiệu quả một tính năng.','HYBRID'),
+  ('FINBRIDGE-14','Thiết kế trải nghiệm đăng ký và thanh toán trên ứng dụng; nghiên cứu người dùng, xây dựng wireframe, prototype và bộ thành phần giao diện.',
+    E'Figma\nWireframe\nThiết kế giao diện',E'Auto Layout\nDesign system\nUsability testing\nWCAG cơ bản',E'Thiết kế đồ họa\nThiết kế tương tác\nTruyền thông đa phương tiện','Portfolio có ít nhất một case study mô tả vấn đề, phương án thiết kế và phản hồi người dùng.','HYBRID'),
+  ('FINBRIDGE-15','Thực tập Business Analyst (BA): thu thập yêu cầu từ bộ phận vận hành, mô hình hóa quy trình đối soát và viết user story cho nhóm phát triển.',
+    E'Phân tích yêu cầu\nViết tài liệu nghiệp vụ\nGiao tiếp với người dùng',E'BPMN\nUML use case\nSQL đọc dữ liệu\nAcceptance criteria',E'Hệ thống thông tin\nQuản trị kinh doanh\nKinh tế','Có tài liệu đặc tả hoặc sơ đồ quy trình mẫu; có thể giải thích cách làm rõ một yêu cầu chưa đầy đủ.','ONSITE'),
+  ('FINBRIDGE-16','Tích hợp API của đối tác thanh toán trong sandbox; kiểm tra chữ ký, xử lý webhook và cơ chế chống xử lý giao dịch trùng lặp.',
+    E'REST API\nHTTP\nNode.js\nJSON',E'Webhook\nHMAC\nIdempotency\nPostman automation',E'Kỹ thuật phần mềm\nHệ thống thông tin','Có ví dụ tích hợp API bên ngoài; tuyệt đối không sử dụng khóa hoặc dữ liệu giao dịch thật trong demo.','HYBRID'),
+  ('FINBRIDGE-17','Phát triển thư viện xử lý tiền tệ và quy tắc tính phí; phân tích thuật toán, xử lý số thập phân và xây dựng bộ unit test.',
+    E'Java hoặc C++\nCấu trúc dữ liệu\nLập trình hướng đối tượng',E'Test-driven development\nPhân tích độ phức tạp\nThiết kế thư viện\nĐộ chính xác số học',E'Khoa học máy tính\nKỹ thuật phần mềm','Giải thích được cách xử lý tiền tệ tránh sai số; có mã nguồn và bài kiểm thử cho một bài toán cụ thể.','HYBRID'),
+  ('FINBRIDGE-18','Mô phỏng trạng thái giao dịch thanh toán bất đồng bộ; xây dựng worker xử lý hàng đợi và luồng khôi phục khi dịch vụ tạm thời gián đoạn.',
+    E'Java\nSQL\nXử lý lỗi',E'Kafka hoặc RabbitMQ\nTransaction\nRetry và dead-letter queue\nThiết kế máy trạng thái',E'Kỹ thuật phần mềm\nKhoa học máy tính\nHệ thống thông tin','Có thể mô tả vòng đời một giao dịch và cách kiểm tra tình huống xử lý trùng hoặc thất bại.','ONSITE'),
+  ('FINBRIDGE-19','Hỗ trợ quản trị PostgreSQL trong môi trường thử nghiệm; phân tích truy vấn chậm, xây dựng chỉ mục và thực hành sao lưu, phục hồi dữ liệu.',
+    E'SQL\nPostgreSQL\nLinux cơ bản',E'EXPLAIN ANALYZE\nThiết kế chỉ mục\nBackup và restore\nTheo dõi khóa dữ liệu',E'Hệ thống thông tin\nKhoa học dữ liệu\nMạng máy tính và truyền thông dữ liệu','Có bài thực hành truy vấn và tối ưu dữ liệu; tuân thủ quy trình sao lưu trước khi thay đổi cấu hình.','ONSITE'),
+  ('FINBRIDGE-20','Tiếp nhận yêu cầu hỗ trợ của đối tác tích hợp; đọc log, tái hiện lỗi trên sandbox và chuyển thông tin kỹ thuật cho nhóm phát triển.',
+    E'HTTP và mã trạng thái\nĐọc log ứng dụng\nViết hướng dẫn xử lý sự cố',E'Postman\nLinux command line\nSQL tra cứu\nGiao tiếp hỗ trợ khách hàng',E'Hệ thống thông tin\nMạng máy tính và truyền thông dữ liệu','Có thể diễn đạt một lỗi kỹ thuật bằng ngôn ngữ dễ hiểu; làm việc giờ hành chính, không trực đêm.','ONSITE'),
+  ('FINBRIDGE-21','Hỗ trợ vận hành sản phẩm số: kiểm tra dữ liệu cấu hình, theo dõi chỉ số sử dụng và cập nhật tài liệu hướng dẫn đối tác theo từng đợt phát hành.',
+    E'Excel hoặc Google Sheets\nKiểm tra dữ liệu\nViết tài liệu hướng dẫn',E'SQL cơ bản\nNotion hoặc Confluence\nPhân tích phản hồi người dùng\nChecklist phát hành',E'Quản trị kinh doanh\nHệ thống thông tin\nKinh doanh số','Có ví dụ tài liệu hướng dẫn hoặc bảng theo dõi công việc; chú ý tính chính xác khi cập nhật cấu hình.','HYBRID'),
+  ('TECHVIET-COORDINATION','Hỗ trợ hệ thống CNTT nội bộ: tiếp nhận ticket, kiểm tra máy trạm và tài khoản thử nghiệm, cập nhật tài liệu xử lý sự cố thường gặp.',
+    E'Windows hoặc Linux cơ bản\nKiểm tra kết nối mạng\nGhi nhận yêu cầu hỗ trợ',E'PowerShell\nQuản lý tài sản CNTT\nSQL tra cứu\nViết hướng dẫn sử dụng',E'Hệ thống thông tin\nMạng máy tính và truyền thông dữ liệu\nKỹ thuật máy tính','Có thể thực tập theo lịch OJT của trường; sẵn sàng trao đổi trực tiếp với người dùng nội bộ và bảo mật thông tin tài khoản.','ONSITE');
+
+ALTER TABLE seed_vacancy_profiles ADD COLUMN "Benefits" text;
+UPDATE seed_vacancy_profiles profile SET "Benefits"=benefit.content
+FROM (VALUES
+  ('TECHVIET','Mentor backend hướng dẫn thiết kế API đơn hàng, review mã hằng tuần và hỗ trợ viết báo cáo OJT từ sản phẩm thực tế.'),
+  ('TECHVIET-02','Thực hành Spring Boot trên dịch vụ tồn kho sandbox, được hướng dẫn tối ưu SQL và tham gia buổi chia sẻ về giao dịch dữ liệu.'),
+  ('TECHVIET-03','Được hướng dẫn xây dựng test plan, sử dụng tài khoản Jira/Postman của nhóm QA và nhận phản hồi trực tiếp trên từng báo cáo lỗi.'),
+  ('TECHVIET-04','Được phát triển trọn luồng giao diện đến API với mentor full-stack, tham gia demo nội bộ và hoàn thiện hồ sơ sản phẩm cá nhân đã ẩn dữ liệu.'),
+  ('DATAVIT','Được sử dụng bộ dữ liệu bán lẻ đã ẩn danh, hướng dẫn Power BI/DAX và trình bày dashboard cho nhóm phân tích kinh doanh.'),
+  ('SAIGONSOFT','Được đào tạo quy trình phát triển .NET, thực hành code review với kỹ sư C# và tham gia các buổi thiết kế API cho sản phẩm lịch hẹn.'),
+  ('FINNEXT','Được hướng dẫn Android/Jetpack Compose, sử dụng thiết bị kiểm thử của nhóm và trải nghiệm quy trình phát hành ứng dụng ví điện tử sandbox.'),
+  ('NEXUSLAB','Được làm việc từ xa theo giờ trao đổi thống nhất, mentor Go/gRPC review thiết kế dịch vụ và hướng dẫn kiểm thử tích hợp.'),
+  ('BLUEOCEAN','Được quan sát workshop chuyển đổi số, nhận mẫu tài liệu BA chuẩn hóa và được mentor góp ý sơ đồ quy trình trước khi demo cho nhóm dự án.'),
+  ('GREENBYTE','Có môi trường notebook và dữ liệu dự báo giả lập, được hướng dẫn thiết kế thí nghiệm và tham gia buổi trình bày kết quả mô hình.'),
+  ('CLOUDNOVA','Được cấp môi trường cloud lab có giới hạn ngân sách, hướng dẫn Terraform và thực hành theo dõi tài nguyên cùng kỹ sư hạ tầng.'),
+  ('FINBRIDGE','Được đào tạo quy trình đối soát, thực hành dữ liệu giao dịch giả lập và nhận hướng dẫn Power Query từ chuyên viên nghiệp vụ tài chính.'),
+  ('MEDTECHVN','Được hướng dẫn kiến trúc phần mềm y tế, thực hành trên hồ sơ bệnh nhân giả lập và học quy trình phân quyền, bảo mật dữ liệu.'),
+  ('MEDTECHVN-02','Được mentor QA y tế hướng dẫn phân tích rủi ro, tiếp cận bộ tình huống nghiệp vụ khám bệnh và tham gia review test case bảo mật.'),
+  ('GREENBYTE-02','Được sử dụng môi trường thử nghiệm RAG có hạn mức, mentor NLP góp ý bộ câu hỏi đánh giá và hỗ trợ xây dựng demo trợ lý tài liệu.'),
+  ('FINBRIDGE-01','Mentor Java hỗ trợ viết unit test cho dịch vụ tài chính, hướng dẫn quản lý API bằng OpenAPI và review mã theo sprint.'),
+  ('FINBRIDGE-02','Được cộng tác với designer trên dashboard giao dịch, nhận góp ý accessibility và thực hành kiểm thử React trong dự án nội bộ.'),
+  ('FINBRIDGE-03','Được trải nghiệm một tính năng quản trị đối tác từ đặc tả đến triển khai staging, mentor hướng dẫn NestJS/Prisma và thiết kế phân quyền.'),
+  ('FINBRIDGE-04','Được đào tạo nghiệp vụ thanh toán/hoàn tiền, tham gia phiên triage lỗi và nhận hướng dẫn thiết kế dữ liệu thử cho các tình huống biên.'),
+  ('FINBRIDGE-05','Được thiết lập môi trường Playwright/Cypress, hướng dẫn tích hợp báo cáo kiểm thử vào CI và tối ưu độ ổn định của bộ test tự động.'),
+  ('FINBRIDGE-06','Được phân tích bộ dữ liệu thanh toán ẩn danh, mentor hướng dẫn cohort/funnel và trình bày phát hiện trong buổi data review.'),
+  ('FINBRIDGE-07','Được thực hành Airflow/dbt trên pipeline sandbox, review mô hình dữ liệu cùng data engineer và học xử lý dữ liệu lỗi.'),
+  ('FINBRIDGE-08','Được hướng dẫn đánh giá mô hình phát hiện bất thường, sử dụng dữ liệu mất cân bằng giả lập và nhận phản biện báo cáo thí nghiệm.'),
+  ('FINBRIDGE-09','Được mentor Flutter hỗ trợ thiết kế quản lý trạng thái, sử dụng thiết bị test và tham gia demo ứng dụng theo dõi chi tiêu.'),
+  ('FINBRIDGE-10','Được cấp môi trường CI/CD staging, tham gia buổi chia sẻ Kubernetes/Helm và thực hành quy trình rollback dưới sự hướng dẫn của mentor.'),
+  ('FINBRIDGE-11','Được sử dụng Azure lab giới hạn quyền, thực hành IaC bằng Bicep và hướng dẫn xây dựng dashboard theo dõi hạ tầng.'),
+  ('FINBRIDGE-12','Được thực hành bảo mật trên lab được phép, mentor hỗ trợ viết báo cáo lỗ hổng và phân tích cách khắc phục cùng nhóm phát triển.'),
+  ('FINBRIDGE-13','Được hướng dẫn xây dựng bộ chỉ số sản phẩm, quan sát quy trình quyết định tính năng và trình bày giả thuyết A/B với product analyst.'),
+  ('FINBRIDGE-14','Được sử dụng thư viện thiết kế nội bộ, nhận review portfolio từ UX mentor và tham gia buổi thử nghiệm prototype với người dùng giả lập.'),
+  ('FINBRIDGE-15','Được mentor Business Analyst hướng dẫn phỏng vấn, review user story/acceptance criteria và quan sát quy trình làm rõ yêu cầu với vận hành.'),
+  ('FINBRIDGE-16','Được cấp tài khoản đối tác sandbox, hướng dẫn ký webhook và thực hành điều tra lỗi tích hợp cùng kỹ sư thanh toán.'),
+  ('FINBRIDGE-17','Được review thuật toán và thiết kế thư viện, hướng dẫn test-driven development và tham gia buổi chia sẻ về tính toán tiền tệ chính xác.'),
+  ('FINBRIDGE-18','Được thực hành hàng đợi trên môi trường mô phỏng, mentor hỗ trợ phân tích giao dịch thất bại và thiết kế retry/dead-letter queue.'),
+  ('FINBRIDGE-19','Được sử dụng database lab riêng, hướng dẫn đọc execution plan và thực hành khôi phục dữ liệu với DBA trước khi tổng kết OJT.'),
+  ('FINBRIDGE-20','Được đào tạo quy trình hỗ trợ đối tác, sử dụng ticket mẫu và có mentor hướng dẫn viết runbook; không yêu cầu trực ngoài giờ.'),
+  ('FINBRIDGE-21','Được hướng dẫn quản lý release checklist, quan sát buổi tổng hợp phản hồi sản phẩm và nhận góp ý tài liệu onboarding đối tác.'),
+  ('TECHVIET-COORDINATION','Được hướng dẫn quy trình helpdesk nội bộ, thực hành xử lý ticket trên dữ liệu thử và nhận đánh giá OJT theo tiến độ từng tuần.')
+) AS benefit(code,content) WHERE profile."ProfileCode"=benefit.code;
+ALTER TABLE seed_vacancy_profiles ALTER COLUMN "Benefits" SET NOT NULL;
+
+INSERT INTO public."InternshipPositions" ("EnterpriseID","OJTSemesterID","Title","Description","RequiredSkills","PreferredSkills","SuitableMajors","OtherRequirements","Capacity","RemainingSlots","Status","Location","WorkMode","RecruitmentCode")
+SELECT 1,term."OJTSemesterID",'Thực tập phát triển phần mềm',profile."Description",profile."RequiredSkills",profile."PreferredSkills",profile."SuitableMajors",profile."OtherRequirements",6,6,'ACTIVE','Hồ Chí Minh',profile."WorkMode",
   'QHDN-SEED-OJT-'||period."PeriodCode"
 FROM public."AcademicPeriods" period
 JOIN public."OJTSemesters" term ON term."AcademicPeriodID"=period."AcademicPeriodID"
+JOIN seed_vacancy_profiles profile ON profile."ProfileCode"='TECHVIET'
 WHERE period."PeriodCode" IN ('SPRING2024','SPRING2025','SPRING2026')
   AND NOT EXISTS (SELECT 1 FROM public."InternshipPositions" existing
     WHERE existing."EnterpriseID"=1 AND existing."OJTSemesterID"=term."OJTSemesterID"
@@ -8832,17 +8993,17 @@ WHERE registration."RegistrationID"=success."RegistrationID"
 
 -- Give each seeded company a matching position for every OJT semester; reuse TechViet's completed-OJT positions.
 INSERT INTO public."InternshipPositions"
-  ("EnterpriseID","OJTSemesterID","Title","Description","Requirements","Capacity","RemainingSlots","Status","Location","WorkMode","RecruitmentCode")
+  ("EnterpriseID","OJTSemesterID","Title","Description","RequiredSkills","PreferredSkills","SuitableMajors","OtherRequirements","Capacity","RemainingSlots","Status","Location","WorkMode","RecruitmentCode")
 SELECT enterprise."EnterpriseID",schedule."OJTSemesterID",
   CASE enterprise."EnterpriseCode" WHEN 'DATAVIT' THEN 'Thực tập sinh phân tích dữ liệu'
     WHEN 'SAIGONSOFT' THEN 'Thực tập sinh phát triển phần mềm'
     WHEN 'FINNEXT' THEN 'Thực tập sinh phát triển ứng dụng tài chính'
     ELSE 'Thực tập sinh phát triển phần mềm' END,
-  'Tham gia dự án thực tế, làm việc cùng đội ngũ hướng dẫn tại doanh nghiệp.',
-  'Sinh viên đủ điều kiện OJT, có kiến thức lập trình cơ bản và tinh thần học hỏi.',6,6,'CLOSED',
-  'TP. Hồ Chí Minh','HYBRID','SEED-JOB-'||schedule."PeriodCode"||'-'||enterprise."EnterpriseCode"
+  profile."Description",profile."RequiredSkills",profile."PreferredSkills",profile."SuitableMajors",profile."OtherRequirements",6,6,'CLOSED',
+  'TP. Hồ Chí Minh',profile."WorkMode",'SEED-JOB-'||schedule."PeriodCode"||'-'||enterprise."EnterpriseCode"
 FROM qhdn_seed_recruitment_schedule schedule
 CROSS JOIN public."Enterprises" enterprise
+JOIN seed_vacancy_profiles profile ON profile."ProfileCode"=enterprise."EnterpriseCode"
 WHERE enterprise."EnterpriseCode" IN ('TECHVIET','DATAVIT','SAIGONSOFT','FINNEXT')
   AND NOT (enterprise."EnterpriseCode"='TECHVIET' AND schedule."PeriodCode" IN ('SPRING2024','SPRING2025','SPRING2026'))
   AND NOT EXISTS (SELECT 1 FROM public."InternshipPositions" existing
@@ -8854,14 +9015,15 @@ INSERT INTO public."RecruitmentPosts"
    "PublishedAt","DeadlineAt","CreatedBy","CreatedAt","UpdatedAt","SubmissionKey","EnterpriseManaged")
 SELECT enterprise."EnterpriseID",schedule."OJTSemesterID",round_row."WindowID",
   job_position."Title",
-  'Cơ hội thực tập OJT có hướng dẫn tại doanh nghiệp. Sinh viên tham gia công việc chuyên môn, phối hợp với nhóm dự án và hoàn thành nhiệm vụ theo kế hoạch thực tập.',
-  'Có người hướng dẫn, môi trường làm việc thực tế và xác nhận kết quả thực tập theo quy định của chương trình.',
-  'Nộp hồ sơ OJT trên hệ thống và chuẩn bị CV cùng thông tin liên hệ cập nhật.',
+  enterprise."Name"||' tuyển '||job_position."Title"||' cho '||schedule."PeriodName"||'. '||job_position."Description",
+  profile."Benefits",
+  'Ứng tuyển trên hệ thống với CV nêu rõ kinh nghiệm liên quan đến '||job_position."Title"||'. Có thể đính kèm sản phẩm hoặc tài liệu đã loại bỏ dữ liệu nhạy cảm.',
   'CLOSED',schedule."PostingStartsAt",schedule."ApplicationEndsAt",account."UserID",
   schedule."PostingStartsAt"-INTERVAL '1 day',schedule."ResultsEndsAt",
   'SEED-RECRUITMENT-'||schedule."PeriodCode"||'-'||enterprise."EnterpriseCode",true
 FROM qhdn_seed_recruitment_schedule schedule
 CROSS JOIN public."Enterprises" enterprise
+JOIN seed_vacancy_profiles profile ON profile."ProfileCode"=enterprise."EnterpriseCode"
 JOIN public."EnterpriseUsers" membership ON membership."EnterpriseID"=enterprise."EnterpriseID"
 JOIN public."Users" account ON account."UserID"=membership."UserID"
 JOIN public."RecruitmentWindows" round_row ON round_row."OJTSemesterID"=schedule."OJTSemesterID" AND round_row."RoundNumber"=1
@@ -8932,11 +9094,12 @@ WITH fall_positions AS (
   ) AS row("EnterpriseCode","RecruitmentCode","Title","Location","Capacity")
 )
 INSERT INTO public."InternshipPositions"
-  ("EnterpriseID","OJTSemesterID","Title","Description","Requirements","Capacity","RemainingSlots","Status","Location","WorkMode","RecruitmentCode")
+  ("EnterpriseID","OJTSemesterID","Title","Description","RequiredSkills","PreferredSkills","SuitableMajors","OtherRequirements","Capacity","RemainingSlots","Status","Location","WorkMode","RecruitmentCode")
 SELECT enterprise."EnterpriseID",term."OJTSemesterID",planned."Title",
-  'Tham gia dự án thực tế, phối hợp với người hướng dẫn và hoàn thành nhiệm vụ thực tập theo kế hoạch OJT.',
-  'Đang theo học chương trình CNTT; có kiến thức nền tảng và tinh thần học hỏi.',planned."Capacity",planned."Capacity",'OPEN',planned."Location",'HYBRID',planned."RecruitmentCode"
+  profile."Description",profile."RequiredSkills",profile."PreferredSkills",profile."SuitableMajors",profile."OtherRequirements",
+  planned."Capacity",planned."Capacity",'OPEN',planned."Location",profile."WorkMode",planned."RecruitmentCode"
 FROM fall_positions planned
+JOIN seed_vacancy_profiles profile ON profile."ProfileCode"=replace(planned."RecruitmentCode",'SEED-JOB-FALL2026-','')
 JOIN public."Enterprises" enterprise ON enterprise."EnterpriseCode"=planned."EnterpriseCode"
 JOIN public."AcademicPeriods" period ON period."PeriodCode"='FALL2026'
 JOIN public."OJTSemesters" term ON term."AcademicPeriodID"=period."AcademicPeriodID"
@@ -8991,12 +9154,13 @@ INSERT INTO public."RecruitmentPosts"
   ("EnterpriseID","OJTSemesterID","WindowID","Title","Content","Benefits","ApplicationInstructions","Status",
    "PublishedAt","DeadlineAt","CreatedBy","CreatedAt","UpdatedAt","SubmissionKey","EnterpriseManaged")
 SELECT enterprise."EnterpriseID",term."OJTSemesterID",round_row."WindowID",planned."Title",
-  'Cơ hội thực tập OJT có hướng dẫn tại doanh nghiệp. Thực tập sinh tham gia công việc chuyên môn, phối hợp với nhóm dự án và hoàn thành nhiệm vụ theo kế hoạch.',
-  'Có người hướng dẫn, môi trường làm việc thực tế và xác nhận kết quả thực tập theo quy định của chương trình.',
-  'Ứng tuyển trên hệ thống trước hạn đăng ký OJT; chuẩn bị CV và thông tin liên hệ cập nhật.',
+  enterprise."Name"||' tuyển '||position."Title"||'. '||position."Description",
+  profile."Benefits",
+  'Ứng tuyển trước hạn đăng ký OJT với CV phù hợp vị trí '||position."Title"||' tại '||enterprise."Name"||'. '||profile."OtherRequirements",
   'PUBLISHED',clock_timestamp(),round_row."ApplicationEndsAt",account."UserID",clock_timestamp(),clock_timestamp(),
   'SEED-FALL2026-POST-'||planned."RecruitmentCode",true
 FROM fall_posts planned
+JOIN seed_vacancy_profiles profile ON profile."ProfileCode"=replace(planned."RecruitmentCode",'SEED-JOB-FALL2026-','')
 JOIN public."Enterprises" enterprise ON enterprise."EnterpriseCode"=planned."EnterpriseCode"
 JOIN public."EnterpriseUsers" membership ON membership."EnterpriseID"=enterprise."EnterpriseID"
 JOIN public."Users" account ON account."UserID"=membership."UserID"
@@ -9005,7 +9169,8 @@ JOIN public."InternshipPositions" position ON position."EnterpriseID"=enterprise
 JOIN public."AcademicPeriods" period ON period."PeriodCode"='FALL2026'
 JOIN public."OJTSemesters" term ON term."AcademicPeriodID"=period."AcademicPeriodID"
 JOIN public."RecruitmentWindows" round_row ON round_row."OJTSemesterID"=term."OJTSemesterID" AND round_row."RoundNumber"=1
-ON CONFLICT ("SubmissionKey") DO UPDATE SET "Title"=EXCLUDED."Title";
+ON CONFLICT ("SubmissionKey") DO UPDATE SET "Title"=EXCLUDED."Title","Content"=EXCLUDED."Content",
+  "Benefits"=EXCLUDED."Benefits","ApplicationInstructions"=EXCLUDED."ApplicationInstructions";
 
 INSERT INTO public."RecruitmentPostPositions" ("PostID","PositionID","EnterpriseID","OJTSemesterID")
 SELECT post."PostID",position."PositionID",post."EnterpriseID",post."OJTSemesterID"
@@ -9028,7 +9193,7 @@ SELECT success."RegistrationID",success."StudentID",success."OJTSemesterID",post
   'Hồ sơ OJT đã được doanh nghiệp tiếp nhận trong đợt tuyển dụng mẫu.',
   jsonb_build_object('id',job_position."PositionID",'enterpriseId',enterprise."EnterpriseID",
     'ojtSemesterId',job_position."OJTSemesterID",'title',job_position."Title",'description',job_position."Description",
-    'requirements',job_position."Requirements",'capacity',job_position."Capacity",'location',job_position."Location",
+    'requiredSkills',job_position."RequiredSkills",'preferredSkills',job_position."PreferredSkills",'suitableMajors',job_position."SuitableMajors",'otherRequirements',job_position."OtherRequirements",'capacity',job_position."Capacity",'location',job_position."Location",
     'workMode',job_position."WorkMode",'postId',post."PostID",'deadlineAt',post."DeadlineAt"),
   jsonb_build_object('application',jsonb_build_object('contactPhone',student_user."Phone",'contactEmail',student_user."Email",
       'note','Hồ sơ ứng tuyển OJT mẫu.'),
@@ -10390,12 +10555,18 @@ BEGIN
   SELECT "EnterpriseID" INTO STRICT company_id FROM public."Enterprises" WHERE "EnterpriseCode"='TECHVIET' AND "Status"='ACTIVE';
   SELECT u."UserID" INTO STRICT coordinator FROM public."Users" u JOIN public."Roles" r USING ("RoleID")
     WHERE r."RoleCode"='OJT_COORD' AND u."Status"='ACTIVE' ORDER BY u."UserID" LIMIT 1;
-  INSERT INTO public."InternshipPositions" ("EnterpriseID","OJTSemesterID","Title","RecruitmentCode","Capacity","RemainingSlots","Status")
-    VALUES (company_id,term."OJTSemesterID",'Thực tập công nghệ thông tin','SEED-FALL2026-COORDINATION',15,14,'OPEN') RETURNING "PositionID" INTO position_id;
-  INSERT INTO public."RecruitmentPosts" ("EnterpriseID","OJTSemesterID","Title","Content","Status","CreatedBy","PublishedAt","DeadlineAt","SubmissionKey","WindowID")
-    VALUES (company_id,term."OJTSemesterID",'Thực tập công nghệ thông tin · Fall 2026','TechViet tiếp nhận sinh viên OJT kỳ Fall 2026.',
+  INSERT INTO public."InternshipPositions" ("EnterpriseID","OJTSemesterID","Title","RecruitmentCode","Description","RequiredSkills","PreferredSkills","SuitableMajors","OtherRequirements","Location","WorkMode","Capacity","RemainingSlots","Status")
+    SELECT company_id,term."OJTSemesterID",'Thực tập sinh hỗ trợ hệ thống nội bộ','SEED-FALL2026-COORDINATION',
+      profile."Description",profile."RequiredSkills",profile."PreferredSkills",profile."SuitableMajors",profile."OtherRequirements",
+      'TP. Hồ Chí Minh',profile."WorkMode",15,14,'OPEN'
+    FROM seed_vacancy_profiles profile WHERE profile."ProfileCode"='TECHVIET-COORDINATION'
+    RETURNING "PositionID" INTO position_id;
+  INSERT INTO public."RecruitmentPosts" ("EnterpriseID","OJTSemesterID","Title","Content","Benefits","ApplicationInstructions","Status","CreatedBy","PublishedAt","DeadlineAt","SubmissionKey","WindowID")
+    SELECT company_id,term."OJTSemesterID",'TechViet tuyển thực tập sinh hỗ trợ hệ thống nội bộ · Fall 2026',
+      profile."Description",profile."Benefits",'Nộp CV qua hệ thống OJT; mô tả một tình huống hỗ trợ kỹ thuật và cách ghi nhận, xử lý yêu cầu.',
       'PUBLISHED',coordinator,'2026-11-01 09:00+07','2026-12-01 17:00+07','SEED-FALL2026-COORDINATION',
-      (SELECT "WindowID" FROM public."RecruitmentWindows" WHERE "OJTSemesterID"=term."OJTSemesterID" ORDER BY "WindowID" LIMIT 1))
+      (SELECT "WindowID" FROM public."RecruitmentWindows" WHERE "OJTSemesterID"=term."OJTSemesterID" ORDER BY "WindowID" LIMIT 1)
+    FROM seed_vacancy_profiles profile WHERE profile."ProfileCode"='TECHVIET-COORDINATION'
     RETURNING "PostID" INTO post_id;
   INSERT INTO public."RecruitmentPostPositions" ("PostID","PositionID","EnterpriseID","OJTSemesterID") VALUES (post_id,position_id,company_id,term."OJTSemesterID");
   FOR scenario IN SELECT * FROM (VALUES

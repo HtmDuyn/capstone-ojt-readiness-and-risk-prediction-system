@@ -33,6 +33,10 @@ export function friendlyErrorMessage(error: unknown, fallback = 'Chưa thể ho�
   if (code === 'AI_SERVICE_MAINTENANCE' || (typeof code === 'string' && /^(?:CV|JOB|RERANK)_(?:BILLING_REQUIRED|AUTH_FAILED|MODEL_NOT_FOUND|SCHEMA_REJECTED|AI_DISABLED|AI_NOT_CONFIGURED|DISABLED|NOT_CONFIGURED|PROVIDER_UNAVAILABLE)$/.test(code))) {
     return AI_MAINTENANCE_MESSAGE;
   }
+  if (code === 'MATCHING_INVALID_RESPONSE' || code === 'GEMINI_INVALID_RESPONSE' || code === 'GEMINI_INCOMPLETE_RESPONSE') return 'Chưa nhận được kết quả đánh giá đầy đủ. Vui lòng thử matching lại.';
+  if (code === 'GEMINI_RATE_LIMITED') return 'Dịch vụ đánh giá đang giới hạn lượt sử dụng. Vui lòng đợi một chút rồi thử lại.';
+  if (code === 'GEMINI_PROVIDER_FAILED') return 'Dịch vụ đánh giá đang tạm thời gián đoạn. Vui lòng thử lại sau.';
+  if (code === 'GEMINI_TIMEOUT') return 'Đánh giá mất nhiều thời gian hơn dự kiến. Vui lòng thử lại.';
   if (status === 408 || status === 504 || shape.name === 'TimeoutError' || shape.code === 'ECONNABORTED' || shape.code === 'ETIMEDOUT') {
     return 'Yêu cầu mất quá nhiều thời gian. Vui lòng thử lại sau.';
   }

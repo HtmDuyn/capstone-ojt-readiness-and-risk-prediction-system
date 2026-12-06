@@ -1,3 +1,4 @@
+import {RecruitmentRequirements} from '@/components/common/RecruitmentRequirements';
 import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { BriefcaseBusiness, CalendarDays, LockKeyhole, MapPin, Pencil, Users, X } from 'lucide-react';
@@ -49,7 +50,7 @@ export function RecruitmentPostDetailsDialog({ post, lockReason, onClose, onEdit
             <div className="flex flex-wrap items-start justify-between gap-2"><h4 className="font-semibold text-slate-800">{position.title}</h4><span className="rounded-full bg-orange-50 px-2.5 py-1 text-xs font-medium text-orange-700">Còn {position.remainingSlots}/{position.capacity} chỗ</span></div>
             {(position.location || position.workMode) && <p className="flex items-start gap-1.5 text-xs text-slate-500"><MapPin size={14} className="shrink-0" />{[position.location, position.workMode ? workModes[position.workMode] ?? position.workMode : null].filter(Boolean).join(' · ')}</p>}
             <p className="whitespace-pre-line break-words text-sm leading-relaxed text-slate-600"><strong className="font-medium text-slate-800">Mô tả công việc: </strong>{position.description}</p>
-            <p className="whitespace-pre-line break-words text-sm leading-relaxed text-slate-600"><strong className="font-medium text-slate-800">Yêu cầu ứng viên: </strong>{position.requirements}</p>
+            <RecruitmentRequirements value={position}/>
           </div>)}</div>
         </section>
         {post.reviewReason && <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-600">Ghi chú trước đây: {post.reviewReason}</p>}

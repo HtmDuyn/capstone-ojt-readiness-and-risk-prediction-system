@@ -18,7 +18,7 @@ const base:Record<string,Schema>={
  '/api/academic/alerts':{...ids('studentId programId cohortId majorId officialCheckId'),...strings('studentCode fullName groupCode category'),comboIds:array(id),officialStale:{type:'boolean'},...objects('evaluation'),missingRequiredCourses:objectArray,alternativeRequirements:objectArray,dataIssues:array(text),alertTypes:array(text)},
  '/api/academic/course-demand':{courseId:id,courseCode:text,courseName:text,academicPeriodId:id,periodCode:text,periodKind:text,...numbers('studentCount retakeCount inProgressCount')},
  '/api/recruitment/posts':{id,...ids('ojtSemesterId windowId academicPeriodId companyId'),...strings('periodCode companyName title content benefits applicationInstructions status reviewReason'),deadlineAt:{...time,nullable:true},publishedAt:{...time,nullable:true},reviewedAt:{...time,nullable:true},positions:objectArray,createdAt:time,updatedAt:time},
- '/api/students/me/opportunities':{id,ojtSemesterId:id,postId:id,...strings('code title description requirements location workMode'),...numbers('capacity remainingSlots'),...objects('company post'),applicationId:{...id,nullable:true},canApply:{type:'boolean'},blockers:array(text)},
+ '/api/students/me/opportunities':{id,ojtSemesterId:id,postId:id,...strings('code title description requiredSkills preferredSkills suitableMajors otherRequirements location workMode'),...numbers('capacity remainingSlots'),...objects('company post'),applicationId:{...id,nullable:true},canApply:{type:'boolean'},blockers:array(text)},
  '/api/qhdn/reports':{ojtSemesterId:id,semesterCode:text,companyId:id,companyName:text,...numbers('currentStudents pending accepted rejected acceptanceRate coordinationAttempts pendingAttempts acceptedAttempts rejectedAttempts totalAssignments assigned active completed failed cancelled assignedStudents totalResults pendingResults revisionRequestedResults confirmedResults passedResults failedResults averageOfficialScore eligibleAssignments evaluationCount missingEvaluations evaluationCoverageRate averageCompletionScore averageAttitudeScore averageSkillScore averageOverallScore commentsCount enterpriseSubmittedCount staffEnteredCount'),lastEvaluatedAt:{...time,nullable:true}},
 };
 
@@ -35,7 +35,7 @@ export function describeListBaseFields(spec:Schema) {
   list.items.properties={...structuredClone(properties),...list.items.properties};
  }
  const post=spec.paths['/api/recruitment/posts'].get.responses['200'].content['application/json'].schema.properties.data.properties.items.items;
- post.properties.positions={type:'array',items:{type:'object',properties:{id,code:{type:'string'},title:{type:'string'},description:{type:'string'},requirements:{type:'string'},capacity:{type:'integer'},remainingSlots:{type:'integer',minimum:0},status:{type:'string'},location:{type:'string',nullable:true},workMode:{type:'string',nullable:true}}}};
+ post.properties.positions={type:'array',items:{type:'object',properties:{id,code:{type:'string'},title:{type:'string'},description:{type:'string'},requiredSkills:{type:'string'},preferredSkills:{type:'string'},suitableMajors:{type:'string'},otherRequirements:{type:'string'},capacity:{type:'integer'},remainingSlots:{type:'integer',minimum:0},status:{type:'string'},location:{type:'string',nullable:true},workMode:{type:'string',nullable:true}}}};
  const candidate=spec.paths['/api/enterprise/candidates'].get.responses['200'].content['application/json'].schema.properties.data.properties.items.items;
  candidate.properties.recruitmentPost={...structuredClone(post),nullable:true};
 }
