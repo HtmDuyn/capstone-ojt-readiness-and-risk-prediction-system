@@ -505,7 +505,7 @@ export async function matchStudentJobs(windowId:number, signal:AbortSignal, incl
 export interface RiskAssessment {
   status:'ASSESSED'|'INSUFFICIENT_DATA'|'NOT_APPLICABLE';
   ojtSemesterId?:number|null;
-  ojtProgress?:{status:'PASSED'|'FAILED'|'IN_PROGRESS'|'RETAKING';label:string;message:string;actions:string[];score:number|null;periodEndDate?:string|null}|null;
+  ojtProgress?:{status:'PASSED'|'FAILED'|'IN_PROGRESS'|'RETAKING';label:string;message:string;actions:string[];score:number|null;periodName?:string|null;periodEndDate?:string|null}|null;
   eligibilityStatus?:'ELIGIBLE'|'NOT_ELIGIBLE'|'REVIEW_REQUIRED'|'NOT_APPLICABLE';
   student:{id:number;fullName:string;studentCode:string;currentSemester:number|null;actualSemester:number|null};
   risk:{level:'LOW'|'MEDIUM'|'HIGH'|'INSUFFICIENT_DATA'|'NOT_APPLICABLE';label:string;computedAt:string;

@@ -10,6 +10,14 @@ const scoreColor = (value: number | null | undefined) => {
   return score === null ? '#64748b' : `hsl(${Math.max(0, Math.min(10, score)) * 14.5} 62% 35%)`;
 };
 
+export function OjtOutcomeBadge({ outcome }: { outcome: string | null | undefined }) {
+  if (outcome !== 'PASSED' && outcome !== 'FAILED') return null;
+  const passed = outcome === 'PASSED';
+  return <span className={`inline-flex rounded-full px-3 py-1 text-sm font-semibold ${passed ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800'}`}>
+    {passed ? 'Đạt OJT' : 'Không đạt OJT'}
+  </span>;
+}
+
 export function PublishedOjtEvaluation({ result }: { result: OjtResult }) {
   const criteria = result.template?.criteria?.length
     ? result.template.criteria.map(field => ({ ...field, score: result.scoreDetails?.[field.key] }))
@@ -20,14 +28,15 @@ export function PublishedOjtEvaluation({ result }: { result: OjtResult }) {
     ];
   const comments = result.comments?.trim();
 
-  return <article aria-label={`Đánh giá OJT · ${result.enterpriseName} · ${result.semesterCode}`} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+  return <article aria-label={`Đánh giá OJT · ${result.enterpriseName}`} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
     <header className="flex flex-wrap items-start justify-between gap-3 bg-gradient-to-r from-slate-50 via-white to-orange-50/50 px-4 py-4 sm:px-5">
       <div className="flex min-w-0 items-start gap-3">
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white text-orange-600 shadow-sm ring-1 ring-slate-200/70"><Building2 size={21} aria-hidden="true"/></span>
         <div className="min-w-0">
           <h3 className="break-words text-base font-semibold text-slate-900">{result.enterpriseName}</h3>
-          <p className="mt-1 flex flex-wrap gap-x-2 gap-y-1 text-xs leading-relaxed text-slate-500"><span className="font-medium text-slate-600">{result.semesterCode}</span><span aria-hidden="true">·</span><span>QHDN công bố: {dateText(result.publishedAt)}</span></p>
-          <p className="mt-1 text-xs text-slate-500">Mã hồ sơ: #{result.id}</p>
+          <p className="mt-1 text-xs leading-relaxed text-slate-500">
+            {[result.semesterName, `QHDN công bố: ${dateText(result.publishedAt)}`].filter(Boolean).join(' · ')}
+          </p>
         </div>
       </div>
       <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700"><CheckCircle2 size={13} aria-hidden="true"/>Đã công bố</span>
@@ -38,7 +47,7 @@ export function PublishedOjtEvaluation({ result }: { result: OjtResult }) {
         <span className="grid size-10 place-items-center rounded-xl bg-amber-50 text-amber-600"><CheckCircle2 size={20} aria-hidden="true"/></span>
         <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Điểm tổng OJT</p>
         <p className="flex items-baseline gap-1.5"><strong className="text-5xl font-extrabold tracking-tight tabular-nums sm:text-6xl" style={{ color: scoreColor(result.overallScore) }}>{scoreText(result.overallScore)}</strong><span className="text-base text-slate-400">/10</span></p>
-        <p className="text-xs text-slate-500">Kết quả đánh giá đã công bố</p>
+        <OjtOutcomeBadge outcome={result.outcome} />
       </div>
       <div className="min-w-0">
         <h4 className="text-sm font-semibold text-slate-800">Tiêu chí đánh giá</h4>

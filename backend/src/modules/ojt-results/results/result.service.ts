@@ -13,7 +13,7 @@ type Row = Record<string, any>;
 export function resultApi(r: Row) {
   return {id:r.EvaluationID,resultId:null,evaluationId:r.EvaluationID,assignmentId:r.AssignmentID,studentId:r.StudentID,
     companyId:r.EnterpriseID,positionId:r.PositionID,programId:r.ProgramID,studentCode:r.StudentCode,fullName:r.FullName,
-    enterpriseName:r.EnterpriseName,ojtSemesterId:r.OJTSemesterID,semesterCode:r.SemesterCode,
+    enterpriseName:r.EnterpriseName,ojtSemesterId:r.OJTSemesterID,semesterCode:r.SemesterCode,semesterName:r.SemesterName??null,
     academicPeriodCode:r.AcademicPeriodCode??null,academicPeriodName:r.AcademicPeriodName??null,academicYearCode:r.AcademicYearCode??null,status:r.Status,
     publishedToStudent:Boolean(r.PublishedToStudent),publishedAt:r.PublishedAt??null,
     officialScore:r.PublishedToStudent&&r.OverallScore!=null?Number(r.OverallScore):null,completionScore:r.CompletionScore==null?null:Number(r.CompletionScore),
@@ -50,7 +50,7 @@ export async function list(params:Row,semesterId?:number,exportAll=false,student
       const result=resultApi(row);
       // Preserve the existing read contract of the Education screen without requiring its confirmation action.
       if (academicView) return {...result,status:'CONFIRMED',confirmedAt:result.publishedAt,confirmedBy:null};
-      if (studentUserId !== undefined || exportAll) return result;
+      if (exportAll) return result;
       return {...result,ojtPassScore:row.OjtPassScore??null,outcome:row.CurriculumOutcome??null};
     });
     return {items:await enrichListRows(c,items),total,...(exportAll?{ojtSemesterId:semesterId}:{page:p.page,limit:p.limit})};
