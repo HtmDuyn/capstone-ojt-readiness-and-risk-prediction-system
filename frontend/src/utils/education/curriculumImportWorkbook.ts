@@ -406,6 +406,14 @@ export function createCurriculumWorkbookTools(majors: Major[], selectedMajorCode
           );
         }
 
+        const rawPassScore = curriculumRow.ojtPassScore;
+        const passScoreText = typeof rawPassScore === 'number' || typeof rawPassScore === 'string'
+          ? String(rawPassScore).trim().replace(',', '.') : '';
+        const ojtPassScore = Number(passScoreText);
+        if (!/^\d+(?:\.\d{1,2})?$/.test(passScoreText) || ojtPassScore > 10) {
+          throw new Error('Nhập Ngưỡng điểm đạt OJT trong sheet 01_Curriculum, từ 0 đến 10 và tối đa hai chữ số thập phân.');
+        }
+
         const existingCurriculum = curriculumDetail?.code.toUpperCase() === curriculumCode.toUpperCase();
         const gpaScale = existingCurriculum && curriculumDetail?.gpaScale
           ? curriculumDetail.gpaScale
@@ -1636,6 +1644,7 @@ export function createCurriculumWorkbookTools(majors: Major[], selectedMajorCode
               totalCredits,
 
               eligibilityCredits,
+              ojtPassScore,
 
 
               gpaScale,

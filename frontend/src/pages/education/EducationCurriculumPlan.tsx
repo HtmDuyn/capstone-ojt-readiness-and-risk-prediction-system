@@ -180,6 +180,7 @@ const EducationCurriculumPlan: React.FC = () => {
                 {([
                   ['Tổng tín chỉ', detail.totalCredits, BookOpen],
                   ['Mức tín chỉ xét điều kiện OJT', detail.eligibilityCredits ?? 'Chưa cấu hình', GraduationCap],
+                  ['Ngưỡng điểm đạt OJT', detail.ojtPassScore == null ? 'Chưa cấu hình' : `${detail.ojtPassScore}/10`, GraduationCap],
                   ['Môn học', detail.courses.length, ListChecks],
                   ['Tổng combo', detail.combos.length, Layers3],
                 ] as const).map(([label, value, Icon]) => (

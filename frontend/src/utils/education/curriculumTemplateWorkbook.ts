@@ -4,7 +4,7 @@ import * as CFB from 'cfb';
 const TEMPLATE_NAME = 'Mau_Import_Khung_Chuong_Trinh.xlsx';
 
 export const curriculumImportSheets = {
-  '01_Curriculum': ['code', 'name', 'eligibilityCredits'],
+  '01_Curriculum': ['code', 'name', 'eligibilityCredits', 'ojtPassScore'],
   '02_Courses': ['courseCode', 'credits', 'semester', 'isRequired', 'entryKind', 'prerequisiteText'],
   '03_Prerequisites': ['courseCode', 'groupCode', 'minimumPassed', 'prerequisiteCourseCodes'],
   '04_Combos': ['code', 'name', 'selectionGroup', 'note'],
@@ -18,6 +18,7 @@ export const curriculumImportColumnLabels: Record<string, Record<string, string>
     code: 'Mã khung chương trình',
     name: 'Tên khung chương trình',
     eligibilityCredits: 'Tín chỉ tối thiểu xét OJT',
+    ojtPassScore: 'Ngưỡng điểm đạt OJT',
   },
   '02_Courses': {
     courseCode: 'Mã môn học', credits: 'Số tín chỉ', semester: 'Kỳ (nhập số 0-9)',

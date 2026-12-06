@@ -17,7 +17,8 @@ const item = {type:'object',properties:{
   confirmedAt:{type:'string',format:'date-time',nullable:true,description:'Compatibility alias for publication time in the unchanged Education view.'},
   comments:{type:'string',nullable:true},evaluatedBy:id,
   source:{type:'string',enum:['ENTERPRISE_EVALUATION','QHDN_PUBLICATION']},
-  outcome:{type:'string',nullable:true,description:'No pass/fail threshold is inferred from a score.'}
+  outcome:{type:'string',enum:['PASSED','FAILED'],nullable:true,description:'Danh sách QHDN/Admin đối chiếu điểm tổng với ngưỡng đạt của khung sinh viên đang học.'},
+  ojtPassScore:{...score,nullable:true,description:'Ngưỡng đạt áp dụng trên danh sách QHDN/Admin.'}
 }};
 
 const parameters = [
