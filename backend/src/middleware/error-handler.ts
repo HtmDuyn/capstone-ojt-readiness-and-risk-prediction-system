@@ -36,6 +36,7 @@ export const errorHandler: ErrorRequestHandler =
         success: false,
 
         errorCode,
+        ...(statusCode === 422 && errorCode === 'COURSE_CODE_NOT_FOUND' && Array.isArray(error?.issues) ? { issues: error.issues } : {}),
         ...(typeof error?.importBatchId === 'string' ? { importBatchId: error.importBatchId } : {}),
         ...(statusCode < 500 && typeof error?.field === 'string' ? { field: error.field } : {}),
 

@@ -89,7 +89,8 @@ export async function importAcademicProfile(c: PoolClient, studentId: number, ra
       throw invalid(`Course code is ambiguous after case-insensitive matching: ${code}.`);
     courseIds.set(code, Number(row.CourseID));
   }
-  for (const code of courseCodes) if (!courseIds.has(code)) throw invalid(`Unknown courseCode: ${code}.`);
+  const missingCodes = courseCodes.filter(code => !courseIds.has(code));
+  if (missingCodes.length) throw invalid(`Mã môn không tồn tại: ${missingCodes.join(', ')}.`, 422, 'COURSE_CODE_NOT_FOUND');
 
   const periodIds = [...new Set(results.map(result => result.periodId))];
   const periodRows = periodIds.length?await importRepo.periodsById(c,periodIds):[];

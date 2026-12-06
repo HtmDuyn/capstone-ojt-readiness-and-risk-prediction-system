@@ -1,6 +1,6 @@
 import { PageBanner } from "@/components/common/PageBanner";
 import { ImportedStudents } from '@/components/education/ImportedStudents';
-import { StudentImportEmailStatus } from '@/components/education/StudentImportEmailStatus';
+import { StudentImportResults } from '@/components/education/StudentImportResults';
 import { loadAcademicCatalogs } from '@/services/educationService';
 import { importService } from '@/services/educationService';
 import type { AcademicCatalogs, ImportCommitResponse, ImportPreviewResponse, StudentImportRow } from '@/types/education/import.types';
@@ -130,9 +130,14 @@ const EducationStudentImport: React.FC = () => {
       return response.importId;
     } catch (e) {
       const message = e instanceof Error ? e.message : "Không kiểm tra được dữ liệu.";
+        const issues = (e as { issues?: { studentCode: string; courseCodes: string[] }[] })?.issues;
+        if (Array.isArray(issues)) {
+          setReviewErrors(Object.fromEntries(issues.map(issue => [issue.studentCode,
+            [`Mã môn không tồn tại: ${issue.courseCodes.join(', ')}.`]])));
+        }
       const match = message.match(/(?:Row|Dòng)\s+(\d+)\s*:/i);
       const row = match ? keptRows[Number(match[1]) - 1] : undefined;
-      if (row) setReviewErrors(previous => ({ ...previous, [row.code]: [message] }));
+        if (row && !Array.isArray(issues)) setReviewErrors(previous => ({ ...previous, [row.code]: [message] }));
       setError(message);
     }
   }
@@ -382,7 +387,7 @@ const EducationStudentImport: React.FC = () => {
             {!!result.students?.some(student => student.ojt202EligibilityAssigned) && <p role="status" className="font-semibold">
               {result.students.filter(student => student.ojt202EligibilityAssigned).length} sinh viên được gán đủ điều kiện OJT vì lần học OJT202 mới nhất đã đạt.
             </p>}
-            <StudentImportEmailStatus result={result} />
+            <StudentImportResults result={result} />
             <Link to="/education/ojt-conditions" className="inline-flex rounded-lg bg-orange-600 px-4 py-2 font-semibold text-white hover:bg-orange-700">
               Xét điều kiện
             </Link>
