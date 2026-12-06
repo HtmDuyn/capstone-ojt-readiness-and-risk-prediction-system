@@ -226,6 +226,7 @@ export const getStudentAcademicProgress = (id: number, signal?: AbortSignal) =>
     `/students/${id}` + studentQuery({ include: 'academicProgress' }), signal,
   ).then(profile => profile.academicProgress);
 export interface StudyOverview {
+  currentSemester: number | null;
   /** Current placement only; historical views return null. Entry semester is 0. */
   actualSemester: number | null;
   period: StudyPeriod;
@@ -243,7 +244,6 @@ export const getStudyOverview = (academicPeriodId: number, signal?: AbortSignal)
   studentGet<StudyOverview>('/students/me/study-overview' + studentQuery({ academicPeriodId }), signal);
 export interface CurrentStudyOverview extends Omit<StudyOverview, 'period' | 'cutoff'> {
   period: StudyPeriod | null;
-  currentSemester: number | null;
   cutoff: null;
 }
 export const getCurrentStudyOverview = (signal?: AbortSignal) =>
@@ -503,7 +503,10 @@ export async function matchStudentJobs(windowId:number, signal:AbortSignal, incl
 }
 
 export interface RiskAssessment {
-  status:'ASSESSED'|'INSUFFICIENT_DATA';
+  status:'ASSESSED'|'INSUFFICIENT_DATA'|'NOT_APPLICABLE';
+  ojtSemesterId?:number|null;
+  ojtProgress?:{status:'PASSED'|'FAILED'|'IN_PROGRESS'|'RETAKING';label:string;message:string;actions:string[];score:number|null;periodEndDate?:string|null}|null;
+  eligibilityStatus?:'ELIGIBLE'|'NOT_ELIGIBLE'|'REVIEW_REQUIRED'|'NOT_APPLICABLE';
   student:{id:number;fullName:string;studentCode:string;currentSemester:number|null;actualSemester:number|null};
   risk:{level:'LOW'|'MEDIUM'|'HIGH'|'INSUFFICIENT_DATA'|'NOT_APPLICABLE';label:string;computedAt:string;
     reasons:{code:string;message:string}[];limitations:string[];

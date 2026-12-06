@@ -11,6 +11,7 @@ import { listApplications } from '../../students/applications/job-application.se
 import { loadAcademicProgress,progressFromData } from '../../students/progress/academic-progress';
 import { studentWindows } from '../../students/registrations/registration-options.service';
 import { currentAssignment,notifications,summaryWithClient,supplementaryWithClient } from '../academic/academic.service';
+import { currentAssignment as findCurrentAssignment } from '../academic/academic.repository';
 import { studentAdmission } from '../admission.service';
 import { ownStudent,publicEligibility,type Row } from '../student-context.service';
 import { enrichStudentTasks,studentTaskProgress } from '../tasks/task.service';
@@ -105,7 +106,10 @@ export async function dashboard(params:Row,actor:Actor) {
           failedCourseCount:conditionDecision.current.unpassedCourseCount,gpa:progress.gpa,gpaScale:progress.gpaScale,issues:progress.issues,
           currentEligibility:publicEligibility(conditionDecision.current),officialEligibility:publicEligibility(decision.official),
           admissionEligibility:await studentAdmission(c,s.StudentID,term,{official:decision.official}),deadline},
-        internship:{assignment:await currentAssignment({ojtSemesterId:term},actor,c)},
+        internship:{
+          assignment:await currentAssignment({ojtSemesterId:term},actor,c),
+          activeAssignment:await findCurrentAssignment(c,s.StudentID,null,null,true)??null,
+        },
       };
     }
     const source=await loadAcademicProgress(c,s.StudentID);

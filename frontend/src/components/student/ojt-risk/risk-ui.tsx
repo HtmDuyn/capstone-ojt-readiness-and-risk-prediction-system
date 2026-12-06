@@ -10,7 +10,7 @@ export const riskTheme={
   MEDIUM:{badge:'border-amber-200 bg-amber-50 text-amber-900',icon:'bg-amber-50 text-amber-600',border:'border-l-amber-500',label:'Rủi ro trung bình',description:'Có những điểm cần theo dõi. Xem nguyên nhân và các môn nên ưu tiên bên dưới.'},
   HIGH:{badge:'border-rose-200 bg-rose-50 text-rose-800',icon:'bg-rose-50 text-rose-600',border:'border-l-rose-500',label:'Rủi ro cao',description:'Cần ưu tiên xử lý các vấn đề trong tiến độ học tập và chuẩn bị kế hoạch OJT phù hợp.'},
   INSUFFICIENT_DATA:{badge:'border-slate-200 bg-slate-100 text-slate-700',icon:'bg-slate-100 text-slate-500',border:'border-l-slate-400',label:'Chưa đủ dữ liệu',description:'Chưa thể xác định mức rủi ro. Xem thông tin cần bổ sung để tiếp tục đánh giá.'},
-  NOT_APPLICABLE:{badge:'border-slate-200 bg-slate-100 text-slate-700',icon:'bg-slate-100 text-slate-500',border:'border-l-slate-400',label:'Không áp dụng',description:'Từ kỳ chương trình 6, không áp dụng xét điều kiện OJT.'},
+  NOT_APPLICABLE:{badge:'border-slate-200 bg-slate-100 text-slate-700',icon:'bg-slate-100 text-slate-500',border:'border-l-slate-400',label:'Không áp dụng',description:'Xem trạng thái của lần học OJT202 mới nhất.'},
 };
 export const numberText=(n:number|null|undefined)=>n==null||!Number.isFinite(n)?'—':n.toLocaleString('vi-VN');
 export function dateText(value:string|null|undefined){

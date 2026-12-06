@@ -1,7 +1,8 @@
 import type { PoolClient } from 'pg';
 
 export const riskPlacement = async (c:PoolClient,studentId:number) => (await c.query(`SELECT p."ActualSemester" AS actual,
- "StudentCurriculumSemester"(s."StudentID",p."CurrentAcademicPeriodID") AS stage,
+ s."CurrentSemester" AS "storedStage",
+ "StudentCourseSemesterTag"(s."StudentID") AS "activeCourseStage",
  (SELECT count(*)::int FROM "AcademicPeriods" t WHERE t."Kind"='SEMESTER'
  AND t."StartDate">entry."StartDate" AND t."StartDate"<=COALESCE(parent."StartDate",current."StartDate")) AS expected,
  s."ProgramID" AS program,
