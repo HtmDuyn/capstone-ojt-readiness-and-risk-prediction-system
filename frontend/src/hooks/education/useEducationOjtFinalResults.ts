@@ -19,7 +19,7 @@ export function useEducationOjtFinalResults() {
   const [loading, setLoading] = React.useState(false),
     [error, setError] = React.useState("");
   const [cacheRevision,setCacheRevision]=React.useState(0);
-  useEducationCacheRefresh(['/ojt-results:'],()=>setCacheRevision(value=>value+1));
+  useEducationCacheRefresh(['/ojt-results:', '/students:', '/student-course-results:'],()=>setCacheRevision(value=>value+1));
 
   React.useEffect(() => {
     const controller = new AbortController();
@@ -37,7 +37,7 @@ export function useEducationOjtFinalResults() {
     setError("");
     setData(null);
     educationOjtWorkflowService.getFinalResults(
-      { page, limit: 20, search, status, ojtSemesterId: semesterId },
+      { page, limit: 20, search, outcome: status, ojtSemesterId: semesterId },
       controller.signal,
     )
       .then(result => { if (!controller.signal.aborted) setData(result); })

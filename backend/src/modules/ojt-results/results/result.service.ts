@@ -5,7 +5,7 @@ import { pagination } from '../../../shared/validation/pagination';
 import { enumValue,positiveId,requiredText } from '../../../shared/validation/primitives';
 import { enrichListRows } from '../../list-context/list-context.repository';
 import { ojtSemesterExists } from '../publication/publish.repository';
-import { countResultRows,findResultRows,type ResultFilters } from './result.repository';
+import { countResultRows,findResultRows,transcriptResultPage,type ResultFilters } from './result.repository';
 import { resultScoreColumns, resultScore, scoreLabel } from './result-scores';
 
 type Row = Record<string, any>;
@@ -20,14 +20,16 @@ export function resultApi(r: Row) {
     attitudeScore:r.AttitudeScore==null?null:Number(r.AttitudeScore),skillScore:r.SkillScore==null?null:Number(r.SkillScore),
     comments:r.Comments,templateId:r.TemplateID??null,template:r.EvaluationTemplate??null,scoreDetails:r.ScoreDetails??null,evaluatedAt:r.EvaluatedAt,
     overallScore:r.OverallScore==null?null:Number(r.OverallScore),
-    evaluatedBy:r.EvaluatedBy,source:r.PublishedToStudent?'QHDN_PUBLICATION':'ENTERPRISE_EVALUATION',outcome:null};
+    evaluatedBy:r.EvaluatedBy,source:r.PublishedToStudent?'QHDN_PUBLICATION':'ENTERPRISE_EVALUATION',outcome:['PASSED','FAILED'].includes(r.Outcome)?r.Outcome:null};
 }
 
 export async function list(params:Row,semesterId?:number,exportAll=false,studentUserId?:number,existingClient?:PoolClient,academicView=false) {
-  const p=pagination(params,['status','ojtSemesterId','studentId','search','resultId','includeUntransferred',...(exportAll?['format']:[])]);
+  const p=pagination(params,['source','status','outcome','ojtSemesterId','studentId','search','resultId','includeUntransferred',...(exportAll?['format']:[])]);
+  const transcript=params.source===undefined?false:enumValue(params.source,['ACADEMIC_HISTORY'],'source')==='ACADEMIC_HISTORY';
   // Accept the previous query flag for older clients; all QHDN reads now include submitted scores.
   if(params.includeUntransferred!==undefined)enumValue(params.includeUntransferred,['true','false'],'includeUntransferred');
   const filter: ResultFilters = { publishedOnly: studentUserId !== undefined || academicView };
+  if(params.outcome!==undefined)filter.outcome=enumValue(params.outcome,['PASSED','FAILED'],'outcome');
   if(params.status!==undefined){
     const status=enumValue(params.status,academicView?['CONFIRMED','PENDING_ACADEMIC_CONFIRMATION','REVISION_REQUESTED','PUBLISHED','SUBMITTED']:['SUBMITTED','PUBLISHED'],'status');
     if(academicView&&['PENDING_ACADEMIC_CONFIRMATION','REVISION_REQUESTED'].includes(status))filter.noMatches=true;
@@ -43,6 +45,18 @@ export async function list(params:Row,semesterId?:number,exportAll=false,student
   if(exportAll&&(params.page!==undefined||params.limit!==undefined))throw invalid('Export does not support pagination.');
   return readTransaction(async c=>{
     if(semesterId&&!(await ojtSemesterExists(c,semesterId)))throw invalid('OJT semester not found.',404);
+    if(transcript){
+      const {total,rows}=await transcriptResultPage(c,filter,exportAll,p.limit,p.offset);
+      if(exportAll&&total>10000)throw invalid('Narrow exports to at most 10000 results.',422);
+      const items=rows.map(row=>({
+        ...resultApi({...row,EvaluationID:row.ResultID,EnterpriseName:'—',OverallScore:row.Score,Outcome:row.Status}),
+        resultId:row.ResultID,evaluationId:null,source:'ACADEMIC_HISTORY',status:row.Status,
+        officialScore:row.Score==null?null:Number(row.Score),
+        semesterCode:row.AcademicPeriodCode,attemptNumber:row.AttemptNumber,grade:row.Grade,
+        recordedAt:row.UpdatedAt??row.CreatedAt,confirmedAt:null,
+      }));
+      return {items:await enrichListRows(c,items),total,...(exportAll?{ojtSemesterId:semesterId}:{page:p.page,limit:p.limit})};
+    }
     const total=await countResultRows(c,filter);
     if(exportAll&&total>10000)throw invalid('Narrow exports to at most 10000 results.',422);
     const rows=await findResultRows(c,filter,exportAll,p.limit,p.offset);

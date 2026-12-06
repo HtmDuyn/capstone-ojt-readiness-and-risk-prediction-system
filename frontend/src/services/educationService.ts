@@ -495,7 +495,7 @@ export const educationOverviewService = {
 
 export const educationOjtWorkflowService = {
   getFinalResults: (query: Query, signal?: AbortSignal) =>
-    getPage<OjtFinalResult>('/ojt-results', query, signal),
+    getPage<OjtFinalResult>('/ojt-results', { ...query, source: 'ACADEMIC_HISTORY' }, signal),
 };
 
 const sendImportRequest = <T>(

@@ -17,10 +17,12 @@ const item = {type:'object',properties:{
   confirmedAt:{type:'string',format:'date-time',nullable:true,description:'Compatibility alias for publication time in the unchanged Education view.'},
   comments:{type:'string',nullable:true},evaluatedBy:id,
   source:{type:'string',enum:['ENTERPRISE_EVALUATION','QHDN_PUBLICATION']},
-  outcome:{type:'string',nullable:true,description:'No pass/fail threshold is inferred from a score.'}
+  outcome:{type:'string',enum:['PASSED','FAILED'],nullable:true,description:'Latest OJT202 attempt in the scoring academic semester, including its Block 3. Null when no PASSED/FAILED result is recorded; never inferred from a score.'}
 }};
 
 const parameters = [
+  {in:'query',name:'source',schema:{type:'string',enum:['ACADEMIC_HISTORY']},description:'Read all OJT202 academic history, latest attempt per student and academic semester, without requiring enterprise evaluation or publication. outcome filters transcript status; scores come from the transcript.'},
+  {in:'query',name:'outcome',schema:{type:'string',enum:['PASSED','FAILED']},description:'Filter by OJT202 transcript outcome in the corresponding scoring semester.'},
   ...['resultId','studentId','ojtSemesterId','page','limit'].map(name=>({in:'query',name,schema:id})),
   {in:'query',name:'status',schema:{type:'string',enum:['SUBMITTED','PUBLISHED','CONFIRMED','PENDING_ACADEMIC_CONFIRMATION','REVISION_REQUESTED']},description:'QHDN: SUBMITTED/PUBLISHED. ACADEMIC: CONFIRMED reads published results; old pending/revision filters return empty lists.'},
   {in:'query',name:'includeUntransferred',deprecated:true,description:'Compatibility flag; all QHDN reads include submitted evaluations without an academic transfer.',schema:{type:'string',enum:['true','false']}},

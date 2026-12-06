@@ -1,4 +1,8 @@
 export type OjtFinalResult = {
+  source?: string;
+  attemptNumber?: number;
+  grade?: string | null;
+  recordedAt?: string | null;
   id: number;
   studentCode: string;
   fullName: string;
