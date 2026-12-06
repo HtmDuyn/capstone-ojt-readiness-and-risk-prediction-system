@@ -1,4 +1,5 @@
 import type { PoolClient } from 'pg';
+import { latestOjt202PassedSql } from '../../eligibility/official-results/frontend-results.repository';
 
 export const riskPlacement = async (c:PoolClient,studentId:number,referenceDate:Date) => (await c.query(`SELECT p."ActualSemester" AS actual,
  "StudentCurriculumSemester"(s."StudentID",p."CurrentAcademicPeriodID") AS stage,
@@ -6,6 +7,7 @@ export const riskPlacement = async (c:PoolClient,studentId:number,referenceDate:
    (SELECT count(DISTINCT t."StartDate")::int FROM "AcademicPeriods" t WHERE t."Kind"='SEMESTER'
    AND t."StartDate">entry."StartDate" AND t."StartDate"<=($2::timestamptz AT TIME ZONE 'Asia/Ho_Chi_Minh')::date)
  END AS expected,
+ ${latestOjt202PassedSql()} AS "hasPassedOjt202",
  s."ProgramID" AS program,
  (SELECT jsonb_agg(jsonb_build_object('id',a."AcademicPeriodID",'semester',m."CurriculumSemester",
  'startDate',a."StartDate",'endDate',a."EndDate") ORDER BY a."StartDate")

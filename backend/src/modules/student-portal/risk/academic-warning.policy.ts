@@ -1,5 +1,6 @@
 import type { OjtHorizon } from './ojt-horizon.policy';
 import type { RiskContext } from './ojt-risk-context.service';
+import { PASSED_OJT202_REASON } from '../../eligibility/official-results/frontend-results.repository';
 
 export type WarningLevel='LOW'|'MEDIUM'|'HIGH'|'INSUFFICIENT_DATA'|'NOT_APPLICABLE';
 
@@ -13,12 +14,15 @@ export function assessAcademicWarning(input:Input){
  const now=input.now??new Date(),context=input.context,horizon=input.horizon;
  const deadline=context?.deadline??input.deadline;
  const expectedSemester=context?.expectedActualSemester??null;
- const lateOjt=input.hasStudiedOjt202===false&&expectedSemester!==null&&expectedSemester>=7&&expectedSemester<=9;
+ const lateOjt=input.hasStudiedOjt202===false&&expectedSemester!==null&&expectedSemester>=7;
  const reasons:{code:string;message:string}[]=[],actions:string[]=[];
  const reason=(code:string,message:string)=>reasons.push({code,message});
  let level:WarningLevel='INSUFFICIENT_DATA';
  const issues=[...(context?.issues??['RISK_CONTEXT_UNAVAILABLE']),...(horizon?.issues??['HORIZON_UNAVAILABLE']),...input.gateReasons];
- if(lateOjt){
+ if(context?.hasPassedOjt202){
+   level='NOT_APPLICABLE';
+   reason('OJT202_ALREADY_PASSED',PASSED_OJT202_REASON);
+ }else if(lateOjt){
    level='HIGH';
    reason('OJT202_NOT_STARTED_ON_TIME',`Trễ OJT: Theo lịch học tính từ kỳ nhập học đầu tiên, bạn đã đến kỳ ${expectedSemester} nhưng chưa học OJT202.`);
    actions.push('Liên hệ Phòng Đào tạo để xác nhận kế hoạch tham gia OJT và thời điểm đăng ký OJT202.');
@@ -60,7 +64,7 @@ export function assessAcademicWarning(input:Input){
    if(input.blockingCourses?.length||horizon?.blocked.length)actions.push('Ưu tiên môn tiên quyết và kiểm tra chuỗi môn bị chặn trong lộ trình đề xuất.');
    actions.push(level==='HIGH'?'Trao đổi với Phòng Đào tạo về kế hoạch bù hoặc điều chỉnh kỳ OJT mục tiêu.':'Theo dõi kết quả và xác nhận lịch mở lớp, tải tín chỉ, ngày chốt điểm trước hạn xét.');
  }
- return {level,label:{LOW:'Thấp',MEDIUM:'Trung bình',HIGH:'Cao',INSUFFICIENT_DATA:'Chưa đủ dữ liệu',NOT_APPLICABLE:'Không áp dụng'}[level],
+ return {level,label:context?.hasPassedOjt202?'Đã đạt OJT202':{LOW:'Thấp',MEDIUM:'Trung bình',HIGH:'Cao',INSUFFICIENT_DATA:'Chưa đủ dữ liệu',NOT_APPLICABLE:'Không áp dụng'}[level],
   method:'ACADEMIC_RULES',policyVersion:'ACADEMIC_RULES_V4',isAiPrediction:false,riskScore:null,reasons,actions,
   limitations:horizon?.limitations??['Chưa đủ dữ liệu để dự kiến khả năng hoàn thành trước hạn OJT.'],computedAt:now.toISOString(),
   evidence:{currentSemester:context?.curriculumSemester??input.semester,actualSemester:context?.actualSemester??null,

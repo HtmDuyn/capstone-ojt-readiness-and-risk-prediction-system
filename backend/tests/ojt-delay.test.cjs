@@ -21,8 +21,8 @@ const input = {
   deadline: null,
 };
 
-test('reports late OJT in expected semesters 7 through 9 even when eligibility is not applicable', () => {
-  for (const expectedActualSemester of [7, 8, 9]) {
+test('reports late OJT from expected semester 7 even when eligibility is not applicable', () => {
+  for (const expectedActualSemester of [7, 8, 9, 10, 14]) {
     const academicWarning = assessAcademicWarning({
       ...input,
       context: { expectedActualSemester, actualSemester: 6, issues: ['ACTUAL_SEMESTER_STALE'] },
@@ -39,10 +39,22 @@ test('reports late OJT in expected semesters 7 through 9 even when eligibility i
   }
 });
 
-test('keeps the existing warning when the expected semester is outside the range or OJT202 was studied', () => {
-  for (const [expectedActualSemester, hasStudiedOjt202] of [[null, false], [6, false], [10, false], [8, true], [8, undefined]]) {
+test('keeps the existing warning before semester 7 or when OJT202 was studied without passing', () => {
+  for (const [expectedActualSemester, hasStudiedOjt202] of [[null, false], [6, false], [8, true], [8, undefined]]) {
     const warning = assessAcademicWarning({ ...input, context: { expectedActualSemester }, hasStudiedOjt202 });
     assert.equal(warning.level, 'NOT_APPLICABLE');
     assert.equal(warning.reasons[0].code, 'OJT_CONDITION_NOT_APPLICABLE');
   }
+});
+
+test('exposes the completed OJT202 label and reason at later semesters', () => {
+  const academicWarning = assessAcademicWarning({
+    ...input,
+    context: { expectedActualSemester: 14, hasPassedOjt202: true, issues: [] },
+    hasStudiedOjt202: true,
+  });
+  const assessment = buildRiskAndRoadmap({ academic: { academicWarning } }, null);
+  assert.equal(assessment.risk.level, 'NOT_APPLICABLE');
+  assert.equal(assessment.risk.label, 'Đã đạt OJT202');
+  assert.equal(assessment.risk.reasons[0].code, 'OJT202_ALREADY_PASSED');
 });

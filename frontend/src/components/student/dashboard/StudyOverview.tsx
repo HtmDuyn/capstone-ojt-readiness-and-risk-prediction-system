@@ -36,7 +36,7 @@ export function StudyOverview({ academic, risk, pending, summaryPending, summary
     <div className="grid items-stretch gap-4 md:grid-cols-2 xl:grid-cols-3">
       <section className={card} aria-label="Mức cảnh báo OJT">
         <h3 className={title}><ShieldAlert size={18} className="text-blue-600" aria-hidden="true" />Mức cảnh báo OJT</h3>
-        <div className="flex flex-1 flex-col justify-center py-3"><RiskLevelChart level={level} />
+        <div className="flex flex-1 flex-col justify-center py-3"><RiskLevelChart level={level} label={risk?.risk.label} />
           <p className="mt-5 text-sm leading-6 text-slate-600">{risk ? risk.risk.reasons[0]?.message ?? riskTheme[level].description : pending ? 'Đang tải đánh giá OJT…' : 'Chưa có đánh giá. Cần đủ dữ liệu học vụ để xác định mức cảnh báo.'}</p>
         </div>
         <p className="border-t border-slate-100 pt-3 text-xs leading-5 text-slate-500">Mức cảnh báo hỗ trợ lập kế hoạch học tập, không thay thế kết quả xét OJT.</p>

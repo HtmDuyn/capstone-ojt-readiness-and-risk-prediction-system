@@ -26,6 +26,7 @@ export async function summaryWithClient(c:PoolClient,studentId:number,semesterId
   const riskContext:RiskContext=assessmentReads?.historical?{
     referenceDate:referenceDate.toISOString(),ojtSemesterId:semesterId,rule:_warningRule??null,
     curriculumSemester:assessmentReads.studyPeriod?.curriculumSemester??null,actualSemester:null,expectedActualSemester:null,
+    hasPassedOjt202:false,
     delayedSemesters:null,progressStatus:'UNKNOWN',deadline:null,remainingByCurriculum:null,remainingByDeadline:null,
     periods:[],issues:['HISTORICAL_VIEW_NOT_ASSESSED'],
   }:await loadRiskContext(c,studentId,semesterId,referenceDate);
@@ -57,7 +58,7 @@ export async function summaryWithClient(c:PoolClient,studentId:number,semesterId
   const horizon=projectOjtHorizon(source,riskContext,groups);
   const potential=progress.credits.completeConfiguration?Math.max(0,horizon.enrolled.earnedCredits-current.earnedCredits):null;
   if(assessmentReads)assessmentReads.horizon=horizon;
-  const hasStudiedOjt202=results.some(result=>result.courseCode?.toUpperCase()==='OJT202'
+  const hasStudiedOjt202=results.some(result=>result.courseCode?.trim().toUpperCase()==='OJT202'
     && ['IN_PROGRESS','PASSED','FAILED','RECOGNIZED'].includes(result.status));
   const assessment=assessAcademicWarning({context:riskContext,horizon,available:warning.available,gateReasons:warning.reasons,semester:stage,status:current.status,
     hasStudiedOjt202,

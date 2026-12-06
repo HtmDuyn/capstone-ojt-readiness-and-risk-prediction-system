@@ -22,7 +22,7 @@ export function buildRiskAndRoadmap(profile:Row,plan:Row|null) {
     status:assessed?'ASSESSED':'INSUFFICIENT_DATA',
     student:{id:profile.id,fullName:profile.fullName,studentCode:profile.studentCode,currentSemester:profile.currentSemester??null,actualSemester:profile.actualSemester??null},
     ojtSemesterId:profile.ojtSemesterId??null,
-    risk:{...warning,label:({LOW:'Thấp',MEDIUM:'Trung bình',HIGH:'Cao',INSUFFICIENT_DATA:'Chưa đủ dữ liệu',NOT_APPLICABLE:'Không áp dụng'} as Record<string,string>)[warning.level],
+    risk:{...warning,
       target:'OJT_READINESS',method:'ACADEMIC_RULES',isAiPrediction:false,riskScore:null},
     roadmap:{status,basedOnRiskLevel:warning.level,targetSemester:OJT_ROADMAP_TARGET_SEMESTER,
       objective:warning.level==='LOW'?'Duy trì tiến độ và chuẩn bị điều kiện OJT.':'Khắc phục các nguyên nhân rủi ro và hoàn thành điều kiện OJT.',

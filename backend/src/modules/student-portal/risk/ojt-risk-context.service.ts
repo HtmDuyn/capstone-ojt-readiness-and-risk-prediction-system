@@ -7,6 +7,7 @@ export type RiskPeriod={id:number;semester:number;startDate:string;endDate:strin
 
 export type RiskContext={referenceDate:string;ojtSemesterId:number|null;rule:Row|null;curriculumSemester:number|null;
   actualSemester:number|null;expectedActualSemester:number|null;delayedSemesters:number|null;
+  hasPassedOjt202:boolean;
   progressStatus:'ON_TRACK'|'DELAYED'|'AHEAD'|'UNKNOWN';deadline:string|null;
   remainingByCurriculum:number|null;remainingByDeadline:number|null;periods:RiskPeriod[];issues:string[]};
 
@@ -42,6 +43,7 @@ export async function loadRiskContext(c:PoolClient,studentId:number,target:numbe
     }
   }
   return {referenceDate:now.toISOString(),ojtSemesterId:target,rule,curriculumSemester:stage,actualSemester:actual,expectedActualSemester:expected,
+    hasPassedOjt202:row?.hasPassedOjt202===true,
     delayedSemesters:delay===null?null:Math.max(0,delay),progressStatus:delay===null?'UNKNOWN':delay>0?'DELAYED':delay<0?'AHEAD':'ON_TRACK',
     deadline,remainingByCurriculum:stage===null?null:Math.max(0,OJT_ROADMAP_TARGET_SEMESTER-stage),
     remainingByDeadline:deadline?eligiblePeriods.filter(p=>Date.parse(p.startDate+'T00:00:00+07:00')>now.getTime()
