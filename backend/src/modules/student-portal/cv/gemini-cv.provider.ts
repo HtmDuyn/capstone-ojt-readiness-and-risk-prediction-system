@@ -120,6 +120,8 @@ export async function extractCvWithGemini(
       e.errorCode?.startsWith("GEMINI_")
         ? e.message
         : "Dữ liệu CV không đúng cấu trúc hoặc thiếu căn cứ.",
+      e.httpStatus,
+      e.requestId,
     );
   }
 }
