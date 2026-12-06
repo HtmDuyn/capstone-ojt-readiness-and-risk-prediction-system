@@ -1,6 +1,6 @@
 import type { PoolClient } from 'pg';
 import { inputError as invalid } from '../../../shared/errors';
-import { enumValue,inputObject,optionalText,positiveId,requiredText } from '../../../shared/validation/primitives';
+import { enumValue,inputObject,optionalText,positiveId,requiredText,score } from '../../../shared/validation/primitives';
 import { assignPlacementWithClient } from '../../academic/resources/academic.service';
 import { audit } from '../../system/audit.repository';
 import { resultValues } from '../course-results/course-result.validation';
@@ -73,7 +73,18 @@ export async function importAcademicProfile(c: PoolClient, studentId: number, ra
     const key = `${code}:${attempt}`;
     if (seen.has(key)) throw invalid('Duplicate course/attempt in student history.');
     seen.add(key);
-    return { code, periodId, attempt, key, values: resultValues(r) };
+    return { code, periodId, attempt, key, row:r };
+  });
+  const needsOjtThreshold = results.some(result => result.code === 'OJT202' && result.row.status === undefined);
+  const ojtPassScore = needsOjtThreshold ? await importRepo.ojtPassScoreForProgram(c,programId) : null;
+  const gradedResults = results.map(({row,...result}) => {
+    if (result.code === 'OJT202' && row.status === undefined) {
+      const grade = score(row.score,10,'score');
+      if (grade === null) throw invalid('Nhập điểm hoặc trạng thái cho môn OJT202.');
+      if (ojtPassScore === null) throw invalid('Khung chương trình chưa có ngưỡng đạt OJT.');
+      return {...result,values:resultValues({...row,status:grade >= ojtPassScore ? 'PASSED' : 'FAILED'})};
+    }
+    return {...result,values:resultValues(row)};
   });
 
   // Resolve workbook codes directly against the catalog in batches. Imported
@@ -103,8 +114,8 @@ export async function importAcademicProfile(c: PoolClient, studentId: number, ra
   const existing = new Map(existingRows.map(row =>
     [`${row.CourseID}:${row.AttemptNumber}`, row]));
 
-  const newResults: typeof results = [];
-  for (const { code, periodId, attempt, values } of results) {
+  const newResults: typeof gradedResults = [];
+  for (const { code, periodId, attempt, values } of gradedResults) {
     const courseId = courseIds.get(code)!;
     const period = periods.get(periodId)!;
     const old = existing.get(`${courseId}:${attempt}`);

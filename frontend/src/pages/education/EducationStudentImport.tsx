@@ -401,7 +401,7 @@ function StudentImportCourseResults({ student, catalogs }: { student: StudentImp
         <td className="break-words px-3 py-2 font-medium">{result.courseCode}</td>
         <td className="break-words px-3 py-2">{catalogs?.periods.find(p => p.id === result.academicPeriodId)?.label ?? result.academicPeriodId}</td>
         <td className="px-3 py-2">{result.attemptNumber ?? 1}</td>
-        <td className="px-3 py-2">{resultStatusLabels[result.status] ?? result.status}</td>
+        <td className="px-3 py-2">{result.status ? resultStatusLabels[result.status] ?? result.status : 'Theo ngưỡng đạt OJT của khung'}</td>
         <td className="px-3 py-2">{result.score ?? '—'}</td>
       </tr>)}</tbody>
     </table>}

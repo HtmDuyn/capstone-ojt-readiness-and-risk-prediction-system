@@ -38,7 +38,7 @@ export const findCertificateFile = async (client: PoolClient, certificateId: num
   (await client.query('SELECT "FileName","MimeType","Content" FROM "OjtCompletionCertificates" WHERE "CertificateID"=$1', [certificateId])).rows[0];
 
 export const findStudentCertificates = async (client: PoolClient, userId: number, semesterId: number) =>
-  (await client.query(`SELECT ${metadata},e."Name" AS "enterpriseName",term."SemesterCode" AS "semesterCode"
+  (await client.query(`SELECT ${metadata},e."Name" AS "enterpriseName",term."SemesterCode" AS "semesterCode",term."Name" AS "semesterName"
     ${context} WHERE s."UserID"=$1 AND co."OJTSemesterID"=$2 AND s."DeletedAt" IS NULL
       AND UPPER(a."Status") IN ('ASSIGNED','ACTIVE','IN_PROGRESS','COMPLETED') AND ${published}
     ORDER BY cert."UploadedAt" DESC,cert."CertificateID" DESC`, [userId, semesterId])).rows;

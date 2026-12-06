@@ -28,7 +28,7 @@ export function resolveOjtProgress(attempts: AcademicProgressData['attempts']) {
   const status:unknown=latest?.status==='IN_PROGRESS'&&ojtAttempts.slice(1).some(attempt=>attempt.status==='FAILED')
     ?'RETAKING':latest?.status;
   if(status!=='PASSED'&&status!=='FAILED'&&status!=='IN_PROGRESS'&&status!=='RETAKING')return null;
-  return {status,...progressStates[status],score:latest.score??null,periodEndDate:latest.periodEndDate??null};
+  return {status,...progressStates[status],score:latest.score??null,periodName:latest.periodName??null,periodEndDate:latest.periodEndDate??null};
 }
 
 export type OjtProgress = NonNullable<ReturnType<typeof resolveOjtProgress>>;

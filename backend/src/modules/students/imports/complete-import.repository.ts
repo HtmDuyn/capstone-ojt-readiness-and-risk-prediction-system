@@ -34,6 +34,9 @@ export const updateStudentStatus = (c:PoolClient,id:number,status:string) => c.q
 
 export const coursesByCode = async (c:PoolClient,codes:string[]) => (await c.query('SELECT "CourseID",upper(btrim("CourseCode")) AS "CourseCode" FROM "Courses" WHERE upper(btrim("CourseCode"))=ANY($1::text[])',[codes])).rows;
 
+export const ojtPassScoreForProgram = async (c:PoolClient,programId:number) =>
+  (await c.query<{score:number|null}>('SELECT "OjtPassScore"::float8 AS score FROM "TrainingPrograms" WHERE "ProgramID"=$1',[programId])).rows[0]?.score ?? null;
+
 export const periodsById = async (c:PoolClient,ids:number[]) => (await c.query('SELECT "AcademicPeriodID","AcademicYearID" FROM "AcademicPeriods" WHERE "AcademicPeriodID"=ANY($1::int[])',[ids])).rows;
 
 export const existingResults = async (c:PoolClient,studentId:number,courseIds:number[],attempts:number[]) => (await c.query(`SELECT * FROM "StudentCourseResults" WHERE "StudentID"=$1 AND "CourseID"=ANY($2::int[]) AND "AttemptNumber"=ANY($3::int[])`,[studentId,courseIds,attempts])).rows;

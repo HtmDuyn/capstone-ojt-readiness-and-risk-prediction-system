@@ -12,6 +12,7 @@ export interface OjtCertificate {
   uploadedRole: 'ENTERPRISE' | 'OJT_COORD' | 'ADMIN';
   enterpriseName?: string;
   semesterCode?: string;
+  semesterName?: string;
 }
 export async function getOjtCertificate(assignmentId: number, signal?: AbortSignal) {
   return (await API.get<{success:boolean;data:OjtCertificate|null}>(`/internships/${assignmentId}/certificate`, { signal })).data.data;

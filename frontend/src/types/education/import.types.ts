@@ -6,7 +6,7 @@ export type CourseResultStatus =
 export interface StudentCourseResult {
   courseCode: string;
   academicPeriodId: number;
-  status: CourseResultStatus;
+  status?: CourseResultStatus;
   score?: number;
   gradePoints?: number;
   grade?: string;

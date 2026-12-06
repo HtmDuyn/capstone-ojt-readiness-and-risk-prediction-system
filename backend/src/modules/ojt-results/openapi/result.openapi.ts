@@ -10,6 +10,7 @@ const item = {type:'object',properties:{
   studentCode:text,fullName:text,enterpriseName:text,
   ojtSemesterId:{...id,nullable:true,description:'Kỳ chứa ngày doanh nghiệp gửi điểm chính thức (giờ Việt Nam), không dùng kỳ tuyển dụng/phân công. null nếu dữ liệu cũ không có lịch kỳ tương ứng.'},
   semesterCode:{...text,nullable:true},
+  semesterName:{...text,nullable:true},
   status:{type:'string',enum:['SUBMITTED','PUBLISHED','CONFIRMED']},officialScore:{...score,nullable:true},overallScore:{...score,nullable:true},
   completionScore:{...score,nullable:true},attitudeScore:{...score,nullable:true},skillScore:{...score,nullable:true},
   publishedToStudent:{type:'boolean',description:'true after QHDN has published this evaluation to the student.'},
@@ -17,8 +18,8 @@ const item = {type:'object',properties:{
   confirmedAt:{type:'string',format:'date-time',nullable:true,description:'Compatibility alias for publication time in the unchanged Education view.'},
   comments:{type:'string',nullable:true},evaluatedBy:id,
   source:{type:'string',enum:['ENTERPRISE_EVALUATION','QHDN_PUBLICATION']},
-  outcome:{type:'string',enum:['PASSED','FAILED'],nullable:true,description:'Danh sách QHDN/Admin đối chiếu điểm tổng với ngưỡng đạt của khung sinh viên đang học.'},
-  ojtPassScore:{...score,nullable:true,description:'Ngưỡng đạt áp dụng trên danh sách QHDN/Admin.'}
+  outcome:{type:'string',enum:['PASSED','FAILED'],nullable:true,description:'Kết quả đối chiếu điểm tổng với ngưỡng đạt của khung sinh viên đang học. Sinh viên chỉ thấy kết quả đã công bố.'},
+  ojtPassScore:{...score,nullable:true,description:'Ngưỡng đạt của khung sinh viên đang học.'}
 }};
 
 const parameters = [

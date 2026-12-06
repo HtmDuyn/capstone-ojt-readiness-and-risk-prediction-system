@@ -14,6 +14,7 @@ export type ResultFilters = {
 
 const resultSelect = `SELECT ev.*,a."AssignmentID",a."StudentID",a."EnterpriseID",a."PositionID",
   scoring_term."OJTSemesterID",s."ProgramID",s."StudentCode",u."FullName",e."Name" AS "EnterpriseName",scoring_term."SemesterCode",
+  scoring_term."Name" AS "SemesterName",
   scoring_period."PeriodCode" AS "AcademicPeriodCode",scoring_period."Name" AS "AcademicPeriodName",scoring_year."YearCode" AS "AcademicYearCode",
   curriculum."OjtPassScore"::float8 AS "OjtPassScore",
   CASE WHEN curriculum."OjtPassScore" IS NULL THEN NULL
