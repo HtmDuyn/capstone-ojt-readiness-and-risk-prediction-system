@@ -27,7 +27,7 @@ export function JobMatchCard({
   const canApply = match.canApply && opportunity?.canApply;
   return (
     <article
-      aria-label={`Hạng ${match.rank}: ${match.title}`}
+      aria-label={`Top ${match.rank}: ${match.title}`}
       className={`flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border bg-white shadow-sm transition-shadow hover:shadow-md ${first ? "border-orange-300 ring-1 ring-orange-100" : "border-slate-200"}`}
     >
       <div
@@ -36,7 +36,7 @@ export function JobMatchCard({
         <span
           className={`inline-flex items-center gap-2 text-sm font-bold ${first ? "text-orange-700" : "text-slate-600"}`}
         >
-          {first && <Trophy size={16} aria-hidden="true" />}Hạng #{match.rank}
+          {first && <Trophy size={16} aria-hidden="true" />}Top {match.rank}
         </span>
         <span
           className={`text-xs font-medium ${first ? "text-orange-700" : "text-slate-500"}`}
