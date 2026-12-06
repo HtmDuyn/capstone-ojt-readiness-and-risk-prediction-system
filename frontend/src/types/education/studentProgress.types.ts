@@ -51,6 +51,7 @@ export interface StudentProgress {
   delayTerms: number | null;
   progressStatus: ProgressStatus;
   eligibilityStatus: OjtEligibilityStatus;
+  latestOjt202Status?: string | null;
   eligibilitySource?: 'BACKEND' | 'FRONTEND' | 'OFFICIAL' | null;
   subjects: StudentSubject[];
   courseHistory?: StudentCourseAttempt[];

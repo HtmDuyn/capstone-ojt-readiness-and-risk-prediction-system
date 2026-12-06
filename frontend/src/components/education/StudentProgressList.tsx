@@ -18,6 +18,7 @@ const sortableColumns: { title: string; key?: SortKey }[] = [
   { title: 'Tín chỉ tích lũy', key: 'credits' },
   { title: 'Môn chưa đạt', key: 'failed' },
   { title: 'Điều kiện OJT', key: 'eligibility' },
+  { title: 'OJT' },
   { title: 'Thao tác' },
 ];
 const eligibilityOrder: Record<StudentProgress['eligibilityStatus'], number> = {
@@ -128,7 +129,7 @@ export function StudentProgressList({ students, loading, error, warning, onSelec
         {select('cohort', 'Khóa', options(cohorts))}
       </div>
       <div className="w-full md:w-[280px]">
-        {select('eligibility', 'Kết quả xét OJT', options(['Đủ điều kiện', 'Chưa đủ điều kiện', 'Chưa có kết quả', 'Chưa đủ dữ liệu', 'Cần xét lại']))}
+        {select('eligibility', 'Kết quả xét OJT', options(['Đủ điều kiện', 'Chưa đủ điều kiện', 'Cần xét lại']))}
       </div>
       </div>
       {active.length > 0 && <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3">{active.map(([key, value]) => <button key={key} onClick={() => change(key, '')} aria-label={`Bỏ lọc ${filterLabels[key]}`} className="inline-flex max-w-full items-center gap-2 rounded-lg bg-orange-50 px-2.5 py-1.5 text-xs text-orange-800"><span className="truncate">{filterLabels[key]}: {value}</span><X size={13} className="shrink-0" /></button>)}</div>}
@@ -138,11 +139,11 @@ export function StudentProgressList({ students, loading, error, warning, onSelec
       </div>
       {warning && <p role="status" className="border-b border-amber-100 bg-amber-50 px-5 py-3 text-sm text-amber-800">{warning}</p>}
       {filtered.some(student => student.gpaLoadFailed) && <p role="status" className="border-b border-amber-100 bg-amber-50 px-5 py-3 text-sm text-amber-800">Chưa tải được GPA của một số sinh viên. <button type="button" onClick={onReload} className="font-semibold underline">Thử tải lại</button></p>}
-      <div className="overflow-x-auto border-t border-slate-100"><table className="w-full min-w-[1260px] table-fixed text-left text-sm">
+      <div className="overflow-x-auto border-t border-slate-100"><table className="w-full min-w-[1360px] table-fixed text-left text-sm">
         <colgroup>
           <col className="w-[60px]" /><col className="w-[180px]" /><col className="w-[130px]" />
           <col className="w-[220px]" /><col className="w-[120px]" /><col className="w-[150px]" />
-          <col className="w-[150px]" /><col className="w-[170px]" /><col className="w-[80px]" />
+          <col className="w-[150px]" /><col className="w-[170px]" /><col className="w-[100px]" /><col className="w-[80px]" />
         </colgroup>
         <thead className="border-b border-[#CBD5E1] bg-[#EFF6FF] text-xs font-semibold text-[#334155]"><tr>{sortableColumns.map(({ title, key }) => <th key={title} scope="col"
           aria-sort={key && sort?.key === key ? sort.direction === 'asc' ? 'ascending' : 'descending' : undefined}
@@ -155,7 +156,7 @@ export function StudentProgressList({ students, loading, error, warning, onSelec
           ? sort.direction === 'asc' ? <ArrowUp size={14} aria-hidden="true" className="text-orange-600" /> : <ArrowDown size={14} aria-hidden="true" className="text-orange-600" />
           : <ArrowUpDown size={14} aria-hidden="true" className="text-slate-400" />)}</span></th>)}</tr></thead>
         <tbody className="divide-y divide-[#E2E8F0]">
-      {loading ? <tr><td colSpan={9} role="status" className="px-5 py-14 text-center text-slate-500">Đang tải danh sách sinh viên...</td></tr> : error ? <tr><td colSpan={9} role="alert" className="px-5 py-12 text-center text-red-700"><p>{error}</p><button onClick={onReload} className="mt-3 font-semibold underline">Thử tải lại</button></td></tr> : visible.length ? visible.map((student, index) => {
+      {loading ? <tr><td colSpan={10} role="status" className="px-5 py-14 text-center text-slate-500">Đang tải danh sách sinh viên...</td></tr> : error ? <tr><td colSpan={10} role="alert" className="px-5 py-12 text-center text-red-700"><p>{error}</p><button onClick={onReload} className="mt-3 font-semibold underline">Thử tải lại</button></td></tr> : visible.length ? visible.map((student, index) => {
             const complete = student.completedCredits;
             const total = student.totalCredits;
             const failed = student.subjects.filter(s => s.status === 'Not Passed').length;
@@ -168,10 +169,11 @@ export function StudentProgressList({ students, loading, error, warning, onSelec
               <td className="whitespace-nowrap px-3 py-4 text-center font-semibold tabular-nums text-slate-800">{student.gpaLoading ? <span role="status" aria-label="Đang tải GPA">…</span> : student.gpa === null ? '—' : `${student.gpa.toFixed(2)}${student.gpaScale ? ` / ${student.gpaScale}` : ''}`}</td>
               <td className="min-w-40 px-4 py-4 align-middle"><span className="font-semibold text-slate-800">{complete ?? '—'}</span><span className="text-sm text-slate-500"> / {total ?? '—'}</span></td>
               <td className="px-4 py-4">{student.detailsLoaded ? <span className={failed ? 'font-semibold text-rose-600' : 'text-slate-500'}>{failed} môn</span> : student.unpassedCourseCount !== null && student.unpassedCourseCount !== undefined ? <span className={student.unpassedCourseCount ? 'font-semibold text-rose-600' : 'text-slate-500'}>{student.unpassedCourseCount} môn*</span> : <span className="text-slate-400">—</span>}</td>
-              <td className="px-4 py-4"><span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${statusStyle}`}>{student.eligibilityStatus}</span></td>
+              <td className="px-4 py-4">{student.latestOjt202Status === 'PASSED' ? <span className="block text-xs italic leading-relaxed text-slate-600">Sinh viên đủ điều kiện không xét lại điều kiện</span> : <span className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${statusStyle}`}>{student.eligibilityStatus}</span>}</td>
+              <td className="px-4 py-4"><span className={`text-xs font-semibold ${student.latestOjt202Status === 'PASSED' ? 'text-emerald-700' : student.latestOjt202Status === 'FAILED' ? 'text-rose-700' : 'text-slate-400'}`}>{student.latestOjt202Status === 'PASSED' ? 'PASSED' : student.latestOjt202Status === 'FAILED' ? 'FAILED' : '-'}</span></td>
               <td className="w-20 px-2 py-4 text-center"><button aria-label="Xem chi tiết" title="Xem chi tiết" onClick={() => onSelect(student)} className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-orange-600 transition-colors hover:bg-orange-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"><Eye size={18} aria-hidden="true" /></button></td>
             </tr>;
-          }) : <tr><td colSpan={9} className="px-5 py-14 text-center"><Users size={30} className="mx-auto text-slate-300" /><p className="mt-3 font-medium text-slate-700">{students.length ? 'Không có sinh viên khớp bộ lọc' : 'Chưa có sinh viên trong hệ thống'}</p><p className="mt-1 text-sm text-slate-500">{students.length ? 'Thử đổi từ khóa hoặc mở rộng phạm vi tìm kiếm.' : 'Sinh viên sẽ xuất hiện sau khi được thêm hoặc import thành công.'}</p>{active.length > 0 && <button onClick={() => setFilters(initialFilters)} className="mt-3 text-sm font-semibold text-orange-700">Xóa tất cả bộ lọc</button>}</td></tr>}
+          }) : <tr><td colSpan={10} className="px-5 py-14 text-center"><Users size={30} className="mx-auto text-slate-300" /><p className="mt-3 font-medium text-slate-700">{students.length ? 'Không có sinh viên khớp bộ lọc' : 'Chưa có sinh viên trong hệ thống'}</p><p className="mt-1 text-sm text-slate-500">{students.length ? 'Thử đổi từ khóa hoặc mở rộng phạm vi tìm kiếm.' : 'Sinh viên sẽ xuất hiện sau khi được thêm hoặc import thành công.'}</p>{active.length > 0 && <button onClick={() => setFilters(initialFilters)} className="mt-3 text-sm font-semibold text-orange-700">Xóa tất cả bộ lọc</button>}</td></tr>}
         </tbody>
       </table></div>
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-4 text-xs text-slate-500">

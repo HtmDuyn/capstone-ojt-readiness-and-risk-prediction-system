@@ -5,8 +5,8 @@ export const PASSED_OJT202_REASON = 'Đã đạt OJT202 và hoàn tất học ph
 
 // The grade history may contain retakes; only the latest OJT202 attempt decides
 // whether the student has already completed OJT and should leave eligibility review.
-export const latestOjt202PassedSql = (studentAlias = 's') => `COALESCE((
-  SELECT latest_grade."Status"='PASSED'
+export const latestOjt202StatusSql = (studentAlias = 's') => `(
+  SELECT latest_grade."Status"
   FROM "StudentCourseResults" latest_grade
   JOIN "Courses" latest_course USING ("CourseID")
   LEFT JOIN "AcademicPeriods" latest_period ON latest_period."AcademicPeriodID"=latest_grade."AcademicPeriodID"
@@ -14,7 +14,9 @@ export const latestOjt202PassedSql = (studentAlias = 's') => `COALESCE((
     AND upper(btrim(latest_course."CourseCode"))='OJT202'
   ORDER BY latest_grade."AttemptNumber" DESC, latest_period."StartDate" DESC NULLS LAST, latest_grade."ResultID" DESC
   LIMIT 1
-),false)`;
+)`;
+
+export const latestOjt202PassedSql = (studentAlias = 's') => `COALESCE(${latestOjt202StatusSql(studentAlias)}='PASSED',false)`;
 
 export const calculatedEligibilitySql = (studentAlias = 's') => `(SELECT result."Result" || jsonb_build_object('source',COALESCE(result."Result"->>'source','FRONTEND'),'batchId',result."BatchID",'savedAt',result."SavedAt",'savedBy',result."SavedBy",
   'isStale',result."ProgramID" IS DISTINCT FROM ${studentAlias}."ProgramID"

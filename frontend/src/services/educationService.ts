@@ -828,6 +828,7 @@ async function loadStudent(
     delayTerms: null,
     progressStatus: "Chưa xác định",
     eligibilityStatus,
+    latestOjt202Status: profile.latestOjt202Status ?? null,
     eligibilitySource: saved ? (saved.source ?? 'BACKEND') : official || ['ELIGIBLE', 'NOT_ELIGIBLE', 'REVIEW_REQUIRED'].includes(decision) ? 'OFFICIAL' : null,
     subjects,
     courseHistory: attempts.map((attempt: Row) => ({
@@ -886,6 +887,7 @@ function progressSummary(row: Row): StudentProgress {
     delayTerms: null,
     progressStatus: 'Chưa xác định',
     eligibilityStatus: savedOjtProgressLabel(saved ?? undefined),
+    latestOjt202Status: row.latestOjt202Status ?? null,
     eligibilitySource: saved?.source ?? (saved ? 'BACKEND' : null),
     subjects: [],
     detailsLoaded: false,
