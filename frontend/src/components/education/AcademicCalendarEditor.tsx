@@ -1,4 +1,5 @@
 import { AcademicBlockDates } from './AcademicBlockDates';
+import { AcademicDateInput } from './AcademicDateInput';
 import { useState } from 'react';
 import { Save } from 'lucide-react';
 import type { AcademicCalendar, SemesterDates } from '@/types/education/academic.types';
@@ -53,8 +54,8 @@ export function AcademicCalendarEditor({ calendar, busy, onSave, onCancel }: {
     <p className="text-sm text-slate-600">Chỉnh ngày của ba học kỳ, Block 10 và Block 3. Các thay đổi được lưu cùng lúc.</p>
     <div className="grid gap-4 md:grid-cols-3">{rows.map((row, index) => <fieldset key={row.term} disabled={busy} className={`min-w-0 space-y-3 rounded-xl border p-4 ${TERM_COLOR[row.term]}`}>
       <legend className="px-1 font-bold">{index + 1}. {TERM_LABEL[row.term]} {year}</legend>
-      <label className="block text-sm">Ngày bắt đầu<input required type="date" min={`${year}-01-01`} max={`${year}-12-31`} value={row.startDate} onChange={e => setRows(values => values.map((value, i) => i === index ? { ...value, startDate: e.target.value } : value))} className="mt-1 w-full rounded-lg border border-slate-200 bg-white p-2.5 text-slate-800" /></label>
-      <label className="block text-sm">Ngày kết thúc<input required type="date" min={`${year}-01-01`} max={`${year}-12-31`} value={row.endDate} onChange={e => setRows(values => values.map((value, i) => i === index ? { ...value, endDate: e.target.value } : value))} className="mt-1 w-full rounded-lg border border-slate-200 bg-white p-2.5 text-slate-800" /></label>
+      <label className="block text-sm">Ngày bắt đầu<AcademicDateInput aria-label={`Ngày bắt đầu ${TERM_LABEL[row.term]} ${year}`} required min={`${year}-01-01`} max={`${year}-12-31`} value={row.startDate} onValueChange={date => setRows(values => values.map((value, i) => i === index ? { ...value, startDate: date } : value))} className="mt-1 w-full rounded-lg border border-slate-200 bg-white p-2.5 text-slate-800" /></label>
+      <label className="block text-sm">Ngày kết thúc<AcademicDateInput aria-label={`Ngày kết thúc ${TERM_LABEL[row.term]} ${year}`} required min={`${year}-01-01`} max={`${year}-12-31`} value={row.endDate} onValueChange={date => setRows(values => values.map((value, i) => i === index ? { ...value, endDate: date } : value))} className="mt-1 w-full rounded-lg border border-slate-200 bg-white p-2.5 text-slate-800" /></label>
       <AcademicBlockDates label="Block 10" semester={row} block={block10[index]} onChange={(field, value) =>
         setBlock10(dates => dates.map(block => block.term === row.term ? { ...block, [field]: value } : block))} />
       <AcademicBlockDates label="Block 3" semester={row} block={blocks[index]} onChange={(field, value) =>
