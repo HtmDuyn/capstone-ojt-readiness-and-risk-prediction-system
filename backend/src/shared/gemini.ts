@@ -2,14 +2,8 @@ import { inputError } from "./errors";
 import { logger } from "../config/logger";
 import { geminiFailureReason } from "./gemini-diagnostics";
 export function geminiConfig() {
-  const apiKey = process.env.GEMINI_API_KEY?.trim(),
-    model = process.env.GEMINI_MODEL?.trim();
-  if (
-    process.env.OJT_GEMINI_ENABLED !== "true" ||
-    !apiKey ||
-    !model ||
-    !/^gemini-[a-zA-Z0-9._-]+$/.test(model)
-  )
+  const { enabled, apiKey, model } = readGeminiSettings();
+  if (!enabled || !apiKey || !model)
     throw inputError(
       "Chưa cấu hình Gemini ở backend.",
       503,
@@ -17,6 +11,26 @@ export function geminiConfig() {
     );
   return { apiKey, model };
 }
+
+const GEMINI_TIMEOUT_MS = 60_000;
+
+function readGeminiSettings() {
+  const enabled = process.env.OJT_GEMINI_ENABLED === "true";
+  const apiKey = process.env.GEMINI_API_KEY?.trim() || null;
+  const model = process.env.GEMINI_MODEL?.trim() || "";
+  return { enabled, apiKey, model: /^gemini-[a-zA-Z0-9._-]+$/.test(model) ? model : null };
+}
+
+export function geminiConfigurationSummary() {
+  const { enabled, apiKey, model } = readGeminiSettings();
+  return {
+    enabled,
+    model,
+    apiKeyConfigured: apiKey !== null,
+    timeoutSeconds: GEMINI_TIMEOUT_MS / 1000,
+  };
+}
+
 export async function generateGeminiJson(
   system: string,
   parts: unknown[],
@@ -25,7 +39,7 @@ export async function generateGeminiJson(
   request: typeof fetch = fetch,
 ): Promise<any> {
   try {
-    const deadline = AbortSignal.timeout(60000);
+    const deadline = AbortSignal.timeout(GEMINI_TIMEOUT_MS);
     let response!: Response;
     for (let attempt = 0; attempt < 2; attempt++) {
       response = await request(

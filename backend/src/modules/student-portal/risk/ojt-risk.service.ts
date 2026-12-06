@@ -18,13 +18,15 @@ export function buildRiskAndRoadmap(profile:Row,plan:Row|null) {
       feasibility:candidate?'CONDITIONAL':'NOT_SCHEDULED_BEFORE_DEADLINE'};
   }):[];
   return {
-    status:available?'ASSESSED':'INSUFFICIENT_DATA',
+    status:warning.level==='NOT_APPLICABLE'?'NOT_APPLICABLE':available?'ASSESSED':'INSUFFICIENT_DATA',
     student:{id:profile.id,fullName:profile.fullName,studentCode:profile.studentCode,currentSemester:profile.currentSemester??null,actualSemester:profile.actualSemester??null},
     ojtSemesterId:profile.ojtSemesterId??null,
+    ojtProgress:academic?.ojtProgress??null,
+    eligibilityStatus:academic?.currentEligibility?.status??'REVIEW_REQUIRED',
     risk:{...warning,label:({LOW:'Thấp',MEDIUM:'Trung bình',HIGH:'Cao',INSUFFICIENT_DATA:'Chưa đủ dữ liệu',NOT_APPLICABLE:'Không áp dụng'} as Record<string,string>)[warning.level],
       target:'OJT_READINESS',method:'ACADEMIC_RULES',isAiPrediction:false,riskScore:null},
     roadmap:{status,basedOnRiskLevel:warning.level,targetSemester:OJT_ROADMAP_TARGET_SEMESTER,
-      objective:warning.level==='LOW'?'Duy trì tiến độ và chuẩn bị điều kiện OJT.':'Khắc phục các nguyên nhân rủi ro và hoàn thành điều kiện OJT.',
+      objective:academic?.ojtProgress?.label??(warning.level==='LOW'?'Duy trì tiến độ và chuẩn bị điều kiện OJT.':'Khắc phục các nguyên nhân rủi ro và hoàn thành điều kiện OJT.'),
       message:!available?(warning.reasons.map((r:Row)=>r.message).join(' ')||'Chưa đủ dữ liệu hợp lệ để đánh giá rủi ro và đề xuất lộ trình.'):
         plan?.message??'Cần đối soát chương trình và điều kiện tiên quyết trước khi đề xuất môn học.',
       actions:warning.actions,items,

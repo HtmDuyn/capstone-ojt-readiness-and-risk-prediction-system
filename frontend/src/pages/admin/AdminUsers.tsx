@@ -301,16 +301,16 @@ const AdminUsers: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      <PageBanner
+        variant="admin"
+        title="Quản lý Người dùng & Phân quyền"
+        description="Phân quyền 5 nhóm người dùng: Sinh viên, PĐT, QHDN, Doanh nghiệp và Admin."
+      />
       {error && <div role="alert" className="rounded-xl bg-red-50 p-4 text-red-700">{error} <button onClick={() => void loadUsers()} className="underline">Thử lại</button></div>}
       {notice && <p role="status" className="rounded-xl bg-emerald-50 p-4 text-emerald-700">{notice}</p>}
       {statusToast && <div role={statusToast.error ? 'alert' : 'status'} className={`fixed right-5 top-5 z-[10000] max-w-sm rounded-xl border bg-white px-4 py-3 text-sm font-medium shadow-xl ${statusToast.error ? 'border-red-200 text-red-700' : 'border-emerald-200 text-emerald-700'}`}>{statusToast.message}</div>}
       {loading && <p role="status">Đang tải tài khoản...</p>}
       {saving && <p role="status">Đang lưu...</p>}
-      <PageBanner
-        title="Quản lý Người dùng & Phân quyền"
-        description="Phân quyền 5 nhóm người dùng: Sinh viên, PĐT, QHDN, Doanh nghiệp và Admin."
-        badge="5 Vai trò"
-      />
 
       {/* =====================================================
           ACCOUNT LIST

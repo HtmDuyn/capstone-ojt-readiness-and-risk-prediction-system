@@ -1,6 +1,8 @@
 import type { PoolClient } from 'pg';
 import { OJT_ROADMAP_TARGET_SEMESTER } from '../planning/course-plan.policy';
 import type { Row } from '../student-context.service';
+import { inferActiveStudySemester, inferStudySemester, validSemester } from '../academic/study-semester.policy';
+import type { AcademicProgressData } from '../../students/progress/academic-progress';
 import * as riskRepo from './ojt-risk.repository';
 
 export type RiskPeriod={id:number;semester:number;startDate:string;endDate:string};
@@ -10,10 +12,13 @@ export type RiskContext={referenceDate:string;ojtSemesterId:number|null;rule:Row
   progressStatus:'ON_TRACK'|'DELAYED'|'AHEAD'|'UNKNOWN';deadline:string|null;
   remainingByCurriculum:number|null;remainingByDeadline:number|null;periods:RiskPeriod[];issues:string[]};
 
-export async function loadRiskContext(c:PoolClient,studentId:number,target:number|null,now:Date):Promise<RiskContext>{
+export async function loadRiskContext(c:PoolClient,studentId:number,target:number|null,now:Date,attempts:AcademicProgressData['attempts']):Promise<RiskContext>{
   const row=await riskRepo.riskPlacement(c,studentId);
   const issues:string[]=[];
-  const stage=Number.isInteger(row?.stage)?row.stage:null;
+  const stage=inferActiveStudySemester(attempts)
+    ?? (validSemester(row?.activeCourseStage)?row.activeCourseStage:null)
+    ?? inferStudySemester(attempts)
+    ?? (validSemester(row?.storedStage)?row.storedStage:null);
   const actual=Number.isInteger(row?.actual)&&row.actual>=0?row.actual:null;
   const expected=row?.entry_date&&row?.current_date&&Number.isInteger(row.expected)?row.expected:null;
   if(stage===null)issues.push('CURRICULUM_SEMESTER_UNAVAILABLE');
@@ -23,9 +28,10 @@ export async function loadRiskContext(c:PoolClient,studentId:number,target:numbe
   const periods:RiskPeriod[]=row?.periods??[];
   const window=target===null?null:await riskRepo.riskWindow(c,target);
   const rawDeadline=window?.deadline?new Date(window.deadline):null;
-  const deadline=window?.status!=='DRAFT'&&rawDeadline&&Number.isFinite(rawDeadline.getTime())?rawDeadline.toISOString():null;
+  const deadline=['OPEN','CLOSED'].includes(window?.status)&&rawDeadline&&Number.isFinite(rawDeadline.getTime())?rawDeadline.toISOString():null;
   if(target===null)issues.push('OJT_TARGET_UNAVAILABLE');
-  const condition=stage!==null&&stage<6?await riskRepo.programEligibilityCredits(c,row?.program):null;
+  else if(!deadline)issues.push('ASSESSMENT_DEADLINE_UNAVAILABLE');
+  const condition=await riskRepo.programEligibilityCredits(c,row?.program);
   const rule=condition?{
     RuleSetID:null,ProgramID:row?.program,OJTSemesterID:null,
     Version:0,Name:'Ngưỡng OJT theo khung chương trình',

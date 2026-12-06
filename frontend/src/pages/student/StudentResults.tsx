@@ -3,10 +3,12 @@ import { Award, Download, Eye, FileCheck2, GraduationCap, Star } from 'lucide-re
 import { downloadOjtCertificate, getStudentOjtCertificates, type OjtCertificate } from '@/services/ojtCertificateService';
 import { OjtCertificatePreviewDialog } from '@/components/common/OjtCertificatePreviewDialog';
 import { PublishedOjtEvaluation } from '@/components/student/PublishedOjtEvaluation';
+import { OjtAssessmentStatus } from '@/components/student/ojt-risk/OjtAssessmentStatus';
 import { friendlyErrorMessage } from '@/utils/shared/friendlyError';
 import { notifyStudent } from '@/utils/student/studentToast';
 import { useStudentPortal } from '@/contexts/StudentPortalContext';
 import { useStudentResource } from '@/hooks/student/useStudentResource';
+import { useStudentRisk } from '@/hooks/student/useStudentRisk';
 import { getOjtResults } from '@/services/studentService';
 import {
   buttonClass,
@@ -18,6 +20,7 @@ import {
 } from '@/components/student/PortalUI';
 function ResultsContent() {
   const { profile, semesterId, revision } = useStudentPortal();
+  const { data: assessment } = useStudentRisk();
   const [page, setPage] = useState(1);
   const [downloadingCertificate, setDownloadingCertificate] = useState<number|null>(null);
   const [viewingCertificate, setViewingCertificate] = useState<OjtCertificate|null>(null);
@@ -35,6 +38,10 @@ function ResultsContent() {
   return (
     <>
       <div className="w-full min-w-0 space-y-5">
+      {assessment?.ojtProgress && <section aria-label="Trạng thái học phần OJT hiện tại" className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5">
+        <h2 className="text-base font-semibold text-slate-900">Trạng thái học phần OJT hiện tại</h2>
+        <OjtAssessmentStatus assessment={assessment} showResultsLink={false} />
+      </section>}
       <section className="grid gap-3 sm:grid-cols-3" aria-label="Tổng quan kết quả OJT">
         <div className="flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm"><span className="grid size-11 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-700"><GraduationCap size={22}/></span><span><span className="block text-xs font-medium text-slate-500">Kết quả đã công bố</span><strong className="mt-0.5 block text-xl text-slate-900">{list.loading ? '—' : list.data?.total ?? 0}</strong></span></div>
         <div className="flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm"><span className="grid size-11 shrink-0 place-items-center rounded-xl bg-amber-50 text-amber-600"><Star size={21}/></span><span><span className="block text-xs font-medium text-slate-500">Điểm trung bình OJT</span><strong className="mt-0.5 block text-xl tabular-nums text-slate-900">{averageScore === null || !Number.isFinite(averageScore) ? '—' : averageScore.toFixed(2)}<span className="ml-1 text-xs font-medium text-slate-400">/ 10</span></strong></span></div>

@@ -1,4 +1,4 @@
-import { matchingCriteria } from "@/utils/student/matchingCriteria";
+import { matchingCriteria } from "@/utils/shared/matchingCriteria";
 import {
   ArrowUpRight,
   Building2,
@@ -7,19 +7,17 @@ import {
   Trophy,
   Users,
 } from "lucide-react";
-import type { JobMatch, MatchingWeights } from "@/services/studentService";
+import type { JobMatch } from "@/services/studentService";
 import { explainOjtBlockers, workModeText, type Opportunity } from "./ojt";
 
 const criteria = matchingCriteria;
 export function JobMatchCard({
   match,
-  weights,
   opportunity,
   onApply,
   explanationsPending = false,
 }: {
   match: JobMatch;
-  weights: MatchingWeights;
   opportunity?: Opportunity;
   onApply: (opportunity: Opportunity) => void;
   explanationsPending?: boolean;
@@ -29,7 +27,7 @@ export function JobMatchCard({
   const canApply = match.canApply && opportunity?.canApply;
   return (
     <article
-      aria-label={`Hạng ${match.rank}: ${match.title}`}
+      aria-label={`Top ${match.rank}: ${match.title}`}
       className={`flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border bg-white shadow-sm transition-shadow hover:shadow-md ${first ? "border-orange-300 ring-1 ring-orange-100" : "border-slate-200"}`}
     >
       <div
@@ -38,7 +36,7 @@ export function JobMatchCard({
         <span
           className={`inline-flex items-center gap-2 text-sm font-bold ${first ? "text-orange-700" : "text-slate-600"}`}
         >
-          {first && <Trophy size={16} aria-hidden="true" />}Hạng #{match.rank}
+          {first && <Trophy size={16} aria-hidden="true" />}Top {match.rank}
         </span>
         <span
           className={`text-xs font-medium ${first ? "text-orange-700" : "text-slate-500"}`}
@@ -99,54 +97,6 @@ export function JobMatchCard({
             Còn {match.remainingSlots} chỗ
           </span>
         </div>
-        <div className="space-y-3">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-            Đóng góp vào tổng điểm
-          </p>
-          {criteria.map(({ key, label, bar }) => {
-            const contribution = match.criteriaContributions[key];
-            if (!match.applicableCriteria[key])
-              return (
-                <div
-                  key={key}
-                  className="flex items-center justify-between gap-2 text-xs text-slate-400"
-                >
-                  <span>{label}</span>
-                  <span>Không áp dụng</span>
-                </div>
-              );
-            return (
-              <div key={key}>
-                <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
-                  <span className="text-slate-600">
-                    {label}
-                    <span className="ml-1 text-slate-400">
-                      ({match.effectiveWeights[key].toFixed(1)}%)
-                    </span>
-                  </span>
-                  <span className="shrink-0 font-semibold tabular-nums text-slate-800">
-                    {contribution.toFixed(1)}
-                    <span className="font-normal text-slate-400">
-                      {" "}
-                      / {match.effectiveWeights[key].toFixed(1)}
-                    </span>
-                  </span>
-                </div>
-                <div
-                  className="h-1.5 overflow-hidden rounded-full bg-slate-100"
-                  aria-hidden="true"
-                >
-                  <div
-                    className={`h-full rounded-full ${bar}`}
-                    style={{
-                      width: `${match.effectiveWeights[key] === 0 ? 0 : match.criteriaScores[key]}%`,
-                    }}
-                  />
-                </div>
-              </div>
-            );
-          })}
-        </div>
         {match.matchedSkills.length > 0 && (
           <div
             className="flex flex-wrap gap-1.5"
@@ -191,10 +141,6 @@ export function JobMatchCard({
                 {match.applicableCriteria[key] && !match.criteriaReasons[key]?.trim() && explanationsPending && (
                   <p className="mt-1 text-slate-400">Đang bổ sung diễn giải…</p>
                 )}
-                <p className="mt-1 text-slate-400">
-                  Tỉ trọng bạn chọn: {weights[key]}% → áp dụng:{" "}
-                  {match.effectiveWeights[key].toFixed(1)}%
-                </p>
               </div>
             ))}
             {match.blockers.length > 0 && (

@@ -71,6 +71,7 @@ DECLARE table_name text;
     'InternshipPositions',
     'InternshipTasks',
     'JobApplications',
+    'JobMatchingSettings',
     'JobRoles',
     'MatchingSkills',
     'Notifications',
@@ -6838,6 +6839,26 @@ DO $matching_cache_permissions$ BEGIN
   IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname='authenticated') THEN REVOKE ALL ON public."StudentJobMatchCaches" FROM authenticated; END IF;
 END $matching_cache_permissions$;
 -- END VERSIONED MATCHING CACHE
+
+-- BEGIN JOB MATCHING SETTINGS
+CREATE TABLE IF NOT EXISTS public."JobMatchingSettings" (
+  "ID" smallint PRIMARY KEY CHECK ("ID" = 1),
+  "RequiredSkills" smallint NOT NULL CHECK ("RequiredSkills" BETWEEN 0 AND 100),
+  "SuitableMajors" smallint NOT NULL CHECK ("SuitableMajors" BETWEEN 0 AND 100),
+  "PreferredSkills" smallint NOT NULL CHECK ("PreferredSkills" BETWEEN 0 AND 100),
+  "OtherRequirements" smallint NOT NULL CHECK ("OtherRequirements" BETWEEN 0 AND 100),
+  CHECK ("RequiredSkills" + "SuitableMajors" + "PreferredSkills" + "OtherRequirements" = 100)
+);
+ALTER TABLE public."JobMatchingSettings" ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public."JobMatchingSettings" FROM PUBLIC;
+DO $matching_settings_permissions$ BEGIN
+  IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname='service_role') THEN
+    GRANT SELECT,INSERT,UPDATE ON public."JobMatchingSettings" TO service_role;
+  END IF;
+  IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname='anon') THEN REVOKE ALL ON public."JobMatchingSettings" FROM anon; END IF;
+  IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname='authenticated') THEN REVOKE ALL ON public."JobMatchingSettings" FROM authenticated; END IF;
+END $matching_settings_permissions$;
+-- END JOB MATCHING SETTINGS
 
 ALTER TABLE public."AccountImportBatches"
   DROP CONSTRAINT IF EXISTS "AccountImportBatches_check";

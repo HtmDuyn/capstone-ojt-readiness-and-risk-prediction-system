@@ -179,7 +179,7 @@ export function StudentCurrentAcademicPeriod({ currentSemester }: { currentSemes
     </div>;
   }
   const stage = period?.curriculumSemester ?? portal.profile?.currentSemester;
-  return <div className="text-sm sm:text-right"><p className="text-xs text-slate-500">Học kỳ đang học</p><p className="mt-1 font-semibold text-slate-800">{period
+  return <div className="text-sm sm:text-right"><p className="text-xs text-slate-500">Học kỳ theo lịch</p><p className="mt-1 font-semibold text-slate-800">{period
     ? `${period.name}${stage == null ? '' : ` · Kỳ ${stage}`}`
     : stage != null ? `Kỳ ${stage} · Theo hồ sơ sinh viên`
     : portal.academicPeriodsLoading ? 'Đang xác định học kỳ…' : 'Chưa xác định học kỳ đang học'}</p></div>;

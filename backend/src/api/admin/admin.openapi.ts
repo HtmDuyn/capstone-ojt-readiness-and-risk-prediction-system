@@ -1,3 +1,5 @@
+import { CRITERIA } from '../../modules/student-portal/job-matching/matching-policy';
+
 type Schema=Record<string,any>;
 const text=(maxLength=200):Schema=>({type:'string',maxLength});
 const id:Schema={type:'integer',minimum:1,maximum:2147483647};
@@ -17,6 +19,31 @@ export function addAdminOperations(spec:Schema):Schema {
  add('post','/api/students','Create profile for an existing active STUDENT account',{userId:id,studentCode:text(20),programId:id,enrollmentYear:{type:'integer',minimum:1900,maximum:2200},currentSemester:{type:'integer',minimum:1,maximum:100}},['userId','studentCode'],undefined,201);
  add('patch','/api/companies/{id}','Update company',company);
  add('post','/api/admin/audit-logs/list','Danh sách nhật ký hoạt động chi tiết',{...paged,logId:id,userId:id,entityType:text(100),entityId:id,action:text(100)});
+ const providerPath='/api/admin/ai-config/provider';
+ add('get',providerPath,'Xem cấu hình Gemini đang dùng');
+ spec.paths[providerPath].get.responses[200]={
+  description:'Trạng thái cấu hình tại backend. Không trả khóa API và không gọi Gemini.',
+  content:{'application/json':{schema:{type:'object',properties:{
+   success:{type:'boolean'},
+   data:{type:'object',properties:{
+    enabled:{type:'boolean'},model:{type:'string',nullable:true},
+    apiKeyConfigured:{type:'boolean'},timeoutSeconds:{type:'integer'},
+   }},
+  }}}},
+ };
+ const matchingSettingsPath='/api/admin/ai-config/job-matching';
+ const weights=Object.fromEntries(CRITERIA.map(key=>[key,{type:'integer',minimum:0,maximum:100}]));
+ add('get',matchingSettingsPath,'Xem trọng số gợi ý vị trí thực tập');
+ add('put',matchingSettingsPath,'Lưu trọng số gợi ý vị trí thực tập',weights,CRITERIA);
+ const matchingSettings=spec.paths[matchingSettingsPath];
+ matchingSettings.put.description='Cấu hình dùng chung cho mọi sinh viên. Tổng bốn trọng số phải bằng 100.';
+ const matchingWeights={type:'object',properties:weights,required:CRITERIA};
+ const matchingSettingsResponse={
+  description:'Trọng số đang áp dụng và trọng số mặc định.',
+  content:{'application/json':{schema:{type:'object',properties:{success:{type:'boolean'},data:{type:'object',properties:{weights:matchingWeights,defaults:matchingWeights}}}}}},
+ };
+ matchingSettings.get.responses[200]=matchingSettingsResponse;
+ matchingSettings.put.responses[200]=matchingSettingsResponse;
  const logList=spec.paths['/api/admin/audit-logs/list'].post;
  logList.description='ADMIN xem danh sách log mới nhất trước; bộ lọc trong JSON body. Gửi {} để lấy trang đầu. Bản demo trả toàn bộ nội dung log đã lưu, không che dữ liệu. detail giải mã JSON nếu hợp lệ; rawLog giữ đầy đủ bản ghi gốc, kể cả Detail dạng text và IPAddress.';
  logList.requestBody.content['application/json'].example={page:1,limit:20};

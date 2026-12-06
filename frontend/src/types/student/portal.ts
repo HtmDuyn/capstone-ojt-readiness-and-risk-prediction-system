@@ -238,7 +238,7 @@ export interface DashboardSummary {
   academic: Pick<AcademicSummary, 'studentId' | 'academicProgress' | 'earnedCredits' | 'missingCredits' |
     'failedCourseCount' | 'gpa' | 'gpaScale' | 'issues' | 'currentEligibility' | 'officialEligibility' |
     'admissionEligibility' | 'deadline'>;
-  internship: Pick<Internships, 'assignment'>;
+  internship: Pick<Internships, 'assignment'> & { activeAssignment?: Assignment | null };
 }
 export interface Internships {
   studentId: number;

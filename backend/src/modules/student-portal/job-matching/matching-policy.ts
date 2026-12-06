@@ -37,7 +37,7 @@ export type Assessment = {
 };
 export function validateWeights(value: unknown): MatchingWeights {
   const b: Record<string, any> =
-    value === undefined ? DEFAULT_WEIGHTS : inputObject(value, CRITERIA);
+    inputObject(value, CRITERIA);
   if (
     CRITERIA.some((k) => !Number.isInteger(b[k]) || b[k] < 0 || b[k] > 100) ||
     CRITERIA.reduce((sum, k) => sum + b[k], 0) !== 100

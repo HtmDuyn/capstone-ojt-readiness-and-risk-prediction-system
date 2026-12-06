@@ -5,6 +5,7 @@ import { studentRead } from '../utils/student/studentReads';
 import { initializeStudentSnapshots, studentSnapshots } from '../utils/student/studentSnapshots';
 import { invalidateRecordReads, isRecordWrite, needsReadRefresh } from '../utils/shared/recordReadCache';
 import { friendlyErrorMessage } from '@/utils/shared/friendlyError';
+import type { MatchingWeights } from '@/utils/shared/matchingCriteria';
 
 import { downloadFile } from '@/utils/shared/downloadFile';
 import { validateTaskAttachment } from './taskSubmissionService';
@@ -225,6 +226,7 @@ export const getStudentAcademicProgress = (id: number, signal?: AbortSignal) =>
     `/students/${id}` + studentQuery({ include: 'academicProgress' }), signal,
   ).then(profile => profile.academicProgress);
 export interface StudyOverview {
+  currentSemester: number | null;
   /** Current placement only; historical views return null. Entry semester is 0. */
   actualSemester: number | null;
   period: StudyPeriod;
@@ -242,7 +244,6 @@ export const getStudyOverview = (academicPeriodId: number, signal?: AbortSignal)
   studentGet<StudyOverview>('/students/me/study-overview' + studentQuery({ academicPeriodId }), signal);
 export interface CurrentStudyOverview extends Omit<StudyOverview, 'period' | 'cutoff'> {
   period: StudyPeriod | null;
-  currentSemester: number | null;
   cutoff: null;
 }
 export const getCurrentStudyOverview = (signal?: AbortSignal) =>
@@ -480,7 +481,6 @@ export const cvAnalysisApi={
  })).data,
 };
 
-export type MatchingWeights={requiredSkills:number;suitableMajors:number;preferredSkills:number;otherRequirements:number};
 export interface JobMatch {
   rank:number; positionId:number; postId:number; title:string; company:{id:number;name:string};
   location:string|null; workMode:string|null; remainingSlots:number; deadlineAt:string|null;
@@ -495,15 +495,18 @@ export interface JobMatchingResult {
   analysisId:number; cvRevision:number; candidateCount:number; blockers:string[];
   zeroWeightedCandidateCount?:number; additionalPositionsPending?:boolean; weights?:MatchingWeights; matches:JobMatch[]; model?:string; generatedAt?:string; cached?:boolean; scoreMeaning:string;
 }
-export async function matchStudentJobs(windowId:number, signal:AbortSignal, weights?:MatchingWeights, includeExplanations=true) {
+export async function matchStudentJobs(windowId:number, signal:AbortSignal, includeExplanations=true) {
   const response = await apiRequest<{data:JobMatchingResult}>('/students/me/job-matches',{
-    method:'POST',data:{windowId,consent:true,weights,includeExplanations},signal,timeout:90000,
+    method:'POST',data:{windowId,consent:true,includeExplanations},signal,timeout:90000,
   });
   return response.data;
 }
 
 export interface RiskAssessment {
-  status:'ASSESSED'|'INSUFFICIENT_DATA';
+  status:'ASSESSED'|'INSUFFICIENT_DATA'|'NOT_APPLICABLE';
+  ojtSemesterId?:number|null;
+  ojtProgress?:{status:'PASSED'|'FAILED'|'IN_PROGRESS'|'RETAKING';label:string;message:string;actions:string[];score:number|null;periodEndDate?:string|null}|null;
+  eligibilityStatus?:'ELIGIBLE'|'NOT_ELIGIBLE'|'REVIEW_REQUIRED'|'NOT_APPLICABLE';
   student:{id:number;fullName:string;studentCode:string;currentSemester:number|null;actualSemester:number|null};
   risk:{level:'LOW'|'MEDIUM'|'HIGH'|'INSUFFICIENT_DATA'|'NOT_APPLICABLE';label:string;computedAt:string;
     reasons:{code:string;message:string}[];limitations:string[];
