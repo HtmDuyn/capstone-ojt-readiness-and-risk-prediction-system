@@ -2,7 +2,7 @@ import { type RequestHandler } from 'express';
 import { companyProfile,list } from '../../../modules/ojt-catalog/catalog-read.service';
 import { coordinate } from '../../../modules/ojt-coordination/workflow.service';
 import { setCompanyAccess } from '../../../modules/qhdn/company-access/company-access.service';
-import { placementBoard,placementDashboardSummary,supplementPlacement } from '../../../modules/qhdn/placements/placement.service';
+import { placementBoard,placementDashboardSummary,supplementPlacement,supplementPlacements } from '../../../modules/qhdn/placements/placement.service';
 import { dashboardSummary,report,reportCsv,reportQuery } from '../../../modules/qhdn/reports/report.service';
 import { coordinationStudents } from '../../../modules/qhdn/students/coordination-students.service';
 import { eligibleStudents } from '../../../modules/qhdn/students/eligible-students.service';
@@ -19,6 +19,7 @@ export const getQhdnPlacements = handle(req=>placementBoard(req.query,req.user))
 export const getQhdnPlacementsSummary = handle(req=>placementDashboardSummary(req.query,req.user));
 
 export const postQhdnPlacements = handle(req=>supplementPlacement(req.body,req.user),201);
+export const postQhdnBulkPlacements = handle(req=>supplementPlacements(req.body,req.user));
 
 export const getQhdnEligibleStudents = handle(req=>eligibleStudents(req.query,req.user));
 

@@ -19,9 +19,7 @@ import {
   Eye,
   Loader2,
   LockKeyhole,
-  Plus,
   Save,
-  Trash2,
   X,
 } from "lucide-react";
 import {
@@ -58,46 +56,20 @@ interface FormValidationErrors {
   positions: Record<string, Partial<Record<PositionField, string>>>;
   positiveCapacity?: string;
 }
-const newPosition = (index = 1): PositionDraft => {
-  const samples = [
-    {
-      title: "Thực tập sinh Backend (mẫu)",
-      description:
-        "Tham gia phát triển API, tối ưu cơ sở dữ liệu và phối hợp với nhóm frontend.",
-      requiredSkills: "Node.js\nSQL\nGit",
-      preferredSkills: "TypeScript",
-      suitableMajors: "Công nghệ thông tin\nKỹ thuật phần mềm",
-      otherRequirements: "Chủ động học hỏi, làm việc nhóm tốt.",
-    },
-    {
-      title: "Thực tập sinh Frontend (mẫu)",
-      description:
-        "Phát triển giao diện web bằng React, kết nối API và phối hợp với thiết kế.",
-      requiredSkills: "HTML\nCSS\nJavaScript",
-      preferredSkills: "React\nGit",
-      suitableMajors: "Công nghệ thông tin",
-      otherRequirements: "Có tinh thần học hỏi.",
-    },
-    {
-      title: "Thực tập sinh Kiểm thử phần mềm (mẫu)",
-      description:
-        "Viết và thực hiện test case, ghi nhận lỗi và kiểm tra các bản sửa lỗi.",
-      requiredSkills: "Kiểm thử phần mềm",
-      preferredSkills: "SQL",
-      suitableMajors: "Kỹ thuật phần mềm",
-      otherRequirements: "Có tư duy logic, cẩn thận.",
-    },
-  ];
-  const sample = samples[(index - 1) % samples.length];
-  return {
-    key: crypto.randomUUID(),
-    ...sample,
-    capacity: "1",
-    minimum: 0,
-    location: "TP. Hồ Chí Minh",
-    workMode: "",
-  };
-};
+const newPosition = (): PositionDraft => ({
+  key: crypto.randomUUID(),
+  title: "Thực tập sinh Backend (mẫu)",
+  description:
+    "Tham gia phát triển API, tối ưu cơ sở dữ liệu và phối hợp với nhóm frontend.",
+  requiredSkills: "Node.js\nSQL\nGit",
+  preferredSkills: "TypeScript",
+  suitableMajors: "Công nghệ thông tin\nKỹ thuật phần mềm",
+  otherRequirements: "Chủ động học hỏi, làm việc nhóm tốt.",
+  capacity: "1",
+  minimum: 0,
+  location: "TP. Hồ Chí Minh",
+  workMode: "",
+});
 const fieldClass = (invalid = false) =>
   `w-full rounded-xl border ${invalid ? "border-rose-500 focus:border-rose-500 focus:ring-rose-100" : "border-slate-200 focus:border-orange-500 focus:ring-orange-100"} bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:ring-2 disabled:bg-slate-50`;
 const errorClass = "mt-1 text-xs text-rose-600";
@@ -317,7 +289,7 @@ export function RecruitmentPostDialog({
         !(await feedback.confirm({
           title: "Công bố tin tuyển dụng?",
           message:
-            "Sinh viên sẽ thấy tin sau khi công bố. Sau đó, bạn không thể xóa tin.",
+            "Tin được công bố ngay trong hạn đăng do QHDN thiết lập. Sau khi công bố, bạn không thể xóa tin.",
           confirmLabel: "Công bố tin",
           tone: "info",
         }))
@@ -618,13 +590,10 @@ export function RecruitmentPostDialog({
               <section className="space-y-4">
                 <div>
                   <h3 className="font-semibold text-slate-900">
-                    2. Vị trí tuyển dụng{" "}
-                    <span className="text-orange-600">
-                      ({positions.length})
-                    </span>
+                    2. Vị trí tuyển dụng
                   </h3>
                   <p className="mt-1 text-xs text-slate-500">
-                    Mô tả công việc và yêu cầu riêng cho từng vị trí.
+                    Mỗi tin mới có một vị trí. Dùng chỉ tiêu để tuyển nhiều người cho vị trí đó.
                   </p>
                 </div>
                 {validationErrors.positiveCapacity && (
@@ -635,10 +604,10 @@ export function RecruitmentPostDialog({
                 {positions.map((p, index) => (
                   <section
                     key={p.key}
-                    aria-label={`Vị trí ${index + 1}`}
+                    aria-label={p.title || `Vị trí ${index + 1}`}
                     className="space-y-4 border-t border-slate-200 pt-5"
                   >
-                    <div className="flex items-center justify-between">
+                    {positions.length > 1 && (
                       <h4 className="flex items-center gap-2 text-sm font-semibold text-slate-700">
                         <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-orange-50 text-xs text-orange-700">
                           {index + 1}
@@ -650,21 +619,7 @@ export function RecruitmentPostDialog({
                           </span>
                         )}
                       </h4>
-                      {!p.id && positions.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setPositions((current) =>
-                              current.filter((item) => item.key !== p.key),
-                            )
-                          }
-                          aria-label={`Xóa vị trí ${index + 1}`}
-                          className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50"
-                        >
-                          <Trash2 size={16} />
-                        </button>
-                      )}
-                    </div>
+                    )}
                     <div className="grid gap-4 sm:grid-cols-[1fr_140px]">
                       <div>
                         <label
@@ -901,7 +856,7 @@ export function RecruitmentPostDialog({
                         </select>
                       </div>
                     </div>
-                    {p.id && (
+                    {p.id && positions.length > 1 && (
                       <p className="text-xs text-slate-500">
                         Vị trí đã lưu được giữ lại cùng lịch sử ứng tuyển. Có
                         thể đặt chỉ tiêu bằng 0 nếu chưa nhận sinh viên.
@@ -909,20 +864,6 @@ export function RecruitmentPostDialog({
                     )}
                   </section>
                 ))}
-                <button
-                  type="button"
-                  disabled={positions.length >= 50}
-                  onClick={() =>
-                    setPositions((current) => [
-                      ...current,
-                      newPosition(current.length + 1),
-                    ])
-                  }
-                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-orange-300 px-4 py-3 text-sm font-semibold text-orange-700 hover:bg-orange-50 disabled:opacity-40"
-                >
-                  <Plus size={17} />
-                  Thêm vị trí tuyển dụng
-                </button>
               </section>
             </fieldset>
           </div>

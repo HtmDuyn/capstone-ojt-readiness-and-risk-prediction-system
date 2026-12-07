@@ -58,13 +58,6 @@ export const createInternshipAssignment = (c:PoolClient, params: any[]) =>
 export const saveJobApplicationDecision = (c:PoolClient, params: any[]) =>
   c.query('UPDATE "JobApplications" SET "Status"=$2,"ReviewedBy"=$3,"ReviewNote"=$4 WHERE "ApplicationID"=$1', params);
 
-export const notifyRejectedStudent = (c:PoolClient, params: any[]) =>
-  c.query(`INSERT INTO "Notifications" ("UserID","Title","Content","Channel","RelatedEntityType","RelatedEntityID","SentAt")
-      SELECT staff."UserID",'Sinh viên bị doanh nghiệp từ chối',student."FullName"||' đã bị doanh nghiệp từ chối. QHDN có thể điều phối ngay hoặc chờ tổng hợp cuối đợt. Lý do: '||$3::text,'IN_APP','StudentEnterpriseCoordination',$1::int,now()
-      FROM "Users" staff JOIN "Roles" role ON role."RoleID"=staff."RoleID"
-      CROSS JOIN "Students" s JOIN "Users" student ON student."UserID"=s."UserID"
-      WHERE s."StudentID"=$2 AND staff."Status"='ACTIVE' AND role."RoleCode" IN ('ADMIN','OJT_COORD')`, params);
-
 export const hasSubmittedEvaluation = (c:PoolClient, params: any[]) =>
   c.query('SELECT 1 FROM "InternshipEvaluations" WHERE "AssignmentID"=$1 AND "Status"=\'SUBMITTED\' AND "OverallScore" IS NOT NULL', params);
 

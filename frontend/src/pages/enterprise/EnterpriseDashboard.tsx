@@ -34,7 +34,6 @@ import { useEnterpriseCacheRefresh } from '@/hooks/enterprise/useEnterpriseCache
 interface EnterpriseDashboardStats {
   totalRecruitmentPosts: number;
   publishedRecruitmentPosts: number;
-  pendingRecruitmentPosts: number;
   remainingPositions: number;
   pendingCandidates: number;
   acceptedInterns: number;
@@ -46,7 +45,6 @@ interface EnterpriseDashboardStats {
 const emptyDashboardStats: EnterpriseDashboardStats = {
   totalRecruitmentPosts: 0,
   publishedRecruitmentPosts: 0,
-  pendingRecruitmentPosts: 0,
   remainingPositions: 0,
   pendingCandidates: 0,
   acceptedInterns: 0,
@@ -127,7 +125,6 @@ export const EnterpriseDashboard: React.FC = () => {
         setDashboardStats({
           totalRecruitmentPosts: recruitment.total,
           publishedRecruitmentPosts: publishedPosts.length,
-          pendingRecruitmentPosts: currentSummary.pendingPosts,
           remainingPositions: recruitmentTotals(publishedPosts).remaining,
           pendingCandidates: currentSummary.pendingCandidates,
           acceptedInterns: currentSummary.acceptedInterns,
@@ -213,7 +210,7 @@ export const EnterpriseDashboard: React.FC = () => {
     {
       label: 'Tin tuyển dụng',
       value: statsLoading || statsError ? undefined : dashboardStats.totalRecruitmentPosts,
-      detail: `${dashboardStats.publishedRecruitmentPosts} tin đang hiển thị${dashboardStats.pendingRecruitmentPosts ? ` · ${dashboardStats.pendingRecruitmentPosts} chờ duyệt` : ''}`,
+      detail: `${dashboardStats.publishedRecruitmentPosts} tin đang hiển thị`,
       icon: BriefcaseBusiness,
       to: '/enterprise/jobs',
       tone: 'blue',

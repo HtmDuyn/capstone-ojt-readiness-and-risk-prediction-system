@@ -9,7 +9,7 @@ import { log,persist,record } from '../../ojt-catalog/catalog-record.service';
 import { api } from '../../ojt-catalog/catalog.mapper';
 import type { Row } from "../../ojt-registration/windows/window.types";
 import { scoringInstant } from '../../ojt-results/scoring/scoring-semester';
-import { hasPublishedEvaluationResult,lockExistingEvaluation } from './bulk-evaluation.repository';
+import { hasPublishedEvaluationResult,lockExistingEvaluation,notifySubmittedEvaluations } from './bulk-evaluation.repository';
 
 type EvaluationStatus = 'DRAFT' | 'SUBMITTED';
 
@@ -93,6 +93,7 @@ export async function bulkEvaluate(body: unknown, actor: Actor) {
     const saved = [];
     for (const item of items.sort((a, b) => a.id - b.id))
       saved.push(await save(c, item.id, item.values, status, reason, actor));
+    if (status === 'SUBMITTED') await notifySubmittedEvaluations(c, saved.filter(item => !item.replayed).map(item => item.id));
     return { items: saved, saved: saved.length, status };
   },undefined,{advisoryLock:'academic-calendar'});
 }
@@ -102,5 +103,9 @@ export async function submitEvaluation(id: number, body: unknown, actor: Actor) 
   const { reason, ...scores } = inputObject(body, [...scoreKeys, 'overallScore', 'comments', 'reason', 'scoreDetails', 'templateId']);
   const explanation = requiredText(reason, 'reason', 2000);
   const values = valuesFor(scores);
-  return writeTransaction(c => save(c, id, values, 'SUBMITTED', explanation, actor),undefined,{advisoryLock:'academic-calendar'});
+  return writeTransaction(async c => {
+    const evaluation = await save(c, id, values, 'SUBMITTED', explanation, actor);
+    if (!evaluation.replayed) await notifySubmittedEvaluations(c, [evaluation.id]);
+    return evaluation;
+  },undefined,{advisoryLock:'academic-calendar'});
 }

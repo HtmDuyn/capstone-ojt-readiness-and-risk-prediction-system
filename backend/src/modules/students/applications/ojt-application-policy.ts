@@ -16,6 +16,7 @@ export const applicationBlockerMessages: Record<string, string> = {
   ACTUAL_PATHWAY_REQUIRED: 'Chưa có lộ trình học phù hợp với kỳ OJT đã chọn.',
   OJT_PERIOD_REQUIRED: 'Kỳ OJT chưa được liên kết với học kỳ phù hợp.',
   APPLICATION_ALREADY_IN_PROCESS: 'Bạn đang có một hồ sơ chờ doanh nghiệp xác nhận. Chỉ được nộp tiếp sau khi hồ sơ bị từ chối.',
+  QHDN_COORDINATION_EXISTS: 'QHDN đã điều phối bạn trong kỳ OJT này. Hãy liên hệ QHDN để được hỗ trợ về hồ sơ điều phối.',
   APPLICATION_POSITION_ALREADY_SUBMITTED: 'Bạn đã ứng tuyển vị trí này trong tin này. Hãy chọn vị trí khác, có thể trong cùng tin và cùng doanh nghiệp nếu còn hạn.',
   STUDENT_ALREADY_CONFIRMED: 'Bạn đã được doanh nghiệp nhận trong kỳ OJT này, không thể nộp thêm hồ sơ.',
   ASSIGNMENT_EXISTS: 'Bạn đã được phân công thực tập trong kỳ OJT này.',
@@ -51,6 +52,7 @@ export async function applicationProgressBlockers(c: PoolClient, studentId: numb
   const state = await applicationRepo.applicationProgress(c,studentId,semesterId);
   if (state.hasAcceptedApplication) return ['STUDENT_ALREADY_CONFIRMED'];
   if (state.hasAssignment) return ['ASSIGNMENT_EXISTS'];
+  if (state.hasQhdnCoordination) return ['QHDN_COORDINATION_EXISTS'];
   return state.hasPendingApplication ? ['APPLICATION_ALREADY_IN_PROCESS'] : [];
 }
 

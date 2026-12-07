@@ -11,6 +11,37 @@ import type { ReportType } from "@/types/qhdn/workflowTypes";
 import API from "./apiService";
 import type { DashboardPlacementSummary, QhdnDashboardSummary } from '@/utils/qhdn/qhdnDashboard';
 import { qhdnRead, qhdnReadKey } from '@/utils/qhdn/qhdnReadCache';
+import { isAxiosError } from 'axios';
+import type { CoordinationResult } from '@/utils/qhdn/qhdnCoordination';
+
+type PlacementRequest = { ojtSemesterId: number; reason: string };
+
+export async function submitQhdnPlacement(input: PlacementRequest & { studentId: number; positionId: number }) {
+  await API.post('/qhdn/placements', { ...input, source: 'QHDN_COORDINATION' });
+  return [{ studentId: input.studentId, success: true }] satisfies CoordinationResult[];
+}
+
+export async function submitQhdnBulkPlacements(input: PlacementRequest & { studentIds: number[]; companyId: number }): Promise<CoordinationResult[]> {
+  try {
+    const response = await API.post<{ data: { items: CoordinationResult[] } }>('/qhdn/placements/bulk', input);
+    return response.data.data.items;
+  } catch (error) {
+    if (!isAxiosError(error) || error.response?.status !== 404 || error.response.data?.errorCode !== 'ROUTE_NOT_FOUND') throw error;
+  }
+
+  // Backend cũ chưa có API gửi nhóm. Chỉ dùng đường dẫn cũ khi máy chủ xác nhận không có route mới.
+  const { studentIds, ...sharedInput } = input;
+  const results: CoordinationResult[] = [];
+  for (const studentId of studentIds) {
+    try {
+      await API.post('/qhdn/placements', { ...sharedInput, studentId, source: 'QHDN_COORDINATION' });
+      results.push({ studentId, success: true });
+    } catch (error) {
+      results.push({ studentId, success: false, message: error instanceof Error ? error.message : 'Không gửi được hồ sơ điều phối.' });
+    }
+  }
+  return results;
+}
 
 /** Dashboard projection: counts only, without loading student rows, placement history, or positions. */
 export const getDashboardPlacementSummary = async (ojtSemesterId: number, signal?: AbortSignal): Promise<DashboardPlacementSummary> => {

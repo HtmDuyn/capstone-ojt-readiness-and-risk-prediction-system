@@ -2,6 +2,7 @@ import { currentProgramSemesterSql } from '../../students/profiles/student-semes
 import type { PoolClient } from 'pg';
 import { postSelect } from '../../recruitment/recruitment.repository';
 import { cvMetadataSql } from '../../students/cv/cv.repository';
+import { companySemesterCapacitySql } from '../decisions/bulk-acceptance.repository';
 import { activeRecruitmentWindowSql,enterpriseSemesterStatusSql,visibleEnterpriseRecruitmentRoundSql,visibleEnterpriseSemester } from './enterprise-periods';
 
 export type CandidateFilters = {
@@ -123,43 +124,59 @@ const candidateFields = `CASE WHEN co."Decision"<>'PENDING' THEN false ELSE NOT 
 
 export async function candidateRows(c:PoolClient,companyId:number,filters:CandidateFilters,page?:Page){
     const args:unknown[]=[companyId];
-    const where=['co."EnterpriseID"=$1',visibleEnterpriseSemester('r."OJTSemesterID"')];
+    const where=['co."EnterpriseID"=$1','r."OJTSemesterID" IN (SELECT "OJTSemesterID" FROM scoped_semesters)'];
+    const semesterWhere:string[]=[];
+    const matchingWhere:string[]=[];
     const bind=(value:unknown)=>{args.push(value);return '$'+args.length;};
     const add=(sql:string,value:unknown)=>{where.push(sql.replace('?',bind(value)));};
-    // Round options remain calendar metadata, independent of search/decision.
-    const roundWhere=[visibleEnterpriseRecruitmentRoundSql('round')];
-    const addRound=(sql:string,value:unknown)=>{roundWhere.push(sql.replace('?',bind(value)));};
+    const addSemester=(sql:string,value:unknown)=>{semesterWhere.push(sql.replace('?',bind(value)));};
     if(filters.candidateId)add('co."CoordinationID"=?',filters.candidateId);
     if(filters.studentId!==undefined)add('r."StudentID"=?',filters.studentId);
     if(!filters.candidateId)where.push(`NOT EXISTS(SELECT 1 FROM "StudentEnterpriseCoordination" newer WHERE newer."RegistrationID"=co."RegistrationID" AND newer."EnterpriseID"=co."EnterpriseID" AND newer."CoordinationID">co."CoordinationID")`);
-    if(filters.academicYearId!==undefined){
-      add('EXISTS(SELECT 1 FROM "OJTSemesters" o WHERE o."OJTSemesterID"=r."OJTSemesterID" AND o."AcademicYearID"=?)',filters.academicYearId);
-      addRound('term."AcademicYearID"=?',filters.academicYearId);
-    }
-    if(filters.ojtSemesterIds!==undefined){
-      add('r."OJTSemesterID"=ANY(?::int[])',filters.ojtSemesterIds);
-      addRound('round."OJTSemesterID"=ANY(?::int[])',filters.ojtSemesterIds);
-    }
-    if(filters.ojtSemesterId!==undefined)addRound('round."OJTSemesterID"=?',filters.ojtSemesterId);
-    if(filters.ojtSemesterId!==undefined)add('r."OJTSemesterID"=?',filters.ojtSemesterId);
+    if(filters.academicYearId!==undefined)addSemester('scope_term."AcademicYearID"=?',filters.academicYearId);
+    if(filters.ojtSemesterIds!==undefined)addSemester('scope_term."OJTSemesterID"=ANY(?::int[])',filters.ojtSemesterIds);
+    if(filters.ojtSemesterId!==undefined)addSemester('scope_term."OJTSemesterID"=?',filters.ojtSemesterId);
     if(filters.positionId!==undefined)add('co."PositionID"=?',filters.positionId);
-    if(filters.decision!==undefined)add(`COALESCE(co."Decision",'PENDING')=?`,filters.decision);
-    if(filters.search!==undefined){const search=bind('%'+filters.search+'%');where.push(`(s."StudentCode" ILIKE ${search} OR u."FullName" ILIKE ${search})`);}
-    if(filters.roundId!==undefined){
-      if(filters.roundId==='unlinked')where.push('review_round."WindowID" IS NULL');
-      else add('review_round."WindowID"=?',filters.roundId);
+    if(filters.decision!==undefined)matchingWhere.push(`decision=${bind(filters.decision)}`);
+    if(filters.search!==undefined){
+      const search=bind('%'+filters.search+'%');
+      matchingWhere.push(`(student_code ILIKE ${search} OR student_name ILIKE ${search})`);
     }
+    const roundId = typeof filters.roundId === 'number' ? bind(filters.roundId) : undefined;
+    if (roundId) where.push(`review_round."WindowID"=${roundId}`);
+    else if (filters.roundId === 'unlinked') where.push('review_round."WindowID" IS NULL');
     const paging=page?`LIMIT ${bind(page.limit)} OFFSET ${bind(page.offset)}`:'';
+    // Tổng hợp theo kỳ và đợt đang xem, trước khi lọc trạng thái, tìm kiếm và phân trang bảng.
     const { rows } = await c.query(`
-      WITH matching AS MATERIALIZED (
-        SELECT co."CoordinationID" AS id ${candidateFrom} WHERE ${where.join(' AND ')}
+      WITH requested_semesters AS MATERIALIZED (
+        SELECT scope_term."OJTSemesterID" FROM "OJTSemesters" scope_term
+        ${semesterWhere.length ? `WHERE ${semesterWhere.join(' AND ')}` : ''}
+      ), scoped_semesters AS MATERIALIZED (
+        SELECT requested."OJTSemesterID" FROM requested_semesters requested WHERE ${visibleEnterpriseSemester('requested."OJTSemesterID"')}
+      ), scoped_candidates AS MATERIALIZED (
+        SELECT co."CoordinationID" AS id, r."StudentID" AS student_id, s."StudentCode" AS student_code,
+          u."FullName" AS student_name, COALESCE(co."Decision",'PENDING') AS decision, co."CoordinatedAt" AS coordinated_at
+        ${candidateFrom} WHERE ${where.join(' AND ')}
+      ), matching AS MATERIALIZED (
+        SELECT id FROM scoped_candidates ${matchingWhere.length ? `WHERE ${matchingWhere.join(' AND ')}` : ''}
+      ), candidate_summary AS (
+        SELECT count(*) AS total, count(*) FILTER (WHERE decision='ACCEPTED') AS accepted,
+          count(*) FILTER (WHERE decision='REJECTED') AS rejected
+        FROM (SELECT DISTINCT ON (student_id) decision FROM scoped_candidates
+          ORDER BY student_id, coordinated_at DESC NULLS LAST, id DESC) latest
+      ), slot_summary AS (
+        SELECT COALESCE(sum(GREATEST(0, quota.capacity - quota."currentCount")),0) AS remaining
+        FROM scoped_semesters sem
+        CROSS JOIN LATERAL (${companySemesterCapacitySql('$1', 'sem."OJTSemesterID"')}) quota
+        ${roundId ? `WHERE EXISTS (SELECT 1 FROM "RecruitmentWindows" selected_round
+          WHERE selected_round."WindowID"=${roundId} AND selected_round."OJTSemesterID"=sem."OJTSemesterID")` : ''}
       ), page_ids AS (
         SELECT id FROM matching ORDER BY id DESC ${paging}
       ), round_options AS (
         SELECT COALESCE(jsonb_agg(jsonb_build_object('id',round."WindowID"::text,'name',round."Name")
           ORDER BY round."StartsAt" DESC,round."WindowID" DESC),'[]'::jsonb) AS items
-        FROM "RecruitmentWindows" round JOIN "OJTSemesters" term USING("OJTSemesterID")
-        WHERE ${roundWhere.join(' AND ')}
+        FROM "RecruitmentWindows" round JOIN requested_semesters USING("OJTSemesterID")
+        WHERE ${visibleEnterpriseRecruitmentRoundSql('round')}
       ), page_items AS (
         SELECT ${candidateFields},
           COALESCE((SELECT ja."ApplicationSnapshot"->'application' FROM "JobApplications" ja
@@ -171,9 +188,12 @@ export async function candidateRows(c:PoolClient,companyId:number,filters:Candid
         ${candidateFrom} JOIN page_ids selected ON selected.id=co."CoordinationID"
       )
       SELECT item.*, totals.count AS "matchingTotal",
-        CASE WHEN item.id IS NULL OR item.id=(SELECT max(id) FROM page_ids) THEN round_options.items END AS "roundOptions"
+        CASE WHEN item.id IS NULL OR item.id=(SELECT max(id) FROM page_ids) THEN round_options.items END AS "roundOptions",
+        CASE WHEN item.id IS NULL OR item.id=(SELECT max(id) FROM page_ids) THEN
+          jsonb_build_object('totalStudents',candidate_summary.total,'accepted',candidate_summary.accepted,
+            'rejected',candidate_summary.rejected,'remainingSlots',slot_summary.remaining) END AS "candidateSummary"
       FROM (SELECT count(*)::int AS count FROM matching) totals
-      CROSS JOIN round_options LEFT JOIN page_items item ON true
+      CROSS JOIN candidate_summary CROSS JOIN slot_summary CROSS JOIN round_options LEFT JOIN page_items item ON true
       ORDER BY item.id DESC
     `, args);
 return rows;

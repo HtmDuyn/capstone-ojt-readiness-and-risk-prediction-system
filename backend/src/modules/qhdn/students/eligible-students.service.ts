@@ -40,6 +40,9 @@ export async function eligibleStudents(params: Row, actor: Actor) {
       receivedAt: placement?.receivedAt ?? null,
       hasAssignment: placement?.hasAssignment ?? false,
       hasConfirmedPlace: placement?.hasConfirmedPlace ?? false,
+      hasPendingJobApplication: placement?.hasPendingJobApplication,
+      applicationStatus: placement?.applicationStatus,
+      rejectionFromDeadline: placement?.rejectionFromDeadline,
       isActive: true,
       isFreshEligible: semesterBoard !== undefined,
     }, semesterBoard?.context ?? { roundCount: 0, unfinished: 1, applicationDeadlinePassed: false });

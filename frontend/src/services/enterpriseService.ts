@@ -267,6 +267,15 @@ export interface EnterpriseCandidatePeriod {
   endDate: string | null;
 }
 
+export interface EnterpriseCandidateSummary {
+  totalStudents: number;
+  accepted: number;
+  rejected: number;
+  remainingSlots: number;
+}
+
+type EnterpriseCandidatePage = PaginatedResponse<EnterpriseCandidateItem> & { data: { summary?: EnterpriseCandidateSummary } };
+
 export interface EnterpriseCandidatePeriodsResponse {
   success: boolean;
   data: {
@@ -549,8 +558,8 @@ export const enterpriseService = {
     return enterpriseRead(enterpriseReadKey('/enterprise/dashboard/candidates'),async requestSignal=>(await API.get<{success:boolean;data:{items:DashboardCandidate[];rejectedCount:number}}>('/enterprise/dashboard/candidates',{signal:requestSignal})).data.data,signal);
   },
 
-  listCandidates: async (params: PaginatedRequest = {}, signal?: AbortSignal): Promise<PaginatedResponse<EnterpriseCandidateItem>> => {
-    return readEnterpriseEndpoint<PaginatedResponse<EnterpriseCandidateItem>>('/enterprise/candidates', params, signal, 0);
+  listCandidates: async (params: PaginatedRequest = {}, signal?: AbortSignal): Promise<EnterpriseCandidatePage> => {
+    return readEnterpriseEndpoint<EnterpriseCandidatePage>('/enterprise/candidates', params, signal, 0);
   },
 
   // Danh sách sinh viên đã được phân công thực tập. API lấy phạm vi doanh nghiệp theo phiên.

@@ -57,8 +57,8 @@ export async function enterpriseCandidates(params: Row, actor: Actor) {
     if(params.search!==undefined)filters.search=requiredText(params.search,'search',100);
     if(params.roundId!==undefined)filters.roundId=params.roundId==='unlinked'?'unlinked':positiveId(params.roundId,'roundId');
     const rows=await enterpriseRepo.candidateRows(c,companyId,filters,hasPagination?page:undefined);
-    const { matchingTotal: total, roundOptions: rounds } = rows[0];
-    const items = rows.flatMap(({ matchingTotal, roundOptions, ...item }) => item.id === null ? [] : [item]);
+    const { matchingTotal: total, roundOptions: rounds, candidateSummary: summary } = rows[0];
+    const items = rows.flatMap(({ matchingTotal, roundOptions, candidateSummary, ...item }) => item.id === null ? [] : [item]);
     const postIds=[...new Set(items.map(row=>row.jobApplication?.postId).filter(id=>Number.isSafeInteger(id)&&id>0))];
     const posts=await enterpriseRepo.postsByIds(c,postIds,companyId);
     const details=await enrichListRows(c,posts.map(postApi));
@@ -70,6 +70,7 @@ export async function enterpriseCandidates(params: Row, actor: Actor) {
       page:hasPagination?page.page:1,
       limit:hasPagination?page.limit:Math.max(total,1),
       rounds,
+      summary,
     };
   });
 }

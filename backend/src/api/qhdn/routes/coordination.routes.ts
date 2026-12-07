@@ -1,4 +1,4 @@
-import { getQhdnPlacements, getQhdnPlacementsSummary, postQhdnPlacements, getQhdnEligibleStudents, getQhdnCoordinationStudents, getQhdnStudentsId, getQhdnCompaniesIdProfile, patchQhdnCompaniesIdAccess, postOjtCoordinations, postOjtCoordinationsIdReassign, getQhdnDashboardSummary, getQhdnReportsExport, listCatalog } from '../controllers/coordination.controller';
+import { getQhdnPlacements, getQhdnPlacementsSummary, postQhdnPlacements, postQhdnBulkPlacements, getQhdnEligibleStudents, getQhdnCoordinationStudents, getQhdnStudentsId, getQhdnCompaniesIdProfile, patchQhdnCompaniesIdAccess, postOjtCoordinations, postOjtCoordinationsIdReassign, getQhdnDashboardSummary, getQhdnReportsExport, listCatalog } from '../controllers/coordination.controller';
 
 import { Router } from 'express';
 import { authenticate } from '../../../middleware/authenticate';
@@ -10,6 +10,7 @@ const staff=[authenticate,authorizeRoles('ADMIN','OJT_COORD')];
 router.get('/qhdn/placements',...staff,getQhdnPlacements);
 router.get('/qhdn/placements/summary',...staff,getQhdnPlacementsSummary);
 router.post('/qhdn/placements',...staff,postQhdnPlacements);
+router.post('/qhdn/placements/bulk',...staff,postQhdnBulkPlacements);
 router.get('/qhdn/eligible-students',...staff,getQhdnEligibleStudents);
 router.get('/qhdn/coordination-students',...staff,getQhdnCoordinationStudents);
 router.get('/qhdn/students/:id',...staff,getQhdnStudentsId);

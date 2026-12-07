@@ -18,7 +18,8 @@ export function addRecruitmentOperations(spec:Spec) {
  add('patch','/api/accounts/me/notifications/{id}','Mark own notification as read',allRoles,{}, {isRead:{type:'boolean',enum:[true]}},['isRead']);
  add('get','/api/qhdn/placements','List handed-off students, coordination history and actual receipts',staff,{ojtSemesterId:id});
  add('get','/api/qhdn/placements/summary','Summarize placement counts for an OJT semester',staff,{ojtSemesterId:id});
- add('post','/api/qhdn/placements','QHDN coordinates to a company (companyId) or a position (positionId); supply exactly one. Company-level selection allows rejected students before the end of round 1 and eligible students without a confirmed placement afterward.',staff,{}, {studentId:id,ojtSemesterId:id,positionId:id,companyId:id,source:{type:'string',enum:['QHDN_APPLICATION','QHDN_COORDINATION']},reason},['studentId','ojtSemesterId','source','reason']);
+ add('post','/api/qhdn/placements','QHDN điều phối đến một doanh nghiệp (companyId) hoặc một vị trí (positionId). Trong thời hạn của một đợt tuyển, chỉ điều phối hồ sơ đã bị doanh nghiệp từ chối.',staff,{}, {studentId:id,ojtSemesterId:id,positionId:id,companyId:id,source:{type:'string',enum:['QHDN_APPLICATION','QHDN_COORDINATION']},reason},['studentId','ojtSemesterId','source','reason']);
+ add('post','/api/qhdn/placements/bulk','QHDN điều phối một nhóm sinh viên cùng kỳ đến một doanh nghiệp và nhận kết quả từng hồ sơ',staff,{}, {studentIds:{type:'array',minItems:1,maxItems:10,items:id},ojtSemesterId:id,companyId:id,reason},['studentIds','ojtSemesterId','companyId','reason']);
  add('post','/api/qhdn/placements/{id}/receive','Record actual receipt after enterprise acceptance; exceeding capacity is allowed with a reason',staff,{},{reason},['reason']);
  const phaseKeys=['postingStartsAt','postingEndsAt','applicationStartsAt','applicationEndsAt','resultsStartsAt','resultsEndsAt'];
  const child={type:'object',additionalProperties:false,required:['name',...phaseKeys],properties:{name:text(150),...Object.fromEntries(phaseKeys.map(key=>[key,time]))}};
@@ -30,6 +31,5 @@ export function addRecruitmentOperations(spec:Spec) {
  add('post','/api/recruitment/windows/{id}/finalize','Reject overdue pending applications and finalize recruitment summary',staff,{},{reason},['reason']);
  add('patch','/api/recruitment/windows/{id}','Open a round for the current semester, close a round, or extend currently open phases',staff,{},{name:text(150),status:{type:'string',enum:['OPEN','CLOSED']},reason,postingEndsAt:time,applicationEndsAt:time,resultsEndsAt:time});
  add('get','/api/recruitment/posts','Danh sách tin tuyển dụng kèm vị trí và chỉ tiêu',read,{...page,companyId:{...id,description:"Enterprise ID; enterprise accounts may only select their own company. Omit status to include all states."},postId:id,windowId:id,academicPeriodId:id,status:{type:'string',enum:['DRAFT','PENDING_REVIEW','PUBLISHED','REJECTED','CLOSED','ARCHIVED']}});
- add('post','/api/recruitment/posts/{id}/review','QHDN duyệt công bố hoặc từ chối tin',staff,{}, {decision:{type:'string',enum:['PUBLISH','REJECT']},reason,deadlineAt:time},['decision','reason']);
  add('post','/api/recruitment/posts/{id}/close','QHDN đóng tin và ngừng nhận vào các vị trí liên quan',staff,{}, {reason},['reason']);
 }

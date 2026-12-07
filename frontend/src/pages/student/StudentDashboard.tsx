@@ -53,7 +53,7 @@ export const StudentDashboard = () => {
     <ResourceState loading={resource.loading} refreshing={resource.refreshing} error={resource.error} retry={resource.reload} />
     <OjtRiskPanel key={'ojt-risk:' + (profile?.id ?? 'pending') + ':' + revision}
       assessment={assessment} showRefreshAction={false} renderDashboard={risk => <div className="space-y-4">
-        <StudyOverview academic={data?.academic ?? null} risk={risk} pending={assessment.pending}
+        <StudyOverview academic={data?.academic ?? null} risk={risk} courseResults={assessment.courseResults} pending={assessment.pending}
           summaryPending={resource.pending} summaryError={!!resource.error} />
 
         <section className={card} aria-labelledby="student-ojt-roadmap">

@@ -103,6 +103,7 @@ const accessGroups: { roles: RoleCode[]; operations: string[] }[] = [
     "GET /api/qhdn/placements",
     "GET /api/qhdn/placements/summary",
     "POST /api/qhdn/placements",
+    "POST /api/qhdn/placements/bulk",
     "POST /api/qhdn/placements/{id}/receive",
     "GET /api/qhdn/dashboard",
     "GET /api/qhdn/eligible-students",
@@ -118,7 +119,6 @@ const accessGroups: { roles: RoleCode[]; operations: string[] }[] = [
     "POST /api/ojt-coordinations/{id}/decision",
     "POST /api/ojt-coordinations/{id}/reassign",
     "POST /api/recruitment/posts/{id}/close",
-    "POST /api/recruitment/posts/{id}/review",
     "POST /api/recruitment/windows",
   ] },
   { roles: ["ADMIN","ACADEMIC","STUDENT"], operations: [

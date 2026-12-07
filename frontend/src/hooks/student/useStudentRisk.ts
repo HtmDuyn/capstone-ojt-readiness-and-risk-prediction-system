@@ -9,6 +9,7 @@ export function useStudentRisk(enabled = true) {
     signal => getCurrentStudyOverview(signal),
   );
   return { ...study, data: study.data?.assessment ?? null,
-    currentPeriod: study.data?.period ?? null, currentAcademic: study.data?.academic ?? null };
+    currentPeriod: study.data?.period ?? null, currentAcademic: study.data?.academic ?? null,
+    courseResults: study.data?.courseResults };
 }
 export type StudentRiskResource = ReturnType<typeof useStudentRisk>;

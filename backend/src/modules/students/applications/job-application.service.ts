@@ -12,13 +12,14 @@ import { event,registrationApi,registrationRecord } from '../../ojt-registration
 import type { Row } from "../../ojt-registration/windows/window.types";
 import { occupied } from '../../recruitment/capacity/position-capacity.service';
 import { requireLifecycleSchema } from '../../recruitment/schedules/lifecycle.service';
-import { assertPostPhase } from '../../recruitment/windows/round-policy';
+import { assertPostPhase, expireRecruitmentResponses } from '../../recruitment/windows/round-policy';
 import { audit } from '../../system/audit.repository';
 import { currentCV } from '../cv/cv.service';
 import { validateCertificateLinks } from './certificate.service';
 import * as applicationRepo from './job-application.repository';
 import { matchingOpportunityReads } from './matching-opportunity-reads';
 import { applicationAcademicEligibility,applicationProgressBlockers,applicationRoundBlockers,throwApplicationBlocker } from './ojt-application-policy';
+import { hasPendingJobApplication } from './ojt-application.repository';
 
 export async function ownStudent(c:PoolClient,actor:Actor) {
   if(actor.roleCode!=='STUDENT')throw invalid('Chức năng dành cho sinh viên.',403,'FORBIDDEN');
@@ -118,6 +119,10 @@ export async function applyToPosition(body:unknown,actor:Actor) {
       }
     }
     if(await applicationRepo.hasActiveAssignment(c,r.RegistrationID))throw invalid('Đã có phân công thực tập.',409,'ASSIGNMENT_EXISTS');
+    // Clear any expired response that still occupies the registration's unique application slot.
+    if (existingRegistrationId && await hasPendingJobApplication(c,s.StudentID,semesterId,'expired')) {
+      await expireRecruitmentResponses(c);
+    }
     const eligibility=admission;
     let applicationId:number;
     {

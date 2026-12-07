@@ -7,6 +7,7 @@ import { inputObject,requiredText } from '../../../shared/validation/primitives'
 import { ids } from '../../combo-registration/combo.validation';
 import { enterpriseScope } from '../../enterprise-access/enterprise-access.service';
 import { decision } from '../../ojt-coordination/workflow.service';
+import { notifyCoordination } from '../../ojt-coordination/coordination-notification.repository';
 import { assertPostPhase } from '../../recruitment/windows/round-policy';
 import { audit } from '../../system/audit.repository';
 import { bulkAcceptanceSchemaReady,findBulkAcceptanceReplay,findBulkCandidates,findBulkSemester,setBulkCompanyContext } from './bulk-acceptance.repository';
@@ -59,7 +60,9 @@ export async function bulkAcceptance(body:unknown,actor:Actor,commit=false){
   if(!(await bulkAcceptanceSchemaReady(c)).rows[0].ready)
    throw invalid('Database chưa đồng bộ schema nhận OJT hàng loạt. Script chuẩn nằm tại db/database; chạy script sẽ khởi tạo lại các bảng ứng dụng.',503,'BULK_ACCEPTANCE_MIGRATION_REQUIRED');
   await setBulkCompanyContext(c, [String(companyId)]);
-  for(const candidateId of candidateIds)await decision(candidateId,{decision:'ACCEPTED',reason},actor,c,true);
+  const notificationIds: number[] = [];
+  for(const candidateId of candidateIds)await decision(candidateId,{decision:'ACCEPTED',reason},actor,{client:c,companyApproval:true,notificationIds});
+  await notifyCoordination(c,notificationIds,'ACCEPTED');
   const response={...result,acceptedCount:candidateIds.length};
   await audit(c,actor.userId,'Enterprises',companyId,'ENTERPRISE_BULK_ACCEPT',null,response,reason!);
   return response;
