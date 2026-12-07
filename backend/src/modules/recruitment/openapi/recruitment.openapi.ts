@@ -30,6 +30,5 @@ export function addRecruitmentOperations(spec:Spec) {
  add('post','/api/recruitment/windows/{id}/finalize','Reject overdue pending applications and finalize recruitment summary',staff,{},{reason},['reason']);
  add('patch','/api/recruitment/windows/{id}','Open a round for the current semester, close a round, or extend currently open phases',staff,{},{name:text(150),status:{type:'string',enum:['OPEN','CLOSED']},reason,postingEndsAt:time,applicationEndsAt:time,resultsEndsAt:time});
  add('get','/api/recruitment/posts','Danh sách tin tuyển dụng kèm vị trí và chỉ tiêu',read,{...page,companyId:{...id,description:"Enterprise ID; enterprise accounts may only select their own company. Omit status to include all states."},postId:id,windowId:id,academicPeriodId:id,status:{type:'string',enum:['DRAFT','PENDING_REVIEW','PUBLISHED','REJECTED','CLOSED','ARCHIVED']}});
- add('post','/api/recruitment/posts/{id}/review','QHDN duyệt công bố hoặc từ chối tin',staff,{}, {decision:{type:'string',enum:['PUBLISH','REJECT']},reason,deadlineAt:time},['decision','reason']);
  add('post','/api/recruitment/posts/{id}/close','QHDN đóng tin và ngừng nhận vào các vị trí liên quan',staff,{}, {reason},['reason']);
 }

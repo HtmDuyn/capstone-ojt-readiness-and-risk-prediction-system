@@ -8,10 +8,10 @@ import { StudentProfileModal } from '@/components/qhdn/StudentProfileModal';
 import { isQhdnPlacement, placementStatus, placementStatuses, placementStatusLabels, placementStatusColors, type PlacementStatus } from '@/utils/qhdn/qhdnPlacement';
 import { canSelectForCoordination, coordinateBatch, coordinationStudentKey } from '@/utils/qhdn/qhdnCoordination';
 import { notifyQhdn } from '@/utils/qhdn/qhdnToast';
-import { summarizePlacementCompanies } from '@/utils/qhdn/qhdnCompanySummary';
+import { summarizeCoordinationCompanies, summarizePlacementCompanies } from '@/utils/qhdn/qhdnCompanySummary';
 import { paginateItems, selectPage } from '@/utils/qhdn/qhdnPagination';
 import { loadAllPages } from '@/utils/shared/loadAllPages';
-import { getCoordinationStudentsPage } from '@/services/qhdnService';
+import { getCoordinationStudentsPage, listPositions } from '@/services/qhdnService';
 import { useQhdnCacheRefresh } from '@/hooks/qhdn/useQhdnCacheRefresh';
 import type { QhdnCoordinationHistoryEntry } from '@/types/qhdn/qhdnTypes';
 
@@ -43,7 +43,7 @@ type Student = {
   coordinationBlockedReason?: string | null;
   bulkCoordinationBlockedReason?: string | null;
 };
-type Position = { id: number; title: string;companyId?:number; companyName: string; isPriorityPartner?:boolean; capacity: number | null; actualCount: number };
+type Position = { id: number; title: string;companyId?:number; companyName: string; isPriorityPartner?:boolean; capacity: number | null; actualCount: number; canReceiveCoordination?: boolean | null };
 type Company = { id:number;name:string;isPriorityPartner:boolean;availableSlots:number;capacity:number;actualCount:number };
 type SemesterBoard = { ojtSemesterId: number; canCoordinate: boolean; context: { roundCount: number; unfinished: number }; companies:Company[];positions: Position[]; items: Student[] };
 type SemesterStatusFilter = 'ALL' | 'ACTIVE' | 'CLOSED';
@@ -79,6 +79,7 @@ export default function QhdnOjtCoordination() {
   const [taskCompanyId, setTaskCompanyId] = useState('');
   const [taskCompanyDropdownOpen, setTaskCompanyDropdownOpen] = useState(false);
   const [task, setTask] = useState<{ students: Student[];bulk:boolean } | null>(null);
+  const [legacyPositionCheck, setLegacyPositionCheck] = useState<{ semesterId: number; eligibleIds?: Set<number>; error?: string } | null>(null);
   const [detail, setDetail] = useState<Student | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [batchErrors, setBatchErrors] = useState<string[]>([]);
@@ -105,11 +106,34 @@ export default function QhdnOjtCoordination() {
   }), { capacity: 0, actualCount: 0, availableSlots: 0, overCapacity: 0 }), [companies]);
   const taskSemesterId = task?.students[0]?.ojtSemesterId ?? null;
   const taskBoard = data?.semesterBoards.find(board => board.ojtSemesterId === taskSemesterId);
-  const taskCompanies = taskBoard ? summarizePlacementCompanies(taskBoard) : [];
+  const legacySemesterId = task?.bulk && taskBoard?.positions.some(position => position.canReceiveCoordination === undefined)
+    ? taskSemesterId : null;
+  const legacyCheck = legacyPositionCheck?.semesterId === legacySemesterId ? legacyPositionCheck : null;
+  const checkingPositions = legacySemesterId !== null && !legacyCheck;
+  const taskCompanies = task?.bulk && taskBoard ? summarizeCoordinationCompanies(taskBoard, legacyCheck?.eligibleIds) : [];
   const filteredTaskCompanies = taskCompanies.filter(company =>
     taskCompanyTypeFilter === 'ALL' ||
     (taskCompanyTypeFilter === 'PRIORITY' ? company.isPriorityPartner : !company.isPriorityPartner),
   );
+  const taskCompany = filteredTaskCompanies.find(company => String(company.id) === taskCompanyId);
+
+  useEffect(() => {
+    if (legacySemesterId === null) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    // Older placement boards omit eligibility but already scope positions to active companies in this semester.
+    loadAllPages(page => listPositions({ ojtSemesterId: legacySemesterId, page, limit: 100 }, signal)
+      .then(response => response.data), signal)
+      .then(positions => {
+        if (signal.aborted) return;
+        const eligibleIds = new Set(positions.filter(position => position.status && position.status !== 'ARCHIVED').map(position => position.id));
+        setLegacyPositionCheck({ semesterId: legacySemesterId, eligibleIds });
+      })
+      .catch(error => {
+        if (!signal.aborted) setLegacyPositionCheck({ semesterId: legacySemesterId, error: errorMessage(error) });
+      });
+    return () => controller.abort();
+  }, [legacySemesterId]);
 
   useEffect(() => { setSelectedIds(new Set()); }, [search, filter, followUpOnly, semesterFilter, semesterStatusFilter]);
   useEffect(() => { setPage(1); }, [search, filter, followUpOnly, semesterFilter, semesterStatusFilter, limit]);
@@ -166,8 +190,7 @@ export default function QhdnOjtCoordination() {
           throw new Error('Chỉ điều phối các sinh viên có cùng kỳ OJT.');
         const companyId=Number(form.get('companyId'));
         if(task.bulk){
-          const company=taskCompanies.find(item=>item.id===companyId);
-          if(!company)throw new Error('Chọn doanh nghiệp tiếp nhận hồ sơ.');
+          if (checkingPositions || !taskCompany || taskCompany.id !== companyId) throw new Error('Chọn doanh nghiệp có vị trí tiếp nhận trong kỳ OJT này.');
         }
         const result = await coordinateBatch(task.students, student => API.post('/qhdn/placements', {
           studentId: student.id, ojtSemesterId: Number(student.ojtSemesterId),
@@ -219,10 +242,11 @@ export default function QhdnOjtCoordination() {
   const openCoordination = (students: Student[],bulk=false) => {
     setError(''); setBatchErrors([]); setCompleted(0);
     if (bulk) {
+      setLegacyPositionCheck(null);
       const board = data?.semesterBoards.find(item => item.ojtSemesterId === students[0]?.ojtSemesterId);
-      const companies = board ? summarizePlacementCompanies(board) : [];
+      const companies = board ? summarizeCoordinationCompanies(board) : [];
       setTaskCompanyTypeFilter('ALL');
-      setTaskCompanyId(String(companies.find(company => company.id)?.id ?? ''));
+      setTaskCompanyId(String(companies[0]?.id ?? ''));
       setTaskCompanyDropdownOpen(false);
     }
     setTask({ students,bulk });
@@ -424,7 +448,7 @@ export default function QhdnOjtCoordination() {
                 );
                 setTaskCompanyTypeFilter(nextFilter);
                 if (!nextCompanies.some(company => String(company.id ?? '') === taskCompanyId))
-                  setTaskCompanyId(String(nextCompanies.find(company => company.id)?.id ?? ''));
+                  setTaskCompanyId(String(nextCompanies[0]?.id ?? ''));
               }}>
                 <option value="ALL">Tất cả loại doanh nghiệp</option>
                 <option value="PRIORITY">Đối tác ưu tiên</option>
@@ -434,12 +458,13 @@ export default function QhdnOjtCoordination() {
                 <div className="relative">
                   <input type="hidden" name="companyId" value={taskCompanyId} />
                   <button type="button" className={workflowInput + ' flex items-center justify-between gap-2 text-left'}
+                    disabled={checkingPositions || !filteredTaskCompanies.length}
                     aria-haspopup="listbox" aria-expanded={taskCompanyDropdownOpen} aria-label="Chọn doanh nghiệp tiếp nhận"
                     onClick={() => setTaskCompanyDropdownOpen(open => !open)}
                     onKeyDown={event => { if (event.key === 'Escape') setTaskCompanyDropdownOpen(false); }}>
                     <span className="flex min-w-0 items-center gap-2 overflow-hidden">
-                      <span className="truncate">{taskCompanies.find(company => String(company.id) === taskCompanyId)?.name ?? 'Chọn doanh nghiệp tiếp nhận'}</span>
-                      {taskCompanies.find(company => String(company.id) === taskCompanyId)?.isPriorityPartner &&
+                      <span className="truncate">{taskCompany?.name ?? 'Chọn doanh nghiệp tiếp nhận'}</span>
+                      {taskCompany?.isPriorityPartner &&
                         <Star size={15} className="shrink-0 text-amber-300" aria-hidden="true" />}
                     </span>
                     <ChevronDown size={16} className="shrink-0 text-slate-500" aria-hidden="true" />
@@ -458,9 +483,10 @@ export default function QhdnOjtCoordination() {
                 </div>
               </Field>
             </div>
-            {!taskCompanies.length&&<p className="text-sm text-amber-700">Chưa có doanh nghiệp tiếp nhận cho kỳ OJT này.</p>}
-            {taskCompanies.length>0&&!filteredTaskCompanies.length&&<p className="text-sm text-amber-700">Không có doanh nghiệp phù hợp với loại đã chọn.</p>}
-            {taskCompanies.length>0&&!taskCompanies.some(company=>company.id)&&<p className="text-sm text-amber-700">Chưa thể xác định doanh nghiệp tiếp nhận. Vui lòng liên hệ quản trị viên.</p>}
+            {checkingPositions && <p role="status" className="text-sm text-slate-500">Đang kiểm tra vị trí tiếp nhận trong kỳ OJT này…</p>}
+            {legacyCheck?.error && <Notice>Không tải được trạng thái vị trí tiếp nhận. {legacyCheck.error}</Notice>}
+            {!checkingPositions && !legacyCheck?.error && !taskCompanies.length && <p className="text-sm text-amber-700">Không có doanh nghiệp nào có vị trí tiếp nhận trong kỳ OJT này.</p>}
+            {!checkingPositions && taskCompanies.length > 0 && !filteredTaskCompanies.length && <p className="text-sm text-amber-700">Không có doanh nghiệp phù hợp với loại đã chọn.</p>}
           </>:<>
             <input type="hidden" name="source" value="QHDN_COORDINATION"/>
             <Field label={'Doanh nghiệp và vị trí · ' + (task.students[0].semesterName ?? 'Kỳ OJT')}><select name="positionId" className={workflowInput} required defaultValue={String(taskBoard?.positions[0]?.id??'')}><option value="" disabled>Chọn doanh nghiệp / vị trí</option>{taskBoard?.positions.map(position => <option key={position.id} value={position.id}>{position.companyName} — {position.title} · Chỉ tiêu {position.capacity ?? 0}, thực nhận {position.actualCount}</option>)}</select></Field>
@@ -468,7 +494,7 @@ export default function QhdnOjtCoordination() {
         </>
         <Field label="Lý do điều phối"><textarea name="reason" defaultValue="Điều phối sinh viên theo nguyện vọng đăng ký và vị trí phù hợp với chuyên ngành đào tạo." className={workflowInput} required maxLength={2000} rows={3} /></Field>
         </fieldset>
-        <div className="flex justify-end gap-3"><button type="button" className={workflowSecondary} disabled={busy} onClick={() => setTask(null)}>Đóng</button><button className={workflowPrimary} disabled={busy}>{busy ? `Đang điều phối ${completed}/${task.students.length}…` : `Xác nhận điều phối (${task.students.length})`}</button></div>
+        <div className="flex justify-end gap-3"><button type="button" className={workflowSecondary} disabled={busy} onClick={() => setTask(null)}>Đóng</button><button className={workflowPrimary} disabled={busy || (task.bulk && (checkingPositions || !taskCompany))}>{busy ? `Đang điều phối ${completed}/${task.students.length}…` : `Xác nhận điều phối (${task.students.length})`}</button></div>
       </form>
     </WorkflowModal>}
   </div>;

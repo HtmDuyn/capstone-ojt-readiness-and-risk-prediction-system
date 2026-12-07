@@ -104,6 +104,9 @@ export async function saveEnterprisePost(body: unknown, actor: Actor, id?: numbe
       }
     }
     const before = id ? await ownPost(c,id,own,true) : null;
+    if (positions && positions.length > Math.max(1, before?.positions.length ?? 0)) {
+      throw invalid('Mỗi tin tuyển dụng mới chỉ có một vị trí. Hãy tạo tin riêng cho vị trí khác.', 400, 'RECRUITMENT_POST_SINGLE_POSITION');
+    }
     const w = await windowRecord(c,positiveId(before?.WindowID ?? b.windowId,'windowId'));
     if (before && !isUnpublishedEnterpriseDraft(before)) throw invalid('Chỉ được chỉnh sửa hoặc công bố tin nháp chưa từng công bố.',409,'RECRUITMENT_POST_LOCKED');
     if ((!before || status === 'PUBLISHED') && !canCreateEnterprisePost(w)) {

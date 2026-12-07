@@ -2,6 +2,10 @@ import type { PoolClient } from 'pg';
 import { recruitmentAccessSql } from '../../eligibility/recruitment-roster/recruitment-roster.repository';
 import { coordinationSlotsSql } from './placement-slots.repository';
 
+const currentCompanyPositionSql = `p."DeletedAt" IS NULL AND p."ArchivedAt" IS NULL
+  AND e."Status"='ACTIVE' AND e."DeletedAt" IS NULL`;
+const coordinationPositionStatusSql = `p."Status"<>'ARCHIVED'`;
+
 export async function placementSchemaReady(c:PoolClient){
  const ready=(await c.query(`SELECT to_regclass('public."OJTActualReceipts"') IS NOT NULL AS ready`)).rows[0].ready;
  return ready;
@@ -45,9 +49,10 @@ export async function findPlacementBoard(c:PoolClient,semesterId:number){
    WHERE s."DeletedAt" IS NULL AND (r."RegistrationID" IS NOT NULL OR EXISTS(SELECT 1 FROM (${recruitmentAccessSql}) hi WHERE hi."StudentID"=s."StudentID" AND hi."OJTSemesterID"=$1))
    ORDER BY s."StudentCode"`,[semesterId])).rows;
   const positions=(await c.query(`SELECT p."PositionID" AS id,p."Title" AS title,p."EnterpriseID" AS "companyId",e."Name" AS "companyName",e."IsPriorityPartner" AS "isPriorityPartner",p."Capacity" AS capacity,
+   ${coordinationPositionStatusSql} AS "canReceiveCoordination",
    CASE WHEN p."Status"='ARCHIVED' THEN 0 ELSE ${coordinationSlotsSql} END AS "coordinationSlots",
    public."RecruitmentOccupiedSlots"(p."PositionID") AS "actualCount"
-   FROM "InternshipPositions" p JOIN "Enterprises" e USING("EnterpriseID") WHERE p."OJTSemesterID"=$1 AND p."DeletedAt" IS NULL AND p."ArchivedAt" IS NULL AND e."Status"='ACTIVE' AND e."DeletedAt" IS NULL ORDER BY e."Name",p."Title"`,[semesterId])).rows;
+   FROM "InternshipPositions" p JOIN "Enterprises" e USING("EnterpriseID") WHERE p."OJTSemesterID"=$1 AND ${currentCompanyPositionSql} ORDER BY e."Name",p."Title"`,[semesterId])).rows;
   const confirmedCounts=(await c.query(`SELECT confirmed."EnterpriseID" AS id,e."Name" AS name,e."IsPriorityPartner" AS "isPriorityPartner",count(DISTINCT confirmed."StudentID")::int AS "actualCount" FROM (
    SELECT co."EnterpriseID",r."StudentID" FROM "StudentEnterpriseCoordination" co JOIN "OJTRegistrations" r USING("RegistrationID") WHERE co."OJTSemesterID"=$1 AND co."Decision"='ACCEPTED'
    UNION SELECT a."EnterpriseID",a."StudentID" FROM "InternshipAssignments" a JOIN "StudentEnterpriseCoordination" co USING("CoordinationID") WHERE co."OJTSemesterID"=$1 AND COALESCE(upper(a."Status"),'ASSIGNED') NOT IN ('CANCELLED','CANCELED')
@@ -117,8 +122,7 @@ export const findStudentApplication = (c:PoolClient, params: any[]) =>
 
 export const findAvailableCompanyPosition = (c:PoolClient, params: any[]) =>
   c.query(`SELECT p."PositionID" AS id FROM "InternshipPositions" p JOIN "Enterprises" e USING("EnterpriseID")
-    WHERE p."EnterpriseID"=$1 AND p."OJTSemesterID"=$2 AND p."DeletedAt" IS NULL AND p."ArchivedAt" IS NULL AND p."Status"<>'ARCHIVED'
-     AND e."Status"='ACTIVE' AND e."DeletedAt" IS NULL
+    WHERE p."EnterpriseID"=$1 AND p."OJTSemesterID"=$2 AND ${currentCompanyPositionSql} AND ${coordinationPositionStatusSql}
     ORDER BY ${coordinationSlotsSql} DESC,p."PositionID" LIMIT 1 FOR UPDATE OF p`, params);
 
 export const insertPlacementRegistration = (c:PoolClient, params: any[]) =>

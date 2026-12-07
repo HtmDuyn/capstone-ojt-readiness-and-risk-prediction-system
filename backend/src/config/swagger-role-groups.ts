@@ -118,7 +118,6 @@ const accessGroups: { roles: RoleCode[]; operations: string[] }[] = [
     "POST /api/ojt-coordinations/{id}/decision",
     "POST /api/ojt-coordinations/{id}/reassign",
     "POST /api/recruitment/posts/{id}/close",
-    "POST /api/recruitment/posts/{id}/review",
     "POST /api/recruitment/windows",
   ] },
   { roles: ["ADMIN","ACADEMIC","STUDENT"], operations: [

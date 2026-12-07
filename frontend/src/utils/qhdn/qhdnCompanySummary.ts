@@ -1,7 +1,17 @@
 type Company={id:number;name:string;capacity:number;actualCount:number;isPriorityPartner?:boolean};
-type Position={id:number;companyId?:number;companyName:string;capacity:number|null;isPriorityPartner?:boolean};
+type Position={id:number;companyId?:number;companyName:string;capacity:number|null;isPriorityPartner?:boolean;canReceiveCoordination?:boolean|null};
 type Student={id:number;companyId?:number;companyName?:string;positionId?:number;decision?:string;receivedAt?:string;hasAssignment?:boolean};
 export type CompanySummary={key:string;id:number|null;name:string;capacity:number;actualCount:number;availableSlots:number;isPriorityPartner:boolean};
+
+export function summarizeCoordinationCompanies(
+  board: Parameters<typeof summarizePlacementCompanies>[0],
+  eligibleLegacyPositionIds?: ReadonlySet<number>,
+) {
+  const companyIds = new Set(board.positions?.filter(position => position.canReceiveCoordination === true ||
+    (position.canReceiveCoordination === undefined && eligibleLegacyPositionIds?.has(position.id)))
+    .map(position => position.companyId));
+  return summarizePlacementCompanies(board).filter(company => company.id !== null && companyIds.has(company.id));
+}
 
 // Support list responses without companies. The same accepted students shown
 // in the roster must also be represented in the company summary.
