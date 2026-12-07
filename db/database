@@ -10286,10 +10286,13 @@ SELECT setval(pg_get_serial_sequence('public."AuditLogs"','LogID'),GREATEST(COAL
 DO $fall_coordination$
 DECLARE
   term record; company_id int; coordinator int; position_id int; post_id int;
-  candidate record; registration_id int; application_id int; scenario record;
+  recruitment_round record; candidate record; registration_id int; application_id int; scenario record;
 BEGIN
   SELECT t.* INTO STRICT term FROM public."OJTSemesters" t JOIN public."AcademicPeriods" p USING ("AcademicPeriodID") WHERE p."PeriodCode"='FALL2026';
   IF EXISTS (SELECT 1 FROM public."RecruitmentPosts" WHERE "SubmissionKey"='SEED-FALL2026-COORDINATION') THEN RETURN; END IF;
+  SELECT w."WindowID", COALESCE(w."ApplicationEndsAt", w."EndsAt") AS "ApplicationDeadline" INTO STRICT recruitment_round
+    FROM public."RecruitmentWindows" w WHERE w."OJTSemesterID"=term."OJTSemesterID" AND w."RoundNumber"=1
+    ORDER BY w."WindowID" LIMIT 1;
   SELECT "EnterpriseID" INTO STRICT company_id FROM public."Enterprises" WHERE "EnterpriseCode"='TECHVIET' AND "Status"='ACTIVE';
   SELECT u."UserID" INTO STRICT coordinator FROM public."Users" u JOIN public."Roles" r USING ("RoleID")
     WHERE r."RoleCode"='OJT_COORD' AND u."Status"='ACTIVE' ORDER BY u."UserID" LIMIT 1;
@@ -10302,8 +10305,7 @@ BEGIN
   INSERT INTO public."RecruitmentPosts" ("EnterpriseID","OJTSemesterID","Title","Content","Benefits","ApplicationInstructions","Status","CreatedBy","PublishedAt","DeadlineAt","SubmissionKey","WindowID")
     SELECT company_id,term."OJTSemesterID",'TechViet tuyển thực tập sinh hỗ trợ hệ thống nội bộ · Fall 2026',
       profile."Description",profile."Benefits",'Nộp CV qua hệ thống OJT; mô tả một tình huống hỗ trợ kỹ thuật và cách ghi nhận, xử lý yêu cầu.',
-      'PUBLISHED',coordinator,'2026-11-01 09:00+07','2026-12-01 17:00+07','SEED-FALL2026-COORDINATION',
-      (SELECT "WindowID" FROM public."RecruitmentWindows" WHERE "OJTSemesterID"=term."OJTSemesterID" ORDER BY "WindowID" LIMIT 1)
+      'PUBLISHED',coordinator,'2026-11-01 09:00+07',recruitment_round."ApplicationDeadline",'SEED-FALL2026-COORDINATION',recruitment_round."WindowID"
     FROM seed_vacancy_profiles profile WHERE profile."ProfileCode"='TECHVIET-COORDINATION'
     RETURNING "PostID" INTO post_id;
   INSERT INTO public."RecruitmentPostPositions" ("PostID","PositionID","EnterpriseID","OJTSemesterID") VALUES (post_id,position_id,company_id,term."OJTSemesterID");
