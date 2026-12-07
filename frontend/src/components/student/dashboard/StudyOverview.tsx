@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { BookOpen, CheckCircle2, CircleDashed, ClipboardCheck, XCircle } from 'lucide-react';
-import type { DashboardSummary } from '@/types/student/portal';
+import type { CourseResult, DashboardSummary } from '@/types/student/portal';
 import type { RiskAssessment } from '@/services/studentService';
 import { CreditProgressChart } from './DashboardCharts';
 import { statusText } from '../PortalUI';
@@ -18,8 +18,9 @@ function Criterion({ label, value, passed, noLimit = false }: { label: string; v
   </div>;
 }
 
-export function StudyOverview({ academic, risk, pending, summaryPending, summaryError }: {
+export function StudyOverview({ academic, risk, courseResults, pending, summaryPending, summaryError }: {
   academic: DashboardSummary['academic'] | null; risk: RiskAssessment | null; pending: boolean;
+  courseResults?: CourseResult[];
   summaryPending: boolean; summaryError: boolean;
 }) {
   const progress = academic?.academicProgress;
@@ -30,10 +31,14 @@ export function StudyOverview({ academic, risk, pending, summaryPending, summary
   const rule = current?.rule;
   const admission = academic?.admissionEligibility;
   const official = academic?.officialEligibility;
+  // Dùng cùng thứ tự xác định lần học mới nhất như truy vấn OJT202 của học vụ.
+  const latestOjtAttempt = courseResults?.filter(result => result.courseCode.trim().toUpperCase() === 'OJT202')
+    .sort((a, b) => b.attemptNumber - a.attemptNumber
+      || (b.periodStartDate ?? '').localeCompare(a.periodStartDate ?? '') || b.id - a.id)[0];
   const summaryState = summaryError ? 'Không tải được kết quả' : summaryPending ? 'Đang tải…' : 'Chưa có kết quả';
   return <>
     <div className="grid items-stretch gap-4 md:grid-cols-2 xl:grid-cols-3">
-      <OjtRiskSummaryCard risk={risk}/>
+      <OjtRiskSummaryCard risk={risk} failedAttempt={latestOjtAttempt?.status === 'FAILED' ? latestOjtAttempt : undefined} />
       <section className={card} aria-label="Tiến độ chương trình đào tạo">
         <h3 className={title}><BookOpen size={18} className="text-blue-600" aria-hidden="true" />Tiến độ chương trình đào tạo</h3>
         <div className="my-auto flex flex-wrap items-center justify-center gap-5 py-5">
