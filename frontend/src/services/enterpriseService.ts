@@ -87,6 +87,7 @@ export interface RecruitmentWindow {
   applicationEndsAt?: string;
   resultsStartsAt?: string;
   resultsEndsAt?: string;
+  resultsFinalizedAt?: string | null;
   deadlineManagedBy?: 'QHDN';
   editLockCode?: string | null;
   studentRegistrationWindow?: { id: number; name: string; startsAt: string; endsAt: string } | null;

@@ -613,6 +613,7 @@ body {
 }
 .qhdn-hero h1,
 .enterprise-hero h1 { max-width: 760px; font-size: clamp(24px, 2.3vw, 34px); line-height: 1.25; letter-spacing: -.04em; }
+.enterprise-hero.recruitment-hero { background: var(--ojt-banner-wash); }
 .qhdn-hero-eyebrow { display: inline-flex; align-items: center; gap: 8px; color: #a5f3fc; font-size: 10px; font-weight: 700; letter-spacing: .2em; }
 .qhdn-hero-badge { display: inline-flex; align-items: center; gap: 7px; border: 1px solid rgb(165 180 252 / .25); border-radius: 99px; background: rgb(255 255 255 / .07); padding: 6px 12px; color: #e0e7ff; font-size: 11px; }
 .qhdn-hero-badge > span { width: 6px; height: 6px; border-radius: 50%; background: #5eead4; box-shadow: 0 0 10px #2dd4bf80; }
@@ -826,7 +827,8 @@ body {
 /* Enterprise dashboard */
 :root {
   --ojt-paper: #f7f9fc;
-  --ojt-dashboard-bg: #fffbf6;
+  --ojt-workspace-bg: radial-gradient(ellipse at 20% 0%, #fff9f4 0%, transparent 52%),
+    radial-gradient(ellipse at 100% 100%, #fffcf9 0%, transparent 48%), #fff;
   --ojt-surface: #fff;
   --ojt-line: #dce4ef;
   --ojt-ink: #111827;
@@ -849,9 +851,9 @@ body {
   --ojt-banner-badge-line: color-mix(in srgb, var(--ojt-menu-accent) 70%, transparent);
 }
 
-.enterprise-dashboard-shell {
-  color: var(--ojt-ink);
-  background: var(--ojt-dashboard-bg);
+.enterprise-shell {
+  background: var(--ojt-workspace-bg);
+  background-attachment: fixed;
 }
 
 @keyframes enterprise-sidebar-content {
