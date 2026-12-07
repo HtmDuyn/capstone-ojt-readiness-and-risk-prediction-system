@@ -10,7 +10,7 @@ const riskBands = [
   { level: 'HIGH', label: 'Cao', color: '#f43f5e' },
 ] as const;
 
-export function RiskLevelChart({ level }: { level: RiskLevel }) {
+export function RiskLevelChart({ level, compact = false }: { level: RiskLevel; compact?: boolean }) {
   const reducedMotion = useReducedMotion();
   const active = riskBands.find(band => band.level === level);
   // Equal sectors represent categories, rather than a numerical risk score.
@@ -18,11 +18,11 @@ export function RiskLevelChart({ level }: { level: RiskLevel }) {
     name: band.label, value: 1, fill: active ? band.color : '#cbd5e1',
     opacity: !active || band.level === level ? 1 : 0.2,
   }));
-  return <div className="mt-4">
-    <div className="relative mx-auto h-[136px] w-full max-w-[240px]">
+  return <div className={compact ? '' : 'mt-4'}>
+    <div className={`relative mx-auto w-full max-w-[240px] ${compact ? 'h-[116px]' : 'h-[136px]'}`}>
       <ChartContainer config={{}} className="h-full w-full aspect-auto" role="img" aria-label={'Mức cảnh báo OJT: ' + (riskTheme[level]??riskTheme.INSUFFICIENT_DATA).label}>
         <PieChart accessibilityLayer>
-          <Pie data={data} dataKey="value" nameKey="name" cx="50%" cy="82%" innerRadius={78} outerRadius={98}
+          <Pie data={data} dataKey="value" nameKey="name" cx="50%" cy="82%" innerRadius={compact ? 67 : 78} outerRadius={compact ? 85 : 98}
             startAngle={180} endAngle={0} paddingAngle={5} cornerRadius={6} stroke="none"
             isAnimationActive={!reducedMotion} animationDuration={650} />
         </PieChart>
@@ -32,7 +32,7 @@ export function RiskLevelChart({ level }: { level: RiskLevel }) {
         <p className="mt-1 text-base font-bold" style={{ color: active?.color ?? '#64748b' }}>{active?.label ?? 'Chưa đủ dữ liệu'}</p>
       </div>
     </div>
-    <div aria-hidden="true" className="mt-1 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-slate-600">
+    <div aria-hidden="true" className={`mt-1 flex flex-wrap justify-center gap-y-1 text-xs text-slate-600 ${compact ? 'gap-x-2.5' : 'gap-x-4'}`}>
       {riskBands.map(band => <span key={band.level} className={'inline-flex items-center gap-1.5 ' + (band.level === level ? 'font-semibold text-slate-900' : '')}><span className="size-2 rounded-full" style={{ backgroundColor: band.color }} />{band.label}</span>)}
     </div>
   </div>;
