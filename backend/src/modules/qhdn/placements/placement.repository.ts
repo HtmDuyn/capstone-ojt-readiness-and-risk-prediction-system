@@ -1,10 +1,15 @@
 import type { PoolClient } from 'pg';
 import { recruitmentAccessSql } from '../../eligibility/recruitment-roster/recruitment-roster.repository';
+import { hasPendingJobApplicationSql } from '../../students/applications/ojt-application.repository';
 import { coordinationSlotsSql } from './placement-slots.repository';
 
 const currentCompanyPositionSql = `p."DeletedAt" IS NULL AND p."ArchivedAt" IS NULL
   AND e."Status"='ACTIVE' AND e."DeletedAt" IS NULL`;
 const coordinationPositionStatusSql = `p."Status"<>'ARCHIVED'`;
+const openRecruitmentRoundSql = `"Status"='OPEN' AND "StartsAt"<=statement_timestamp() AND COALESCE("ResultsEndsAt","EndsAt")>statement_timestamp()`;
+const rejectionFromDeadlineSql = (applicationId: string) => `EXISTS (
+  SELECT 1 FROM "ApplicationEvents" ev WHERE ev."ApplicationID"=${applicationId} AND ev."Action"='AUTO_REJECT_RESPONSE_DEADLINE'
+)`;
 
 export async function placementSchemaReady(c:PoolClient){
  const ready=(await c.query(`SELECT to_regclass('public."OJTActualReceipts"') IS NOT NULL AS ready`)).rows[0].ready;
@@ -14,7 +19,9 @@ export async function placementSchemaReady(c:PoolClient){
 export async function findPlacementContext(c:PoolClient,semesterId:number){
  return (await c.query(`SELECT count(*)::int AS "roundCount",max("EndsAt") AS "lastEndAt",
   count(*) FILTER(WHERE "EndsAt">clock_timestamp() OR "ResultsFinalizedAt" IS NULL)::int AS unfinished,
-  COALESCE(bool_or(COALESCE("ResultsEndsAt","EndsAt")<=clock_timestamp()) FILTER (WHERE "RoundNumber"=1),false) AS "firstRoundEnded"
+  COALESCE(bool_or(COALESCE("ResultsEndsAt","EndsAt")<=statement_timestamp()) FILTER (WHERE "RoundNumber"=1 AND "Status" IN ('OPEN','CLOSED')),false) AS "firstRoundEnded",
+  COALESCE(bool_or(${openRecruitmentRoundSql}) FILTER (WHERE "RoundNumber"=1),false) AS "firstRoundOpen",
+  COALESCE(bool_or(${openRecruitmentRoundSql}),false) AS "hasOpenRecruitmentRound"
   ,((count(*)>0 AND bool_and(COALESCE("ApplicationEndsAt","EndsAt")<=clock_timestamp()))
    OR (EXISTS(SELECT 1 FROM "OJTRegistrationWindows" rw WHERE rw."OJTSemesterID"=$1 AND rw."EndsAt"<=clock_timestamp())
     AND NOT EXISTS(SELECT 1 FROM "OJTRegistrationWindows" rw WHERE rw."OJTSemesterID"=$1 AND rw."EndsAt">clock_timestamp()))) AS "applicationDeadlinePassed"
@@ -24,11 +31,14 @@ export async function findPlacementContext(c:PoolClient,semesterId:number){
 export async function findPlacementBoard(c:PoolClient,semesterId:number){
   const items=(await c.query(`SELECT s."StudentID" AS id,s."StudentCode" AS "studentCode",u."FullName" AS "fullName",r."RegistrationID" AS "registrationId",r."Status" AS "registrationStatus",
    latest."CoordinationID" AS "coordinationId",latest."Decision" AS decision,latest."RejectReason" AS "rejectReason",
+   latest."ApplicationID" AS "linkedApplicationId",${hasPendingJobApplicationSql('s."StudentID"', '$1')} AS "hasPendingJobApplication",
+   ${rejectionFromDeadlineSql('COALESCE(latest."ApplicationID", CASE WHEN latest."Decision" IS NULL THEN application."ApplicationID" END)')} AS "rejectionFromDeadline",
    application."ApplicationID" AS "applicationId",application."Status" AS "applicationStatus",
    (s."Status"='ACTIVE' AND u."Status"='ACTIVE') AS "isActive",
    (EXISTS(SELECT 1 FROM "StudentEnterpriseCoordination" co JOIN "OJTRegistrations" reg USING("RegistrationID") WHERE reg."StudentID"=s."StudentID" AND co."OJTSemesterID"=$1 AND UPPER(COALESCE(co."Decision",'')) IN ('ACCEPTED','ACCEPT','APPROVED'))
     OR EXISTS(SELECT 1 FROM "JobApplications" app WHERE app."StudentID"=s."StudentID" AND app."OJTSemesterID"=$1 AND app."Status"='ACCEPTED')) AS "hasConfirmedPlace",
-   (UPPER(COALESCE(latest."Decision",'')) IN ('REJECTED','REJECT') AND EXISTS(SELECT 1 FROM "ApplicationEvents" ev WHERE ev."ApplicationID"=latest."ApplicationID" AND ev."Action"='AUTO_REJECT_RESPONSE_DEADLINE')) AS "needsFollowUp",latest."Source" AS source,latest."PositionID" AS "positionId",
+   (${hasPendingJobApplicationSql('s."StudentID"', '$1', 'expired')}
+    OR (UPPER(COALESCE(latest."Decision",'')) IN ('REJECTED','REJECT') AND ${rejectionFromDeadlineSql('latest."ApplicationID"')})) AS "needsFollowUp",latest."Source" AS source,latest."PositionID" AS "positionId",
    p."Title" AS "positionTitle",latest."EnterpriseID" AS "companyId",e."Name" AS "companyName",receipt."ReceivedAt" AS "receivedAt",receipt."Reason" AS "receiptReason",receipt."ExceededCapacity" AS "exceededCapacity",(SELECT "FullName" FROM "Users" WHERE "UserID"=receipt."ReceivedBy") AS "receivedByName",
    EXISTS(SELECT 1 FROM "InternshipAssignments" a JOIN "StudentEnterpriseCoordination" ac ON ac."CoordinationID"=a."CoordinationID"
     WHERE a."StudentID"=s."StudentID" AND ac."OJTSemesterID"=$1 AND COALESCE(upper(a."Status"),'ASSIGNED') NOT IN ('CANCELLED','CANCELED')) AS "hasAssignment",
@@ -112,13 +122,15 @@ export const lockStudentRegistration = (c:PoolClient, params: any[]) =>
   c.query('SELECT * FROM "OJTRegistrations" WHERE "StudentID"=$1 AND "OJTSemesterID"=$2 FOR UPDATE', params);
 
 export const lockLatestStudentCoordination = (c:PoolClient, params: any[]) =>
-  c.query('SELECT * FROM "StudentEnterpriseCoordination" WHERE "RegistrationID"=$1 ORDER BY "CoordinationID" DESC LIMIT 1 FOR UPDATE', params);
+  c.query(`SELECT co.*,${rejectionFromDeadlineSql('co."ApplicationID"')} AS "rejectionFromDeadline"
+    FROM "StudentEnterpriseCoordination" co WHERE "RegistrationID"=$1 ORDER BY "CoordinationID" DESC LIMIT 1 FOR UPDATE OF co`, params);
 
-export const findStudentApplication = (c:PoolClient, params: any[]) =>
-  c.query(`
-    SELECT "ApplicationID", "Status" FROM "JobApplications" WHERE "StudentID"=$1 AND "OJTSemesterID"=$2
-    ORDER BY CASE WHEN "ApplicationID"=$3 THEN 0 ELSE 1 END, "ApplicationID" DESC LIMIT 1
-  `, params);
+export async function findLatestPlacementApplication(c: PoolClient, studentId: number, semesterId: number, linkedApplicationId?: number | null) {
+  const { rows } = await c.query(`SELECT app."Status" AS "applicationStatus",${rejectionFromDeadlineSql('app."ApplicationID"')} AS "rejectionFromDeadline"
+    FROM "JobApplications" app WHERE app."StudentID"=$1 AND app."OJTSemesterID"=$2
+    ORDER BY CASE WHEN app."ApplicationID"=$3 THEN 0 ELSE 1 END,app."ApplicationID" DESC LIMIT 1`, [studentId, semesterId, linkedApplicationId ?? null]);
+  return rows[0];
+}
 
 export const findAvailableCompanyPosition = (c:PoolClient, params: any[]) =>
   c.query(`SELECT p."PositionID" AS id FROM "InternshipPositions" p JOIN "Enterprises" e USING("EnterpriseID")

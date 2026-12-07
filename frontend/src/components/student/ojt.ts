@@ -20,6 +20,7 @@ const blockers: Record<string, string> = {
   ELIGIBILITY_CHECK_STALE: 'Kết quả xét điều kiện cần được cập nhật.',
   ELIGIBILITY_HANDOFF_STALE: 'Kết quả xét OJT đã cũ do dữ liệu học tập thay đổi; liên hệ Phòng Đào tạo để rà soát.',
   APPLICATION_ALREADY_IN_PROCESS: 'Bạn đang có một hồ sơ chờ doanh nghiệp xác nhận. Chỉ được nộp tiếp sau khi hồ sơ bị từ chối.',
+  QHDN_COORDINATION_EXISTS: 'QHDN đã điều phối bạn trong kỳ OJT này. Hãy liên hệ QHDN để được hỗ trợ về hồ sơ điều phối.',
   STUDENT_ALREADY_CONFIRMED: 'Bạn đã được xác nhận nơi thực tập trong kỳ nên không thể ứng tuyển mới, kể cả ở đợt bổ sung.',
   APPLICATION_ROUND_ALREADY_SUBMITTED: 'Bạn đã nộp hồ sơ tại vị trí này. Hãy chọn vị trí khác nếu còn hạn.',
   APPLICATION_POSITION_ALREADY_SUBMITTED: 'Bạn đã ứng tuyển vị trí này trong tin này. Hãy chọn vị trí khác, có thể trong cùng tin và cùng doanh nghiệp nếu còn hạn.',

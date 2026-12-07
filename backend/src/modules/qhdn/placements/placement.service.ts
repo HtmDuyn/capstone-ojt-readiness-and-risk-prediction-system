@@ -9,11 +9,13 @@ import { recordOjt202InProgress } from '../../academic/ojt-enrollment/ojt-course
 import { record } from '../../ojt-catalog/catalog-record.service';
 import { staff } from '../../ojt-catalog/staff.policy';
 import type { Row } from "../../ojt-registration/windows/window.types";
+import { expireRecruitmentResponses } from '../../recruitment/windows/round-policy';
 import { requireStudentAdmission } from '../../student-portal/admission.service';
+import { hasPendingJobApplication } from '../../students/applications/ojt-application.repository';
 import { audit } from '../../system/audit.repository';
 import { coordinationCompanies } from './placement-slots';
-import { bulkCoordinationBlockedReason,coordinationAvailability } from './placement.policy';
-import { findAvailableCompanyPosition,findPlacementBoard,findPlacementContext,findPlacementDashboardSummary,findPlacementSemester,findStudentApplication,hasExistingStudentPlacement,insertPlacementCoordination,insertPlacementRegistration,lockLatestStudentCoordination,lockPlacementStudent,lockStudentRegistration,placementSchemaReady,supersedeCoordination,withdrawPlacementApplication } from './placement.repository';
+import { bulkCoordinationBlockedReason,coordinationAvailability,isPendingCoordination } from './placement.policy';
+import { findAvailableCompanyPosition,findLatestPlacementApplication,findPlacementBoard,findPlacementContext,findPlacementDashboardSummary,findPlacementSemester,hasExistingStudentPlacement,insertPlacementCoordination,insertPlacementRegistration,lockLatestStudentCoordination,lockPlacementStudent,lockStudentRegistration,placementSchemaReady,supersedeCoordination,withdrawPlacementApplication } from './placement.repository';
 
 export async function requirePlacementSchema(c:PoolClient){
  const ready=await placementSchemaReady(c);
@@ -66,17 +68,20 @@ export async function supplementPlacement(body:unknown,actor:Actor){
   if (!activeCoordination) await assertOjtPathway(c,studentId,semesterId);
   if((await hasExistingStudentPlacement(c, [studentId,semesterId])).rowCount)throw invalid('Sinh viên đã có nơi thực tập trong kỳ này.',409,'ASSIGNMENT_EXISTS');
   let r=(await lockStudentRegistration(c, [studentId,semesterId])).rows[0];
-  const previous = r && (await lockLatestStudentCoordination(c, [r.RegistrationID])).rows[0];
-  const pending = ['PENDING', 'WAITING', 'WAITING_RESPONSE'].includes(previous?.Decision?.trim().toUpperCase());
+  let previous = r && (await lockLatestStudentCoordination(c, [r.RegistrationID])).rows[0];
+  let pending = isPendingCoordination(previous?.Decision);
   if(pending && previous.Source?.startsWith('QHDN_')){
    if((companyId!==null?previous.EnterpriseID===companyId:previous.PositionID===positionId)&&previous.Source===source&&previous.CoordinationReason===reason)return {...previous,replayed:true};
    if(companyId===null)throw invalid('Sinh viên đang chờ doanh nghiệp phản hồi điều phối trước.',409,'COORDINATION_PENDING');
   }
   const context = await placementContext(c,semesterId);
-  const application = companyId === null ? null : (await findStudentApplication(c, [studentId, semesterId, previous?.ApplicationID ?? null])).rows[0];
-  const state = { decision: previous?.Decision, source: previous?.Source };
+  const application = context.hasOpenRecruitmentRound && !previous?.Decision
+    ? await findLatestPlacementApplication(c,studentId,semesterId,previous?.ApplicationID) : undefined;
+  const state = { decision: previous?.Decision, source: previous?.Source, rejectionFromDeadline: previous?.rejectionFromDeadline,
+    ...application,
+    hasPendingJobApplication: (companyId !== null || context.hasOpenRecruitmentRound) && await hasPendingJobApplication(c,studentId,semesterId) };
   const blockedReason = companyId !== null
-    ? bulkCoordinationBlockedReason({ ...state, applicationStatus: application?.Status, isFreshEligible: true }, context)
+    ? bulkCoordinationBlockedReason({ ...state, linkedApplicationId: previous?.ApplicationID, isFreshEligible: true }, context)
     : coordinationAvailability({ ...state,
       isFreshEligible:source==='QHDN_COORDINATION'&&(activeCoordination||admission.source==='SAVED_ELIGIBILITY')&&admission.status==='ELIGIBLE'&&!admission.isStale,
     }, context).coordinationBlockedReason;
@@ -88,14 +93,19 @@ export async function supplementPlacement(body:unknown,actor:Actor){
   }
   const p=await record(c,'positions',positionId!),company=await record(c,'companies',p.EnterpriseID);
   if(p.OJTSemesterID!==semesterId||p.DeletedAt||p.ArchivedAt||company.Status!=='ACTIVE'||company.DeletedAt||p.Status==='ARCHIVED')throw invalid('Vị trí hoặc doanh nghiệp không phù hợp với kỳ OJT.',409);
+  if (companyId !== null && await hasPendingJobApplication(c,studentId,semesterId,'expired')) {
+   await expireRecruitmentResponses(c);
+   previous = r && (await lockLatestStudentCoordination(c, [r.RegistrationID])).rows[0];
+   pending = isPendingCoordination(previous?.Decision);
+  }
   if(!r)r=(await insertPlacementRegistration(c, [studentId,semesterId,s.ProgramID,actor.userId,activeCoordination ? {activeQhdnCoordination:true} : null])).rows[0];
   await recordOjt202InProgress(c,studentId,semesterId,actor.userId);
   if(pending){
    await supersedeCoordination(c, [previous.CoordinationID]);
    await audit(c,actor.userId,'StudentEnterpriseCoordination',previous.CoordinationID,'SUPERSEDE_FOR_COORDINATION',previous,{reason},reason);
   }
-  const previousApplicationId = (pending ? previous.ApplicationID : null) ?? application?.ApplicationID;
-  if(previousApplicationId)await withdrawPlacementApplication(c, [previousApplicationId,reason,actor.userId]);
+  if (companyId === null && pending && previous.ApplicationID)
+   await withdrawPlacementApplication(c, [previous.ApplicationID,reason,actor.userId]);
   const row=(await insertPlacementCoordination(c, [r.RegistrationID,semesterId,p.EnterpriseID,positionId,actor.userId,previous?.CoordinationID??null,source,reason])).rows[0];
   await audit(c,actor.userId,'StudentEnterpriseCoordination',row.CoordinationID,'QHDN_SUPPLEMENT',null,row,reason);
   return row;

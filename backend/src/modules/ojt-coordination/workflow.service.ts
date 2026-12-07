@@ -14,6 +14,9 @@ import { occupied,refreshSlots } from '../recruitment/capacity/position-capacity
 import { assertPublishedPosition } from '../recruitment/recruitment-record.service';
 import { assertPostPhase } from '../recruitment/windows/round-policy';
 import { studentAdmission } from '../student-portal/admission.service';
+import { openRoundCoordinationBlockedReason } from '../qhdn/placements/placement.policy';
+import { findLatestPlacementApplication, findPlacementContext, lockLatestStudentCoordination } from '../qhdn/placements/placement.repository';
+import { hasPendingJobApplication } from '../students/applications/ojt-application.repository';
 import { createInternshipAssignment,findCoordinationReplay,findCurrentEligibility,findLatestCoordinationId,findMatchingJobApplication,findRegistrationHandoff,hasActiveAssignment,hasAssignmentResult,hasCoordination,hasJobApplication,hasOfficialResult,hasSubmittedEvaluation,lockCoordinationDecision,lockDecisionPosition,notifyRejectedStudent,saveCoordinationDecision,saveJobApplicationDecision } from './workflow.repository';
 
 const accepted=(value:unknown)=>['ACCEPTED','ACCEPT','APPROVED'].includes(String(value).toUpperCase());
@@ -90,6 +93,14 @@ export async function coordinate(body:unknown,actor:Actor,previousId?:number){
     const previous=previousId?await record(c,'coordinations',previousId):null;
     const r=await registration(c,previous?.RegistrationID??registrationId!);
     await noAssignment(c,r);
+    const context = await findPlacementContext(c,r.OJTSemesterID);
+    if (context.hasOpenRecruitmentRound) {
+      const latest = (await lockLatestStudentCoordination(c,[r.RegistrationID])).rows[0];
+      const application = !latest?.Decision ? await findLatestPlacementApplication(c,r.StudentID,r.OJTSemesterID,latest?.ApplicationID) : undefined;
+      const blockedReason = openRoundCoordinationBlockedReason({ decision:latest?.Decision, rejectionFromDeadline:latest?.rejectionFromDeadline,
+        ...application, hasPendingJobApplication:await hasPendingJobApplication(c,r.StudentID,r.OJTSemesterID) }, context);
+      if (blockedReason) throw invalid(blockedReason,409,'COORDINATION_NOT_READY');
+    }
     if(previous){await latest(c,r,previousId!);if(!rejected(previous.Decision))throw invalid('Only rejected coordinations can be reassigned.',409,'COORDINATION_NOT_REJECTED');if(previous.PositionID===positionId)throw invalid('Choose a different position for reassignment.');}
     else if((await hasCoordination(c, [r.RegistrationID])).rowCount)throw invalid('Coordination already exists. Use reassign after rejection.',409,'COORDINATION_EXISTS');
     const p=await availablePosition(c,positionId,r.OJTSemesterID);
