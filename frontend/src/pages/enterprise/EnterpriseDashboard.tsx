@@ -1,10 +1,6 @@
 import React, { useEffect, useId, useMemo, useState } from 'react';
 import {
-  BriefcaseBusiness,
   CalendarClock,
-  CheckCircle2,
-  ClipboardList,
-  UserRoundPlus,
   Users,
 } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, LabelList, XAxis, YAxis } from 'recharts';
@@ -179,15 +175,15 @@ export const EnterpriseDashboard: React.FC = () => {
   );
   const statCards = [
     { label: 'Hồ sơ chờ duyệt', value: profileError ? undefined : summary?.pendingCandidates,
-      detail: 'Hồ sơ đang chờ phản hồi', icon: Users, to: '/enterprise/candidates' },
+      detail: 'Hồ sơ đang chờ phản hồi', to: '/enterprise/candidates' },
     { label: 'Đang theo dõi', statKey: 'Đã tiếp nhận', value: profileError ? undefined : summary?.activeInterns,
-      detail: 'Đã chấp nhận hoặc phân công, chưa có điểm', icon: ClipboardList, to: '/enterprise/interns' },
+      detail: 'Đã chấp nhận hoặc phân công, chưa có điểm', to: '/enterprise/interns' },
     { label: 'Đã có điểm OJT', statKey: 'Đã hoàn thành', value: profileError ? undefined : summary?.completedInterns,
-      detail: 'Có điểm đánh giá đã nộp', icon: CheckCircle2, to: '/enterprise/interns' },
+      detail: 'Có điểm đánh giá đã nộp', to: '/enterprise/interns' },
     { label: 'Tin tuyển dụng', value: statsLoading || statsError ? undefined : dashboardStats.totalRecruitmentPosts,
-      detail: statsLoading || statsError ? '—' : `${dashboardStats.publishedRecruitmentPosts} tin đang hiển thị`, icon: BriefcaseBusiness, to: '/enterprise/jobs' },
+      detail: statsLoading || statsError ? '—' : `${dashboardStats.publishedRecruitmentPosts} tin đang hiển thị`, to: '/enterprise/jobs' },
     { label: 'Chỗ còn tuyển', statKey: 'Vị trí còn trống', value: statsLoading || statsError ? undefined : dashboardStats.remainingPositions,
-      detail: 'Trong các tin đang tuyển', icon: UserRoundPlus, to: '/enterprise/jobs' },
+      detail: 'Trong các tin đang tuyển', to: '/enterprise/jobs' },
   ];
 
   return (
@@ -207,7 +203,7 @@ export const EnterpriseDashboard: React.FC = () => {
       <section aria-labelledby="enterprise-stat-heading">
         <h2 id="enterprise-stat-heading" className="mb-3 text-lg font-semibold tracking-tight">Chỉ số OJT</h2>
         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
-          {statCards.map(({ icon: Icon, ...stat }) => (
+          {statCards.map(stat => (
             <div key={stat.statKey ?? stat.label} className="relative min-w-0 rounded-xl border border-[var(--ojt-line)] bg-[var(--ojt-surface)] p-3 last:col-span-2 hover:border-[var(--ojt-focus)] sm:p-4 xl:last:col-span-1">
               <dt className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                 <Link
@@ -218,9 +214,6 @@ export const EnterpriseDashboard: React.FC = () => {
                 >
                   {stat.label}
                 </Link>
-                <span className="hidden size-8 shrink-0 place-items-center rounded-lg bg-[var(--ojt-menu-accent-bg)] text-[var(--ojt-menu-accent-ink)] min-[390px]:grid">
-                  <Icon aria-hidden="true" size={16} />
-                </span>
               </dt>
               <dd>
                 <p className="text-2xl font-semibold leading-tight tracking-tight sm:text-3xl">{stat.value ?? '—'}</p>

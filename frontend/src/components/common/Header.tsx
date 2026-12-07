@@ -77,7 +77,7 @@ export const Header: React.FC<HeaderProps> = ({
   }, []);
 
   return (
-    <header className={`${sticky ? 'sticky top-0' : 'relative'} z-30 flex items-center justify-between gap-4 px-4 sm:px-8 py-3.5 bg-white/70 backdrop-blur-xl border-b border-white/60 shadow-xs text-slate-800`}>
+    <header className={`${sticky ? 'sticky top-0' : 'relative'} z-30 flex items-center justify-between gap-4 px-4 py-2 sm:px-8 bg-white/70 backdrop-blur-xl border-b border-white/60 shadow-xs text-slate-800`}>
       {/* Left: Mobile menu toggle + Search bar */}
       <div className="flex items-center gap-3 flex-1 max-w-xl">
         {showMobileMenu && <button
@@ -145,10 +145,10 @@ export const Header: React.FC<HeaderProps> = ({
                 <img
                   src={currentUser.avatar}
                   alt={currentUser.fullName}
-                  className="w-9 h-9 sm:w-10 sm:h-10 rounded-full object-cover ring-2 ring-orange-500/40 shadow-xs"
+                  className="w-8 h-8 sm:w-9 sm:h-9 rounded-full object-cover ring-2 ring-orange-500/40 shadow-xs"
                 />
               ) : (
-                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-orange-100 text-sm font-bold text-orange-700 ring-2 ring-orange-500/40 shadow-xs sm:h-10 sm:w-10" aria-label={currentUser.fullName}>
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-orange-100 text-sm font-bold text-orange-700 ring-2 ring-orange-500/40 shadow-xs sm:h-9 sm:w-9" aria-label={currentUser.fullName}>
                   {currentUser.fullName.trim().charAt(0).toUpperCase() || '?'}
                 </span>
               )}

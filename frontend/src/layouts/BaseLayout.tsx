@@ -111,7 +111,7 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
             showNotifications={showNotifications}
             showLanguage={!isAdmin && !isEducation && !hideHeaderTools}
             onOpenMobileMenu={() => setMobileMenuOpen(true)}
-            sticky={!isEnterprise}
+            sticky
             showMobileMenu={!isEnterprise}
             onLogout={handleLogout}
             showSearch={
