@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ArrowRightLeft, Eye, CircleX, BadgeCheck, Clock3, UserRound, Target, Users, BriefcaseBusiness, TriangleAlert, ChevronDown, Star } from 'lucide-react';
-import API from '@/services/apiService';
 import { PageBanner } from '@/components/common/PageBanner';
 import { WorkflowModal, workflowInput, workflowPrimary, workflowSecondary } from '@/components/qhdn/StudentWorkflowUi';
 import { Field, Notice, Pager, errorMessage } from '@/components/qhdn/QhdnUi';
@@ -11,7 +10,7 @@ import { notifyQhdn } from '@/utils/qhdn/qhdnToast';
 import { summarizeCoordinationCompanies, summarizePlacementCompanies } from '@/utils/qhdn/qhdnCompanySummary';
 import { paginateItems, selectPage } from '@/utils/qhdn/qhdnPagination';
 import { loadAllPages } from '@/utils/shared/loadAllPages';
-import { getCoordinationStudentsPage, listPositions } from '@/services/qhdnService';
+import { getCoordinationStudentsPage, listPositions, submitQhdnBulkPlacements, submitQhdnPlacement } from '@/services/qhdnService';
 import { useQhdnCacheRefresh } from '@/hooks/qhdn/useQhdnCacheRefresh';
 import type { QhdnCoordinationHistoryEntry } from '@/types/qhdn/qhdnTypes';
 
@@ -186,30 +185,32 @@ export default function QhdnOjtCoordination() {
     setCompleted(0);
     const form = new FormData(e.currentTarget);
     try {
-        if (task.students.some(student => !student.ojtSemesterId || student.ojtSemesterId !== task.students[0].ojtSemesterId))
-          throw new Error('Chỉ điều phối các sinh viên có cùng kỳ OJT.');
-        const companyId=Number(form.get('companyId'));
-        if(task.bulk){
-          if (checkingPositions || !taskCompany || taskCompany.id !== companyId) throw new Error('Chọn doanh nghiệp có vị trí tiếp nhận trong kỳ OJT này.');
-        }
-        const result = await coordinateBatch(task.students, student => API.post('/qhdn/placements', {
-          studentId: student.id, ojtSemesterId: Number(student.ojtSemesterId),
-          ...(task.bulk?{companyId}:{positionId:Number(form.get('positionId'))}), source: form.get('source'), reason: form.get('reason'),
-        }), setCompleted);
-        setSelectedIds(previous => new Set([...previous].filter(id => !result.succeeded.some(student => coordinationStudentKey(student) === id))));
-        const sentCount = result.succeeded.length;
-        const failedCount = result.failed.length;
-        refresh();
-        if (failedCount) {
-          if (sentCount) {
-            notifyQhdn(`Đã gửi ${sentCount} hồ sơ đến doanh nghiệp. ${failedCount} hồ sơ chưa gửi được.`, 'warning');
-          } else {
-            notifyQhdn(`Không gửi được ${failedCount} hồ sơ điều phối. Xem lỗi từng hồ sơ để thử lại.`, 'error');
-          }
-          setBatchErrors(result.failed.map(({ student, error }) => `${student.fullName} (${student.studentCode}): ${errorMessage(error)}`));
-          setTask({ students: result.failed.map(item => item.student),bulk:task.bulk });
-          return;
-        }
+      const ojtSemesterId = task.students[0]?.ojtSemesterId;
+      if (!ojtSemesterId || task.students.some(student => student.ojtSemesterId !== ojtSemesterId)) {
+        throw new Error('Chỉ điều phối các sinh viên có cùng kỳ OJT.');
+      }
+      const companyId = taskCompany?.id;
+      if (task.bulk && (checkingPositions || !companyId)) {
+        throw new Error('Chọn doanh nghiệp có vị trí tiếp nhận trong kỳ OJT này.');
+      }
+      const reason = String(form.get('reason') ?? '');
+      const result = await coordinateBatch(task.students, task.bulk && companyId
+        ? studentIds => submitQhdnBulkPlacements({ studentIds, ojtSemesterId, companyId, reason })
+        : ([studentId]) => submitQhdnPlacement({ studentId, ojtSemesterId, positionId: Number(form.get('positionId')), reason }), setCompleted);
+
+      // Chỉ giữ lại hồ sơ chưa có xác nhận thành công để tránh gửi lại cả danh sách.
+      const sent = new Set(result.succeeded.map(coordinationStudentKey));
+      setSelectedIds(previous => new Set([...previous].filter(id => !sent.has(id))));
+      const sentCount = result.succeeded.length;
+      const failedCount = result.failed.length;
+      refresh();
+      if (failedCount) {
+        const summary = sentCount ? `Đã gửi ${sentCount} hồ sơ đến doanh nghiệp.` : 'Chưa xác nhận được hồ sơ nào đã gửi thành công.';
+        notifyQhdn(`${summary} Xem kết quả của ${failedCount} hồ sơ còn lại để thử lại.`, sentCount ? 'warning' : 'error');
+        setBatchErrors(result.failed.map(({ student, error }) => `${student.fullName} (${student.studentCode}): ${errorMessage(error)}`));
+        setTask({ students: result.failed.map(item => item.student), bulk: task.bulk });
+        return;
+      }
       notifyQhdn(`Đã điều phối ${sentCount} sinh viên. Hồ sơ đang chờ doanh nghiệp phản hồi.`);
       setTask(null);
     } catch (e) { setError(errorMessage(e)); }
@@ -432,14 +433,13 @@ export default function QhdnOjtCoordination() {
     {task && <WorkflowModal wide title={task.bulk ? `Điều phối hàng loạt ${task.students.length} sinh viên` : 'Điều phối sinh viên đến doanh nghiệp'} busy={busy} onClose={() => setTask(null)}>
       <form onSubmit={submit} className="space-y-4">
         {error && <Notice>{error}</Notice>}
-        {batchErrors.length > 0 && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800"><p className="font-semibold">Có {batchErrors.length} hồ sơ chưa gửi được. Có thể gửi lại các hồ sơ này.</p><ul className="mt-2 max-h-40 list-disc space-y-1 overflow-y-auto pl-5">{batchErrors.map(item => <li key={item}>{item}</li>)}</ul></div>}
+        {batchErrors.length > 0 && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800"><p className="font-semibold">Có {batchErrors.length} hồ sơ chưa được xác nhận gửi thành công. Có thể thử lại các hồ sơ này.</p><ul className="mt-2 max-h-40 list-disc space-y-1 overflow-y-auto pl-5">{batchErrors.map(item => <li key={item}>{item}</li>)}</ul></div>}
         <div><p className="font-semibold text-slate-800">Danh sách điều phối ({task.students.length} sinh viên)</p><ul className="mt-2 max-h-40 space-y-1 overflow-y-auto rounded-xl bg-slate-50 p-3 text-sm text-slate-600">{task.students.map(student => <li key={student.id}>{student.fullName} · {student.studentCode}</li>)}</ul></div>
         <fieldset disabled={busy} className="min-w-0 space-y-4">
         <>
           <Notice>Hồ sơ điều phối được gửi ở trạng thái chờ phản hồi. Doanh nghiệp sẽ xác nhận việc tiếp nhận sinh viên.</Notice>
           {task.bulk?<>
             <p className="text-sm text-slate-500">Doanh nghiệp và lý do được áp dụng cho tất cả sinh viên đã chọn. Có thể điều phối vượt chỉ tiêu. Số thực nhận cập nhật khi doanh nghiệp đồng ý nhận.</p>
-            <input type="hidden" name="source" value="QHDN_COORDINATION"/>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Loại doanh nghiệp"><select className={workflowInput} value={taskCompanyTypeFilter} onChange={event => {
                 const nextFilter = event.target.value as CompanyTypeFilter;
@@ -456,7 +456,6 @@ export default function QhdnOjtCoordination() {
               </select></Field>
               <Field label={'Doanh nghiệp nhận hồ sơ · ' + (task.students[0].semesterName ?? 'Kỳ OJT')}>
                 <div className="relative">
-                  <input type="hidden" name="companyId" value={taskCompanyId} />
                   <button type="button" className={workflowInput + ' flex items-center justify-between gap-2 text-left'}
                     disabled={checkingPositions || !filteredTaskCompanies.length}
                     aria-haspopup="listbox" aria-expanded={taskCompanyDropdownOpen} aria-label="Chọn doanh nghiệp tiếp nhận"
@@ -488,13 +487,16 @@ export default function QhdnOjtCoordination() {
             {!checkingPositions && !legacyCheck?.error && !taskCompanies.length && <p className="text-sm text-amber-700">Không có doanh nghiệp nào có vị trí tiếp nhận trong kỳ OJT này.</p>}
             {!checkingPositions && taskCompanies.length > 0 && !filteredTaskCompanies.length && <p className="text-sm text-amber-700">Không có doanh nghiệp phù hợp với loại đã chọn.</p>}
           </>:<>
-            <input type="hidden" name="source" value="QHDN_COORDINATION"/>
             <Field label={'Doanh nghiệp và vị trí · ' + (task.students[0].semesterName ?? 'Kỳ OJT')}><select name="positionId" className={workflowInput} required defaultValue={String(taskBoard?.positions[0]?.id??'')}><option value="" disabled>Chọn doanh nghiệp / vị trí</option>{taskBoard?.positions.map(position => <option key={position.id} value={position.id}>{position.companyName} — {position.title} · Chỉ tiêu {position.capacity ?? 0}, thực nhận {position.actualCount}</option>)}</select></Field>
           </>}
         </>
         <Field label="Lý do điều phối"><textarea name="reason" defaultValue="Điều phối sinh viên theo nguyện vọng đăng ký và vị trí phù hợp với chuyên ngành đào tạo." className={workflowInput} required maxLength={2000} rows={3} /></Field>
         </fieldset>
-        <div className="flex justify-end gap-3"><button type="button" className={workflowSecondary} disabled={busy} onClick={() => setTask(null)}>Đóng</button><button className={workflowPrimary} disabled={busy || (task.bulk && (checkingPositions || !taskCompany))}>{busy ? `Đang điều phối ${completed}/${task.students.length}…` : `Xác nhận điều phối (${task.students.length})`}</button></div>
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          {busy && <p role="status" className="mr-auto text-sm text-slate-600">{completed ? `Đã xử lý ${completed}/${task.students.length} hồ sơ.` : 'Đang kiểm tra và gửi hồ sơ…'}</p>}
+          <button type="button" className={workflowSecondary} disabled={busy} onClick={() => setTask(null)}>Đóng</button>
+          <button className={workflowPrimary} disabled={busy || (task.bulk && (checkingPositions || !taskCompany))}>{busy ? 'Đang điều phối…' : `Xác nhận điều phối (${task.students.length})`}</button>
+        </div>
       </form>
     </WorkflowModal>}
   </div>;

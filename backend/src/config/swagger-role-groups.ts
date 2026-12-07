@@ -103,6 +103,7 @@ const accessGroups: { roles: RoleCode[]; operations: string[] }[] = [
     "GET /api/qhdn/placements",
     "GET /api/qhdn/placements/summary",
     "POST /api/qhdn/placements",
+    "POST /api/qhdn/placements/bulk",
     "POST /api/qhdn/placements/{id}/receive",
     "GET /api/qhdn/dashboard",
     "GET /api/qhdn/eligible-students",

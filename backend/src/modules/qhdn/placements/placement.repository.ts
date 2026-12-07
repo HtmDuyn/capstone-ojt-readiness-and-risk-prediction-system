@@ -135,7 +135,14 @@ export async function findLatestPlacementApplication(c: PoolClient, studentId: n
 export const findAvailableCompanyPosition = (c:PoolClient, params: any[]) =>
   c.query(`SELECT p."PositionID" AS id FROM "InternshipPositions" p JOIN "Enterprises" e USING("EnterpriseID")
     WHERE p."EnterpriseID"=$1 AND p."OJTSemesterID"=$2 AND ${currentCompanyPositionSql} AND ${coordinationPositionStatusSql}
-    ORDER BY ${coordinationSlotsSql} DESC,p."PositionID" LIMIT 1 FOR UPDATE OF p`, params);
+    ORDER BY ${coordinationSlotsSql} DESC,p."PositionID" LIMIT 1 FOR UPDATE OF p,e`, params);
+
+export async function findPlacementApplicationProgress(c: PoolClient, studentId: number, semesterId: number, includeExpired: boolean) {
+  const { rows } = await c.query<{ pending: boolean; expired: boolean }>(`SELECT
+    ${hasPendingJobApplicationSql('$1', '$2')} AS pending,
+    CASE WHEN $3 THEN ${hasPendingJobApplicationSql('$1', '$2', 'expired')} ELSE false END AS expired`, [studentId, semesterId, includeExpired]);
+  return rows[0];
+}
 
 export const insertPlacementRegistration = (c:PoolClient, params: any[]) =>
   c.query(`INSERT INTO "OJTRegistrations" ("StudentID","OJTSemesterID","ProgramID","Application","Status","SubmittedBy","PathwaySnapshot") VALUES ($1,$2,$3,'{}','SUBMITTED',$4,$5) RETURNING *`, params);

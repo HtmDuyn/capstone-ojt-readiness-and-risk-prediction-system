@@ -19,6 +19,7 @@ export function addRecruitmentOperations(spec:Spec) {
  add('get','/api/qhdn/placements','List handed-off students, coordination history and actual receipts',staff,{ojtSemesterId:id});
  add('get','/api/qhdn/placements/summary','Summarize placement counts for an OJT semester',staff,{ojtSemesterId:id});
  add('post','/api/qhdn/placements','QHDN điều phối đến một doanh nghiệp (companyId) hoặc một vị trí (positionId). Trong thời hạn của một đợt tuyển, chỉ điều phối hồ sơ đã bị doanh nghiệp từ chối.',staff,{}, {studentId:id,ojtSemesterId:id,positionId:id,companyId:id,source:{type:'string',enum:['QHDN_APPLICATION','QHDN_COORDINATION']},reason},['studentId','ojtSemesterId','source','reason']);
+ add('post','/api/qhdn/placements/bulk','QHDN điều phối một nhóm sinh viên cùng kỳ đến một doanh nghiệp và nhận kết quả từng hồ sơ',staff,{}, {studentIds:{type:'array',minItems:1,maxItems:10,items:id},ojtSemesterId:id,companyId:id,reason},['studentIds','ojtSemesterId','companyId','reason']);
  add('post','/api/qhdn/placements/{id}/receive','Record actual receipt after enterprise acceptance; exceeding capacity is allowed with a reason',staff,{},{reason},['reason']);
  const phaseKeys=['postingStartsAt','postingEndsAt','applicationStartsAt','applicationEndsAt','resultsStartsAt','resultsEndsAt'];
  const child={type:'object',additionalProperties:false,required:['name',...phaseKeys],properties:{name:text(150),...Object.fromEntries(phaseKeys.map(key=>[key,time]))}};
