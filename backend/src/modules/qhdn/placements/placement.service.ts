@@ -8,6 +8,7 @@ import { assertOjtPathway } from '../../academic/calendar/pathway.service';
 import { recordOjt202InProgress } from '../../academic/ojt-enrollment/ojt-course-enrollment.service';
 import { record } from '../../ojt-catalog/catalog-record.service';
 import { staff } from '../../ojt-catalog/staff.policy';
+import { notifyCoordination } from '../../ojt-coordination/coordination-notification.repository';
 import type { Row } from "../../ojt-registration/windows/window.types";
 import { expireRecruitmentResponses } from '../../recruitment/windows/round-policy';
 import { requireStudentAdmission } from '../../student-portal/admission.service';
@@ -148,7 +149,11 @@ export async function supplementPlacement(body: unknown, actor: Actor) {
     : { companyId: positiveId(input.companyId, 'companyId'), positionId: null };
   const source = enumValue(input.source, ['QHDN_APPLICATION', 'QHDN_COORDINATION'], 'source');
   const reason = requiredText(input.reason, 'reason', 2000);
-  return academicTransaction(async c => placeStudent(c, actor, studentId, destination, await placementWriteScope(c, semesterId), source, reason));
+  return academicTransaction(async c => {
+    const row = await placeStudent(c, actor, studentId, destination, await placementWriteScope(c, semesterId), source, reason);
+    if (!row.replayed) await notifyCoordination(c, [row.CoordinationID], 'COORDINATED');
+    return row;
+  });
 }
 
 const placementBatchLimit = 10;
@@ -169,11 +174,13 @@ export async function supplementPlacements(body: unknown, actor: Actor) {
     // Kiểm tra schema, học kỳ và lịch tuyển dụng một lần cho cả nhóm dưới cùng khóa học vụ.
     const scope = await placementWriteScope(c, semesterId);
     const items: PlacementBatchItem[] = [];
+    const notificationIds: number[] = [];
     for (const studentId of studentIds) {
       // Điểm lưu giúp hoàn tác riêng hồ sơ lỗi nghiệp vụ và giữ các hồ sơ gửi được.
       await c.query('SAVEPOINT placement_item');
       try {
-        await academicTransaction(client => placeStudent(client, actor, studentId, destination, scope, 'QHDN_COORDINATION', reason), c);
+        const row = await academicTransaction(client => placeStudent(client, actor, studentId, destination, scope, 'QHDN_COORDINATION', reason), c);
+        if (!row.replayed) notificationIds.push(row.CoordinationID);
         items.push({ studentId, success: true });
       } catch (error) {
         const status = (error as { statusCode?: number } | null)?.statusCode;
@@ -183,6 +190,7 @@ export async function supplementPlacements(body: unknown, actor: Actor) {
       }
       await c.query('RELEASE SAVEPOINT placement_item');
     }
+    await notifyCoordination(c, notificationIds, 'COORDINATED');
     return { items };
   });
 }

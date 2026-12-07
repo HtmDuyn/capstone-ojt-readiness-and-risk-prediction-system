@@ -17,7 +17,8 @@ import { studentAdmission } from '../student-portal/admission.service';
 import { openRoundCoordinationBlockedReason } from '../qhdn/placements/placement.policy';
 import { findLatestPlacementApplication, findPlacementContext, lockLatestStudentCoordination } from '../qhdn/placements/placement.repository';
 import { hasPendingJobApplication } from '../students/applications/ojt-application.repository';
-import { createInternshipAssignment,findCoordinationReplay,findCurrentEligibility,findLatestCoordinationId,findMatchingJobApplication,findRegistrationHandoff,hasActiveAssignment,hasAssignmentResult,hasCoordination,hasJobApplication,hasOfficialResult,hasSubmittedEvaluation,lockCoordinationDecision,lockDecisionPosition,notifyRejectedStudent,saveCoordinationDecision,saveJobApplicationDecision } from './workflow.repository';
+import { notifyCoordination } from './coordination-notification.repository';
+import { createInternshipAssignment,findCoordinationReplay,findCurrentEligibility,findLatestCoordinationId,findMatchingJobApplication,findRegistrationHandoff,hasActiveAssignment,hasAssignmentResult,hasCoordination,hasJobApplication,hasOfficialResult,hasSubmittedEvaluation,lockCoordinationDecision,lockDecisionPosition,saveCoordinationDecision,saveJobApplicationDecision } from './workflow.repository';
 
 const accepted=(value:unknown)=>['ACCEPTED','ACCEPT','APPROVED'].includes(String(value).toUpperCase());
 
@@ -109,13 +110,19 @@ export async function coordinate(body:unknown,actor:Actor,previousId?:number){
     if(!previous&&!application&&(await hasJobApplication(c, [r.RegistrationID])).rowCount)throw invalid('Chọn vị trí sinh viên đã ứng tuyển.',409,'APPLICATION_POSITION_MISMATCH');
     const after=await persist(c,'coordinations',{ApplicationID:application?.ApplicationID??null,RegistrationID:r.RegistrationID,OJTSemesterID:r.OJTSemesterID,EnterpriseID:p.EnterpriseID,PositionID:positionId,CoordinatedBy:actor.userId,Decision:'PENDING',PreviousCoordinationID:previousId??null});
     await log(c,'coordinations',null,after,actor,previous?'REASSIGN':'COORDINATE',reason,{idempotencyKey:key,requestHash:hash});
+    await notifyCoordination(c,[after.CoordinationID],'COORDINATED');
     return {...api('coordinations',after),replayed:false};
   });
 }
 
-export async function decision(id:number,body:unknown,actor:Actor,client?:PoolClient,companyApproval=false){
+type DecisionOptions = { client?: PoolClient; companyApproval?: boolean; notificationIds?: number[] };
+
+export async function decision(id:number,body:unknown,actor:Actor,options: DecisionOptions = {}){
+  const { client, companyApproval = false, notificationIds } = options;
   if(actor.roleCode!=='ENTERPRISE')throw invalid('Chỉ doanh nghiệp được xác nhận đồng ý hoặc từ chối sinh viên.',403,'FORBIDDEN');
-  const b=inputObject(body,['decision','reason']),value=enumValue(b.decision,['ACCEPTED','REJECTED'],'decision'),reason=requiredText(b.reason,'reason',value==='REJECTED'?300:2000);
+  const b=inputObject(body,['decision','reason']);
+  const value=enumValue(b.decision,['ACCEPTED','REJECTED'],'decision') as 'ACCEPTED' | 'REJECTED';
+  const reason=requiredText(b.reason,'reason',value==='REJECTED'?300:2000);
   return academicTransaction(async c=>{
     // These checks share the calendar write lock. Read them together instead of
     // paying a database round trip for each check on a remote PostgreSQL server.
@@ -148,9 +155,10 @@ export async function decision(id:number,body:unknown,actor:Actor,client?:PoolCl
     }
     if(before.ApplicationID)await saveJobApplicationDecision(c, [before.ApplicationID,value,actor.userId,reason]);
     await refreshSlots(c,before.PositionID);
-    if(value==='REJECTED')await notifyRejectedStudent(c, [id,r.StudentID,reason]);
-
-    await log(c,'coordinations',before,after,actor,'ENTERPRISE_DECISION',reason);return {...api('coordinations',after),replayed:false};
+    await log(c,'coordinations',before,after,actor,'ENTERPRISE_DECISION',reason);
+    if (notificationIds) notificationIds.push(id);
+    else await notifyCoordination(c,[id],value);
+    return {...api('coordinations',after),replayed:false};
   },client);
 }
 
