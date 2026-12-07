@@ -822,3 +822,97 @@ body {
   0%, 100% { opacity: .85; transform: translateY(0) scale(1); }
   50% { opacity: 1; transform: translateY(-4px) scale(1.2); }
 }
+
+/* Enterprise dashboard */
+:root {
+  --ojt-paper: #f7f9fc;
+  --ojt-dashboard-bg: #fffbf6;
+  --ojt-surface: #fff;
+  --ojt-line: #dce4ef;
+  --ojt-ink: #111827;
+  --ojt-muted: #475569;
+  --ojt-accent: #1e40af;
+  --ojt-danger: #8f3030;
+  --ojt-warning: #794710;
+  --ojt-focus: #2563eb;
+  --ojt-menu-accent: #ea580c;
+  --ojt-menu-accent-ink: #9a3412;
+  --ojt-menu-accent-bg: #fff1e5;
+  --ojt-banner: var(--ojt-ink);
+  --ojt-banner-wash:
+    radial-gradient(ellipse at 100% 135%, color-mix(in srgb, var(--ojt-menu-accent) 30%, transparent), transparent 58%),
+    radial-gradient(ellipse at 96% 0%, rgb(37 99 235 / 0.62), transparent 62%),
+    radial-gradient(ellipse at 71% 122%, rgb(14 116 170 / 0.45), transparent 62%),
+    linear-gradient(108deg, var(--ojt-banner) 24%, #172554 100%);
+  --ojt-banner-text: #dbeafe;
+  --ojt-banner-badge: color-mix(in srgb, var(--ojt-menu-accent) 16%, transparent);
+  --ojt-banner-badge-line: color-mix(in srgb, var(--ojt-menu-accent) 70%, transparent);
+}
+
+.enterprise-dashboard-shell {
+  color: var(--ojt-ink);
+  background: var(--ojt-dashboard-bg);
+}
+
+@keyframes enterprise-sidebar-content {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.enterprise-dashboard-shell :is(a, button):focus-visible {
+  outline: 2px solid var(--ojt-focus);
+  outline-offset: 3px;
+}
+
+.ojt-dashboard-panel {
+  @apply min-w-0 overflow-hidden rounded-xl border border-[var(--ojt-line)] bg-[var(--ojt-surface)];
+}
+
+.ojt-dashboard-charts {
+  --ojt-chart-strong: #1e3a8a;
+  --ojt-chart-mid: #2563eb;
+  --ojt-chart-light: #60a5fa;
+  --ojt-chart-cool: #0369a1;
+  --ojt-chart-slate: #526b94;
+  --ojt-chart-soft: #bfdbfe;
+  --ojt-chart-track: #e6eefc;
+}
+
+.ojt-dashboard-chart-details {
+  @apply mt-3 min-h-12;
+}
+
+.ojt-dashboard-chart-tooltip {
+  @apply w-full min-w-0 border-[var(--ojt-line)] bg-[var(--ojt-paper)] px-3 py-2 text-[var(--ojt-ink)] shadow-none;
+}
+
+.ojt-dashboard-heading,
+.ojt-dashboard-row {
+  @apply flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3 sm:px-5;
+}
+
+.ojt-dashboard-heading {
+  @apply min-h-[3.75rem] border-b border-[var(--ojt-line)];
+}
+
+.ojt-dashboard-row {
+  @apply min-h-12 text-sm;
+}
+
+.ojt-dashboard-message {
+  @apply px-4 py-4 text-sm leading-6 text-[var(--ojt-muted)] sm:px-5;
+}
+
+.ojt-dashboard-message[role='alert'] {
+  color: var(--ojt-danger);
+}
+
+.ojt-dashboard-link {
+  @apply inline-flex min-h-11 items-center rounded-md text-sm font-semibold text-[var(--ojt-accent)] hover:underline hover:underline-offset-4;
+}
+
+.enterprise-dashboard-shell .ojt-dashboard-row:focus-visible,
+.enterprise-dashboard-shell [data-stat-label]:focus-visible::after {
+  outline: 2px solid var(--ojt-focus);
+  outline-offset: -2px;
+}

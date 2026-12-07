@@ -28,6 +28,8 @@ interface HeaderProps {
   showSearch?: boolean;
   showNotifications?: boolean;
   showLanguage?: boolean;
+  sticky?: boolean;
+  showMobileMenu?: boolean;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -39,6 +41,8 @@ export const Header: React.FC<HeaderProps> = ({
   showSearch = true,
   showNotifications = true,
   showLanguage = true,
+  sticky = true,
+  showMobileMenu = true,
 }) => {
   const [profileOpen, setProfileOpen] = useState(false);
   const [lang, setLang] = useState<'VI' | 'EN'>('VI');
@@ -73,17 +77,17 @@ export const Header: React.FC<HeaderProps> = ({
   }, []);
 
   return (
-    <header className="sticky top-0 z-30 flex items-center justify-between gap-4 px-4 sm:px-8 py-3.5 bg-white/70 backdrop-blur-xl border-b border-white/60 shadow-xs text-slate-800">
+    <header className={`${sticky ? 'sticky top-0' : 'relative'} z-30 flex items-center justify-between gap-4 px-4 sm:px-8 py-3.5 bg-white/70 backdrop-blur-xl border-b border-white/60 shadow-xs text-slate-800`}>
       {/* Left: Mobile menu toggle + Search bar */}
       <div className="flex items-center gap-3 flex-1 max-w-xl">
-        <button
+        {showMobileMenu && <button
           type="button"
           onClick={onOpenMobileMenu}
           className="p-2 rounded-xl text-slate-600 hover:bg-orange-50 lg:hidden focus:outline-none cursor-pointer"
           aria-label="Open menu"
         >
           <MenuIcon size={22} />
-        </button>
+        </button>}
 
         {/* Search Input Bar */}
         {showSearch && (

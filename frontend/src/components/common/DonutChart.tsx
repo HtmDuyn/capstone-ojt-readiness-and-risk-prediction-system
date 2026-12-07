@@ -11,7 +11,7 @@ interface DonutSegment {
   gradientTo?: string;
 }
 
-export function DonutChart({ segments, children, label, className, innerRadius = '76%', unit = '', appearance = 'separated' }: {
+export function DonutChart({ segments, children, label, className, innerRadius = '76%', unit = '', appearance = 'separated', tooltipPortal, tooltipClassName }: {
   segments: DonutSegment[];
   children?: ReactNode;
   label: string;
@@ -19,6 +19,8 @@ export function DonutChart({ segments, children, label, className, innerRadius =
   innerRadius?: string;
   unit?: string;
   appearance?: 'separated' | 'continuous';
+  tooltipPortal?: HTMLElement | null;
+  tooltipClassName?: string;
 }) {
   const reducedMotion = useReducedMotion();
   const gradientId = `donut-gradient-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
@@ -40,9 +42,10 @@ export function DonutChart({ segments, children, label, className, innerRadius =
             <stop offset="100%" stopColor={segment.gradientTo} />
           </linearGradient>)}
         </defs>
-        {total > 0 && <ChartTooltip cursor={false} content={<ChartTooltipContent hideLabel
+        {total > 0 && <ChartTooltip cursor={false} portal={tooltipPortal} wrapperStyle={tooltipPortal ? { pointerEvents: 'none' } : undefined}
+          content={<ChartTooltipContent hideLabel className={tooltipClassName}
           formatter={(value, name) => <div className="flex w-full items-center justify-between gap-4">
-            <span className="max-w-52 break-words text-slate-500">{config[String(name)]?.label ?? name}</span>
+            <span className={cn('max-w-52 text-slate-500', tooltipPortal ? 'min-w-0 [overflow-wrap:anywhere]' : 'break-words')}>{config[String(name)]?.label ?? name}</span>
             <span className="whitespace-nowrap font-semibold tabular-nums text-slate-900">
               {Number(value).toLocaleString('vi-VN')}{unit && ` ${unit}`} · {Math.round(Number(value) / total * 100)}%
             </span>

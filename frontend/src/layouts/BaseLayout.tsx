@@ -16,6 +16,10 @@ export interface BaseLayoutProps {
   children?: React.ReactNode;
 }
 
+const enterpriseSidebarId = 'enterprise-sidebar';
+const enterpriseSidebarStorageKey = 'ojt.enterprise.sidebar';
+type SidebarSize = 'desktop' | 'mobile';
+
 export const BaseLayout: React.FC<BaseLayoutProps> = ({
   navItems,
   homePath = "/student/dashboard",
@@ -28,13 +32,36 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
   const navigate = useNavigate();
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [enterpriseSidebar, setEnterpriseSidebar] = useState(() => {
+    try {
+      return {
+        desktop: localStorage.getItem(`${enterpriseSidebarStorageKey}.desktop`) !== 'closed',
+        mobile: localStorage.getItem(`${enterpriseSidebarStorageKey}.mobile`) === 'open',
+      };
+    } catch {
+      return { desktop: true, mobile: false };
+    }
+  });
   const isEducation = user?.role === 'education';
   const isEnterprise = user?.role === 'enterprise';
+  const isEnterpriseDashboard = isEnterprise && location.pathname.replace(/\/$/, '') === homePath;
   const isQhdn = user?.role === 'qhdn';
   const isAdmin = user?.role === 'admin' || user?.roleCode === 'ADMIN';
   const hideHeaderTools = user?.role === 'enterprise' || user?.role === 'qhdn';
   const showNotifications = !isEducation && !isEnterprise && !isQhdn && user?.roleCode !== 'ADMIN' && user?.role !== 'admin';
   const RoleSidebar = isEducation ? EducationSidebar : Sidebar;
+
+  const changeEnterpriseSidebar = (size: SidebarSize, open: boolean) => {
+    setEnterpriseSidebar(current => ({ ...current, [size]: open }));
+    try {
+      localStorage.setItem(`${enterpriseSidebarStorageKey}.${size}`, open ? 'open' : 'closed');
+    } catch {
+      // The sidebar remains usable when browser storage is unavailable.
+    }
+    requestAnimationFrame(() => {
+      document.getElementById(`${enterpriseSidebarId}-${open ? 'close' : 'open'}-${size}`)?.focus({ preventScroll: true });
+    });
+  };
 
   const handleLogout = () => {
     logout();
@@ -51,8 +78,8 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
 
   return (
     <>
-      <div className="min-h-screen bg-[#f7f9ff] text-slate-800 flex flex-col antialiased selection:bg-orange-500 selection:text-white relative overflow-x-hidden">
-        <div className="app-background" aria-hidden="true" />
+      <div className={`relative flex min-h-screen flex-col antialiased selection:text-white ${isEnterpriseDashboard ? 'enterprise-dashboard-shell overflow-x-clip selection:bg-[var(--ojt-accent)]' : 'overflow-x-hidden bg-[#f7f9ff] text-slate-800 selection:bg-orange-500'}`}>
+        {!isEnterpriseDashboard && <div className="app-background" aria-hidden="true" />}
 
         {/* Điều hướng Sidebar */}
         <RoleSidebar
@@ -60,13 +87,20 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
           title={brandTitle}
           subtitle={brandSubtitle}
           homePath={homePath}
-          isOpenMobile={mobileMenuOpen}
-          onCloseMobile={() => setMobileMenuOpen(false)}
+          isOpenMobile={isEnterprise ? enterpriseSidebar.mobile : mobileMenuOpen}
+          onCloseMobile={() => isEnterprise ? changeEnterpriseSidebar('mobile', false) : setMobileMenuOpen(false)}
           onLogout={handleLogout}
+          {...(isEnterprise ? {
+            id: enterpriseSidebarId,
+            desktopOpen: enterpriseSidebar.desktop,
+            onCloseDesktop: () => changeEnterpriseSidebar('desktop', false),
+            onOpenDesktop: () => changeEnterpriseSidebar('desktop', true),
+            onOpenMobile: () => changeEnterpriseSidebar('mobile', true),
+          } : {})}
         />
 
         {/* Khu vực nội dung chính */}
-        <div className="relative z-10 lg:pl-[260px] flex flex-col min-h-screen flex-1 transition-all duration-300">
+        <div className={`relative z-10 flex min-h-screen min-w-0 flex-1 flex-col ${!isEnterprise || enterpriseSidebar.desktop ? 'lg:pl-[260px]' : 'lg:pl-14'} ${isEnterprise ? 'motion-safe:lg:transition-[padding-left] motion-safe:lg:duration-[260ms] motion-safe:lg:ease-[cubic-bezier(0.22,1,0.36,1)]' : 'transition-all duration-300'}`}>
           {/* Header trên cùng */}
           <Header
             user={resolvedUserSummary}
@@ -77,6 +111,8 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
             showNotifications={showNotifications}
             showLanguage={!isAdmin && !isEducation && !hideHeaderTools}
             onOpenMobileMenu={() => setMobileMenuOpen(true)}
+            sticky={!isEnterprise}
+            showMobileMenu={!isEnterprise}
             onLogout={handleLogout}
             showSearch={
               !hideHeaderTools &&
@@ -88,7 +124,7 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
           {/* Container chính thống nhất qua Dashboard & Modules */}
           <main className={`relative z-10 flex-1 px-4 sm:px-6 lg:px-8 py-6 w-full max-w-[1520px] mx-auto space-y-6 ${isEnterprise ? 'enterprise-workspace' : isQhdn ? 'qhdn-workspace' : ''}`}>
             {isEnterprise || isQhdn
-              ? <div key={location.pathname} className={isQhdn ? 'qhdn-page-transition' : 'enterprise-page-transition'}>{children || <Suspense fallback={<p role="status" className="py-8 text-center text-sm text-slate-500">Đang tải trang…</p>}><Outlet /></Suspense>}</div>
+              ? <div key={location.pathname} className={isQhdn ? 'qhdn-page-transition' : isEnterpriseDashboard ? undefined : 'enterprise-page-transition'}>{children || <Suspense fallback={<p role="status" className="py-8 text-center text-sm text-slate-500">Đang tải trang…</p>}><Outlet /></Suspense>}</div>
               : children || <Suspense fallback={<p role="status" className="py-8 text-center text-sm text-slate-500">Đang tải trang…</p>}><Outlet /></Suspense>}
 
             {/* Footer của Dashboard */}
