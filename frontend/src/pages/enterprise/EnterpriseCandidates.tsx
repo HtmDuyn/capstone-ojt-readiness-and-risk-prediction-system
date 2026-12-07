@@ -14,6 +14,7 @@ import { candidateFilterMetadata } from '@/utils/enterprise/candidateFilterMetad
 
 const candidateFilterInput = 'h-11 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 outline-none transition focus:border-orange-400 focus:ring-2 focus:ring-orange-100 disabled:bg-slate-50 disabled:text-slate-400';
 const candidateFilterLabel = 'mb-1.5 block text-xs font-semibold text-slate-600';
+const candidateIconAction = 'inline-flex size-10 items-center justify-center bg-transparent transition-opacity hover:opacity-75 active:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ojt-focus)] disabled:cursor-not-allowed disabled:opacity-40';
 const emptySummary: EnterpriseCandidateSummary = { totalStudents: 0, accepted: 0, rejected: 0, remainingSlots: 0 };
 const candidateCards = [
   { key: 'totalStudents', label: 'Tổng số sinh viên' },
@@ -561,9 +562,9 @@ export const EnterpriseCandidates: React.FC = () => {
                           onClick={() => setSelectedCandidate(c)}
                           aria-label={`Xem hồ sơ ${c.student.fullName}`}
                           title="Xem hồ sơ"
-                          className="inline-flex size-10 items-center justify-center active:opacity-80 rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:border-slate-300 hover:bg-slate-100"
+                          className={candidateIconAction + ' text-[var(--ojt-muted)]'}
                         >
-                          <Eye className="h-4 w-4" />
+                          <Eye size={14} />
                         </button>
                         {c.decision === 'PENDING' && c.isLatestCoordination && c.canRespond !== false && (
                           <>
@@ -573,9 +574,9 @@ export const EnterpriseCandidates: React.FC = () => {
                               disabled={decisionBusy || loading}
                               aria-label={`Tiếp nhận ${c.student.fullName}`}
                               title="Tiếp nhận"
-                              className="inline-flex size-10 items-center justify-center active:opacity-80 rounded-lg bg-emerald-600 text-white transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+                              className={candidateIconAction + ' text-emerald-700'}
                             >
-                              {singleLoadingId === c.id ? <Loader2 className="h-4 w-4 motion-safe:animate-spin" /> : <Check className="h-4 w-4" />}
+                              {singleLoadingId === c.id ? <Loader2 size={14} className="motion-safe:animate-spin" /> : <Check size={14} />}
                             </button>
                             <button
                               type="button"
@@ -583,9 +584,9 @@ export const EnterpriseCandidates: React.FC = () => {
                               disabled={decisionBusy || loading}
                               aria-label={`Từ chối ${c.student.fullName}`}
                               title="Từ chối"
-                              className="inline-flex size-10 items-center justify-center active:opacity-80 rounded-lg border border-rose-200 bg-rose-50 text-rose-600 transition-colors hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-50"
+                              className={candidateIconAction + ' text-[var(--ojt-danger)]'}
                             >
-                              <X className="h-4 w-4" />
+                              <X size={14} />
                             </button>
                           </>
                         )}
