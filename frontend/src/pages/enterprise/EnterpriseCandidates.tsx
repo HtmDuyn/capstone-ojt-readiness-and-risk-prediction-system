@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { PageBanner } from '@/components/common/PageBanner';
 import { CandidateDetailModal } from '@/components/enterprise/CandidateDetailModal';
-import { Users, Search, CheckCircle2, XCircle, Eye, Check, X, Loader2, AlertCircle, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Users, Search, CheckCircle2, XCircle, Eye, Check, X, Loader2, AlertCircle, ChevronLeft, ChevronRight, BriefcaseBusiness } from 'lucide-react';
 import { notifyEnterprise } from '@/utils/enterprise/enterpriseToast';
-import { enterpriseService, type EnterpriseCandidateItem, type EnterpriseCandidatePeriod, type EnterpriseAcceptancePreview } from '@/services/enterpriseService';
+import { enterpriseService, type EnterpriseCandidateItem, type EnterpriseCandidatePeriod, type EnterpriseAcceptancePreview, type EnterpriseCandidateSummary } from '@/services/enterpriseService';
 import { describeApiError } from '@/services/apiService';
 import { useEnterprise } from '@/contexts/EnterpriseContext';
 import { WorkflowModal, workflowInput, workflowPrimary, workflowSecondary } from '@/components/qhdn/StudentWorkflowUi';
@@ -14,6 +14,13 @@ import { candidateFilterMetadata } from '@/utils/enterprise/candidateFilterMetad
 
 const candidateFilterInput = 'h-10 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 outline-none transition focus:border-orange-400 focus:ring-2 focus:ring-orange-100 disabled:bg-slate-50 disabled:text-slate-400';
 const candidateFilterLabel = 'mb-1.5 block text-xs font-semibold text-slate-600';
+const emptySummary: EnterpriseCandidateSummary = { totalStudents: 0, accepted: 0, rejected: 0, remainingSlots: 0 };
+const candidateCards = [
+  { key: 'totalStudents', label: 'Tổng số sinh viên', icon: Users, tone: 'bg-indigo-50 text-indigo-700' },
+  { key: 'accepted', label: 'Đã nhận', icon: CheckCircle2, tone: 'bg-emerald-50 text-emerald-700' },
+  { key: 'rejected', label: 'Đã từ chối', icon: XCircle, tone: 'bg-rose-50 text-rose-700' },
+  { key: 'remainingSlots', label: 'Slot còn', icon: BriefcaseBusiness, tone: 'bg-orange-50 text-orange-700' },
+] as const;
 // Chỉ thao tác với hồ sơ còn chờ phản hồi và thuộc lần điều phối mới nhất.
 const eligible = (candidate: EnterpriseCandidateItem) =>
   candidate.decision === 'PENDING' && candidate.isLatestCoordination && candidate.canRespond !== false;
@@ -23,6 +30,7 @@ export const EnterpriseCandidates: React.FC = () => {
   const { error: profileError } = useEnterprise();
   const [candidates, setCandidates] = useState<EnterpriseCandidateItem[]>([]);
   const [candidateTotal,setCandidateTotal]=useState(0);
+  const [candidateSummary, setCandidateSummary] = useState<{ scope: string; data: EnterpriseCandidateSummary } | null>(null);
   const [candidateRounds,setCandidateRounds]=useState<Array<[string,string]>>([]);
   const [candidatePeriods, setCandidatePeriods] = useState<EnterpriseCandidatePeriod[]>([]);
   const [years, setYears] = useState<Array<{ id: number; code: string }>>([]);
@@ -138,6 +146,8 @@ export const EnterpriseCandidates: React.FC = () => {
     () => new Map(candidatePeriods.map(period => [period.ojtSemesterId, period.periodStatus])),
     [candidatePeriods]
   );
+  const summaryScope = `${semesterIds}:${selectedRoundId}`;
+  const summary = candidateSummary?.scope === summaryScope ? candidateSummary.data : null;
   const availableRounds = candidateRounds;
 
   // Tải danh sách năm học và đợt OJT trước để xác định phạm vi lọc hồ sơ.
@@ -180,6 +190,7 @@ export const EnterpriseCandidates: React.FC = () => {
     if (!semesterIds) {
       setCandidates([]);
       setCandidateTotal(0);
+      setCandidateSummary(periodsError ? null : { scope: summaryScope, data: emptySummary });
       setCandidateRounds([]);
       setLoading(false);
       return;
@@ -205,6 +216,7 @@ export const EnterpriseCandidates: React.FC = () => {
           setSelectedIds(previous => new Set([...previous].filter(id => !noLongerEligible.has(id))));
         }
         setCandidateTotal(res.data.total||0);
+        setCandidateSummary(res.data.summary ? { scope: summaryScope, data: res.data.summary } : null);
         setCandidateRounds((res.data.rounds||[]).map(round=>[round.id,round.name] as [string,string]));
       }
     } catch (err: unknown) {
@@ -215,7 +227,7 @@ export const EnterpriseCandidates: React.FC = () => {
     } finally {
       if (!controller.signal.aborted) setLoading(false);
     }
-  }, [periodsLoading, semesterIds, page, selectedYearId, filterStatus, debouncedSearchTerm, selectedRoundId, refreshCount]);
+  }, [periodsLoading, periodsError, semesterIds, page, selectedYearId, filterStatus, debouncedSearchTerm, selectedRoundId, summaryScope, refreshCount]);
 
   useEffect(() => {
     let active = true;
@@ -308,6 +320,17 @@ export const EnterpriseCandidates: React.FC = () => {
         description="Xem xét hồ sơ, tiếp nhận từng sinh viên hoặc xử lý nhiều hồ sơ cùng lúc. Kiểm tra chỉ tiêu trước khi xác nhận."
         badge="Ứng tuyển OJT"
       />
+
+      <section aria-label="Thống kê duyệt sinh viên" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {candidateCards.map(({ key, label, icon: Icon, tone }) => (
+          <div key={key} className="min-w-0 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5"
+            title={key === 'remainingSlots' ? 'Tính theo chỉ tiêu dùng chung của kỳ OJT' : undefined}>
+            <span className={`inline-flex size-10 items-center justify-center rounded-xl ${tone}`}><Icon size={20} aria-hidden="true" /></span>
+            <p className="mt-3 text-sm font-medium text-slate-600">{label}</p>
+            <p className="mt-1 text-2xl font-bold tabular-nums text-slate-900 sm:text-3xl">{summary ? summary[key].toLocaleString('vi-VN') : '—'}</p>
+          </div>
+        ))}
+      </section>
 
       {profileError && (
         <div className="p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl text-sm">
