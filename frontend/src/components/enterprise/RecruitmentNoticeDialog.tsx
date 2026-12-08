@@ -30,11 +30,10 @@ export function RecruitmentNoticeDialog({ message, title = 'Thông báo tuyển 
   }, []);
 
   const Icon = tone === 'success' ? CheckCircle2 : tone === 'danger' ? Trash2 : tone === 'info' ? Info : confirmation ? ShieldQuestion : AlertCircle;
-  const iconColor = { warning: 'bg-amber-50 text-amber-600 ring-amber-100', success: 'bg-emerald-50 text-emerald-600 ring-emerald-100', danger: 'bg-rose-50 text-rose-600 ring-rose-100', info: 'bg-orange-50 text-orange-600 ring-orange-100' }[tone];
-  const buttonColor = tone === 'danger' ? 'bg-rose-600 hover:bg-rose-700 focus-visible:outline-rose-600' : 'bg-orange-600 hover:bg-orange-700 focus-visible:outline-orange-600';
+  const buttonStyle = tone === 'danger' ? 'enterprise-dialog__button--danger' : 'enterprise-dialog__button--primary';
 
   return createPortal(<dialog ref={dialog} role="alertdialog" aria-modal="true" aria-labelledby={`${id}-title`} aria-describedby={`${id}-message`}
-    className="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[420px] overflow-y-auto rounded-3xl border border-white/80 bg-white p-0 shadow-2xl backdrop:bg-slate-950/50 backdrop:backdrop-blur-sm"
+    className="enterprise-dialog max-w-md"
     onKeyDown={event => {
       if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); }
     }}
@@ -42,17 +41,23 @@ export function RecruitmentNoticeDialog({ message, title = 'Thông báo tuyển 
       if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); onClose(); }
     }}
     onCancel={event => { event.preventDefault(); event.stopPropagation(); onClose(); }}>
-    <div className="relative px-6 pb-6 pt-8 text-center sm:px-8">
-      <button type="button" aria-label="Đóng thông báo" onClick={onClose} className="absolute right-3 top-3 rounded-full p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"><X size={18} /></button>
-      <span className={`mx-auto inline-flex h-14 w-14 items-center justify-center rounded-2xl ring-8 ${iconColor}`}><Icon size={27} strokeWidth={1.8} aria-hidden="true" /></span>
-      <h2 id={`${id}-title`} className="mt-6 text-xl font-semibold tracking-tight text-slate-900">{title}</h2>
-      <p id={`${id}-message`} className="mt-3 whitespace-pre-line break-words text-sm leading-6 text-slate-500">{message}</p>
-      <div className="mt-7 flex gap-3">
-        {confirmation && <button type="button" data-feedback-cancel data-initial-focus onClick={onClose} className="flex-1 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-600 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-400">Hủy</button>}
-        <button type="button" data-feedback-confirm data-initial-focus={!confirmation || undefined} onClick={onConfirm ?? onClose} className={`inline-flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold text-white transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${buttonColor}`}>
+    <div className="enterprise-dialog__frame">
+      <header className="enterprise-dialog__header items-center">
+        <h2 id={`${id}-title`}>{title}</h2>
+        <button type="button" aria-label="Đóng thông báo" onClick={onClose} className="enterprise-dialog__button enterprise-dialog__close"><X size={18} /></button>
+      </header>
+      <div className="enterprise-dialog__body">
+        <p id={`${id}-message`} className="enterprise-dialog__notice text-sm">
+          <Icon size={20} className="enterprise-dialog__notice-icon" data-tone={tone} aria-hidden="true" />
+          <span className="min-w-0 whitespace-pre-line [overflow-wrap:anywhere]">{message}</span>
+        </p>
+      </div>
+      <footer className="enterprise-dialog__footer enterprise-dialog__actions">
+        {confirmation && <button type="button" data-feedback-cancel data-initial-focus onClick={onClose} className="enterprise-dialog__button">Hủy</button>}
+        <button type="button" data-feedback-confirm data-initial-focus={!confirmation || undefined} onClick={onConfirm ?? onClose} className={`enterprise-dialog__button ${buttonStyle}`}>
           {!confirmation && <Check size={16} />}{confirmLabel}
         </button>
-      </div>
+      </footer>
     </div>
   </dialog>, document.body);
 }

@@ -323,17 +323,14 @@ export const EnterpriseProfile: React.FC = () => {
       {/* Hộp chỉnh sửa dùng chung cho thông tin công ty và đầu mối liên hệ. */}
       {showEditModal && createPortal(
         <div
-          className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-slate-900/60 p-4 backdrop-blur-sm animate-fadeIn"
+          className="enterprise-dialog-overlay"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget && !isUpdating) setShowEditModal(false);
           }}
         >
-          <div role="dialog" aria-modal="true" aria-labelledby="enterprise-profile-edit-title" className="my-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-[var(--enterprise-card-border)] bg-white shadow-2xl">
-            <div className="flex shrink-0 items-center justify-between gap-4 border-b border-slate-100 bg-gradient-to-r from-orange-50/70 via-white to-amber-50/50 px-5 py-4 sm:px-6">
+          <div role="dialog" aria-modal="true" aria-labelledby="enterprise-profile-edit-title" className="enterprise-dialog enterprise-dialog__frame max-w-2xl">
+            <div className="enterprise-dialog__header">
               <div className="flex min-w-0 items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-500 text-white shadow-sm">
-                  <Edit3 className="h-4 w-4" />
-                </div>
                 <div className="min-w-0">
                   <h3 id="enterprise-profile-edit-title" className="text-base font-bold text-slate-900">
                     Chỉnh sửa hồ sơ doanh nghiệp
@@ -348,14 +345,14 @@ export const EnterpriseProfile: React.FC = () => {
                 aria-label="Đóng cửa sổ chỉnh sửa hồ sơ"
                 disabled={isUpdating}
                 onClick={() => setShowEditModal(false)}
-                className="flex h-8 w-8 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50"
+                className="enterprise-dialog__button enterprise-dialog__close"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             <form onSubmit={handleUpdateProfile} className="flex min-h-0 flex-1 flex-col">
-              <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5 sm:p-6">
+              <div className="enterprise-dialog__body flex-1 space-y-5">
                 {updateError && (
                   <div role="alert" className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-medium text-rose-700">
                     <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -417,19 +414,19 @@ export const EnterpriseProfile: React.FC = () => {
                 </section>
               </div>
 
-              <div className="flex shrink-0 justify-end gap-2 border-t border-slate-100 bg-white px-5 py-4 sm:px-6">
+              <div className="enterprise-dialog__footer enterprise-dialog__actions">
                 <button
                   type="button"
                   disabled={isUpdating}
                   onClick={() => setShowEditModal(false)}
-                  className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"
+                  className="enterprise-dialog__button"
                 >
                   Hủy
                 </button>
                 <button
                   type="submit"
                   disabled={isUpdating}
-                  className="inline-flex items-center gap-2 rounded-xl bg-orange-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="enterprise-dialog__button enterprise-dialog__button--primary"
                 >
                   {isUpdating ? (
                     <>

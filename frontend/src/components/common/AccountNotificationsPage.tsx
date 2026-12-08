@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Bell, Check, CheckCheck, ChevronLeft, ChevronRight, Loader2, Mail, MailOpen, RefreshCw, Search, X } from 'lucide-react';
 import { PageBanner } from '@/components/common/PageBanner';
 import {
@@ -149,7 +150,27 @@ export function AccountNotificationsPage({
         </article>)}</div>}
       {data && totalPages > 1 && <div className="flex items-center justify-between gap-3 border-t border-slate-100 p-4 sm:px-5"><span className="text-xs text-slate-500">Trang {page}/{totalPages}</span><div className="flex gap-2"><button type="button" aria-label="Trang trước" className={buttonClass} disabled={page <= 1 || loading || savingId !== null || savingAll} onClick={() => setPage(value => value - 1)}><ChevronLeft size={16}/>Trước</button><button type="button" aria-label="Trang sau" className={buttonClass} disabled={page >= totalPages || loading || savingId !== null || savingAll} onClick={() => setPage(value => value + 1)}>Sau<ChevronRight size={16}/></button></div></div>}
     </section>
-    {selected && <div className={'fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4 ' + (enterpriseView ? '' : 'backdrop-blur-sm')}><section role="dialog" aria-modal="true" aria-label="Chi tiết thông báo" className={'max-h-[85vh] w-full max-w-xl space-y-5 overflow-y-auto bg-white p-5 shadow-2xl sm:p-7 ' + (enterpriseView ? 'rounded-2xl' : 'rounded-3xl border border-slate-200')}><header className="flex items-start gap-3 border-b border-slate-100 pb-4"><span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-orange-50 text-orange-600"><Bell size={21}/></span><div className="flex min-w-0 flex-1 flex-col"><h2 className="mt-1 break-words text-lg font-bold leading-snug text-slate-900">{selected.title}</h2>{!enterpriseView && <p className={`order-first text-xs font-bold text-orange-700 ${departmentLabel}`}>Chi tiết thông báo</p>}<p className="mt-1 text-xs text-slate-500">{selected.sentAt ? new Date(selected.sentAt).toLocaleString('vi-VN') : '—'}</p></div><button type="button" aria-label="Đóng" onClick={() => setSelected(null)} className="rounded-full p-2 text-slate-500 hover:bg-slate-100"><X size={18}/></button></header><p className="whitespace-pre-wrap break-words text-sm leading-7 text-slate-700">{selected.content}</p><div className="flex justify-end border-t border-slate-100 pt-4"><button type="button" className="rounded-xl bg-orange-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-orange-700" onClick={() => setSelected(null)}>Đóng</button></div></section></div>}
+    {selected && enterpriseView && createPortal(
+      <div className="enterprise-dialog-overlay">
+        <section role="dialog" aria-modal="true" aria-label={selected.title} className="enterprise-dialog enterprise-dialog__frame max-w-xl">
+          <header className="enterprise-dialog__header">
+            <div className="min-w-0">
+              <h2>{selected.title}</h2>
+              <p className="mt-1 text-xs text-[var(--ojt-muted)]">{selected.sentAt ? new Date(selected.sentAt).toLocaleString('vi-VN') : '—'}</p>
+            </div>
+            <button type="button" aria-label="Đóng" onClick={() => setSelected(null)} className="enterprise-dialog__button enterprise-dialog__close"><X size={18} /></button>
+          </header>
+          <div className="enterprise-dialog__body">
+            <p className="whitespace-pre-wrap text-sm leading-7 text-[var(--ojt-muted)] [overflow-wrap:anywhere]">{selected.content}</p>
+          </div>
+          <footer className="enterprise-dialog__footer enterprise-dialog__actions">
+            <button type="button" className="enterprise-dialog__button" onClick={() => setSelected(null)}>Đóng</button>
+          </footer>
+        </section>
+      </div>,
+      document.body,
+    )}
+    {selected && !enterpriseView && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-sm"><section role="dialog" aria-modal="true" aria-label="Chi tiết thông báo" className="max-h-[85vh] w-full max-w-xl space-y-5 overflow-y-auto rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl sm:p-7"><header className="flex items-start gap-3 border-b border-slate-100 pb-4"><span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-orange-50 text-orange-600"><Bell size={21}/></span><div className="flex min-w-0 flex-1 flex-col"><h2 className="mt-1 break-words text-lg font-bold leading-snug text-slate-900">{selected.title}</h2><p className={`order-first text-xs font-bold text-orange-700 ${departmentLabel}`}>Chi tiết thông báo</p><p className="mt-1 text-xs text-slate-500">{selected.sentAt ? new Date(selected.sentAt).toLocaleString('vi-VN') : '—'}</p></div><button type="button" aria-label="Đóng" onClick={() => setSelected(null)} className="rounded-full p-2 text-slate-500 hover:bg-slate-100"><X size={18}/></button></header><p className="whitespace-pre-wrap break-words text-sm leading-7 text-slate-700">{selected.content}</p><div className="flex justify-end border-t border-slate-100 pt-4"><button type="button" className="rounded-xl bg-orange-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-orange-700" onClick={() => setSelected(null)}>Đóng</button></div></section></div>}
   </div>;
 
   return <div className="space-y-6 pb-12">

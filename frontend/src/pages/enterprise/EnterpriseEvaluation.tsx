@@ -400,7 +400,7 @@ export function EnterpriseEvaluation() {
       </div>
     </section>
     {evaluationDetail && <InternshipEvaluationDetailsDialog internship={evaluationDetail.internship} semesterLabel={evaluationDetail.semester} companyName={profile?.name} onClose={() => setEvaluationDetailId(null)} />}
-    {editor && editingRow && <StudentDialog wide title={`${editingRow.criteria.some(field => (editingRow.scoreDetails[field.key] ?? '').trim() !== '') ? 'Chỉnh sửa điểm' : 'Chấm điểm'} · ${editingRow.fullName}`} busy={busy||certificateBusy} onClose={() => setEditor(null)}>
+    {editor && editingRow && <StudentDialog appearance="enterprise" wide title={`${editingRow.criteria.some(field => (editingRow.scoreDetails[field.key] ?? '').trim() !== '') ? 'Chỉnh sửa điểm' : 'Chấm điểm'} cho ${editingRow.fullName}`} busy={busy||certificateBusy} onClose={() => setEditor(null)}>
       <form onSubmit={event => { event.preventDefault(); void saveEditor(); }} className="space-y-4">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
           <span><strong className="font-semibold text-slate-800">MSSV:</strong> {editingRow.studentCode}</span>
@@ -436,16 +436,20 @@ export function EnterpriseEvaluation() {
         {editorError && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{editorError}</p>}
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
           <p className="max-w-2xl text-xs leading-relaxed text-slate-500">Bạn vẫn có thể chỉnh sửa trước khi xác nhận gửi đến QHDN. Tiêu chí chưa nhập điểm sẽ được ghi nhận là thiếu điểm.</p>
-          <div className="flex shrink-0 justify-end gap-2">
-            <button type="button" className={secondaryClass} disabled={busy||certificateBusy} onClick={() => setEditor(null)}>Hủy</button>
-            <button type="submit" className={primaryClass} disabled={busy||certificateBusy}>{busy ? <><Loader2 size={16} className="motion-safe:animate-spin" />Đang lưu…</> : 'Lưu điểm'}</button>
+          <div className="enterprise-dialog__actions">
+            <button type="button" className="enterprise-dialog__button" disabled={busy||certificateBusy} onClick={() => setEditor(null)}>Hủy</button>
+            <button type="submit" className="enterprise-dialog__button enterprise-dialog__button--primary" disabled={busy||certificateBusy}>{busy ? <><Loader2 size={16} className="motion-safe:animate-spin" />Đang lưu…</> : 'Lưu điểm'}</button>
           </div>
         </div>
       </form>
     </StudentDialog>}
-    {confirming && <StudentDialog title="Xác nhận đánh giá" busy={busy} onClose={() => setConfirming(false)}>
+    {confirming && <StudentDialog appearance="enterprise" title="Xác nhận đánh giá" busy={busy} onClose={() => setConfirming(false)}
+      footer={<>
+        <button type="button" disabled={busy} className="enterprise-dialog__button" onClick={() => setConfirming(false)}>Quay lại chỉnh sửa</button>
+        <button type="button" disabled={busy} className="enterprise-dialog__button enterprise-dialog__button--primary" onClick={() => void confirmEvaluations()}>{busy ? <Loader2 size={16} className="motion-safe:animate-spin" /> : <Send size={16} />}{busy ? 'Đang gửi…' : 'Gửi QHDN'}</button>
+      </>}>
       <p className="text-sm leading-6 text-slate-600">Bạn sắp gửi đánh giá của <strong className="text-slate-900">{selectedRows.length} sinh viên</strong> đến Phòng QHDN. Sau khi gửi, điểm sẽ được khóa chỉnh sửa. Sinh viên chỉ xem được điểm và nhận thông báo khi Phòng QHDN công bố kết quả.</p>
-      <ol aria-label="Danh sách sinh viên gửi đánh giá" className="mt-4 max-h-80 divide-y divide-slate-100 overflow-y-auto border-y border-slate-100 pr-2">
+      <ol aria-label="Danh sách sinh viên gửi đánh giá" className="mt-4 divide-y divide-slate-100 border-y border-slate-100">
         {selectedRows.map((row, index) => <li key={row.id} className="grid grid-cols-[1.25rem_minmax(0,1fr)_auto] items-start gap-3 py-3.5">
           <span className="pt-0.5 text-xs font-medium tabular-nums text-slate-400">{index + 1}</span>
           <div className="min-w-0">
@@ -457,13 +461,12 @@ export function EnterpriseEvaluation() {
         </li>)}
       </ol>
       {confirmationError && <p role="alert" className="mt-4 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{confirmationError}</p>}
-      <div className="mt-6 flex justify-end gap-3"><button type="button" disabled={busy} className={secondaryClass} onClick={() => setConfirming(false)}>Quay lại chỉnh sửa</button><button type="button" disabled={busy} className={primaryClass} onClick={() => void confirmEvaluations()}>{busy ? <Loader2 size={16} className="motion-safe:animate-spin" /> : <Send size={16} />}{busy ? 'Đang gửi…' : 'Xác nhận gửi QHDN'}</button></div>
     </StudentDialog>}
-    {detail && <StudentDialog title={`Chi tiết nhiệm vụ của ${detail.fullName}`} busy={busy} onClose={() => setDetailId(null)}>
+    {detail && <StudentDialog appearance="enterprise" title={`Chi tiết nhiệm vụ của ${detail.fullName}`} busy={busy} onClose={() => setDetailId(null)}
+      footer={<button type="button" className="enterprise-dialog__button" onClick={() => setDetailId(null)}>Đóng</button>}>
       <p className="mb-4 text-sm text-slate-500">{detail.studentCode} / {detail.position}</p>
-      {taskError ? <p className="text-sm text-amber-700">{taskError}</p> : !detail.tasks.length ? <p className="text-sm text-slate-500">Sinh viên chưa có task được giao.</p> : <ul className="max-h-64 divide-y divide-slate-100 overflow-auto rounded-xl border border-slate-200 px-4">{detail.tasks.map(task => <li key={task.id} className="flex items-start justify-between gap-3 py-3 text-sm"><div><p className="font-medium text-slate-800">{task.name}</p>{task.description && <p className="mt-1 whitespace-pre-wrap text-xs text-slate-500">{task.description}</p>}</div><span className="shrink-0 text-xs text-emerald-700">{task.enterpriseStatus === 'DONE' ? 'Đã xong' : task.enterpriseStatus === 'OVERDUE' ? 'Quá hạn' : 'Chưa làm'}</span></li>)}</ul>}
+      {taskError ? <p className="text-sm text-amber-700">{taskError}</p> : !detail.tasks.length ? <p className="text-sm text-slate-500">Sinh viên chưa có task được giao.</p> : <ul className="divide-y divide-slate-100 border-y border-[var(--ojt-line)]">{detail.tasks.map(task => <li key={task.id} className="flex items-start justify-between gap-3 py-3 text-sm"><div><p className="font-medium text-slate-800">{task.name}</p>{task.description && <p className="mt-1 whitespace-pre-wrap text-xs text-slate-500">{task.description}</p>}</div><span className="shrink-0 text-xs text-emerald-700">{task.enterpriseStatus === 'DONE' ? 'Đã xong' : task.enterpriseStatus === 'OVERDUE' ? 'Quá hạn' : 'Chưa làm'}</span></li>)}</ul>}
       <div className="mt-5"><h3 className="text-sm font-semibold text-slate-700">Nhận xét</h3><p className="mt-2 whitespace-pre-wrap text-sm text-slate-600">{detail.comments || 'Chưa có nhận xét.'}</p></div>
-      <div className="mt-5 flex justify-end"><button type="button" className={secondaryClass} onClick={() => setDetailId(null)}>Đóng</button></div>
     </StudentDialog>}
   </div>;
 }

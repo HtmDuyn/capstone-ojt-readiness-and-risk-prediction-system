@@ -44,7 +44,7 @@ export function InternshipEvaluationDetailsDialog({ internship, semesterLabel, c
     : internshipStatuses[internship.status?.toUpperCase()] || 'Chưa cập nhật';
   const templateName = templateMatches && template ? `${template.name} · Phiên bản ${template.version}` : 'Bộ tiêu chí theo đánh giá đã lưu';
 
-  return <StudentDialog wide title={`Chi tiết đánh giá · ${student.fullName || student.studentCode}`} onClose={onClose} busy={certificateBusy}>
+  return <StudentDialog appearance="enterprise" wide title={`Chi tiết đánh giá của ${student.fullName || student.studentCode}`} onClose={onClose} busy={certificateBusy}>
     <div className="space-y-5">
       <div className="grid gap-x-8 gap-y-5 lg:grid-cols-2">
       <section aria-labelledby="evaluation-student-heading" className="min-w-0 space-y-2">
@@ -77,7 +77,7 @@ export function InternshipEvaluationDetailsDialog({ internship, semesterLabel, c
         {!evaluation && <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-500">Doanh nghiệp chưa lưu đánh giá cho sinh viên này.</p>}
         {criteria.length > 0 ? <div className="overflow-x-auto border-y border-slate-200">
           <table className="w-full min-w-[420px] text-left text-sm">
-            <caption className="sr-only">Điểm đánh giá đã lưu theo tiêu chí và trọng số, thang điểm 0–10</caption>
+            <caption className="sr-only">Điểm đánh giá đã lưu theo tiêu chí và trọng số, thang điểm từ 0 đến 10</caption>
             <thead className="bg-slate-50 text-xs text-slate-500"><tr><th scope="col" className="px-3 py-2.5">Tiêu chí</th><th scope="col" className="px-3 py-2.5 text-right">Trọng số</th><th scope="col" className="px-3 py-2.5 text-right">Điểm / 10</th></tr></thead>
             <tbody className="divide-y divide-slate-100">{criteria.map(field => <tr key={field.key}>
               <th scope="row" className="px-3 py-2.5 font-medium text-slate-700">{field.label}</th>
@@ -99,7 +99,7 @@ export function InternshipEvaluationDetailsDialog({ internship, semesterLabel, c
       <div className="border-t border-slate-200 pt-3">
         <OjtCertificatePanel key={internship.id} assignmentId={internship.id} readOnly onBusyChange={setCertificateBusy}/>
       </div>
-      <div className="flex justify-end border-t border-slate-100 pt-4"><button type="button" onClick={onClose} disabled={certificateBusy} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50">Đóng</button></div>
+      <div className="flex justify-end border-t border-slate-100 pt-4"><button type="button" onClick={onClose} disabled={certificateBusy} className="enterprise-dialog__button">Đóng</button></div>
     </div>
   </StudentDialog>;
 }

@@ -3,8 +3,10 @@ import { displayTaskTime, vietnamTaskMinute } from '@/utils/shared/taskTime';
 import { createPortal } from 'react-dom';
 import { AssignedTasks, TaskSummary, taskStatusLabels, useAssignedTasks } from '@/components/enterprise/AssignedTasks';
 import { EnterpriseScreenHeader } from '@/components/enterprise/EnterpriseScreenHeader';
+import { useRecruitmentFeedback } from '@/components/enterprise/RecruitmentNoticeDialog';
 import {
   CheckSquare,
+  ClipboardPlus,
   Search,
   Users,
   Trash2,
@@ -15,6 +17,7 @@ import {
   ChevronRight,
   Loader2,
   AlertCircle,
+  X,
 } from 'lucide-react';
 import {
   enterpriseService,
@@ -172,6 +175,7 @@ export const EnterpriseInterns: React.FC = () => {
 
   // Selected intern for task detail modal
   const [viewingId, setViewingId] = useState<string | null>(null);
+  const taskDeleteFeedback = useRecruitmentFeedback();
   const viewingIntern = interns.find(intern => intern.id === viewingId);
   const [taskTab,setTaskTab] = useState<'students'|'assigned'>('students');
 
@@ -514,7 +518,12 @@ export const EnterpriseInterns: React.FC = () => {
   };
 
   const handleDeleteTask = async (task: InternTask) => {
-    if (!task.canDelete || !window.confirm(`Xóa nhiệm vụ “${task.title}”?`)) return;
+    if (!task.canDelete || !await taskDeleteFeedback.confirm({
+      title: 'Xóa nhiệm vụ?',
+      message: `Nhiệm vụ “${task.title}” sẽ bị xóa.`,
+      confirmLabel: 'Xóa nhiệm vụ',
+      tone: 'danger',
+    })) return;
     try {
       await enterpriseService.deleteUnusedTask(task.id);
     } catch (error) {
@@ -696,6 +705,7 @@ export const EnterpriseInterns: React.FC = () => {
               ) : (
                 paginatedInterns.map((intern, index) => {
                   const isChecked = tableSelectedIds.includes(intern.id);
+                  const canAssignTask = isTaskAssignable(intern);
                   const rowNumber = (currentPage - 1) * pageSize + index + 1;
 
                   return (
@@ -786,15 +796,28 @@ export const EnterpriseInterns: React.FC = () => {
 
                       {/* Actions */}
                       <td role="cell" className="py-3 px-4 text-center">
-                        <button
-                          type="button"
-                          onClick={() => setViewingId(intern.id)}
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white transition-colors hover:bg-slate-50"
-                          aria-label={`Xem nhiệm vụ của ${intern.fullName}`}
-                          title="Xem chi tiết & quản lý nhiệm vụ"
-                        >
-                          <Eye aria-hidden="true" className="h-4 w-4 text-slate-500" />
-                        </button>
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setViewingId(intern.id)}
+                            className="inline-flex size-9 items-center justify-center rounded-lg border border-slate-200 bg-white transition-colors hover:bg-slate-50"
+                            aria-label={`Xem nhiệm vụ của ${intern.fullName}`}
+                            title="Xem chi tiết & quản lý nhiệm vụ"
+                          >
+                            <Eye aria-hidden="true" className="h-4 w-4 text-slate-500" />
+                          </button>
+                          <span className="inline-flex" title={canAssignTask ? 'Giao nhiệm vụ' : 'Sinh viên chưa đủ điều kiện nhận nhiệm vụ'}>
+                            <button
+                              type="button"
+                              onClick={() => handleOpenAssignModal([intern.id])}
+                              disabled={!canAssignTask}
+                              className="inline-flex size-9 items-center justify-center rounded-lg border border-orange-200 bg-orange-50 text-orange-800 transition-colors enabled:hover:bg-orange-100 disabled:pointer-events-none disabled:opacity-50"
+                              aria-label={`Giao nhiệm vụ cho ${intern.fullName}`}
+                            >
+                              <ClipboardPlus aria-hidden="true" className="h-4 w-4" />
+                            </button>
+                          </span>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -857,34 +880,33 @@ export const EnterpriseInterns: React.FC = () => {
       {/* (No priority, No circular avatars, Clean List format) */}
       </>}
       {showAddTaskModal && createPortal(
-        <div className="fixed inset-0 z-[100] bg-slate-900/60 flex items-center justify-center p-4 overflow-y-auto animate-fadeIn">
-          <div role="dialog" aria-modal="true" aria-labelledby="bulk-task-modal-title" className="bg-white rounded-3xl max-w-5xl w-full shadow-2xl border border-[var(--enterprise-card-border)] overflow-hidden flex flex-col my-auto max-h-[calc(100dvh-2rem)]">
+        <div className="enterprise-dialog-overlay">
+          <div role="dialog" aria-modal="true" aria-labelledby="bulk-task-modal-title" className="enterprise-dialog enterprise-dialog__frame max-w-5xl">
             {/* Modal Header */}
-            <div className="px-5 py-4 sm:px-7 border-b border-slate-100 flex items-center justify-between bg-gradient-to-r from-orange-50/70 via-white to-amber-50/50">
-              <div className="flex items-center space-x-2.5">
-                <div className="w-9 h-9 rounded-xl bg-orange-500 text-white flex items-center justify-center shadow-xs">
-                  <CheckSquare className="w-5 h-5" />
-                </div>
+            <div className="enterprise-dialog__header">
+              <div className="min-w-0">
                 <div>
                   <h3 id="bulk-task-modal-title" className="font-extrabold text-slate-900 text-base">
-                    Giao Nhiệm vụ Thực tập OJT
+                    Giao nhiệm vụ thực tập
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Điền thông tin task, đặt hạn giao và tích chọn sinh viên nhận nhiệm vụ
+                    Nhập nội dung và hạn nộp cho sinh viên đã chọn.
                   </p>
                 </div>
               </div>
               <button
+                type="button"
+                aria-label="Đóng biểu mẫu giao nhiệm vụ"
                 onClick={() => setShowAddTaskModal(false)}
-                className="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-400 hover:text-slate-700 transition-colors"
+                className="enterprise-dialog__button enterprise-dialog__close"
               >
-                ✕
+                <X size={18} aria-hidden="true" />
               </button>
             </div>
 
             {/* Modal Body */}
             <form onSubmit={handleCreateTask} className="flex min-h-0 flex-1 flex-col">
-             <div className="min-h-0 flex-1 overflow-y-auto p-5 sm:p-7 space-y-6">
+             <div className="enterprise-dialog__body flex-1 space-y-6">
               {taskSubmitError && (
                 <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700">
                   {taskSubmitError}
@@ -895,7 +917,7 @@ export const EnterpriseInterns: React.FC = () => {
                 <div className="flex items-center space-x-2 pb-1 border-b border-slate-100">
                   <Briefcase className="w-4 h-4 text-orange-600" />
                   <h4 className="font-bold text-slate-900 text-xs">
-                    1. Thông tin Nhiệm vụ & Hạn giao
+                    Thông tin nhiệm vụ và hạn nộp
                   </h4>
                 </div>
 
@@ -1008,18 +1030,30 @@ export const EnterpriseInterns: React.FC = () => {
               </div>
 
               <section className="space-y-3 border-t border-slate-100 pt-5">
-                <header className="flex flex-wrap items-center justify-between gap-2"><h4 className="flex items-center gap-2 text-sm font-bold text-slate-900"><Users className="h-4 w-4 text-orange-600"/>2. Danh sách sinh viên nhận nhiệm vụ</h4><span className="rounded-full bg-orange-100 px-3 py-1 text-xs font-bold text-orange-700">{modalSelectedInternIds.length} sinh viên đã chọn</span></header>
-                <div className="max-h-72 overflow-auto rounded-xl border border-[var(--enterprise-card-border)]">
-                  <table className="w-full min-w-[720px] border-collapse text-left text-xs">
-                    <thead className="sticky top-0 bg-slate-100 text-slate-600"><tr><th className="px-3 py-2.5 font-semibold">STT</th><th className="px-3 py-2.5 font-semibold">Sinh viên</th><th className="px-3 py-2.5 font-semibold">Mã sinh viên</th><th className="px-3 py-2.5 font-semibold">Vị trí</th><th className="px-3 py-2.5 text-center font-semibold">Task hoàn thành</th><th className="px-3 py-2.5 text-center font-semibold">Tiến độ</th></tr></thead>
-                    <tbody className="divide-y divide-slate-100 bg-white">{selectedTaskInterns.map((intern,index)=><tr key={intern.id} className="hover:bg-orange-50/40"><td className="px-3 py-2.5 text-slate-500">{index+1}</td><td className="px-3 py-2.5 font-semibold text-slate-900">{intern.fullName}</td><td className="px-3 py-2.5 text-slate-600">{intern.studentCode}</td><td className="px-3 py-2.5 text-slate-700">{intern.position}</td><td className="px-3 py-2.5 text-center tabular-nums text-slate-700">{intern.completedTasks}/{intern.totalTasks}</td><td className="px-3 py-2.5 text-center font-semibold tabular-nums text-slate-700">{intern.progressPercent}%</td></tr>)}{selectedTaskInterns.length===0&&<tr><td colSpan={6} className="px-4 py-8 text-center text-slate-500">Chưa chọn sinh viên ở màn hình chính.</td></tr>}</tbody>
+                <header className="flex flex-wrap items-center justify-between gap-2"><h4 className="flex items-center gap-2 text-sm font-bold text-slate-900"><Users className="h-4 w-4 text-orange-600"/>Sinh viên nhận nhiệm vụ</h4><span className="rounded-full bg-orange-100 px-3 py-1 text-xs font-bold text-orange-700">{modalSelectedInternIds.length} sinh viên đã chọn</span></header>
+                <div className="border-y border-[var(--ojt-line)]">
+                  <table role="table" aria-label="Sinh viên nhận nhiệm vụ" className="enterprise-dialog__table w-full border-collapse text-left text-sm">
+                    <thead role="rowgroup" className="bg-[var(--ojt-paper)] text-[var(--ojt-muted)]">
+                      <tr role="row">{['STT', 'Sinh viên', 'Mã sinh viên', 'Vị trí', 'Nhiệm vụ hoàn thành', 'Tiến độ'].map(label => <th key={label} role="columnheader" scope="col">{label}</th>)}</tr>
+                    </thead>
+                    <tbody role="rowgroup" className="divide-y divide-[var(--ojt-line)]">
+                      {selectedTaskInterns.map((intern, index) => <tr key={intern.id} role="row">
+                        <td role="cell" className="tabular-nums text-[var(--ojt-muted)]">{index + 1}</td>
+                        <td role="cell" className="font-semibold">{intern.fullName}</td>
+                        <td role="cell">{intern.studentCode}</td>
+                        <td role="cell">{intern.position}</td>
+                        <td role="cell" className="tabular-nums"><span aria-hidden="true" className="block text-xs text-[var(--ojt-muted)] md:hidden">Đã hoàn thành</span>{intern.completedTasks}/{intern.totalTasks}</td>
+                        <td role="cell" className="font-semibold tabular-nums text-[var(--ojt-accent)]"><span aria-hidden="true" className="block text-xs font-normal text-[var(--ojt-muted)] md:hidden">Tiến độ</span>{intern.progressPercent}%</td>
+                      </tr>)}
+                      {selectedTaskInterns.length === 0 && <tr role="row"><td role="cell" colSpan={6} className="text-center text-[var(--ojt-muted)]">Chưa chọn sinh viên ở màn hình chính.</td></tr>}
+                    </tbody>
                   </table>
                 </div>
               </section>
 
              </div>
               {/* Modal Footer */}
-              <div className="shrink-0 px-5 py-4 sm:px-7 border-t border-slate-100 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="enterprise-dialog__footer flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
                 <div className="text-xs text-slate-500 font-medium">
                   {modalSelectedInternIds.length > 0 ? (
                     <span className="text-slate-700">
@@ -1034,13 +1068,13 @@ export const EnterpriseInterns: React.FC = () => {
                   )}
                 </div>
 
-                <div className="flex items-center space-x-2.5">
+                <div className="enterprise-dialog__actions">
                   <button
                     type="button"
                     onClick={() => setShowAddTaskModal(false)}
-                    className="min-h-11 px-5 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
+                    className="enterprise-dialog__button"
                   >
-                    Hủy bỏ
+                    Hủy
                   </button>
                   <button
                     type="submit"
@@ -1051,7 +1085,7 @@ export const EnterpriseInterns: React.FC = () => {
                       !newTask.deadline ||
                       taskDeadlineInvalid
                     }
-                    className="min-h-11 px-5 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white text-sm font-bold flex items-center justify-center space-x-2 shadow-sm transition-colors"
+                    className="enterprise-dialog__button enterprise-dialog__button--primary"
                   >
                     {taskSubmitting ? (
                       <>
@@ -1061,7 +1095,7 @@ export const EnterpriseInterns: React.FC = () => {
                     ) : (
                       <>
                         <CheckSquare className="w-4 h-4" />
-                        <span>Xác nhận giao Task ({modalSelectedInternIds.length} SV)</span>
+                        <span>Giao nhiệm vụ</span>
                       </>
                     )}
                   </button>
@@ -1075,10 +1109,10 @@ export const EnterpriseInterns: React.FC = () => {
 
       {/* 5. MODAL: XEM CHI TIẾT TIẾN ĐỘ & QUẢN LÝ NHIỆM VỤ CỦA SINH VIÊN */}
       {viewingIntern && createPortal(
-        <div className="fixed inset-0 z-[100] bg-slate-900/60 flex items-center justify-center p-3 sm:p-4 animate-fadeIn">
-          <div role="dialog" aria-modal="true" aria-labelledby="intern-progress-title" className="bg-white rounded-3xl max-w-3xl w-full shadow-2xl border border-[var(--enterprise-card-border)] overflow-hidden flex flex-col max-h-[calc(100dvh-2rem)]">
+        <div className="enterprise-dialog-overlay">
+          <div role="dialog" aria-modal="true" aria-labelledby="intern-progress-title" className="enterprise-dialog enterprise-dialog__frame max-w-3xl">
             {/* Header */}
-            <div className="shrink-0 px-4 sm:px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-2 bg-gradient-to-r from-slate-50 via-white to-orange-50/30">
+            <div className="enterprise-dialog__header">
               <div className="min-w-0 break-words">
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 id="intern-progress-title" className="font-extrabold text-slate-900 text-base">
@@ -1106,17 +1140,17 @@ export const EnterpriseInterns: React.FC = () => {
               <button
                 onClick={() => setViewingId(null)}
                 aria-label="Đóng chi tiết sinh viên"
-                className="shrink-0 w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-400 hover:text-slate-700 transition-colors"
+                className="enterprise-dialog__button enterprise-dialog__close"
               >
-                ✕
+                <X size={18} aria-hidden="true" />
               </button>
             </div>
 
             {/* Content */}
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-5">
+            <div className="enterprise-dialog__body space-y-5">
               {/* Stats Bar */}
-              <div className="grid grid-cols-3 gap-3">
-                <div className="p-3 bg-slate-50 border border-[var(--enterprise-card-border)] rounded-xl text-center">
+              <div className="enterprise-dialog__metrics">
+                <div>
                   <span className="text-[11px] text-slate-600 font-semibold block">
                     Tiến độ hoàn thành
                   </span>
@@ -1124,7 +1158,7 @@ export const EnterpriseInterns: React.FC = () => {
                     {viewingIntern.progressPercent}%
                   </span>
                 </div>
-                <div className="p-3 bg-slate-50 border border-[var(--enterprise-card-border)] rounded-xl text-center">
+                <div>
                   <span className="text-[11px] text-slate-600 font-semibold block">
                     Nhiệm vụ xong
                   </span>
@@ -1132,7 +1166,7 @@ export const EnterpriseInterns: React.FC = () => {
                     {viewingIntern.completedTasks} / {viewingIntern.totalTasks}
                   </span>
                 </div>
-                <div className="p-3 bg-slate-50 border border-[var(--enterprise-card-border)] rounded-xl text-center">
+                <div>
                   <span className="text-[11px] text-slate-600 font-semibold block">
                     Điểm danh làm việc
                   </span>
@@ -1234,10 +1268,10 @@ export const EnterpriseInterns: React.FC = () => {
             </div>
 
             {/* Footer */}
-            <div className="shrink-0 px-6 py-3 border-t border-slate-100 flex items-center justify-end bg-slate-50/50">
+            <div className="enterprise-dialog__footer enterprise-dialog__actions">
               <button
                 onClick={() => setViewingId(null)}
-                className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-colors"
+                className="enterprise-dialog__button"
               >
                 Đóng
               </button>
@@ -1249,6 +1283,7 @@ export const EnterpriseInterns: React.FC = () => {
       </>
       )}
       </section>
+      {taskDeleteFeedback.dialog}
     </div>
   );
 };
