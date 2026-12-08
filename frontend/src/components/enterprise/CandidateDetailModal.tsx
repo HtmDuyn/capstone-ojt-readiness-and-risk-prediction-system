@@ -94,7 +94,7 @@ export function CandidateDetailModal({ candidate, busy, decisionLabel, onClose, 
   return <WorkflowModal wide scrollable title={candidate.student.fullName} subtitle={`MSSV: ${candidate.student.studentCode}`} titleClassName="text-xl font-extrabold text-slate-950" busy={busy} onClose={onClose}>
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain pr-1" data-candidate-content>
-        <div className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-3 rounded-xl border border-[var(--enterprise-card-border)] bg-slate-50/70 p-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="min-w-0"><p className="text-[11px] font-medium text-slate-500">Vị trí ứng tuyển</p><p className="mt-1 break-words text-sm font-bold text-slate-900">{text(candidate.position.title)}</p></div>
           <div><p className="text-[11px] font-medium text-slate-500">Trạng thái</p><p className={`mt-1 text-sm font-bold ${candidate.decision === 'ACCEPTED' ? 'text-emerald-700' : candidate.decision === 'REJECTED' ? 'text-rose-700' : 'text-amber-700'}`}>{decisionLabel}</p></div>
           <div><p className="text-[11px] font-medium text-slate-500">Ngày nộp đơn</p><p className="mt-1 text-sm font-semibold text-slate-800">{dateText(submitted?.appliedAt)}</p></div>

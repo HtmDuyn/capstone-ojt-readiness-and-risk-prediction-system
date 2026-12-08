@@ -38,7 +38,7 @@ export function RecruitmentPostCard({ post, view, displayStatus, window, busy, n
 
   return <article data-post-id={post.id} aria-labelledby={`recruitment-post-${post.id}`}
     className={isCard
-      ? 'grid min-w-0 grid-cols-2 grid-rows-[minmax(3.5rem,1fr)_auto_auto_auto] items-start gap-2 rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm hover:border-orange-200 focus-within:border-orange-200 sm:p-4'
+      ? 'grid min-w-0 grid-cols-2 grid-rows-[minmax(3.5rem,1fr)_auto_auto_auto] items-start gap-2 rounded-xl border border-[var(--enterprise-card-border)] bg-white p-3.5 shadow-sm hover:border-orange-200 focus-within:border-orange-200 sm:p-4'
       : 'grid min-w-0 grid-cols-2 items-center gap-x-3 gap-y-2 px-4 py-3 hover:bg-slate-50/70 focus-within:bg-slate-50/70 sm:px-5 lg:grid-cols-[var(--job-list-columns)] xl:gap-x-4'}>
     <div className={`col-span-2 min-w-0 ${isCard ? '' : 'lg:col-span-1'}`}>
       <h3 id={`recruitment-post-${post.id}`} className={`line-clamp-2 break-words font-bold leading-5 text-slate-900 ${isCard ? 'text-[15px]' : 'text-sm'}`} title={post.title}>{post.title}</h3>
@@ -59,7 +59,7 @@ export function RecruitmentPostCard({ post, view, displayStatus, window, busy, n
 
     <p className={`min-w-0 tabular-nums text-slate-600 ${isCard ? 'h-full rounded-lg bg-slate-50 px-2.5 py-2' : ''}`}>
       <span className={`block text-xs ${isCard ? '' : 'lg:sr-only'}`}>Còn trống / Chỉ tiêu</span>
-      <strong className={`font-bold text-slate-900 ${isCard ? 'text-lg' : 'text-sm'}`}>{remaining}</strong>
+      <strong className={isCard ? 'text-xl font-extrabold text-[var(--ojt-accent)]' : 'text-sm font-bold text-slate-900'}>{remaining}</strong>
       <span className="text-xs"> / {capacity}</span>
     </p>
 

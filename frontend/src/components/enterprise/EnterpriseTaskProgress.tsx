@@ -40,7 +40,7 @@ export function EnterpriseTaskProgress({ summary, loading, error }: {
             tooltipPortal={tooltipPortal} tooltipClassName="ojt-dashboard-chart-tooltip"
             innerRadius="72%" appearance="continuous" unit="nhiệm vụ"
           >
-            <span className="text-xl font-bold tracking-tight tabular-nums text-[var(--ojt-ink)] sm:text-2xl">{percentage}%</span>
+            <span className="text-xl font-extrabold tracking-tight tabular-nums text-[var(--ojt-accent)] sm:text-2xl">{percentage}%</span>
             <span className="mt-0.5 text-xs font-medium text-[var(--ojt-muted)]">hoàn thành</span>
           </DonutChart>
         </div>
@@ -52,7 +52,7 @@ export function EnterpriseTaskProgress({ summary, loading, error }: {
           <dl className="space-y-2 pt-2">
             {metrics.map(metric => <div key={metric.label} className="flex items-center justify-between gap-2">
               <dt className="flex min-w-0 items-center gap-2 text-xs text-[var(--ojt-muted)]">{metric.label}</dt>
-              <dd className={'shrink-0 text-sm font-bold tabular-nums '+metric.color}>{metric.value.toLocaleString('vi-VN')}</dd>
+              <dd className={'shrink-0 text-base font-extrabold tabular-nums '+metric.color}>{metric.value.toLocaleString('vi-VN')}</dd>
             </div>)}
           </dl>
           {summary.overdue > 0 && <p className="mt-2 text-xs font-medium text-[var(--ojt-warning)]">{summary.overdue.toLocaleString('vi-VN')} nhiệm vụ quá hạn</p>}

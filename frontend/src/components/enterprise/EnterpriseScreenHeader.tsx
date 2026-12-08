@@ -1,5 +1,3 @@
-import './enterpriseScreens.css';
-
 export function EnterpriseScreenHeader({ title, description }: { title: string; description: string }) {
   return <header className="enterprise-hero recruitment-hero relative overflow-hidden text-[var(--ojt-surface)]">
     <div className="relative z-10 min-w-0">

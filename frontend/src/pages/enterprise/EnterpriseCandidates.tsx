@@ -17,10 +17,10 @@ const candidateFilterLabel = 'mb-1.5 block text-xs font-semibold text-slate-600'
 const candidateIconAction = 'inline-flex size-10 items-center justify-center bg-transparent transition-opacity hover:opacity-75 active:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ojt-focus)] disabled:cursor-not-allowed disabled:opacity-40';
 const emptySummary: EnterpriseCandidateSummary = { totalStudents: 0, accepted: 0, rejected: 0, remainingSlots: 0 };
 const candidateCards = [
-  { key: 'totalStudents', label: 'Tổng số sinh viên' },
-  { key: 'accepted', label: 'Đã nhận' },
-  { key: 'rejected', label: 'Đã từ chối' },
-  { key: 'remainingSlots', label: 'Chỉ tiêu còn lại' },
+  { key: 'totalStudents', label: 'Tổng số sinh viên', valueColor: 'text-[var(--ojt-accent)]' },
+  { key: 'accepted', label: 'Đã nhận', valueColor: 'text-emerald-700' },
+  { key: 'rejected', label: 'Đã từ chối', valueColor: 'text-rose-700' },
+  { key: 'remainingSlots', label: 'Chỉ tiêu còn lại', valueColor: 'text-[var(--ojt-menu-accent-ink)]' },
 ] as const;
 // Chỉ thao tác với hồ sơ còn chờ phản hồi và thuộc lần điều phối mới nhất.
 const eligible = (candidate: EnterpriseCandidateItem) =>
@@ -330,10 +330,10 @@ export const EnterpriseCandidates: React.FC = () => {
           <p className="mt-1 text-sm text-[var(--ojt-muted)]">Tiếp nhận từng sinh viên hoặc xử lý nhiều hồ sơ cùng lúc.</p>
         </div>
         <dl aria-label="Thống kê duyệt sinh viên" className="enterprise-screen-metrics grid-cols-2 sm:grid-cols-4">
-          {candidateCards.map(({ key, label }) => <div key={key} data-priority={key === 'remainingSlots'}
+          {candidateCards.map(({ key, label, valueColor }) => <div key={key} data-priority={key === 'remainingSlots'}
             title={key === 'remainingSlots' ? 'Tính theo chỉ tiêu dùng chung của kỳ OJT' : undefined}>
             <dt className="text-xs font-medium text-[var(--ojt-muted)]">{label}</dt>
-            <dd className="mt-0.5 text-xl font-bold tabular-nums">{summary ? summary[key].toLocaleString('vi-VN') : '—'}</dd>
+            <dd className={`enterprise-metric-value mt-0.5 ${valueColor}`}>{summary ? summary[key].toLocaleString('vi-VN') : '—'}</dd>
           </div>)}
         </dl>
       {/* Tìm theo tên hoặc mã sinh viên, lọc theo năm học, đợt OJT và trạng thái hồ sơ. */}
@@ -633,7 +633,7 @@ export const EnterpriseCandidates: React.FC = () => {
 
       {acceptance&&acceptanceMode==='single'&&<WorkflowModal title="Xác nhận tiếp nhận sinh viên" subtitle="Rà soát hồ sơ và chỉ tiêu tiếp nhận trước khi hoàn tất." busy={acceptanceBusy} onClose={()=>setAcceptance(null)}>
         <form className="space-y-5" onSubmit={event=>{event.preventDefault();void confirmAcceptance();}}>
-          <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5" aria-label="Thông tin tiếp nhận sinh viên">
+          <section className="space-y-5 rounded-2xl border border-[var(--enterprise-card-border)] bg-white p-4 sm:p-5" aria-label="Thông tin tiếp nhận sinh viên">
             <div className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 p-4">
               <div className="min-w-0">
                 <h3 className="font-bold text-slate-900">{acceptanceCandidate?.student.fullName ?? 'Sinh viên'}</h3>
@@ -645,7 +645,7 @@ export const EnterpriseCandidates: React.FC = () => {
               <div className="flex min-h-20 flex-col justify-center rounded-xl border border-slate-200 bg-white p-3.5"><dt className="text-xs font-semibold text-slate-500">Vị trí ứng tuyển</dt><dd className="mt-1 break-words text-sm font-semibold leading-5 text-slate-800">{acceptanceCandidate?.position.title ?? '—'}</dd></div>
               <div className="flex min-h-20 flex-col justify-center rounded-xl border border-slate-200 bg-white p-3.5"><dt className="text-xs font-semibold text-slate-500">Đợt OJT</dt><dd className="mt-1 break-words text-sm font-semibold leading-5 text-slate-800">{acceptance.semesters.map(semester=>semester.name).join(', ') || '—'}</dd></div>
             </dl>
-            {acceptance.semesters.map(semester=><div key={semester.ojtSemesterId} className="rounded-xl border border-slate-200 p-4">
+            {acceptance.semesters.map(semester=><div key={semester.ojtSemesterId} className="rounded-xl border border-[var(--enterprise-card-border)] p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h4 className="text-sm font-semibold text-slate-800">Chỉ tiêu · {semester.name}</h4>
                 <span className={`text-xs font-semibold ${semester.excessCount ? 'text-orange-700' : 'text-emerald-700'}`}>
@@ -658,9 +658,9 @@ export const EnterpriseCandidates: React.FC = () => {
                   { label: 'Đã nhận', value: semester.currentCount },
                   { label: 'Sau khi duyệt', value: semester.afterCount },
                   { label: 'Vượt', value: semester.excessCount },
-                ].map(item=><div key={item.label} className="rounded-lg bg-slate-50 px-3 py-3">
+                ].map(item=><div key={item.label} className="rounded-lg border border-[var(--enterprise-card-border)] bg-slate-50 px-3 py-3">
                   <dt className="text-xs text-slate-500">{item.label}</dt>
-                  <dd className={`mt-1 text-lg font-bold tabular-nums ${item.label==='Vượt'&&item.value?'text-orange-700':'text-slate-900'}`}>{item.value}</dd>
+                  <dd className={`mt-1 text-xl font-extrabold tabular-nums ${item.label==='Vượt'&&item.value?'text-orange-700':'text-[var(--ojt-accent)]'}`}>{item.value}</dd>
                 </div>)}
               </dl>
             </div>)}

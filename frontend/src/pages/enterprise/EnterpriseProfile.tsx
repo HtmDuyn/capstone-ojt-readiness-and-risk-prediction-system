@@ -148,7 +148,7 @@ export const EnterpriseProfile: React.FC = () => {
       />
 
       {loading && (
-        <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs p-12 text-center space-y-4">
+        <div className="bg-white rounded-3xl border border-[var(--enterprise-card-border)] shadow-xs p-12 text-center space-y-4">
           <div className="w-12 h-12 border-4 border-orange-500 border-t-transparent rounded-full animate-spin mx-auto" />
           <p className="text-sm font-semibold text-slate-600">
             Đang tải hồ sơ doanh nghiệp...
@@ -175,7 +175,7 @@ export const EnterpriseProfile: React.FC = () => {
 
       {!loading && profile && (
         <div className="space-y-6">
-          <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs p-6 md:p-8">
+          <div className="bg-white rounded-3xl border border-[var(--enterprise-card-border)] shadow-xs p-6 md:p-8">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-6 border-b border-slate-100">
               <div className="flex items-start sm:items-center space-x-5">
                 <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-orange-500 to-amber-500 text-white flex items-center justify-center font-extrabold text-2xl shadow-md flex-shrink-0">
@@ -228,7 +228,7 @@ export const EnterpriseProfile: React.FC = () => {
                   <span>Thông tin Doanh nghiệp</span>
                 </h3>
 
-                <div className="space-y-3 bg-slate-50/70 rounded-2xl p-4 border border-slate-100 text-xs">
+                <div className="space-y-3 bg-slate-50/70 rounded-2xl p-4 border border-[var(--enterprise-card-border)] text-xs">
                   <div className="flex items-center justify-between py-1 border-b border-slate-200/50">
                     <span className="text-slate-500">Mã doanh nghiệp:</span>
                     <span className="font-bold text-slate-900">{profile.code}</span>
@@ -271,7 +271,7 @@ export const EnterpriseProfile: React.FC = () => {
                   </button>
                 </div>
 
-                <div className="space-y-3 bg-slate-50/70 rounded-2xl p-4 border border-slate-100 text-xs">
+                <div className="space-y-3 bg-slate-50/70 rounded-2xl p-4 border border-[var(--enterprise-card-border)] text-xs">
                   <div className="flex items-center justify-between py-1 border-b border-slate-200/50">
                     <span className="text-slate-500">Người liên hệ / Bộ phận:</span>
                     <span className="font-bold text-slate-900">{profile.contactPersonName}</span>
@@ -328,7 +328,7 @@ export const EnterpriseProfile: React.FC = () => {
             if (event.target === event.currentTarget && !isUpdating) setShowEditModal(false);
           }}
         >
-          <div role="dialog" aria-modal="true" aria-labelledby="enterprise-profile-edit-title" className="my-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl">
+          <div role="dialog" aria-modal="true" aria-labelledby="enterprise-profile-edit-title" className="my-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-[var(--enterprise-card-border)] bg-white shadow-2xl">
             <div className="flex shrink-0 items-center justify-between gap-4 border-b border-slate-100 bg-gradient-to-r from-orange-50/70 via-white to-amber-50/50 px-5 py-4 sm:px-6">
               <div className="flex min-w-0 items-center gap-3">
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-500 text-white shadow-sm">

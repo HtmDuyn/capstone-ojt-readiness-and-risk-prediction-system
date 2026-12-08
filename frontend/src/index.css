@@ -831,6 +831,7 @@ body {
     radial-gradient(ellipse at 100% 100%, #fffcf9 0%, transparent 48%), #fff;
   --ojt-surface: #fff;
   --ojt-line: #dce4ef;
+  --enterprise-card-border: #c4d0e0;
   --ojt-ink: #111827;
   --ojt-muted: #475569;
   --ojt-accent: #1e40af;
@@ -866,8 +867,12 @@ body {
   outline-offset: 3px;
 }
 
+.enterprise-metric-value {
+  @apply text-2xl font-extrabold leading-tight tracking-tight tabular-nums sm:text-3xl;
+}
+
 .ojt-dashboard-panel {
-  @apply min-w-0 overflow-hidden rounded-xl border border-[var(--ojt-line)] bg-[var(--ojt-surface)];
+  @apply min-w-0 overflow-hidden rounded-xl border border-[var(--enterprise-card-border)] bg-[var(--ojt-surface)];
 }
 
 .ojt-dashboard-charts {

@@ -204,7 +204,7 @@ export const EnterpriseDashboard: React.FC = () => {
         <h2 id="enterprise-stat-heading" className="mb-3 text-lg font-semibold tracking-tight">Chỉ số OJT</h2>
         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
           {statCards.map(stat => (
-            <div key={stat.statKey ?? stat.label} className="relative min-w-0 rounded-xl border border-[var(--ojt-line)] bg-[var(--ojt-surface)] p-3 last:col-span-2 hover:border-[var(--ojt-focus)] sm:p-4 xl:last:col-span-1">
+            <div key={stat.statKey ?? stat.label} className="relative min-w-0 rounded-xl border border-[var(--enterprise-card-border)] bg-[var(--ojt-surface)] p-3 last:col-span-2 hover:border-[var(--ojt-focus)] sm:p-4 xl:last:col-span-1">
               <dt className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                 <Link
                   to={stat.to}
@@ -216,7 +216,7 @@ export const EnterpriseDashboard: React.FC = () => {
                 </Link>
               </dt>
               <dd>
-                <p className="text-2xl font-semibold leading-tight tracking-tight sm:text-3xl">{stat.value ?? '—'}</p>
+                <p className="enterprise-metric-value text-[var(--ojt-accent)]">{stat.value ?? '—'}</p>
                 <p className="mt-1.5 break-words text-xs leading-5 text-[var(--ojt-muted)]">{stat.detail}</p>
               </dd>
             </div>
@@ -281,7 +281,7 @@ export const EnterpriseDashboard: React.FC = () => {
                   <h3 id="enterprise-candidates-heading" className="text-base font-semibold">Hồ sơ chờ duyệt</h3>
                   {!statsLoading && !statsError && (
                     <p className="mt-0.5 text-sm text-[var(--ojt-accent)]">
-                      <strong>{dashboardStats.pendingCandidates}</strong> hồ sơ đang chờ
+                      <strong className="text-lg font-extrabold">{dashboardStats.pendingCandidates}</strong> hồ sơ đang chờ
                     </p>
                   )}
                 </div>
@@ -338,10 +338,10 @@ export const EnterpriseDashboard: React.FC = () => {
               <>
                 <div className="flex flex-wrap gap-2 px-4 py-3 text-sm sm:px-5">
                   <span className={`rounded-md px-2.5 py-1 ${taskSummary.overdue > 0 ? 'bg-[var(--ojt-accent)] text-[var(--ojt-surface)]' : 'bg-[var(--ojt-paper)] text-[var(--ojt-muted)]'}`}>
-                    <strong>{taskSummary.overdue}</strong> quá hạn
+                    <strong className="text-base font-extrabold">{taskSummary.overdue}</strong> quá hạn
                   </span>
                   <span className="rounded-md bg-[var(--ojt-paper)] px-2.5 py-1 text-[var(--ojt-muted)]">
-                    <strong>{taskSummary.dueSoon}</strong> sắp đến hạn
+                    <strong className="text-base font-extrabold text-[var(--ojt-accent)]">{taskSummary.dueSoon}</strong> sắp đến hạn
                   </span>
                 </div>
                 {taskSummary.attention.length ? (

@@ -180,14 +180,14 @@ export function EnterpriseJobs() {
       </div>
     </header>
 
-    {loading ? <div role="status" className="flex items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-16 text-sm text-slate-600">
+    {loading ? <div role="status" className="enterprise-screen-panel flex items-center justify-center gap-3 px-4 py-16 text-sm text-slate-600">
       <Loader2 size={20} aria-hidden="true" className="shrink-0 text-orange-700 motion-safe:animate-spin" />Đang tải tin tuyển dụng và lịch đăng tin…
-    </div> : error ? <div role="alert" className="rounded-2xl border border-slate-200 bg-white px-5 py-12 text-center">
+    </div> : error ? <div role="alert" className="enterprise-screen-panel px-5 py-12 text-center">
       <AlertCircle size={22} aria-hidden="true" className="mx-auto mb-2 text-rose-700" />
       <p className="text-sm text-rose-800">{error}</p>
       <button type="button" onClick={refresh} className={`mt-2 min-h-11 rounded-lg px-3 text-sm font-semibold text-orange-800 hover:bg-orange-50 ${actionFocus}`}>Thử lại</button>
     </div> : <div className="space-y-5">
-      <section aria-labelledby="recruitment-schedule-title" className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+      <section aria-labelledby="recruitment-schedule-title" className="enterprise-screen-panel p-4 sm:p-5">
         <div className="flex flex-wrap items-center gap-3">
           <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-orange-100 text-orange-800"><CalendarDays size={18} aria-hidden="true" /></span>
           <h2 id="recruitment-schedule-title" className="font-bold text-slate-900">Lịch tuyển dụng</h2>
@@ -249,7 +249,7 @@ export function EnterpriseJobs() {
         </p>}
       </section>
 
-      <section aria-labelledby="recruitment-list-title" className="min-w-0 rounded-2xl border border-slate-200 bg-white">
+      <section aria-labelledby="recruitment-list-title" className="enterprise-screen-panel">
         <div className="space-y-4 p-4 sm:p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
@@ -284,16 +284,16 @@ export function EnterpriseJobs() {
           </div>
         </div>
 
-        <dl aria-label="Tổng quan kết quả tuyển dụng" className="grid grid-cols-2 gap-px border-y border-slate-200 bg-slate-200 sm:grid-cols-4">
+        <dl aria-label="Tổng quan kết quả tuyển dụng" className="enterprise-screen-metrics grid-cols-2 sm:grid-cols-4">
           {[
             { label: 'Tin phù hợp', value: filtered.length, detail: `${recruitingCount} đang tuyển` },
             { label: 'Vị trí tuyển', value: totals.positions },
             { label: 'Tổng chỉ tiêu', value: totals.capacity },
             { label: 'Chỗ còn lại', value: totals.remaining },
-          ].map(({ label, value, detail }) => <div key={label} className="min-w-0 bg-slate-50 px-3 py-2.5 sm:px-5">
+          ].map(({ label, value, detail }) => <div key={label} data-priority={label === 'Chỗ còn lại'}>
             <dt className="text-xs font-medium text-slate-600">{label}</dt>
             <dd className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-              <span className={`text-xl font-bold tabular-nums ${label === 'Chỗ còn lại' ? 'text-orange-800' : 'text-slate-900'}`}>{value}</span>
+              <span className={`enterprise-metric-value ${label === 'Chỗ còn lại' ? 'text-[var(--ojt-menu-accent-ink)]' : 'text-[var(--ojt-accent)]'}`}>{value}</span>
               {detail && <span className="text-xs tabular-nums text-slate-600">{detail}</span>}
             </dd>
           </div>)}

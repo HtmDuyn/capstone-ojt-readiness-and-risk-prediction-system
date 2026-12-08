@@ -128,8 +128,8 @@ export function AccountNotificationsPage({
             <p className="mt-1 text-sm text-slate-600">Theo dõi các cập nhật gửi đến tài khoản của bạn.</p>
           </div>
           {enterpriseView ? <dl className="flex flex-wrap gap-x-4 gap-y-1 rounded-lg border border-[var(--enterprise-warm-line)] bg-[var(--enterprise-warm)] px-3 py-2 text-xs tabular-nums">
-            <div className="flex gap-1 text-[var(--ojt-menu-accent-ink)]"><dt className="order-2">chưa đọc</dt><dd className="font-bold">{data?.unreadCount ?? '—'}</dd></div>
-            <div className="flex gap-1 text-[var(--ojt-muted)]"><dt className="order-2">tổng thông báo</dt><dd className="font-bold">{data?.total ?? '—'}</dd></div>
+            <div className="flex items-baseline gap-1 text-[var(--ojt-menu-accent-ink)]"><dt className="order-2">chưa đọc</dt><dd className="text-base font-extrabold">{data?.unreadCount ?? '—'}</dd></div>
+            <div className="flex items-baseline gap-1 text-[var(--ojt-muted)]"><dt className="order-2">tổng thông báo</dt><dd className="text-base font-extrabold text-[var(--ojt-accent)]">{data?.total ?? '—'}</dd></div>
           </dl> : <span className="inline-flex items-center gap-1.5 rounded-full border border-orange-100 bg-white px-3 py-1.5 text-xs font-semibold text-orange-700"><span className="size-2 rounded-full bg-orange-500" aria-hidden="true"/>{data?.unreadCount ?? '—'} chưa đọc</span>}
         </div>
         <div className={enterpriseView ? 'mt-4 grid grid-cols-2 gap-2 sm:flex sm:items-center' : 'mt-4 flex flex-col gap-3 sm:flex-row sm:items-center'}>

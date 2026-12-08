@@ -77,14 +77,14 @@ export function TaskSummary({groups,ready}:{groups:ReturnType<typeof useAssigned
   return <dl aria-label="Tổng quan nhiệm vụ" className="enterprise-screen-metrics grid-cols-3 rounded-t-2xl !border-t-0">{metrics.map(({label,value}) =>
     <div key={label} data-priority={label === 'Đã hoàn thành'}>
       <dt className="text-xs font-medium text-[var(--ojt-muted)]">{label}</dt>
-      <dd className="mt-0.5 text-xl font-bold tabular-nums">{ready ? value : '—'}</dd>
+      <dd className={`enterprise-metric-value mt-0.5 ${label === 'Đã hoàn thành' ? 'text-emerald-700' : 'text-[var(--ojt-accent)]'}`}>{ready ? value : '—'}</dd>
     </div>)}</dl>;
 }
 
 export function AssignedTasks({view,onDelete}:{view:ReturnType<typeof useAssignedTasks>;onDelete:(task:InternTask)=>void}) {
   const {groups}=view;
   return <section aria-label="Nhiệm vụ đã giao" className="space-y-4 p-3 text-slate-900 sm:p-5">
-    {groups.length > 0 && <div className="overflow-clip rounded-xl border border-[var(--ojt-line)]">{groups.map(([key,items])=><TaskCard key={key} items={items} onDelete={onDelete}/>)}</div>}
+    {groups.length > 0 && <div className="overflow-clip rounded-xl border border-[var(--enterprise-card-border)]">{groups.map(([key,items])=><TaskCard key={key} items={items} onDelete={onDelete}/>)}</div>}
     {!groups.length && <p className="py-8 text-center text-sm text-slate-500">Không tìm thấy nhiệm vụ phù hợp.</p>}
   </section>;
 }

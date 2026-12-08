@@ -23,7 +23,7 @@
 
 .enterprise-screen-panel {
   min-width: 0;
-  border: 1px solid var(--ojt-line);
+  border: 1px solid var(--enterprise-card-border);
   border-radius: 1rem;
   background: var(--ojt-surface);
 }
@@ -37,8 +37,8 @@
   display: grid;
   gap: 1px;
   overflow: clip;
-  border-block: 1px solid var(--ojt-line);
-  background: var(--ojt-line);
+  border-block: 1px solid var(--enterprise-card-border);
+  background: var(--enterprise-card-border);
 }
 
 .enterprise-screen-metrics > div {

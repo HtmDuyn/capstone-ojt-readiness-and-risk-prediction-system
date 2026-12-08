@@ -26,7 +26,7 @@ export function RecruitmentPostDetailsDialog({ post, displayStatus, lockReason, 
   }, []);
 
   return createPortal(<dialog ref={dialog} aria-labelledby="recruitment-details-title"
-    className="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-1rem)] max-w-3xl overflow-hidden rounded-2xl border-0 p-0 shadow-2xl backdrop:bg-slate-950/50 sm:w-[calc(100%-3rem)]"
+    className="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-1rem)] max-w-3xl overflow-hidden rounded-2xl border border-[var(--enterprise-card-border)] p-0 shadow-2xl backdrop:bg-slate-950/50 sm:w-[calc(100%-3rem)]"
     onCancel={event => { event.preventDefault(); onClose(); }}>
     <div className="flex max-h-[min(92dvh,calc(100dvh-2rem))] flex-col">
       <header className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-200 bg-slate-50 px-4 py-4 sm:px-7">

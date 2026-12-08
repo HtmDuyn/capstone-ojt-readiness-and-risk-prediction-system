@@ -683,7 +683,7 @@ export const EnterpriseInterns: React.FC = () => {
                 <th role="columnheader" className="py-3 px-4 w-44">Tiến độ OJT</th>
                 <th role="columnheader" className="py-3 px-4 w-28 text-center">Nhiệm vụ</th>
                 <th role="columnheader" className="py-3 px-4 w-32 text-center">Trạng thái</th>
-                <th role="columnheader" className="py-3 px-4 w-36 text-center">Hành động</th>
+                <th role="columnheader" className="py-3 px-4 whitespace-nowrap text-center">Hành động</th>
               </tr>
             </thead>
             <tbody role="rowgroup" className="divide-y divide-slate-100">
@@ -787,12 +787,13 @@ export const EnterpriseInterns: React.FC = () => {
                       {/* Actions */}
                       <td role="cell" className="py-3 px-4 text-center">
                         <button
+                          type="button"
                           onClick={() => setViewingId(intern.id)}
-                          className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-[11px] inline-flex items-center space-x-1 transition-colors"
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white transition-colors hover:bg-slate-50"
+                          aria-label={`Xem nhiệm vụ của ${intern.fullName}`}
                           title="Xem chi tiết & quản lý nhiệm vụ"
                         >
-                          <Eye className="w-3.5 h-3.5 text-slate-500" />
-                          <span>Xem nhiệm vụ</span>
+                          <Eye aria-hidden="true" className="h-4 w-4 text-slate-500" />
                         </button>
                       </td>
                     </tr>
@@ -857,7 +858,7 @@ export const EnterpriseInterns: React.FC = () => {
       </>}
       {showAddTaskModal && createPortal(
         <div className="fixed inset-0 z-[100] bg-slate-900/60 flex items-center justify-center p-4 overflow-y-auto animate-fadeIn">
-          <div role="dialog" aria-modal="true" aria-labelledby="bulk-task-modal-title" className="bg-white rounded-3xl max-w-5xl w-full shadow-2xl border border-slate-200 overflow-hidden flex flex-col my-auto max-h-[calc(100dvh-2rem)]">
+          <div role="dialog" aria-modal="true" aria-labelledby="bulk-task-modal-title" className="bg-white rounded-3xl max-w-5xl w-full shadow-2xl border border-[var(--enterprise-card-border)] overflow-hidden flex flex-col my-auto max-h-[calc(100dvh-2rem)]">
             {/* Modal Header */}
             <div className="px-5 py-4 sm:px-7 border-b border-slate-100 flex items-center justify-between bg-gradient-to-r from-orange-50/70 via-white to-amber-50/50">
               <div className="flex items-center space-x-2.5">
@@ -1008,7 +1009,7 @@ export const EnterpriseInterns: React.FC = () => {
 
               <section className="space-y-3 border-t border-slate-100 pt-5">
                 <header className="flex flex-wrap items-center justify-between gap-2"><h4 className="flex items-center gap-2 text-sm font-bold text-slate-900"><Users className="h-4 w-4 text-orange-600"/>2. Danh sách sinh viên nhận nhiệm vụ</h4><span className="rounded-full bg-orange-100 px-3 py-1 text-xs font-bold text-orange-700">{modalSelectedInternIds.length} sinh viên đã chọn</span></header>
-                <div className="max-h-72 overflow-auto rounded-xl border border-slate-200">
+                <div className="max-h-72 overflow-auto rounded-xl border border-[var(--enterprise-card-border)]">
                   <table className="w-full min-w-[720px] border-collapse text-left text-xs">
                     <thead className="sticky top-0 bg-slate-100 text-slate-600"><tr><th className="px-3 py-2.5 font-semibold">STT</th><th className="px-3 py-2.5 font-semibold">Sinh viên</th><th className="px-3 py-2.5 font-semibold">Mã sinh viên</th><th className="px-3 py-2.5 font-semibold">Vị trí</th><th className="px-3 py-2.5 text-center font-semibold">Task hoàn thành</th><th className="px-3 py-2.5 text-center font-semibold">Tiến độ</th></tr></thead>
                     <tbody className="divide-y divide-slate-100 bg-white">{selectedTaskInterns.map((intern,index)=><tr key={intern.id} className="hover:bg-orange-50/40"><td className="px-3 py-2.5 text-slate-500">{index+1}</td><td className="px-3 py-2.5 font-semibold text-slate-900">{intern.fullName}</td><td className="px-3 py-2.5 text-slate-600">{intern.studentCode}</td><td className="px-3 py-2.5 text-slate-700">{intern.position}</td><td className="px-3 py-2.5 text-center tabular-nums text-slate-700">{intern.completedTasks}/{intern.totalTasks}</td><td className="px-3 py-2.5 text-center font-semibold tabular-nums text-slate-700">{intern.progressPercent}%</td></tr>)}{selectedTaskInterns.length===0&&<tr><td colSpan={6} className="px-4 py-8 text-center text-slate-500">Chưa chọn sinh viên ở màn hình chính.</td></tr>}</tbody>
@@ -1075,7 +1076,7 @@ export const EnterpriseInterns: React.FC = () => {
       {/* 5. MODAL: XEM CHI TIẾT TIẾN ĐỘ & QUẢN LÝ NHIỆM VỤ CỦA SINH VIÊN */}
       {viewingIntern && createPortal(
         <div className="fixed inset-0 z-[100] bg-slate-900/60 flex items-center justify-center p-3 sm:p-4 animate-fadeIn">
-          <div role="dialog" aria-modal="true" aria-labelledby="intern-progress-title" className="bg-white rounded-3xl max-w-3xl w-full shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[calc(100dvh-2rem)]">
+          <div role="dialog" aria-modal="true" aria-labelledby="intern-progress-title" className="bg-white rounded-3xl max-w-3xl w-full shadow-2xl border border-[var(--enterprise-card-border)] overflow-hidden flex flex-col max-h-[calc(100dvh-2rem)]">
             {/* Header */}
             <div className="shrink-0 px-4 sm:px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-2 bg-gradient-to-r from-slate-50 via-white to-orange-50/30">
               <div className="min-w-0 break-words">
@@ -1115,28 +1116,28 @@ export const EnterpriseInterns: React.FC = () => {
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-5">
               {/* Stats Bar */}
               <div className="grid grid-cols-3 gap-3">
-                <div className="p-3 bg-slate-50 border border-slate-100 rounded-xl text-center">
-                  <span className="text-[11px] text-slate-400 font-semibold block">
+                <div className="p-3 bg-slate-50 border border-[var(--enterprise-card-border)] rounded-xl text-center">
+                  <span className="text-[11px] text-slate-600 font-semibold block">
                     Tiến độ hoàn thành
                   </span>
-                  <span className="text-lg font-extrabold text-slate-900 mt-0.5 block">
+                  <span className="mt-0.5 block text-xl font-extrabold tabular-nums text-[var(--ojt-accent)] sm:text-2xl">
                     {viewingIntern.progressPercent}%
                   </span>
                 </div>
-                <div className="p-3 bg-slate-50 border border-slate-100 rounded-xl text-center">
-                  <span className="text-[11px] text-slate-400 font-semibold block">
+                <div className="p-3 bg-slate-50 border border-[var(--enterprise-card-border)] rounded-xl text-center">
+                  <span className="text-[11px] text-slate-600 font-semibold block">
                     Nhiệm vụ xong
                   </span>
-                  <span className="text-lg font-extrabold text-emerald-600 mt-0.5 block">
+                  <span className="mt-0.5 block text-xl font-extrabold tabular-nums text-emerald-700 sm:text-2xl">
                     {viewingIntern.completedTasks} / {viewingIntern.totalTasks}
                   </span>
                 </div>
-                <div className="p-3 bg-slate-50 border border-slate-100 rounded-xl text-center">
-                  <span className="text-[11px] text-slate-400 font-semibold block">
+                <div className="p-3 bg-slate-50 border border-[var(--enterprise-card-border)] rounded-xl text-center">
+                  <span className="text-[11px] text-slate-600 font-semibold block">
                     Điểm danh làm việc
                   </span>
-                  <span className="text-lg font-extrabold text-blue-600 mt-0.5 block">
-                    {viewingIntern.attendanceDays} ngày
+                  <span className="mt-0.5 block text-xl font-extrabold tabular-nums text-[var(--ojt-accent)] sm:text-2xl">
+                    {viewingIntern.attendanceDays} <span className="text-xs font-medium text-slate-600">ngày</span>
                   </span>
                 </div>
               </div>
@@ -1176,7 +1177,7 @@ export const EnterpriseInterns: React.FC = () => {
                     {viewedInternTasks.map((task) => (
                       <div
                         key={task.id}
-                        className="p-3.5 rounded-xl border border-slate-200/90 bg-white hover:border-slate-300 transition-colors shadow-xs space-y-2 text-xs"
+                        className="p-3.5 rounded-xl border border-[var(--enterprise-card-border)] bg-white hover:border-slate-400 transition-colors shadow-xs space-y-2 text-xs"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div>

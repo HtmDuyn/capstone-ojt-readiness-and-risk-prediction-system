@@ -55,7 +55,7 @@ export function RecruitmentSlotsChart({ posts, loading, error }: {
                   tooltipPortal={tooltipPortal} tooltipClassName="ojt-dashboard-chart-tooltip"
                   innerRadius="66%" appearance="continuous"
                   label={total > 0 ? `Số chỗ còn tuyển theo tin tuyển dụng: ${segments.map(segment => `${segment.title}: ${segment.remaining}`).join(', ')}` : 'Chưa có chỗ còn tuyển'} unit="chỗ">
-                  <span className="text-xl font-semibold tracking-tight tabular-nums text-[var(--ojt-ink)] sm:text-2xl">{total.toLocaleString('vi-VN')}</span>
+                  <span className="text-xl font-extrabold tracking-tight tabular-nums text-[var(--ojt-accent)] sm:text-2xl">{total.toLocaleString('vi-VN')}</span>
                   <span className="text-xs font-medium text-[var(--ojt-muted)]">chỗ còn</span>
                 </DonutChart>
               </div>
@@ -73,8 +73,8 @@ export function RecruitmentSlotsChart({ posts, loading, error }: {
             </div>
             {total > 0 && <div ref={setTooltipPortal} data-chart-details="recruitment" className="ojt-dashboard-chart-details" />}
             <div className="mt-3 grid grid-cols-2 gap-3 border-t border-[var(--ojt-line)] pt-4 text-center">
-              <div><p className="text-lg font-bold tabular-nums text-[var(--ojt-ink)]">{posts.length}</p><p className="mt-0.5 text-xs text-[var(--ojt-muted)]">Tin đang tuyển</p></div>
-              <div className="border-l border-[var(--ojt-line)]"><p className="text-lg font-bold tabular-nums text-[var(--ojt-ink)]">{slots.length}</p><p className="mt-0.5 text-xs text-[var(--ojt-muted)]">Tin còn chỗ</p></div>
+              <div><p className="text-xl font-extrabold tabular-nums text-[var(--ojt-accent)]">{posts.length}</p><p className="mt-0.5 text-xs text-[var(--ojt-muted)]">Tin đang tuyển</p></div>
+              <div className="border-l border-[var(--ojt-line)]"><p className="text-xl font-extrabold tabular-nums text-[var(--ojt-accent)]">{slots.length}</p><p className="mt-0.5 text-xs text-[var(--ojt-muted)]">Tin còn chỗ</p></div>
             </div>
           </>
         )}
