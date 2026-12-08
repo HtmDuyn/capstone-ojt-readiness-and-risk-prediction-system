@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, LabelList, XAxis, YAxis } from 'recharts';
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
 
@@ -21,6 +22,7 @@ export function OjtPipelineChart({ stats, reducedMotion }: {
   stats: Record<'rejected' | 'assigned' | 'waiting' | 'inProgress' | 'completed', number | null>;
   reducedMotion: boolean;
 }) {
+  const gradientId = `qhdn-pipeline-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const data = [
     { label: 'Từ chối', value: stats.rejected },
     { label: 'Đã chốt DN', value: stats.assigned },
@@ -34,6 +36,12 @@ export function OjtPipelineChart({ stats, reducedMotion }: {
   return <ChartContainer config={pipelineConfig} className="h-full w-full aspect-auto" role="img"
     aria-label={'Tiến độ OJT: ' + data.map(item => `${item.label}: ${item.value ?? 'chưa có dữ liệu'}`).join('; ')}>
     <BarChart accessibilityLayer data={data} margin={{ top: 24, right: 8, left: 0, bottom: 4 }}>
+      <defs>
+        <linearGradient id={gradientId} x1="0%" y1="100%" x2="0%" y2="0%">
+          <stop offset="0%" stopColor="var(--ojt-banner)" />
+          <stop offset="100%" stopColor="var(--ojt-chart-mid)" />
+        </linearGradient>
+      </defs>
       <CartesianGrid vertical={false} stroke="var(--ojt-line)" />
       <XAxis dataKey="label" axisLine={false} tickLine={false} tickMargin={10} interval={0} height={38}
         tick={({ x, y, payload }) => <text x={x} y={y} textAnchor="middle" fill="var(--ojt-muted)" fontSize={11}>
@@ -49,7 +57,7 @@ export function OjtPipelineChart({ stats, reducedMotion }: {
           <span className="font-semibold">{valueFormatter(Number(value))} sinh viên</span>
           {item.payload?.label === 'Hoàn thành' && <span className="max-w-44 whitespace-normal text-[var(--ojt-muted)]">Đã có điểm tổng kết doanh nghiệp hoặc đã hoàn thành hồ sơ thực tập.</span>}
         </div>} />} />
-      <Bar dataKey="value" fill="var(--ojt-chart-strong)" radius={[4, 4, 0, 0]} maxBarSize={48} isAnimationActive={!reducedMotion} animationDuration={400}>
+      <Bar dataKey="value" fill={`url(#${gradientId})`} radius={[4, 4, 0, 0]} maxBarSize={48} isAnimationActive={!reducedMotion} animationDuration={400}>
         <LabelList dataKey="value" position="top" formatter={labelFormatter} className="fill-[var(--ojt-ink)] text-xs font-semibold tabular-nums" />
       </Bar>
     </BarChart>

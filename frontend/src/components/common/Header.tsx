@@ -30,7 +30,6 @@ interface HeaderProps {
   showSearch?: boolean;
   showNotifications?: boolean;
   showLanguage?: boolean;
-  sticky?: boolean;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -44,7 +43,6 @@ export const Header: React.FC<HeaderProps> = ({
   showSearch = true,
   showNotifications = true,
   showLanguage = true,
-  sticky = true,
 }) => {
   const [profileOpen, setProfileOpen] = useState(false);
   const [lang, setLang] = useState<'VI' | 'EN'>('VI');
@@ -79,9 +77,9 @@ export const Header: React.FC<HeaderProps> = ({
   }, []);
 
   return (
-    <header className={`${sticky ? 'sticky top-0' : 'relative'} z-30 flex items-center justify-between gap-4 px-4 py-2 sm:px-8 bg-white/70 backdrop-blur-xl border-b border-white/60 shadow-xs text-slate-800`}>
+    <header className="ojt-app-header">
       {/* Left: Mobile menu toggle + Search bar */}
-      <div className="flex items-center gap-3 flex-1 max-w-xl">
+      <div className="flex min-w-0 max-w-xl flex-1 items-center gap-3">
         <SidebarMobileToggle id={sidebarId} open={sidebarOpen} onOpen={onOpenMobileMenu} />
 
         {/* Search Input Bar */}
@@ -124,26 +122,26 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={() => setProfileOpen(!profileOpen)}
-            className="flex items-center gap-3 p-1 sm:px-2 sm:py-1 rounded-full sm:rounded-xl hover:bg-white/60 transition-all text-left cursor-pointer"
+            className="ojt-app-header-profile"
           >
-            <div className="hidden md:block text-right">
-              <div className="text-xs sm:text-sm font-bold text-slate-900 leading-tight">
+            <div className="hidden min-w-0 max-w-48 text-right md:block lg:max-w-64">
+              <div className="truncate text-sm font-bold leading-tight">
                 {currentUser.fullName}
               </div>
-              <div className="text-[11px] text-slate-500 font-medium">
+              <div className="truncate text-[11px] font-medium text-[var(--ojt-muted)]">
                 {currentUser.subtitle || currentUser.code || currentUser.email}
               </div>
             </div>
 
-            <div className="relative">
+            <div className="relative shrink-0">
               {currentUser.avatar?.trim() ? (
                 <img
                   src={currentUser.avatar}
                   alt={currentUser.fullName}
-                  className="w-8 h-8 sm:w-9 sm:h-9 rounded-full object-cover ring-2 ring-orange-500/40 shadow-xs"
+                  className="ojt-app-header-avatar"
                 />
               ) : (
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-orange-100 text-sm font-bold text-orange-700 ring-2 ring-orange-500/40 shadow-xs sm:h-9 sm:w-9" aria-label={currentUser.fullName}>
+                <span className="ojt-app-header-avatar" aria-label={currentUser.fullName}>
                   {currentUser.fullName.trim().charAt(0).toUpperCase() || '?'}
                 </span>
               )}

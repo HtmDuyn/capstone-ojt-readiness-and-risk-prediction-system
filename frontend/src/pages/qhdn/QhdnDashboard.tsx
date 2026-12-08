@@ -18,7 +18,6 @@ import type {
   CoordinationItem,
 } from "@/types/qhdn/qhdnTypes";
 import { useQhdnCacheRefresh } from '@/hooks/qhdn/useQhdnCacheRefresh';
-import "./qhdnDashboard.css";
 
 export const QhdnDashboard: React.FC = () => {
   const navigate = useNavigate();
@@ -367,7 +366,7 @@ export const QhdnDashboard: React.FC = () => {
         <h2 id="qhdn-responses-heading" className="qhdn-overview-section-title">Phản hồi từ doanh nghiệp</h2>
         <div ref={coordinationSection} className="qhdn-overview-columns" aria-busy={coordinationsLoading}>
           {coordinationsError && <p role="alert" className="qhdn-overview-notice col-span-full">{coordinationsError}</p>}
-          <article className="ojt-dashboard-panel">
+          <article className="ojt-dashboard-panel qhdn-overview-rejected">
             <header className="ojt-dashboard-heading qhdn-overview-response-heading">
               <div className="min-w-0">
                 <h3 className="font-semibold">Hồ sơ bị từ chối</h3>
@@ -380,7 +379,7 @@ export const QhdnDashboard: React.FC = () => {
                 {coordinationsLoading ? 'Đang tải hồ sơ…' : coordinationsError ? 'Không tải được hồ sơ.' : 'Hiện không có hồ sơ nào bị doanh nghiệp từ chối.'}
               </p>
             ) : (
-              <ul className="divide-y divide-[var(--ojt-line)]">
+              <ul className="divide-y divide-[var(--qhdn-rejection-border)]">
                 {rejectedCoordinations.slice(0, 4).map(coor => (
                   <li key={coor.id} className="ojt-dashboard-row">
                     <div className="min-w-0 flex-[1_1_12rem] [overflow-wrap:anywhere]">
@@ -396,7 +395,7 @@ export const QhdnDashboard: React.FC = () => {
             )}
           </article>
 
-          <article className="ojt-dashboard-panel">
+          <article className="ojt-dashboard-panel qhdn-overview-accepted-panel">
             <header className="ojt-dashboard-heading qhdn-overview-response-heading">
               <div className="min-w-0">
                 <h3 className="font-semibold">Phản hồi tiếp nhận mới nhất</h3>
@@ -409,7 +408,7 @@ export const QhdnDashboard: React.FC = () => {
                 {coordinationsLoading ? 'Đang tải hồ sơ…' : coordinationsError ? 'Không tải được hồ sơ.' : 'Chưa có phản hồi tiếp nhận mới từ doanh nghiệp trong kỳ này.'}
               </p>
             ) : (
-              <ul className="divide-y divide-[var(--ojt-line)]">
+              <ul className="divide-y divide-[var(--qhdn-success-border)]">
                 {acceptedCoordinations.slice(0, 4).map(coor => (
                   <li key={coor.id} className="ojt-dashboard-row">
                     <div className="min-w-0 flex-[1_1_12rem] [overflow-wrap:anywhere]">

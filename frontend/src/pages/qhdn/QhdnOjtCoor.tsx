@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ArrowRightLeft, Eye, CircleX, BadgeCheck, Clock3, UserRound, Target, Users, BriefcaseBusiness, TriangleAlert, ChevronDown, Star } from 'lucide-react';
-import { PageBanner } from '@/components/common/PageBanner';
+import { QhdnPageHeader } from '@/components/qhdn/QhdnPageHeader';
 import { WorkflowModal, workflowInput, workflowPrimary, workflowSecondary } from '@/components/qhdn/StudentWorkflowUi';
 import { Field, Notice, Pager, errorMessage } from '@/components/qhdn/QhdnUi';
 import { StudentProfileModal } from '@/components/qhdn/StudentProfileModal';
@@ -52,7 +52,7 @@ type Semester = { id: number; name: string; status: string };
 type Board = { items: Student[]; semesters: Semester[]; semesterBoards: SemesterBoard[]; total: number; limit: number; page: number };
 const canSelectForBulkCoordination = (student: Student) => student.bulkCoordinationBlockedReason === null;
 const cell = 'px-4 py-4 align-middle';
-const filterInput = workflowInput + ' h-11 min-w-0 truncate';
+const filterInput = 'qhdn-page-field truncate';
 const compactAction = 'inline-flex size-9 shrink-0 items-center justify-center rounded-lg border transition disabled:cursor-not-allowed disabled:opacity-50';
 
 const statusIcons = { REJECTED: CircleX, ACCEPTED: BadgeCheck, WAITING_RESPONSE: Clock3, NOT_APPLIED: UserRound };
@@ -260,33 +260,29 @@ export default function QhdnOjtCoordination() {
       tone: placementStatusColors[status],
     }))
     : [
-      { Icon: Target, label: 'Tổng chỉ tiêu', count: companyTotals.capacity, tone: 'border-orange-200 bg-orange-50 text-orange-700' },
-      { Icon: Users, label: 'Sinh viên thực nhận', count: companyTotals.actualCount, tone: 'border-blue-200 bg-blue-50 text-blue-700' },
-      { Icon: BriefcaseBusiness, label: 'Slot còn lại', count: companyTotals.availableSlots, tone: 'border-emerald-200 bg-emerald-50 text-emerald-700' },
-      { Icon: TriangleAlert, label: 'Sinh viên vượt chỉ tiêu', count: companyTotals.overCapacity, tone: 'border-rose-200 bg-rose-50 text-rose-700' },
+      { Icon: Target, label: 'Tổng chỉ tiêu', count: companyTotals.capacity, tone: 'border-[var(--qhdn-panel-accent)] bg-[var(--qhdn-panel-tint)] text-[var(--ojt-accent)]' },
+      { Icon: Users, label: 'Sinh viên thực nhận', count: companyTotals.actualCount, tone: 'border-[var(--qhdn-panel-accent)] bg-[var(--qhdn-panel-tint)] text-[var(--ojt-accent)]' },
+      { Icon: BriefcaseBusiness, label: 'Slot còn lại', count: companyTotals.availableSlots, tone: 'border-[var(--qhdn-page-success-line)] bg-[var(--qhdn-page-success-tint)] text-[var(--qhdn-page-success)]' },
+      { Icon: TriangleAlert, label: 'Sinh viên vượt chỉ tiêu', count: companyTotals.overCapacity, tone: 'border-[var(--qhdn-page-danger-line)] bg-[var(--qhdn-page-danger-tint)] text-[var(--ojt-danger)]' },
     ];
 
-  return <div className="space-y-5 pb-10">
-    <PageBanner variant="qhdn" title="Điều phối sinh viên và quản lý thực nhận" description="Theo dõi hồ sơ và phản hồi doanh nghiệp theo từng kỳ OJT; điều phối sinh viên có kết quả xét OJT hợp lệ." badge="Phòng QHDN" />
+  return <div className="qhdn-page">
+    <QhdnPageHeader title="Điều phối sinh viên và quản lý thực nhận" description="Theo dõi hồ sơ và phản hồi doanh nghiệp theo từng kỳ OJT; điều phối sinh viên có kết quả xét OJT hợp lệ." />
     {error && <Notice>{error}</Notice>}
     <section aria-label={tab === 'students' ? 'Thống kê trạng thái điều phối' : 'Thống kê chỉ tiêu và thực nhận'}
       className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       {summaryCards.map(({ Icon, label, count, tone }) => (
-        <div key={label} className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <span className={'flex size-10 items-center justify-center rounded-xl border ' + tone}><Icon size={20} aria-hidden="true" /></span>
-          <p className="mt-3 text-3xl font-bold tracking-tight tabular-nums text-slate-900">{loading || !data ? '—' : count.toLocaleString('vi-VN')}</p>
-          <p className="mt-1 text-sm font-medium leading-5 text-slate-600">{label}</p>
+        <div key={label} className="qhdn-page-panel qhdn-page-stat">
+          <div className="flex items-start justify-between gap-2"><p className="qhdn-page-stat-label">{label}</p><span className={'shrink-0 rounded-md p-1 ' + tone}><Icon size={16} aria-hidden="true" /></span></div>
+          <p className="mt-2"><strong>{loading || !data ? '—' : count.toLocaleString('vi-VN')}</strong></p>
         </div>
       ))}
     </section>
-    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-      <div role="tablist" aria-label="Nội dung điều phối OJT" className="flex flex-wrap gap-x-5 border-b border-slate-200 px-4 sm:px-5">
+    <div className="qhdn-page-panel">
+      <div role="tablist" aria-label="Nội dung điều phối OJT" className="qhdn-page-tabs">
         {coordinationTabs.map(([id, label]) => (
           <button key={id} id={`coordination-tab-${id}`} type="button" role="tab"
             aria-selected={tab === id} aria-controls={`coordination-panel-${id}`} tabIndex={tab === id ? 0 : -1}
-            className={`border-b-2 px-1 py-3 text-sm font-semibold transition focus-visible:outline-orange-500 ${tab === id
-              ? 'border-orange-600 text-orange-700'
-              : 'border-transparent text-slate-600 hover:text-slate-900'}`}
             onClick={() => setTab(id)}
             onKeyDown={event => {
               if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
@@ -302,7 +298,7 @@ export default function QhdnOjtCoordination() {
         ))}
       </div>
       <fieldset disabled={busy} aria-label="Tìm kiếm và bộ lọc"
-        className={`grid min-w-0 grid-cols-1 items-end gap-3 border-b border-slate-100 p-4 sm:px-5 ${tab === 'students' ? 'sm:grid-cols-2 lg:grid-cols-5' : 'sm:grid-cols-3'}`}>
+        className={`qhdn-page-toolbar grid min-w-0 grid-cols-1 items-end gap-3 ${tab === 'students' ? 'sm:grid-cols-2 lg:grid-cols-5' : 'sm:grid-cols-3'}`}>
         {tab === 'students' && (
           <div className="min-w-0 lg:col-span-2">
             <Field label="Tìm sinh viên">
@@ -341,30 +337,30 @@ export default function QhdnOjtCoordination() {
         )}
       </fieldset>
     <section id="coordination-panel-students" role="tabpanel" aria-labelledby="coordination-tab-students" hidden={tab !== 'students'}>
-      <p className="border-b border-slate-100 px-5 py-3 text-xs text-slate-500">Khi đợt tuyển còn hạn, chỉ điều phối hồ sơ đã bị doanh nghiệp từ chối. Sau hạn phản hồi, có thể điều phối thêm sinh viên chưa ứng tuyển hoặc có hồ sơ quá hạn phản hồi.</p>
-      <label className="flex items-center gap-2 border-b border-slate-100 px-5 py-3 text-sm text-slate-600"><input type="checkbox" disabled={busy} checked={followUpOnly} onChange={e => setFollowUpOnly(e.target.checked)} />Chỉ hồ sơ doanh nghiệp quá hạn phản hồi ({semesterStudents.filter(s => s.needsFollowUp).length})</label>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-orange-50/50 px-5 py-3">
-        <p className="text-sm text-slate-600" aria-live="polite">Đã chọn <strong className="text-orange-700">{selected.length}</strong> sinh viên <span className="text-slate-500">· {selectable.length} hồ sơ có thể điều phối hàng loạt</span></p>
+      <p className="border-b border-[var(--ojt-line)] px-5 py-3 text-xs text-[var(--ojt-muted)]">Khi đợt tuyển còn hạn, chỉ điều phối hồ sơ đã bị doanh nghiệp từ chối. Sau hạn phản hồi, có thể điều phối thêm sinh viên chưa ứng tuyển hoặc có hồ sơ quá hạn phản hồi.</p>
+      <label className="flex items-center gap-2 border-b border-[var(--ojt-line)] px-5 py-3 text-sm text-[var(--ojt-muted)]"><input type="checkbox" disabled={busy} checked={followUpOnly} onChange={e => setFollowUpOnly(e.target.checked)} />Chỉ hồ sơ doanh nghiệp quá hạn phản hồi ({semesterStudents.filter(s => s.needsFollowUp).length})</label>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--ojt-line)] bg-[var(--qhdn-panel-tint)] px-4 py-3 sm:px-5">
+        <p className="text-sm text-[var(--ojt-muted)]" aria-live="polite">Đã chọn <strong className="text-[var(--ojt-accent)]">{selected.length}</strong> sinh viên <span className="text-[var(--ojt-muted)]">/ {selectable.length} hồ sơ có thể điều phối hàng loạt</span></p>
         <div className="flex flex-wrap gap-2">
           {selected.length > 0 && <button type="button" className={workflowSecondary} disabled={busy} onClick={() => setSelectedIds(new Set())}>Bỏ chọn</button>}
-          <button type="button" className={workflowPrimary} disabled={!selected.length || busy || loading} onClick={() => openCoordination(selected,true)}><ArrowRightLeft size={16} className="shrink-0" aria-hidden="true" />Điều phối hàng loạt{selected.length > 0 && ` (${selected.length})`}</button>
+          <button type="button" className="qhdn-page-button qhdn-page-primary" disabled={!selected.length || busy || loading} onClick={() => openCoordination(selected,true)}><ArrowRightLeft size={16} className="shrink-0" aria-hidden="true" />Điều phối hàng loạt{selected.length > 0 && ` (${selected.length})`}</button>
         </div>
       </div>
-      {loading ? <p className="p-8 text-center text-slate-500">Đang tải danh sách…</p> : !students.length ?
-        <p className="p-8 text-center text-slate-500">{!data ? 'Chưa tải được danh sách hồ sơ.' : semesterStudents.length
+      {loading ? <p className="p-8 text-center text-[var(--ojt-muted)]">Đang tải danh sách…</p> : !students.length ?
+        <p className="p-8 text-center text-[var(--ojt-muted)]">{!data ? 'Chưa tải được danh sách hồ sơ.' : semesterStudents.length
           ? 'Không có hồ sơ sinh viên phù hợp với bộ lọc.'
           : 'Chưa có hồ sơ điều phối trong các kỳ đã chọn.'}</p> :
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[1000px] table-fixed text-left text-sm">
+        <div role="region" tabIndex={0} aria-label="Bảng điều phối sinh viên" className="qhdn-page-table-region">
+          <table className="w-full min-w-[920px] table-fixed text-left text-sm">
             <colgroup><col className="w-12" /><col className="w-16" /><col className="w-[22%]" /><col className="w-[18%]" /><col /><col className="w-[220px]" /><col className="w-[192px]" /></colgroup>
-            <thead className="bg-slate-50 text-xs text-slate-500"><tr>
-              <th scope="col" className="px-4 py-4 text-center"><input type="checkbox" className="size-4 accent-orange-600" aria-label="Chọn hồ sơ đủ điều kiện trên trang này trong cùng một kỳ OJT" disabled={!pageSelectable.length || busy} checked={allSelected}
+            <thead className="bg-[var(--ojt-paper)] text-xs text-[var(--ojt-muted)]"><tr>
+              <th scope="col" className="px-4 py-4 text-center"><input type="checkbox" className="size-4 accent-[var(--ojt-accent)]" aria-label="Chọn hồ sơ đủ điều kiện trên trang này trong cùng một kỳ OJT" disabled={!pageSelectable.length || busy} checked={allSelected}
                 ref={element => { if (element) element.indeterminate = pageSelectedCount > 0 && !allSelected; }}
                 onChange={e => { const checked = e.target.checked; setSelectedIds(previous => selectPage(previous, pageSelectable.map(coordinationStudentKey), checked)); }} /></th>
               {['STT', 'Sinh viên', 'Chuyên ngành', 'Doanh nghiệp / Vị trí', 'Trạng thái', 'Thao tác'].map((label, index) =>
                 <th scope="col" key={label} className={'px-4 py-4 font-semibold ' + (index === 0 || index === 4 ? 'text-center' : index === 5 ? 'text-right' : '')}>{label}</th>)}
             </tr></thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-[var(--ojt-line)]">
               {paged.items.map((student, index) => {
                 const status = placementStatus(student);
                 const canCoordinate = canSelectForCoordination(student);
@@ -372,31 +368,31 @@ export default function QhdnOjtCoordination() {
                 const isSelected = canSelectInBulk && selectedIds.has(coordinationStudentKey(student));
                 const bulkSelectionHint = student.bulkCoordinationBlockedReason
                   ?? (canSelectInBulk ? 'Chọn hồ sơ để điều phối hàng loạt' : 'Chưa xác định điều kiện điều phối hàng loạt');
-                return <tr key={coordinationStudentKey(student)} className={isSelected ? 'bg-orange-50/60 hover:bg-orange-50' : 'hover:bg-slate-50/60'}>
-                  <td className="px-4 py-4 text-center"><input type="checkbox" className="size-4 accent-orange-600" aria-label={'Chọn điều phối ' + student.fullName + ' ' + student.studentCode}
+                return <tr key={coordinationStudentKey(student)} className={isSelected ? 'bg-[var(--qhdn-panel-tint)] hover:bg-[var(--qhdn-panel-tint)]' : 'hover:bg-[var(--ojt-paper)]'}>
+                  <td className="px-4 py-4 text-center"><input type="checkbox" className="size-4 accent-[var(--ojt-accent)]" aria-label={'Chọn điều phối ' + student.fullName + ' ' + student.studentCode}
                     title={bulkSelectionHint} disabled={!canSelectInBulk || busy || (selectedSemesterId !== null && student.ojtSemesterId !== selectedSemesterId)} checked={isSelected}
                     onChange={e => { const checked = e.target.checked; setSelectedIds(previous => { const next = new Set(previous); if (checked) { for (const id of [...next]) { const existing = data?.items.find(item => coordinationStudentKey(item) === id); if (existing?.ojtSemesterId !== student.ojtSemesterId) next.delete(id); } next.add(coordinationStudentKey(student)); } else next.delete(coordinationStudentKey(student)); return next; }); }} /></td>
-                  <td className={cell + ' text-center tabular-nums text-slate-500'}>{paged.offset + index + 1}</td>
-                  <td className={cell}><p className="font-semibold text-slate-800">{student.fullName}</p><p className="mt-1 text-xs text-slate-500">{student.studentCode}</p><p className="mt-1 text-xs text-orange-700">{student.semesterName ?? 'Chưa xác định kỳ OJT'}</p></td>
+                  <td className={cell + ' text-center tabular-nums text-[var(--ojt-muted)]'}>{paged.offset + index + 1}</td>
+                  <td className={cell}><p className="font-semibold text-[var(--ojt-ink)]">{student.fullName}</p><p className="mt-1 text-xs text-[var(--ojt-muted)]">{student.studentCode}</p><p className="mt-1 text-xs text-[var(--ojt-accent)]">{student.semesterName ?? 'Chưa xác định kỳ OJT'}</p></td>
                   <td className={cell + ' break-words'}>{student.majorName || '—'}</td>
-                  <td className={cell}><p className="break-words text-slate-700">{student.companyName || 'Chưa có doanh nghiệp'}</p><p className="mt-1 break-words text-xs text-slate-500">{student.positionTitle}</p></td>
+                  <td className={cell}><p className="break-words text-[var(--ojt-muted)]">{student.companyName || 'Chưa có doanh nghiệp'}</p><p className="mt-1 break-words text-xs text-[var(--ojt-muted)]">{student.positionTitle}</p></td>
                   <td className={cell + ' text-center'}>
                     <span className={'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-semibold ' + placementStatusColors[status]}>
-                      <span className="h-1.5 w-1.5 rounded-full bg-current" />{placementStatusLabels[status]}
+                      {placementStatusLabels[status]}
                     </span>
                     {isQhdnPlacement(student, status) && <p className="mt-1 text-[10px] text-slate-500/90">QHDN điều phối</p>}
-                    {student.receivedAt && <p className="mt-2 text-xs text-slate-500">{new Date(student.receivedAt).toLocaleString('vi-VN')}</p>}
-                    {student.needsFollowUp && <p className="mt-2 text-xs font-medium text-red-600">Doanh nghiệp quá hạn phản hồi · Cần QHDN theo dõi điều phối</p>}
+                    {student.receivedAt && <p className="mt-2 text-xs text-[var(--ojt-muted)]">{new Date(student.receivedAt).toLocaleString('vi-VN')}</p>}
+                    {student.needsFollowUp && <p className="mt-2 text-xs font-medium text-[var(--ojt-danger)]">Doanh nghiệp quá hạn phản hồi · Cần QHDN theo dõi điều phối</p>}
                   </td>
                   <td className={cell + ' text-right'}>
                     <div className="flex items-center justify-end gap-1.5">
                     {status !== 'ACCEPTED' &&
-                      <button className={compactAction + ' border-slate-200 bg-white text-red-600 hover:border-red-200 hover:bg-red-50 hover:text-red-600'} disabled={!canCoordinate || busy}
+                      <button className={compactAction + ' border-[var(--ojt-line)] bg-[var(--ojt-surface)] text-[var(--ojt-danger)] hover:border-[var(--qhdn-page-danger-line)] hover:bg-[var(--qhdn-page-danger-tint)] hover:text-[var(--ojt-danger)]'} disabled={!canCoordinate || busy}
                         aria-label={'Điều phối ' + student.fullName} title={student.coordinationBlockedReason || 'Điều phối sinh viên đến doanh nghiệp'}
                         onClick={() => openCoordination([student])}><ArrowRightLeft size={16} className="shrink-0" aria-hidden="true" /></button>}
                     <button type="button" aria-label={'Xem hồ sơ ' + student.fullName} title="Xem hồ sơ sinh viên và CV"
                       disabled={!student.ojtSemesterId}
-                      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:border-orange-200 hover:bg-orange-50 hover:text-orange-700 disabled:cursor-not-allowed disabled:opacity-50"
+                      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--ojt-line)] bg-[var(--ojt-surface)] text-[var(--ojt-muted)] transition hover:border-[var(--qhdn-panel-accent)] hover:bg-[var(--qhdn-panel-tint)] hover:text-[var(--ojt-accent)] disabled:cursor-not-allowed disabled:opacity-50"
                       onClick={() => setDetail(student)}><Eye size={16} /></button>
                     </div>
                   </td>
@@ -405,41 +401,41 @@ export default function QhdnOjtCoordination() {
             </tbody>
           </table>
         </div>}
-      <div className="border-t border-slate-100 bg-slate-50/50 px-5 py-4">
+      <div className="border-t border-[var(--ojt-line)] bg-[var(--ojt-paper)] px-5 py-4">
         <Pager page={paged.page} total={students.length} limit={limit} busy={loading || busy} onChange={setPage} onLimitChange={setLimit} />
       </div>
     </section>
     <section id="coordination-panel-companies" role="tabpanel" aria-labelledby="coordination-tab-companies" hidden={tab !== 'companies'}>
-      <div className="p-5"><h2 className="font-bold text-slate-800">Chỉ tiêu và số lượng thực nhận</h2><p className="mt-1 text-sm text-slate-500">Số thực nhận tính sinh viên doanh nghiệp đã nhận hoặc đã có phân công, mỗi sinh viên một lần. Số này có thể thấp hơn, bằng hoặc vượt chỉ tiêu; chỉ tiêu ban đầu được giữ nguyên.</p></div>
-      <div className="overflow-x-auto"><table className="w-full min-w-[740px] text-left text-sm">
-        <thead className="bg-slate-50 text-xs text-slate-500"><tr>{['STT', 'Doanh nghiệp', 'Chỉ tiêu', 'Sinh viên thực nhận', 'Slot còn lại', 'Vượt chỉ tiêu'].map((label, index) => <th scope="col" key={label} className={'px-4 py-3 font-semibold ' + (index === 0 ? 'w-16 text-center' : index > 1 ? 'text-center' : '')}>{label}</th>)}</tr></thead>
-        <tbody className="divide-y divide-slate-100">{pagedCompanies.items.map((company, index) => <tr key={company.key}>
-          <td className={cell + ' text-center tabular-nums text-slate-500'}>{pagedCompanies.offset + index + 1}</td>
-          <td className={cell + ' font-medium text-slate-700'}>{company.name}</td>
+      <div className="qhdn-page-section-heading"><div><h2>Chỉ tiêu và số lượng thực nhận</h2><p className="mt-1 text-sm text-[var(--ojt-muted)]">Số thực nhận tính sinh viên doanh nghiệp đã nhận hoặc đã có phân công, mỗi sinh viên một lần. Số này có thể thấp hơn, bằng hoặc vượt chỉ tiêu; chỉ tiêu ban đầu được giữ nguyên.</p></div></div>
+      <div role="region" tabIndex={0} aria-label="Bảng chỉ tiêu và thực nhận" className="qhdn-page-table-region"><table className="w-full min-w-[740px] text-left text-sm">
+        <thead className="bg-[var(--ojt-paper)] text-xs text-[var(--ojt-muted)]"><tr>{['STT', 'Doanh nghiệp', 'Chỉ tiêu', 'Sinh viên thực nhận', 'Slot còn lại', 'Vượt chỉ tiêu'].map((label, index) => <th scope="col" key={label} className={'px-4 py-3 font-semibold ' + (index === 0 ? 'w-16 text-center' : index > 1 ? 'text-center' : '')}>{label}</th>)}</tr></thead>
+        <tbody className="divide-y divide-[var(--ojt-line)]">{pagedCompanies.items.map((company, index) => <tr key={company.key}>
+          <td className={cell + ' text-center tabular-nums text-[var(--ojt-muted)]'}>{pagedCompanies.offset + index + 1}</td>
+          <td className={cell + ' font-medium text-[var(--ojt-muted)]'}>{company.name}</td>
           <td className={cell + ' text-center tabular-nums'}>{company.capacity}</td>
           <td className={cell + ' text-center tabular-nums'}>{company.actualCount}</td>
-          <td className={cell + ' text-center font-semibold tabular-nums ' + (company.availableSlots > 0 ? 'text-emerald-700' : 'text-slate-500')}>{company.availableSlots}</td>
+          <td className={cell + ' text-center font-semibold tabular-nums ' + (company.availableSlots > 0 ? 'text-[var(--qhdn-page-success)]' : 'text-[var(--ojt-muted)]')}>{company.availableSlots}</td>
           <td className={cell + ' text-center tabular-nums'}>{company.overCapacity}</td>
         </tr>)}</tbody>
       </table></div>
-      {!companies.length && <p className="p-6 text-center text-sm text-slate-500">{loading?'Đang tải chỉ tiêu và số lượng thực nhận…':error?'Không tải được dữ liệu.':'Chưa có doanh nghiệp tiếp nhận trong các kỳ OJT này.'}</p>}
-      {companies.length > 0 && !filteredCompanies.length && <p className="p-6 text-center text-sm text-slate-500">Không có doanh nghiệp phù hợp với bộ lọc slot.</p>}
-      <div className="border-t border-slate-100 bg-slate-50/50 px-5 py-4">
+      {!companies.length && <p className="p-6 text-center text-sm text-[var(--ojt-muted)]">{loading?'Đang tải chỉ tiêu và số lượng thực nhận…':error?'Không tải được dữ liệu.':'Chưa có doanh nghiệp tiếp nhận trong các kỳ OJT này.'}</p>}
+      {companies.length > 0 && !filteredCompanies.length && <p className="p-6 text-center text-sm text-[var(--ojt-muted)]">Không có doanh nghiệp phù hợp với bộ lọc slot.</p>}
+      <div className="border-t border-[var(--ojt-line)] bg-[var(--ojt-paper)] px-5 py-4">
         <Pager page={pagedCompanies.page} total={filteredCompanies.length} limit={companyLimit} busy={loading} onChange={setCompanyPage} onLimitChange={setCompanyLimit} />
       </div>
     </section>
     </div>
     {detail?.ojtSemesterId && <StudentProfileModal key={detail.id + ':' + detail.ojtSemesterId} studentId={detail.id} ojtSemesterId={detail.ojtSemesterId} fullName={detail.fullName} history={detail.history} onClose={() => setDetail(null)} />}
-    {task && <WorkflowModal wide title={task.bulk ? `Điều phối hàng loạt ${task.students.length} sinh viên` : 'Điều phối sinh viên đến doanh nghiệp'} busy={busy} onClose={() => setTask(null)}>
+    {task && <WorkflowModal appearance="enterprise" wide title={task.bulk ? `Điều phối hàng loạt ${task.students.length} sinh viên` : 'Điều phối sinh viên đến doanh nghiệp'} busy={busy} onClose={() => setTask(null)}>
       <form onSubmit={submit} className="space-y-4">
         {error && <Notice>{error}</Notice>}
-        {batchErrors.length > 0 && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800"><p className="font-semibold">Có {batchErrors.length} hồ sơ chưa được xác nhận gửi thành công. Có thể thử lại các hồ sơ này.</p><ul className="mt-2 max-h-40 list-disc space-y-1 overflow-y-auto pl-5">{batchErrors.map(item => <li key={item}>{item}</li>)}</ul></div>}
-        <div><p className="font-semibold text-slate-800">Danh sách điều phối ({task.students.length} sinh viên)</p><ul className="mt-2 max-h-40 space-y-1 overflow-y-auto rounded-xl bg-slate-50 p-3 text-sm text-slate-600">{task.students.map(student => <li key={student.id}>{student.fullName} · {student.studentCode}</li>)}</ul></div>
+        {batchErrors.length > 0 && <div role="alert" className="rounded-xl border border-[var(--qhdn-page-danger-line)] bg-[var(--qhdn-page-danger-tint)] p-4 text-sm text-[var(--ojt-danger)]"><p className="font-semibold">Có {batchErrors.length} hồ sơ chưa được xác nhận gửi thành công. Có thể thử lại các hồ sơ này.</p><ul className="mt-2 max-h-40 list-disc space-y-1 overflow-y-auto pl-5">{batchErrors.map(item => <li key={item}>{item}</li>)}</ul></div>}
+        <div><p className="font-semibold text-[var(--ojt-ink)]">Danh sách điều phối ({task.students.length} sinh viên)</p><ul className="mt-2 max-h-40 space-y-1 overflow-y-auto rounded-xl bg-[var(--ojt-paper)] p-3 text-sm text-[var(--ojt-muted)]">{task.students.map(student => <li key={student.id}>{student.fullName} · {student.studentCode}</li>)}</ul></div>
         <fieldset disabled={busy} className="min-w-0 space-y-4">
         <>
           <Notice>Hồ sơ điều phối được gửi ở trạng thái chờ phản hồi. Doanh nghiệp sẽ xác nhận việc tiếp nhận sinh viên.</Notice>
           {task.bulk?<>
-            <p className="text-sm text-slate-500">Doanh nghiệp và lý do được áp dụng cho tất cả sinh viên đã chọn. Có thể điều phối vượt chỉ tiêu. Số thực nhận cập nhật khi doanh nghiệp đồng ý nhận.</p>
+            <p className="text-sm text-[var(--ojt-muted)]">Doanh nghiệp và lý do được áp dụng cho tất cả sinh viên đã chọn. Có thể điều phối vượt chỉ tiêu. Số thực nhận cập nhật khi doanh nghiệp đồng ý nhận.</p>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Loại doanh nghiệp"><select className={workflowInput} value={taskCompanyTypeFilter} onChange={event => {
                 const nextFilter = event.target.value as CompanyTypeFilter;
@@ -464,36 +460,36 @@ export default function QhdnOjtCoordination() {
                     <span className="flex min-w-0 items-center gap-2 overflow-hidden">
                       <span className="truncate">{taskCompany?.name ?? 'Chọn doanh nghiệp tiếp nhận'}</span>
                       {taskCompany?.isPriorityPartner &&
-                        <Star size={15} className="shrink-0 text-amber-300" aria-hidden="true" />}
+                        <Star size={15} className="shrink-0 text-[var(--qhdn-page-priority)]" aria-hidden="true" />}
                     </span>
-                    <ChevronDown size={16} className="shrink-0 text-slate-500" aria-hidden="true" />
+                    <ChevronDown size={16} className="shrink-0 text-[var(--ojt-muted)]" aria-hidden="true" />
                   </button>
-                  {taskCompanyDropdownOpen && <div role="listbox" aria-label="Doanh nghiệp tiếp nhận" className="absolute z-50 mt-1 max-h-56 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-lg">
+                  {taskCompanyDropdownOpen && <div role="listbox" aria-label="Doanh nghiệp tiếp nhận" className="absolute z-50 mt-1 max-h-56 w-full overflow-y-auto rounded-xl border border-[var(--ojt-line)] bg-[var(--ojt-surface)] py-1 shadow-lg">
                     {filteredTaskCompanies.map(company=><button key={company.key} type="button" role="option"
                       aria-selected={String(company.id ?? '') === taskCompanyId}
                       aria-label={`${company.name}${company.isPriorityPartner ? ' · Đối tác ưu tiên' : ''} · Còn ${company.availableSlots} slot`}
-                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-orange-50"
+                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-[var(--ojt-muted)] hover:bg-[var(--qhdn-panel-tint)]"
                       onClick={() => { setTaskCompanyId(String(company.id ?? '')); setTaskCompanyDropdownOpen(false); }}>
                       <span className="min-w-0 flex-1 truncate">{company.name}</span>
-                      {company.isPriorityPartner && <Star size={15} className="shrink-0 text-amber-300" aria-hidden="true" />}
-                      <span className="shrink-0 text-xs text-slate-500">Còn {company.availableSlots} slot</span>
+                      {company.isPriorityPartner && <Star size={15} className="shrink-0 text-[var(--qhdn-page-priority)]" aria-hidden="true" />}
+                      <span className="shrink-0 text-xs text-[var(--ojt-muted)]">Còn {company.availableSlots} slot</span>
                     </button>)}
                   </div>}
                 </div>
               </Field>
             </div>
-            {checkingPositions && <p role="status" className="text-sm text-slate-500">Đang kiểm tra vị trí tiếp nhận trong kỳ OJT này…</p>}
+            {checkingPositions && <p role="status" className="text-sm text-[var(--ojt-muted)]">Đang kiểm tra vị trí tiếp nhận trong kỳ OJT này…</p>}
             {legacyCheck?.error && <Notice>Không tải được trạng thái vị trí tiếp nhận. {legacyCheck.error}</Notice>}
-            {!checkingPositions && !legacyCheck?.error && !taskCompanies.length && <p className="text-sm text-amber-700">Không có doanh nghiệp nào có vị trí tiếp nhận trong kỳ OJT này.</p>}
-            {!checkingPositions && taskCompanies.length > 0 && !filteredTaskCompanies.length && <p className="text-sm text-amber-700">Không có doanh nghiệp phù hợp với loại đã chọn.</p>}
+            {!checkingPositions && !legacyCheck?.error && !taskCompanies.length && <p className="text-sm text-[var(--ojt-warning)]">Không có doanh nghiệp nào có vị trí tiếp nhận trong kỳ OJT này.</p>}
+            {!checkingPositions && taskCompanies.length > 0 && !filteredTaskCompanies.length && <p className="text-sm text-[var(--ojt-warning)]">Không có doanh nghiệp phù hợp với loại đã chọn.</p>}
           </>:<>
-            <Field label={'Doanh nghiệp và vị trí · ' + (task.students[0].semesterName ?? 'Kỳ OJT')}><select name="positionId" className={workflowInput} required defaultValue={String(taskBoard?.positions[0]?.id??'')}><option value="" disabled>Chọn doanh nghiệp / vị trí</option>{taskBoard?.positions.map(position => <option key={position.id} value={position.id}>{position.companyName} — {position.title} · Chỉ tiêu {position.capacity ?? 0}, thực nhận {position.actualCount}</option>)}</select></Field>
+            <Field label={'Doanh nghiệp và vị trí trong ' + (task.students[0].semesterName ?? 'Kỳ OJT')}><select name="positionId" className={workflowInput} required defaultValue={String(taskBoard?.positions[0]?.id??'')}><option value="" disabled>Chọn doanh nghiệp / vị trí</option>{taskBoard?.positions.map(position => <option key={position.id} value={position.id}>{position.companyName}, {position.title}. Chỉ tiêu {position.capacity ?? 0}, thực nhận {position.actualCount}</option>)}</select></Field>
           </>}
         </>
         <Field label="Lý do điều phối"><textarea name="reason" defaultValue="Điều phối sinh viên theo nguyện vọng đăng ký và vị trí phù hợp với chuyên ngành đào tạo." className={workflowInput} required maxLength={2000} rows={3} /></Field>
         </fieldset>
         <div className="flex flex-wrap items-center justify-end gap-3">
-          {busy && <p role="status" className="mr-auto text-sm text-slate-600">{completed ? `Đã xử lý ${completed}/${task.students.length} hồ sơ.` : 'Đang kiểm tra và gửi hồ sơ…'}</p>}
+          {busy && <p role="status" className="mr-auto text-sm text-[var(--ojt-muted)]">{completed ? `Đã xử lý ${completed}/${task.students.length} hồ sơ.` : 'Đang kiểm tra và gửi hồ sơ…'}</p>}
           <button type="button" className={workflowSecondary} disabled={busy} onClick={() => setTask(null)}>Đóng</button>
           <button className={workflowPrimary} disabled={busy || (task.bulk && (checkingPositions || !taskCompany))}>{busy ? 'Đang điều phối…' : `Xác nhận điều phối (${task.students.length})`}</button>
         </div>

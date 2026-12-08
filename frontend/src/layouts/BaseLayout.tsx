@@ -51,8 +51,7 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
 
   return (
     <>
-      <div className={`relative flex min-h-screen flex-col antialiased selection:text-white ${isEnterprise ? 'enterprise-shell overflow-x-clip text-[var(--ojt-ink)]' : 'overflow-x-hidden bg-[#f7f9ff] text-slate-800'} ${isEnterpriseDashboard ? 'enterprise-dashboard-shell selection:bg-[var(--ojt-accent)]' : 'selection:bg-orange-500'}`}>
-        {!isEnterprise && <div className="app-background" aria-hidden="true" />}
+      <div className={`ojt-app-shell relative flex min-h-screen flex-col text-[var(--ojt-ink)] antialiased selection:text-white ${isEnterpriseDashboard ? 'enterprise-dashboard-shell selection:bg-[var(--ojt-accent)]' : 'selection:bg-orange-500'}`}>
 
         {/* Điều hướng Sidebar */}
         <Sidebar
@@ -78,7 +77,6 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
             sidebarId={sidebar.id}
             sidebarOpen={sidebar.isOpenMobile}
             onOpenMobileMenu={onOpenMobile}
-            sticky
             onLogout={handleLogout}
             showSearch={
               !hideHeaderTools &&

@@ -35,8 +35,7 @@ function StudentShell() {
   if (portal.loading && !portal.profile) return null;
   const profile = portal.profile;
   const handleLogout = () => { logout(); navigate('/login'); };
-  return <div className="relative flex min-h-screen flex-col overflow-x-hidden bg-[#f7f9ff] text-slate-800 antialiased selection:bg-orange-500 selection:text-white">
-    <div className="app-background" aria-hidden="true" />
+  return <div className="ojt-app-shell relative flex min-h-screen flex-col text-[var(--ojt-ink)] antialiased selection:bg-orange-500 selection:text-white">
     <Sidebar navItems={navItems} title="FPT University" subtitle="Cổng Sinh viên" homePath="/student/dashboard"
       {...sidebar} onLogout={handleLogout} />
     <div className={`relative z-10 flex min-h-screen min-w-0 flex-1 flex-col ${sidebar.desktopOpen ? 'lg:pl-[260px]' : 'lg:pl-14'}`}>

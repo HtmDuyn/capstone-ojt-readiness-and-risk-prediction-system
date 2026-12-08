@@ -77,7 +77,7 @@ export function EnterpriseDetailsModal({
     : null;
   const totals = positionTotals(positions);
   return (
-    <WorkflowModal
+    <WorkflowModal appearance="enterprise"
       wide
       title={details.name}
       onClose={onClose}
