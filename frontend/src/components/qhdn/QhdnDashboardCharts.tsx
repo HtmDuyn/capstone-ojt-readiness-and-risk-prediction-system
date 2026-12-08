@@ -1,13 +1,14 @@
-import { useId } from 'react';
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, LabelList, XAxis, YAxis } from 'recharts';
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
 
-const pipelineConfig = { value: { label: 'Số lượng sinh viên', color: '#38bdf8' } };
+const pipelineConfig = { value: { label: 'Số lượng sinh viên', color: 'var(--ojt-chart-strong)' } };
 const quotaConfig = {
-  totalQuota: { label: 'Tổng chỉ tiêu', color: '#0ea5e9' },
-  acceptedCount: { label: 'Đã tiếp nhận', color: '#2563eb' },
-  availableQuota: { label: 'Slot còn lại', color: '#7dd3fc' },
+  totalQuota: { label: 'Tổng chỉ tiêu', color: 'var(--ojt-chart-strong)' },
+  acceptedCount: { label: 'Đã tiếp nhận', color: 'var(--ojt-chart-mid)' },
+  availableQuota: { label: 'Chỗ còn lại', color: 'var(--ojt-chart-slate)' },
 };
+const valueFormatter = (value: number) => value.toLocaleString('vi-VN');
+const labelFormatter = (value: unknown) => typeof value === 'number' ? valueFormatter(value) : '';
 const pipelineTicks: Record<string, [string, string]> = {
   'Từ chối': ['Từ', 'chối'],
   'Đã chốt DN': ['Đã chốt', 'DN'],
@@ -20,7 +21,6 @@ export function OjtPipelineChart({ stats, reducedMotion }: {
   stats: Record<'rejected' | 'assigned' | 'waiting' | 'inProgress' | 'completed', number | null>;
   reducedMotion: boolean;
 }) {
-  const gradientId = `pipeline-gradient-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const data = [
     { label: 'Từ chối', value: stats.rejected },
     { label: 'Đã chốt DN', value: stats.assigned },
@@ -28,29 +28,29 @@ export function OjtPipelineChart({ stats, reducedMotion }: {
     { label: 'Đang thực tập', value: stats.inProgress },
     { label: 'Hoàn thành', value: stats.completed },
   ];
+  if (data.every(item => item.value === null)) {
+    return <p className="qhdn-overview-chart-message">Chưa có dữ liệu thống kê tổng hợp.</p>;
+  }
   return <ChartContainer config={pipelineConfig} className="h-full w-full aspect-auto" role="img"
     aria-label={'Tiến độ OJT: ' + data.map(item => `${item.label}: ${item.value ?? 'chưa có dữ liệu'}`).join('; ')}>
-    <BarChart accessibilityLayer data={data} margin={{ top: 28, left: -18, right: 12, bottom: 8 }}>
-      <defs>
-        <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#7dd3fc" />
-          <stop offset="45%" stopColor="#e0f2fe" />
-          <stop offset="100%" stopColor="#fed7aa" />
-        </linearGradient>
-      </defs>
-      <CartesianGrid vertical={false} stroke="#e0f2fe" strokeDasharray="3 3" />
-      <XAxis dataKey="label" axisLine={false} tickLine={false} tickMargin={12} interval={0} height={44}
-        tick={({ x, y, payload }) => <text x={x} y={y} textAnchor="middle" className="fill-slate-500 text-[10px]">
-          {(pipelineTicks[String(payload.value)] ?? [String(payload.value), '']).map((line, index) => <tspan key={index} x={x} dy={index === 0 ? 4 : 14}>{line}</tspan>)}
+    <BarChart accessibilityLayer data={data} margin={{ top: 24, right: 8, left: 0, bottom: 4 }}>
+      <CartesianGrid vertical={false} stroke="var(--ojt-line)" />
+      <XAxis dataKey="label" axisLine={false} tickLine={false} tickMargin={10} interval={0} height={38}
+        tick={({ x, y, payload }) => <text x={x} y={y} textAnchor="middle" fill="var(--ojt-muted)" fontSize={11}>
+          {(pipelineTicks[String(payload.value)] ?? [String(payload.value)]).map((line, index) => (
+            <tspan key={line} x={x} dy={index === 0 ? 4 : 14}>{line}</tspan>
+          ))}
         </text>} />
-      <YAxis axisLine={false} tickLine={false} allowDecimals={false} tickMargin={8} />
-      <ChartTooltip cursor={{ fill: '#f0f9ff', radius: 8 }} content={<ChartTooltipContent indicator="line"
+      <YAxis domain={[0, 'auto']} width={40} axisLine={false} tickLine={false} allowDecimals={false}
+        tick={{ fontSize: 11, fill: 'var(--ojt-muted)' }} />
+      <ChartTooltip cursor={{ fill: 'var(--ojt-paper)' }} content={<ChartTooltipContent
+        color="var(--ojt-chart-strong)"
         formatter={(value, _name, item) => <div className="grid gap-1">
-          <span className="font-semibold">{Number(value).toLocaleString('vi-VN')} sinh viên</span>
-          {item.payload?.label === 'Hoàn thành' && <span className="max-w-60 text-slate-500">Đã có điểm tổng kết doanh nghiệp hoặc đã hoàn thành hồ sơ thực tập.</span>}
+          <span className="font-semibold">{valueFormatter(Number(value))} sinh viên</span>
+          {item.payload?.label === 'Hoàn thành' && <span className="max-w-44 whitespace-normal text-[var(--ojt-muted)]">Đã có điểm tổng kết doanh nghiệp hoặc đã hoàn thành hồ sơ thực tập.</span>}
         </div>} />} />
-      <Bar dataKey="value" fill={`url(#${gradientId})`} radius={[7, 7, 0, 0]} maxBarSize={48} isAnimationActive={!reducedMotion} animationDuration={700}>
-        <LabelList dataKey="value" position="top" className="fill-slate-600 text-xs font-semibold" />
+      <Bar dataKey="value" fill="var(--ojt-chart-strong)" radius={[4, 4, 0, 0]} maxBarSize={48} isAnimationActive={!reducedMotion} animationDuration={400}>
+        <LabelList dataKey="value" position="top" formatter={labelFormatter} className="fill-[var(--ojt-ink)] text-xs font-semibold tabular-nums" />
       </Bar>
     </BarChart>
   </ChartContainer>;
@@ -60,36 +60,30 @@ export function EnterpriseQuotaChart({ partners, reducedMotion }: {
   partners: { id: number; code: string; name: string; acceptedCount: number; availableQuota: number; totalQuota: number }[];
   reducedMotion: boolean;
 }) {
-  const gradientId = `galaxy-quota-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
-  if (!partners.length) return <p className="flex h-full items-center justify-center text-sm text-slate-500">Chưa có dữ liệu chỉ tiêu doanh nghiệp cho kỳ này.</p>;
+  if (!partners.length) return <p className="qhdn-overview-chart-message">Chưa có dữ liệu chỉ tiêu doanh nghiệp cho kỳ này.</p>;
   return <ChartContainer config={quotaConfig} className="h-full w-full aspect-auto" role="img"
     aria-label={'Chỉ tiêu doanh nghiệp: ' + partners.map(company => `${company.name}: tiếp nhận ${company.acceptedCount}, chỉ tiêu ${company.totalQuota}, còn ${company.availableQuota}`).join('; ')}>
-    <AreaChart accessibilityLayer data={partners} margin={{ top: 16, right: 16, left: -20, bottom: 8 }}>
-      <defs>
-        <linearGradient id={`${gradientId}-fill`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#38bdf8" stopOpacity={0.4} />
-          <stop offset="55%" stopColor="#7dd3fc" stopOpacity={0.2} />
-          <stop offset="100%" stopColor="#7dd3fc" stopOpacity={0.03} />
-        </linearGradient>
-      </defs>
-      <CartesianGrid vertical={false} stroke="#e0f2fe" strokeDasharray="3 3" />
-      <XAxis dataKey="id" axisLine={false} tickLine={false} tickMargin={10} fontSize={10} minTickGap={12} padding={{ left: 12, right: 12 }}
+    <AreaChart accessibilityLayer data={partners} margin={{ top: 16, right: 12, left: 0, bottom: 4 }}>
+      <CartesianGrid vertical={false} stroke="var(--ojt-line)" />
+      <XAxis dataKey="id" axisLine={false} tickLine={false} tickMargin={10} minTickGap={14}
+        padding={{ left: 18, right: 18 }} tick={{ fontSize: 11, fill: 'var(--ojt-muted)' }}
         tickFormatter={id => { const company = partners.find(item => item.id === id); const text = company?.code || company?.name || ''; return text.length > 11 ? `${text.slice(0, 10)}…` : text; }} />
-      <YAxis axisLine={false} tickLine={false} allowDecimals={false} tickMargin={8} />
-      <ChartTooltip cursor={{ stroke: '#38bdf8', strokeDasharray: '4 4', strokeWidth: 1 }} content={<ChartTooltipContent
+      <YAxis domain={[0, 'auto']} width={40} axisLine={false} tickLine={false} allowDecimals={false}
+        tick={{ fontSize: 11, fill: 'var(--ojt-muted)' }} />
+      <ChartTooltip cursor={{ stroke: 'var(--ojt-chart-soft)' }} content={<ChartTooltipContent
         labelFormatter={(_label, payload) => payload[0]?.payload?.name ?? ''}
-        formatter={(_value, _name, item) => <div className="grid min-w-44 gap-2">
-          {(['totalQuota', 'acceptedCount', 'availableQuota'] as const).map(key => <div key={key} className="flex items-center justify-between gap-5">
-            <span className="flex items-center gap-2 text-slate-500"><span className="h-2 w-2 rounded-full" style={{ backgroundColor: quotaConfig[key].color }} />{quotaConfig[key].label}</span>
-            <span className="font-semibold tabular-nums text-slate-900">{Number(item.payload[key]).toLocaleString('vi-VN')}</span>
+        formatter={(_value, _name, item) => <div className="grid min-w-36 gap-2">
+          {(['totalQuota', 'acceptedCount', 'availableQuota'] as const).map(key => <div key={key} className="flex items-center justify-between gap-3">
+            <span className="text-[var(--ojt-muted)]">{quotaConfig[key].label}</span>
+            <span className="font-semibold tabular-nums text-[var(--ojt-ink)]">{valueFormatter(Number(item.payload[key]))}</span>
           </div>)}
         </div>} />} />
       <ChartLegend content={<ChartLegendContent />} />
-      <Area type="monotone" dataKey="totalQuota" stroke="var(--color-totalQuota)" strokeWidth={2}
-        fill={`url(#${gradientId}-fill)`} fillOpacity={1} baseValue={0}
-        dot={{ r: 3, strokeWidth: 2, stroke: 'var(--color-totalQuota)', fill: '#fff' }}
-        activeDot={{ r: 5, strokeWidth: 2, stroke: '#fff', fill: 'var(--color-totalQuota)' }}
-        isAnimationActive={!reducedMotion} animationDuration={700} />
+      <Area type="monotone" dataKey="totalQuota" stroke="var(--ojt-chart-strong)" strokeWidth={2}
+        fill="var(--ojt-chart-soft)" fillOpacity={0.4} baseValue={0}
+        dot={{ r: 3, strokeWidth: 2, stroke: 'var(--ojt-chart-strong)', fill: 'var(--ojt-surface)' }}
+        activeDot={{ r: 5, strokeWidth: 2, stroke: 'var(--ojt-surface)', fill: 'var(--ojt-chart-strong)' }}
+        isAnimationActive={!reducedMotion} animationDuration={400} />
     </AreaChart>
   </ChartContainer>;
 }

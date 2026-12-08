@@ -1,9 +1,9 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Building2, User } from 'lucide-react';
+import { SidebarMobileToggle } from '@/components/common/Sidebar';
 import {
   SearchIcon,
-  MenuIcon,
   LogoutIcon,
 } from '@/components/common/icons/AppIcons';
 import type { StudentProfile } from '@/types/student/studentDashboardTypes';
@@ -20,6 +20,8 @@ export interface HeaderUserSummary {
 interface HeaderProps {
   student?: StudentProfile;
   user?: HeaderUserSummary;
+  sidebarId: string;
+  sidebarOpen: boolean;
   onOpenMobileMenu: () => void;
   onLogout?: () => void;
   showSearch?: boolean;
@@ -28,6 +30,8 @@ interface HeaderProps {
 export const StudentHeader: React.FC<HeaderProps> = ({
   student,
   user,
+  sidebarId,
+  sidebarOpen,
   onOpenMobileMenu,
   onLogout,
   showSearch = true,
@@ -67,14 +71,7 @@ export const StudentHeader: React.FC<HeaderProps> = ({
     <header className="sticky top-0 z-30 flex items-center justify-between gap-4 px-4 sm:px-8 py-3.5 bg-white/70 backdrop-blur-xl border-b border-white/60 shadow-xs text-slate-800">
       {/* Left: Mobile menu toggle + Search bar */}
       <div className={showSearch ? "flex flex-1 max-w-xl items-center gap-3" : "flex items-center gap-3"}>
-        <button
-          type="button"
-          onClick={onOpenMobileMenu}
-          className="p-2 rounded-xl text-slate-600 hover:bg-orange-50 lg:hidden focus:outline-none cursor-pointer"
-          aria-label="Open menu"
-        >
-          <MenuIcon size={22} />
-        </button>
+        <SidebarMobileToggle id={sidebarId} open={sidebarOpen} onOpen={onOpenMobileMenu} />
 
         {/* Search Input Bar */}
         {showSearch && (

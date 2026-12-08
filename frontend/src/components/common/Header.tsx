@@ -1,11 +1,11 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { AccountNotificationBell } from './AccountNotificationBell';
+import { SidebarMobileToggle } from './Sidebar';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Building2, UserRound } from 'lucide-react';
 import {
   SearchIcon,
   GlobeIcon,
-  MenuIcon,
   LogoutIcon,
 } from './icons/AppIcons';
 import type { StudentProfile } from '@/types/student/studentDashboardTypes';
@@ -22,6 +22,8 @@ export interface HeaderUserSummary {
 interface HeaderProps {
   student?: StudentProfile;
   user?: HeaderUserSummary;
+  sidebarId: string;
+  sidebarOpen: boolean;
   onOpenMobileMenu: () => void;
   onLogout?: () => void;
   profilePath?: string;
@@ -29,12 +31,13 @@ interface HeaderProps {
   showNotifications?: boolean;
   showLanguage?: boolean;
   sticky?: boolean;
-  showMobileMenu?: boolean;
 }
 
 export const Header: React.FC<HeaderProps> = ({
   student,
   user,
+  sidebarId,
+  sidebarOpen,
   onOpenMobileMenu,
   onLogout,
   profilePath,
@@ -42,7 +45,6 @@ export const Header: React.FC<HeaderProps> = ({
   showNotifications = true,
   showLanguage = true,
   sticky = true,
-  showMobileMenu = true,
 }) => {
   const [profileOpen, setProfileOpen] = useState(false);
   const [lang, setLang] = useState<'VI' | 'EN'>('VI');
@@ -80,14 +82,7 @@ export const Header: React.FC<HeaderProps> = ({
     <header className={`${sticky ? 'sticky top-0' : 'relative'} z-30 flex items-center justify-between gap-4 px-4 py-2 sm:px-8 bg-white/70 backdrop-blur-xl border-b border-white/60 shadow-xs text-slate-800`}>
       {/* Left: Mobile menu toggle + Search bar */}
       <div className="flex items-center gap-3 flex-1 max-w-xl">
-        {showMobileMenu && <button
-          type="button"
-          onClick={onOpenMobileMenu}
-          className="p-2 rounded-xl text-slate-600 hover:bg-orange-50 lg:hidden focus:outline-none cursor-pointer"
-          aria-label="Open menu"
-        >
-          <MenuIcon size={22} />
-        </button>}
+        <SidebarMobileToggle id={sidebarId} open={sidebarOpen} onOpen={onOpenMobileMenu} />
 
         {/* Search Input Bar */}
         {showSearch && (
