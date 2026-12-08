@@ -1,6 +1,10 @@
 import { PageBanner } from "@/components/common/PageBanner";
+import { educationTableScrollClass, educationTableClass, educationTableHeaderCellClass, educationTableCellClass, educationTableCodeClass, educationTableActionClass } from '@/components/education/EducationTableUi';
 import { ImportedStudents } from '@/components/education/ImportedStudents';
 import { StudentImportResults } from '@/components/education/StudentImportResults';
+import { EducationNotice, EmptyState, ErrorNotice, LoadingState } from '@/components/education/EducationUi';
+import { educationPanelBodyClass, educationFilterClass, educationInputClass, educationPanelClass, educationPrimaryButtonClass, educationSecondaryButtonClass, educationSectionHeaderClass, educationTableHeadClass, educationTableRowClass } from '@/components/education/EducationWorkspaceUi';
+import { educationLabelClass, educationFormErrorClass, educationFormHintClass } from '@/components/education/EducationFormUi';
 import { loadAcademicCatalogs } from '@/services/educationService';
 import { importService } from '@/services/educationService';
 import type { AcademicCatalogs, ImportCommitResponse, ImportPreviewResponse, StudentImportRow } from '@/types/education/import.types';
@@ -9,10 +13,10 @@ import { notifyEducation } from '@/utils/education/educationToast';
 import { friendlyErrorMessage } from '@/utils/shared/friendlyError';
 import React from "react";
 import { Link } from 'react-router-dom';
-import { FileSpreadsheet, Download, AlertCircle } from 'lucide-react';
+import { FileSpreadsheet, Download } from 'lucide-react';
 import { useRecruitmentFeedback } from '@/components/enterprise/RecruitmentNoticeDialog';
 const EducationStudentImport: React.FC = () => {
-  const feedback = useRecruitmentFeedback();
+  const feedback = useRecruitmentFeedback('education');
   const [activeTab, setActiveTab] = React.useState<'import' | 'students'>(() =>
     new URLSearchParams(window.location.search).get('tab') === 'students' ? 'students' : 'import');
   const [savedRevision, setSavedRevision] = React.useState(0);
@@ -201,31 +205,33 @@ const EducationStudentImport: React.FC = () => {
         description="Tải file sinh viên và bảng điểm lên, xem lại thông tin rồi xác nhận import."
         badge="Phòng Đào tạo"
       />
-      <div className="overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-sm">
-        <div role="tablist" aria-label="Chức năng Import dữ liệu sinh viên" className="flex gap-6 overflow-x-auto border-b border-slate-200 px-5 sm:px-7">
-          <button type="button" role="tab" id="student-import-tab" aria-controls="student-import-panel" aria-selected={activeTab === 'import'} onClick={() => setActiveTab('import')} className={`-mb-px shrink-0 whitespace-nowrap border-b-2 py-4 text-sm transition-colors focus-visible:rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 ${activeTab === 'import' ? 'border-orange-600 font-semibold text-slate-900' : 'border-transparent font-medium text-slate-600 hover:text-slate-900'}`}>Nhập dữ liệu từ Excel</button>
-          <button type="button" role="tab" id="student-list-tab" aria-controls="student-list-panel" aria-selected={activeTab === 'students'} onClick={() => setActiveTab('students')} className={`-mb-px shrink-0 whitespace-nowrap border-b-2 py-4 text-sm transition-colors focus-visible:rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 ${activeTab === 'students' ? 'border-orange-600 font-semibold text-slate-900' : 'border-transparent font-medium text-slate-600 hover:text-slate-900'}`}>Danh sách sinh viên</button>
+      <div className={educationPanelClass}>
+        <div role="tablist" aria-label="Chức năng Import dữ liệu sinh viên" className="grid grid-cols-2 gap-3 border-b border-slate-200 px-4 sm:flex sm:gap-6 sm:px-5 xl:px-6">
+          <button type="button" role="tab" id="student-import-tab" aria-controls="student-import-panel" aria-selected={activeTab === 'import'} onClick={() => setActiveTab('import')} className={`-mb-px min-h-14 min-w-0 border-b-2 py-3 text-center text-xs leading-5 sm:shrink-0 sm:whitespace-nowrap sm:py-4 sm:text-left sm:text-sm transition-colors focus-visible:rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 ${activeTab === 'import' ? 'border-orange-600 font-semibold text-slate-900' : 'border-transparent font-medium text-slate-600 hover:text-slate-900'}`}>Nhập dữ liệu từ Excel</button>
+          <button type="button" role="tab" id="student-list-tab" aria-controls="student-list-panel" aria-selected={activeTab === 'students'} onClick={() => setActiveTab('students')} className={`-mb-px min-h-14 min-w-0 border-b-2 py-3 text-center text-xs leading-5 sm:shrink-0 sm:whitespace-nowrap sm:py-4 sm:text-left sm:text-sm transition-colors focus-visible:rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 ${activeTab === 'students' ? 'border-orange-600 font-semibold text-slate-900' : 'border-transparent font-medium text-slate-600 hover:text-slate-900'}`}>Danh sách sinh viên</button>
         </div>
       <div role="tabpanel" id="student-import-panel" aria-labelledby="student-import-tab" hidden={activeTab !== 'import'} className={activeTab !== 'import' ? 'hidden' : ''}>
-      <section className="space-y-4 p-5 sm:p-7">
-        <h2 className="text-xl font-bold text-slate-900">Nhập dữ liệu từ Excel</h2>
-        <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
-          <p className="font-semibold">Lưu ý khi import</p>
+      <section>
+        <div className={`${educationSectionHeaderClass} flex items-center gap-3`}><span className="inline-flex size-11 shrink-0 items-center justify-center rounded-2xl border border-orange-100 bg-orange-50 text-orange-600"><FileSpreadsheet size={21} /></span><h2 className="text-lg font-bold text-slate-900">Nhập dữ liệu từ Excel</h2></div>
+        <div className={`${educationPanelBodyClass} space-y-5 sm:space-y-6`}>
+        <EducationNotice tone="info" title="Lưu ý khi import">
           <ul className="mt-1 list-inside list-disc space-y-1">
             <li>Mã môn và mã kỳ phải tồn tại trong hệ thống.</li>
             <li>Nếu email chưa có tài khoản, khi xác nhận import hệ thống tạo tài khoản và gửi thông tin đăng nhập lần đầu qua email.</li>
           </ul>
-        </div>
-        <div className="flex flex-col items-center gap-3 py-2 text-center">
+        </EducationNotice>
+        <div className="flex flex-col items-center gap-4 rounded-2xl border border-dashed border-slate-300 bg-slate-50/60 p-5 text-center sm:p-6">
           <div className="flex max-w-full flex-col items-center gap-1">
-            <FileSpreadsheet size={24} className="text-green-700" aria-hidden="true" />
-            <p className="max-w-full break-all text-sm font-medium text-slate-700" aria-live="polite">{fileName || 'Chưa chọn tệp Excel'}</p>
+            <span className="mb-2 inline-flex size-12 items-center justify-center rounded-2xl border border-orange-100 bg-orange-50 text-orange-600"><FileSpreadsheet size={24} aria-hidden="true" /></span>
+            <p id="student-import-file-name" className="max-w-full break-all text-sm font-medium text-slate-700" aria-live="polite">{fileName || 'Chưa chọn tệp Excel'}</p>
+            <p id="student-import-file-hint" className={educationFormHintClass}>Hỗ trợ tệp Excel định dạng .xlsx hoặc .xls.</p>
           </div>
-          <div className="flex w-full flex-col items-center gap-3 sm:w-auto sm:flex-row">
-          <label className={`inline-flex h-11 w-full cursor-pointer items-center justify-center rounded-lg bg-orange-600 px-4 text-sm font-semibold text-white transition hover:bg-orange-700 focus-within:ring-4 focus-within:ring-orange-200 sm:w-auto ${!!busy || !catalogs ? 'cursor-not-allowed opacity-50' : ''}`}>
+          <div className="flex w-full flex-col flex-wrap items-center justify-center gap-3 sm:w-auto sm:flex-row">
+          <label className={`${educationPrimaryButtonClass} w-full cursor-pointer focus-within:ring-4 focus-within:ring-orange-200 sm:w-auto ${!!busy || !catalogs ? 'cursor-not-allowed opacity-50' : ''}`}>
             Chọn tệp Excel
             <input
               aria-label="Tệp sinh viên và bảng điểm"
+              aria-describedby="student-import-file-name student-import-file-hint"
               className="sr-only"
               type="file"
               accept=".xlsx,.xls"
@@ -238,7 +244,7 @@ const EducationStudentImport: React.FC = () => {
             />
           </label>
           <button
-            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 transition hover:border-orange-300 hover:text-orange-700 disabled:opacity-50 sm:w-auto"
+            className={`${educationSecondaryButtonClass} w-full sm:w-auto`}
             disabled={!!busy}
             onClick={async () => {
               setBusy("template");
@@ -255,50 +261,47 @@ const EducationStudentImport: React.FC = () => {
           </button>
           </div>
         </div>
-        {error && (
-          <p role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-            <AlertCircle size={18} className="shrink-0" /> {error}
-          </p>
-        )}
-        {!catalogs && <p className="text-sm text-slate-500">Bạn có thể tải mẫu trống ngay. Cần tải danh mục chương trình, khóa và học kỳ để kiểm tra file khi import.</p>}
-        {busy === 'read' && (
-          <p role="status" className="rounded-xl bg-blue-50 px-4 py-3 text-sm text-blue-800">
-            Đang đọc và ghép dữ liệu...
-          </p>
-        )}
+        {error && <ErrorNotice message={error} />}
+        {!catalogs && !error && <LoadingState compact title="Đang tải danh mục chương trình, khóa và học kỳ..." description="Bạn có thể tải mẫu trống ngay. Cần tải danh mục chương trình, khóa và học kỳ để kiểm tra file khi import." />}
+        {!catalogs && error && <EducationNotice tone="info">Bạn có thể tải mẫu trống ngay. Cần tải danh mục chương trình, khóa và học kỳ để kiểm tra file khi import.</EducationNotice>}
+        {busy === 'read' && <LoadingState compact title="Đang đọc và ghép dữ liệu..." />}
         {rows.length > 0 && (
-          <section aria-label="Dữ liệu sinh viên trong tệp" className="space-y-5 rounded-2xl border border-slate-200 p-4 sm:p-5">
+          <section aria-label="Dữ liệu sinh viên trong tệp" className="min-w-0 space-y-5 rounded-2xl border border-slate-200 bg-slate-50/40 p-3 sm:p-4 xl:p-5">
             <div className="flex flex-wrap items-center gap-3">
               <button
-                className="rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-50"
+                className={`${educationPrimaryButtonClass} w-full sm:w-auto`}
                 disabled={!!busy || !!result || !keptRows.length}
                 onClick={() => void commit()}
               >
                 Xác nhận Import {keptRows.length} sinh viên
               </button>
-              <button className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50" disabled={!!busy} onClick={() => { setRows([]); setPreview(null); setPreviewSignature(''); setSkipped(new Set()); setReviewErrors({}); setFileName(''); setError(''); setSelected(null); }}>Quay lại chọn file</button>
+              <button className={`${educationSecondaryButtonClass} w-full sm:w-auto`} disabled={!!busy} onClick={() => { setRows([]); setPreview(null); setPreviewSignature(''); setSkipped(new Set()); setReviewErrors({}); setFileName(''); setError(''); setSelected(null); }}>Quay lại chọn file</button>
             </div>
             <div>
-              <h2 className="text-xl font-bold text-slate-900">Xem trước dữ liệu Import</h2>
-              <p className="mt-1 text-sm text-slate-500">Kiểm tra danh sách từ {fileName}. Sinh viên bị bỏ qua cùng toàn bộ kết quả học tập của họ sẽ không được gửi để lưu.</p>
+              <h2 className="text-lg font-bold text-slate-900">Xem trước dữ liệu Import</h2>
+              <p className="mt-1 break-words text-sm leading-6 text-slate-500">Kiểm tra danh sách từ {fileName}. Sinh viên bị bỏ qua cùng toàn bộ kết quả học tập của họ sẽ không được gửi để lưu.</p>
             </div>
-            <div className="flex flex-wrap items-center gap-3">
+            <div className={`${educationFilterClass} grid gap-4 md:grid-cols-2`}>
+            <label className={educationLabelClass}><span>Tìm sinh viên</span>
             <input
               aria-label="Tìm sinh viên trong tệp"
-              className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100 sm:max-w-sm"
+              className={educationInputClass}
               value={search}
               placeholder="MSSV, tên hoặc email"
               onChange={(e) => setSearch(e.target.value)}
             />
-            <select aria-label="Lọc dữ liệu xem trước" value={reviewFilter} onChange={e => setReviewFilter(e.target.value as typeof reviewFilter)} className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm">
+            </label>
+            <label className={educationLabelClass}><span>Trạng thái kiểm tra</span>
+            <select aria-label="Lọc dữ liệu xem trước" value={reviewFilter} onChange={e => setReviewFilter(e.target.value as typeof reviewFilter)} className={educationInputClass}>
               <option value="all">Tất cả</option><option value="valid">Hợp lệ</option><option value="error">Có lỗi</option><option value="skipped">Bị bỏ qua</option>
             </select>
-            <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" className="accent-orange-600" checked={errorCount > 0 && errorRows.every(row => skipped.has(row.code))} disabled={!errorCount || !!busy} onChange={e => { const next = new Set(skipped); errorRows.forEach(row => e.target.checked ? next.add(row.code) : next.delete(row.code)); setSkipped(next); setPreview(null); setPreviewSignature(''); setError(''); }} />Bỏ qua tất cả dòng lỗi</label>
+            </label>
+            <label className="flex min-h-11 items-center gap-2.5 rounded-xl border border-orange-100/80 bg-white/70 px-3 text-sm text-slate-700 md:col-span-2"><input type="checkbox" className="size-4 shrink-0 accent-orange-600" checked={errorCount > 0 && errorRows.every(row => skipped.has(row.code))} disabled={!errorCount || !!busy} onChange={e => { const next = new Set(skipped); errorRows.forEach(row => e.target.checked ? next.add(row.code) : next.delete(row.code)); setSkipped(next); setPreview(null); setPreviewSignature(''); setError(''); }} />Bỏ qua tất cả dòng lỗi</label>
             </div>
             <p className="text-sm text-slate-500">Hiển thị {visible.length}/{rows.length} sinh viên trong tệp. Cuộn ngang để xem đầy đủ thông tin; mở bảng điểm ngay tại từng sinh viên.</p>
-            <div className="max-h-[70vh] overflow-auto rounded-xl border border-slate-200" tabIndex={0} aria-label="Bảng xem trước sinh viên và bảng điểm">
-              <table className="w-full min-w-[2200px] text-left text-sm">
-                <thead className="sticky top-0 z-10 border-b border-[#CBD5E1] bg-[#EFF6FF] text-[#334155]">
+            <div className={`${educationTableScrollClass} max-h-[70vh] w-full overflow-y-auto rounded-2xl border border-slate-200`} role="region" tabIndex={0} aria-label="Bảng xem trước sinh viên và bảng điểm">
+              <table className={`${educationTableClass} min-w-[2200px]`}>
+                <thead className={`${educationTableHeadClass} sticky top-0 z-10`}>
                   <tr>
                     {[
                       "STT",
@@ -317,7 +320,7 @@ const EducationStudentImport: React.FC = () => {
                       "Bỏ qua",
                       "Bảng điểm",
                     ].map((h) => (
-                      <th key={h} className="whitespace-nowrap px-4 py-3 font-semibold">
+                      <th key={h} scope="col" className={`${educationTableHeaderCellClass} whitespace-nowrap`}>
                         {h}
                       </th>
                     ))}
@@ -326,39 +329,39 @@ const EducationStudentImport: React.FC = () => {
                 <tbody>
                   {visible.map((row) => (
                     <React.Fragment key={row.code}>
-                    <tr key={row.code} className={`border-t border-[#E2E8F0] transition-colors duration-150 ${rowErrors(row).length ? 'bg-red-50/70' : 'bg-white hover:bg-[#EAF2FF]'} ${skipped.has(row.code) ? 'opacity-60' : ''}`}>
-                      <td className="px-4 py-3 text-slate-500">{rows.indexOf(row) + 1}</td>
-                      <td className="px-4 py-3 font-semibold text-slate-900">{row.code}</td>
-                      <td className="px-4 py-3">{row.fullName}</td>
-                      <td className="px-4 py-3">{row.email}</td>
-                      <td className="whitespace-nowrap px-4 py-3">{row.academic.phone ?? '—'}</td>
-                      <td className="px-4 py-3">
+                    <tr key={row.code} className={`${educationTableRowClass} ${rowErrors(row).length ? '!bg-red-50/70 hover:!bg-red-50' : ''} ${skipped.has(row.code) ? 'opacity-60' : ''}`}>
+                      <td className={`${educationTableCellClass} text-slate-500`}>{rows.indexOf(row) + 1}</td>
+                      <td className={`${educationTableCellClass} font-semibold text-slate-900`}><span className={educationTableCodeClass}>{row.code}</span></td>
+                      <td className={educationTableCellClass}>{row.fullName}</td>
+                      <td className={educationTableCellClass}>{row.email}</td>
+                      <td className={`${educationTableCellClass} whitespace-nowrap`}>{row.academic.phone ?? '—'}</td>
+                      <td className={educationTableCellClass}>
                         <p className="font-medium">{catalogs?.programs.find(p => p.id === row.academic.programId)?.aliases.find(alias => !alias.includes(' ') && /[A-Za-z]/.test(alias)) ?? `ID ${row.academic.programId}`}</p>
                         {catalogs?.programs.find(
                           (p) => p.id === row.academic.programId,
                         )?.label ?? row.academic.programId}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3">{catalogs?.programs.find(p => p.id === row.academic.programId)?.majorCode || '—'}</td>
-                      <td className="px-4 py-3">{row.academic.status ? STUDENT_STATUS_LABELS[row.academic.status] : 'Mặc định khi tạo mới; giữ nguyên khi cập nhật'}</td>
-                      <td className="px-4 py-3">
+                      <td className={`${educationTableCellClass} whitespace-nowrap`}>{catalogs?.programs.find(p => p.id === row.academic.programId)?.majorCode || '—'}</td>
+                      <td className={educationTableCellClass}>{row.academic.status ? STUDENT_STATUS_LABELS[row.academic.status] : 'Mặc định khi tạo mới; giữ nguyên khi cập nhật'}</td>
+                      <td className={educationTableCellClass}>
                         {catalogs?.cohorts.find(
                           (c) => c.id === row.academic.placement.cohortId,
                         )?.label ?? row.academic.placement.cohortCode ?? row.academic.placement.cohortId}
                       </td>
-                      <td className="px-4 py-3">{row.academic.placement.groupCode}</td>
-                      <td className="px-4 py-3">
+                      <td className={educationTableCellClass}>{row.academic.placement.groupCode}</td>
+                      <td className={educationTableCellClass}>
                         {row.academic.courseResults.length} kết quả
                         {semesterPreview(row.code)?.currentSemester !== undefined && <div className="mt-1 whitespace-nowrap text-xs text-slate-500">
                           <p>Kỳ chương trình: {semesterPreview(row.code)?.currentSemester ?? 'Chưa xác định'}</p>
                           <p>Kỳ thực tế: {semesterPreview(row.code)?.actualSemester ?? 'Chưa xác định'}</p>
                         </div>}
                       </td>
-                      <td className="px-4 py-3"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${rowErrors(row).length ? 'bg-red-100 text-red-700' : previewSignature ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-800'}`}>{rowErrors(row).length ? 'Có lỗi' : previewSignature ? 'Hợp lệ' : 'Chờ kiểm tra'}</span></td>
-                      <td className="max-w-64 px-4 py-3 text-red-700">{rowErrors(row).join('; ') || '—'}</td>
-                      <td className="px-4 py-3"><input type="checkbox" aria-label={`Bỏ qua ${row.code}`} className="h-4 w-4 accent-orange-600" checked={skipped.has(row.code)} disabled={!!busy} onChange={() => toggleSkip(row.code)} /></td>
-                      <td className="px-4 py-3">
+                      <td className={educationTableCellClass}><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${rowErrors(row).length ? 'bg-red-100 text-red-700' : previewSignature ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-800'}`}>{rowErrors(row).length ? 'Có lỗi' : previewSignature ? 'Hợp lệ' : 'Chờ kiểm tra'}</span></td>
+                      <td className={`${educationTableCellClass} max-w-64 text-red-700`}>{rowErrors(row).join('; ') || '—'}</td>
+                      <td className={educationTableCellClass}><label className={`inline-flex size-11 items-center justify-center rounded-xl transition hover:bg-orange-50 focus-within:outline focus-within:outline-2 focus-within:outline-orange-500 ${busy ? 'cursor-not-allowed' : 'cursor-pointer'}`}><input type="checkbox" aria-label={`Bỏ qua ${row.code}`} className="h-4 w-4 accent-orange-600" checked={skipped.has(row.code)} disabled={!!busy} onChange={() => toggleSkip(row.code)} /></label></td>
+                      <td className={educationTableCellClass}>
                         <button
-                          className="font-medium text-orange-700 hover:underline"
+                          className={`${educationTableActionClass} !w-auto whitespace-nowrap px-3 font-medium`}
                           aria-expanded={selected?.code === row.code}
                           onClick={() => setSelected(selected?.code === row.code ? null : row)}
                         >
@@ -366,33 +369,35 @@ const EducationStudentImport: React.FC = () => {
                         </button>
                       </td>
                     </tr>
-                    {selected?.code === row.code && <tr className="border-t border-orange-100 bg-orange-50/30"><td colSpan={17} className="p-4"><StudentImportCourseResults student={row} catalogs={catalogs} /></td></tr>}
+                    {selected?.code === row.code && <tr className="border-t border-orange-100 bg-orange-50/30"><td colSpan={17} className={educationTableCellClass}><StudentImportCourseResults student={row} catalogs={catalogs} /></td></tr>}
                     </React.Fragment>
                   ))}
                 </tbody>
               </table>
             </div>
-            {selectedErrorCount > 0 && <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">Còn {selectedErrorCount} sinh viên có lỗi được chọn. Hãy sửa file hoặc bỏ qua các dòng lỗi rồi bấm Xác nhận Import.</p>}
+            {!busy && !visible.length && <EmptyState compact title="Không có sinh viên phù hợp." description="Thử thay đổi từ khóa hoặc trạng thái kiểm tra." />}
+            {selectedErrorCount > 0 && <p className={educationFormErrorClass}>Còn {selectedErrorCount} sinh viên có lỗi được chọn. Hãy sửa file hoặc bỏ qua các dòng lỗi rồi bấm Xác nhận Import.</p>}
           </section>
         )}
         {preview && !busy && (
-          <p role="status" className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800">
+          <EducationNotice tone="info">
             Kiểm tra: {preview.total} sinh viên, tạo mới {preview.created}, hồ
             sơ hiện có {preview.updated}. Dữ liệu chưa được lưu.
-          </p>
+          </EducationNotice>
         )}
         {result && (
-          <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
+          <div className={`${educationPanelClass} ${educationPanelBodyClass} space-y-4 text-sm text-slate-700`}>
             <h3 className="font-semibold text-slate-900">Kết quả nhập {result.total} sinh viên</h3>
-            {!!result.students?.some(student => student.ojt202EligibilityAssigned) && <p role="status" className="font-semibold">
+            {!!result.students?.some(student => student.ojt202EligibilityAssigned) && <EducationNotice tone="success">
               {result.students.filter(student => student.ojt202EligibilityAssigned).length} sinh viên được gán đủ điều kiện OJT vì lần học OJT202 mới nhất đã đạt.
-            </p>}
+            </EducationNotice>}
             <StudentImportResults result={result} />
-            <Link to="/education/ojt-conditions" className="inline-flex rounded-lg bg-orange-600 px-4 py-2 font-semibold text-white hover:bg-orange-700">
+            <Link to="/education/ojt-conditions" className={educationPrimaryButtonClass}>
               Xét điều kiện
             </Link>
           </div>
         )}
+        </div>
       </section>
       </div>
       <div role="tabpanel" id="student-list-panel" aria-labelledby="student-list-tab" hidden={activeTab !== 'students'} className={activeTab !== 'students' ? 'hidden' : ''}>
@@ -406,17 +411,17 @@ function StudentImportCourseResults({ student, catalogs }: { student: StudentImp
   const resultStatusLabels: Record<string, string> = { PASSED: 'Đạt', FAILED: 'Không đạt' };
   return <div className="space-y-3">
     <h3 className="font-semibold text-slate-900">Bảng điểm trong tệp: {student.code} — {student.fullName}</h3>
-    {!student.academic.courseResults.length ? <p className="text-slate-500">Chưa có kết quả học tập trong tệp.</p> : <table className="w-full table-fixed text-left text-sm">
+    {!student.academic.courseResults.length ? <EmptyState compact title="Chưa có kết quả học tập trong tệp." /> : <div className={`${educationTableScrollClass} rounded-2xl border border-slate-200 bg-white`} role="region" tabIndex={0} aria-label={`Bảng điểm trong tệp của ${student.code}`}><table className={`${educationTableClass} table-fixed`}>
       <colgroup><col className="w-[20%]" /><col className="w-[32%]" /><col className="w-[14%]" /><col className="w-[20%]" /><col className="w-[14%]" /></colgroup>
-      <thead className="border-b border-[#CBD5E1] bg-[#EFF6FF] text-[#334155]"><tr>{['Mã môn', 'Học kỳ ghi nhận', 'Lần học', 'Trạng thái', 'Điểm số'].map(label => <th key={label} className="px-3 py-2 font-semibold">{label}</th>)}</tr></thead>
-      <tbody>{student.academic.courseResults.map((result, index) => <tr key={index} className="border-t border-[#E2E8F0] bg-white transition-colors duration-150 hover:bg-[#EAF2FF]">
-        <td className="break-words px-3 py-2 font-medium">{result.courseCode}</td>
-        <td className="break-words px-3 py-2">{catalogs?.periods.find(p => p.id === result.academicPeriodId)?.label ?? result.academicPeriodId}</td>
-        <td className="px-3 py-2">{result.attemptNumber ?? 1}</td>
-        <td className="px-3 py-2">{resultStatusLabels[result.status] ?? result.status}</td>
-        <td className="px-3 py-2">{result.score ?? '—'}</td>
+      <thead className={educationTableHeadClass}><tr>{['Mã môn', 'Học kỳ ghi nhận', 'Lần học', 'Trạng thái', 'Điểm số'].map(label => <th key={label} scope="col" className={educationTableHeaderCellClass}>{label}</th>)}</tr></thead>
+      <tbody>{student.academic.courseResults.map((result, index) => <tr key={index} className={educationTableRowClass}>
+        <td className={`${educationTableCellClass} break-words font-medium`}><span className={educationTableCodeClass}>{result.courseCode}</span></td>
+        <td className={`${educationTableCellClass} break-words`}>{catalogs?.periods.find(p => p.id === result.academicPeriodId)?.label ?? result.academicPeriodId}</td>
+        <td className={educationTableCellClass}>{result.attemptNumber ?? 1}</td>
+        <td className={educationTableCellClass}><span className={`inline-flex whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-semibold ${result.status === 'PASSED' ? 'border-emerald-100 bg-emerald-50 text-emerald-700' : result.status === 'FAILED' ? 'border-rose-100 bg-rose-50 text-rose-700' : 'border-slate-200 bg-slate-50 text-slate-600'}`}>{resultStatusLabels[result.status] ?? result.status}</span></td>
+        <td className={educationTableCellClass}>{result.score ?? '—'}</td>
       </tr>)}</tbody>
-    </table>}
+    </table></div>}
   </div>;
 }
 

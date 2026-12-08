@@ -3,8 +3,8 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/
 import { useReducedMotion } from '@/hooks/shared/useReducedMotion';
 
 const config = {
-  eligible: { label: 'Đủ điều kiện', color: '#22c55e' },
-  ineligible: { label: 'Chưa đủ điều kiện', color: '#f87171' },
+  eligible: { label: 'Đủ điều kiện', color: '#10b981' },
+  ineligible: { label: 'Chưa đủ điều kiện', color: '#fb7185' },
 };
 interface CohortResult {
   label: string;
@@ -15,7 +15,7 @@ interface CohortResult {
 export function CohortResultsChart({ results }: { results: CohortResult[] }) {
   const reducedMotion = useReducedMotion();
   const data = results.map(row => ({ ...row, total: row.eligible + row.ineligible }));
-  return <div className="overflow-x-auto">
+  return <div role="region" aria-label="Biểu đồ kết quả OJT theo khóa" tabIndex={0} className="min-w-0 max-w-full overflow-x-auto overscroll-x-contain outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-300">
     <ChartContainer config={config} className="h-[270px] w-full aspect-auto"
       style={{ minWidth: Math.max(280, results.length * 88) }} role="img"
       aria-label={'Kết quả xét OJT theo khóa: ' + results.map(row => `${row.label}: ${row.eligible} đủ điều kiện, ${row.ineligible} chưa đủ điều kiện`).join('; ')}>

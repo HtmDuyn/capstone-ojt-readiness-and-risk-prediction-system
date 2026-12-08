@@ -4,6 +4,8 @@ import { RetakeClassProposals } from '@/components/education/RetakeClassProposal
 import { academicReportingService as reports } from '@/services/educationService';
 import type { ReportPeriod } from '@/types/education/reporting.types';
 import { useEducationCacheRefresh } from '@/hooks/education/useEducationCacheRefresh';
+import { educationSecondaryButtonClass } from '@/components/education/EducationWorkspaceUi';
+import { ErrorNotice } from '@/components/education/EducationUi';
 
 export default function EducationSupportClassDemand() {
   const [periods, setPeriods] = useState<ReportPeriod[]>([]);
@@ -31,13 +33,10 @@ export default function EducationSupportClassDemand() {
   }, [attempt]);
 
   return (
-    <div className="space-y-4">
-      <PageBanner variant="education" title="Nhu cầu lớp hỗ trợ" description="Đề xuất lớp học lại trong Block 3 của học kỳ sắp tới." badge="Phòng Đào tạo" />
+    <div className="space-y-6">
+      <PageBanner variant="education" title="Nhu cầu lớp hỗ trợ" description="Đề xuất lớp học lại trong Block 3 của học kỳ được chọn." badge="Phòng Đào tạo" />
       {error ? (
-        <div className="flex items-center gap-4 rounded-xl bg-rose-50 p-4 text-sm text-rose-800">
-          <p role="alert">{error}</p>
-          <button type="button" className="font-semibold underline" onClick={() => setAttempt(value => value + 1)}>Thử lại</button>
-        </div>
+        <ErrorNotice message={error} action={<button type="button" className={educationSecondaryButtonClass} onClick={() => setAttempt(value => value + 1)}>Thử lại</button>} />
       ) : (
         <RetakeClassProposals periods={periods} catalogLoading={loading} />
       )}

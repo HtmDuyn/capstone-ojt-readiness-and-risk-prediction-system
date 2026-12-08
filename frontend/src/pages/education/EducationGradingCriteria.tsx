@@ -1,8 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AlertCircle, Plus, Save, Trash2 } from 'lucide-react';
+import { AlertCircle, ClipboardCheck, History, Plus, Save, Trash2 } from 'lucide-react';
 import { PageBanner } from '@/components/common/PageBanner';
 import { academicService } from '@/services/educationService';
 import { notifyEducation } from '@/utils/education/educationToast';
+import { educationPanelBodyClass, educationInputClass, educationPanelClass, educationPrimaryButtonClass, educationSecondaryButtonClass, educationSectionHeaderClass, educationTableHeadClass, educationTableRowClass } from '@/components/education/EducationWorkspaceUi';
+import { educationFormSectionClass, educationLabelClass, educationFormErrorClass, educationFormHintClass } from '@/components/education/EducationFormUi';
+import { educationTableScrollClass, educationTableClass, educationTableHeaderCellClass, educationTableCellClass, educationTableCodeClass } from '@/components/education/EducationTableUi';
+import { EmptyState, ErrorNotice, LoadingState } from '@/components/education/EducationUi';
 
 type Criterion = { key: string; label: string; weight: number };
 type Semester = { id: number; code: string; name: string; startDate: string; endDate: string; status: string };
@@ -19,8 +23,10 @@ export default function EducationGradingCriteria() {
   ]);
   const [reason, setReason] = useState('Cập nhật tỷ trọng đánh giá để phản ánh đầy đủ năng lực chuyên môn, kỹ năng phối hợp và thái độ làm việc trong kỳ thực tập.');
   const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const load = async () => {
+    setLoading(true);
     try {
       const data = await academicService.getOjtGradingCriteria();
       setSemesters(data.semesters);
@@ -28,6 +34,8 @@ export default function EducationGradingCriteria() {
       setError('');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Không tải được cấu hình.');
+    } finally {
+      setLoading(false);
     }
   };
   useEffect(() => { void load(); }, []);
@@ -55,32 +63,50 @@ export default function EducationGradingCriteria() {
 
   return <div className="mx-auto w-full max-w-7xl space-y-5">
     <PageBanner variant="education" title="Quản lý chấm điểm OJT" description="Thiết lập bộ tiêu chí dùng chung cho doanh nghiệp trên toàn hệ thống." badge="Phòng Đào tạo" />
-    {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"><AlertCircle className="mr-2 inline" size={17} />{error}</div>}
+    {error && <ErrorNotice message={error} />}
 
-    <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-      <div className="border-b border-slate-100 px-5 py-4 sm:px-6"><h2 className="text-lg font-bold text-slate-900">Phiên bản tiêu chí mới</h2><p className="mt-1 text-sm leading-6 text-slate-500">Bộ tiêu chí áp dụng cho các đợt chưa có điểm gửi QHDN. Trong cùng doanh nghiệp và đợt tiếp nhận, tất cả sinh viên dùng chung một bộ tiêu chí; khi đã gửi điểm đầu tiên, bộ tiêu chí của đợt được giữ cố định.</p></div>
-      <div className="space-y-5 p-5 sm:p-6">
-        <label className="block text-sm font-medium text-slate-700">Tên bộ tiêu chí<input className="mt-1.5 block min-h-11 w-full rounded-xl border border-slate-200 px-3 py-2.5 outline-none transition focus:border-orange-400 focus:ring-4 focus:ring-orange-100" value={name} onChange={event => setName(event.target.value)} /></label>
+    <section className={educationPanelClass}>
+      <div className={`${educationSectionHeaderClass} flex items-start gap-3`}><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-600"><ClipboardCheck size={21} aria-hidden="true" /></span><div className="min-w-0"><h2 className="text-lg font-bold tracking-tight text-slate-900">Phiên bản tiêu chí mới</h2><p className="mt-1 text-sm leading-6 text-slate-500">Bộ tiêu chí áp dụng cho các đợt chưa có điểm gửi QHDN. Trong cùng doanh nghiệp và đợt tiếp nhận, tất cả sinh viên dùng chung một bộ tiêu chí; khi đã gửi điểm đầu tiên, bộ tiêu chí của đợt được giữ cố định.</p></div></div>
+      <div className={`${educationPanelBodyClass} space-y-5`}>
+        <p className={educationFormHintClass}>Trường có dấu <span className="font-semibold text-orange-700">*</span> là bắt buộc.</p>
+        <label className={educationLabelClass}><span>Tên bộ tiêu chí <span className="text-orange-700" aria-hidden="true">*</span></span><input aria-required="true" aria-describedby={criteriaError ? 'grading-criteria-error' : undefined} className={educationInputClass} value={name} onChange={event => setName(event.target.value)} /></label>
         <div className="space-y-3">
-          {criteria.map((item, index) => <div key={item.key} className="grid items-end gap-3 rounded-xl border border-slate-100 bg-slate-50/60 p-3 md:grid-cols-[minmax(0,1fr)_150px_auto]">
-            <label className="text-sm font-medium text-slate-700">Tiêu chí<input className="mt-1.5 block min-h-10 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100" value={item.label} onChange={event => update(index, 'label', event.target.value)} /></label>
-            <label className="text-sm font-medium text-slate-700">Tỷ lệ (%)<input type="number" min="0.01" max="100" step="0.01" className="mt-1.5 block min-h-10 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100" value={item.weight} onChange={event => update(index, 'weight', event.target.value)} /></label>
-            <button type="button" aria-label="Xóa tiêu chí" disabled={criteria.length < 2} onClick={() => setCriteria(old => old.filter((_, i) => i !== index))} className="inline-flex min-h-10 items-center justify-center rounded-lg border border-slate-200 bg-white px-3 text-red-600 transition hover:bg-red-50 disabled:opacity-40"><Trash2 size={17} /></button>
-          </div>)}
+          {criteria.map((item, index) => <fieldset key={item.key} aria-label={`Tiêu chí ${index + 1}`} className={educationFormSectionClass}><div className="grid grid-cols-[minmax(0,1fr)_44px] items-end gap-4 md:grid-cols-[minmax(0,1fr)_128px_44px]">
+            <label className={`${educationLabelClass} col-span-2 md:col-span-1`}><span>Tiêu chí <span className="text-orange-700" aria-hidden="true">*</span></span><input aria-required="true" aria-describedby={criteriaError ? 'grading-criteria-error' : undefined} className={educationInputClass} value={item.label} onChange={event => update(index, 'label', event.target.value)} /></label>
+            <label className={educationLabelClass}><span>Tỷ lệ (%) <span className="text-orange-700" aria-hidden="true">*</span></span><input type="number" min="0.01" max="100" step="0.01" aria-required="true" aria-describedby={criteriaError ? 'grading-criteria-error' : undefined} className={`${educationInputClass} tabular-nums`} value={item.weight} onChange={event => update(index, 'weight', event.target.value)} /></label>
+            <button type="button" aria-label="Xóa tiêu chí" disabled={criteria.length < 2} onClick={() => setCriteria(old => old.filter((_, i) => i !== index))} className="inline-flex h-11 w-11 items-center justify-center justify-self-end rounded-xl border border-slate-200 bg-white text-red-600 transition hover:border-red-200 hover:bg-red-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500 disabled:cursor-not-allowed disabled:opacity-40"><Trash2 size={17} aria-hidden="true" /></button>
+          </div></fieldset>)}
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <button type="button" disabled={criteria.length >= 20} onClick={() => setCriteria(old => [...old, { key: `criterion_${Date.now()}`, label: '', weight: 0 }])} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-orange-200 px-3 py-2 text-sm font-semibold text-orange-700 transition hover:bg-orange-50 disabled:opacity-40"><Plus size={16} />Thêm tiêu chí</button>
-            <p className={`text-sm font-semibold ${sum === 100 ? 'text-emerald-700' : 'text-amber-700'}`}>Tổng tỷ lệ: {sum.toFixed(2)}% {sum === 100 ? '✓' : '— cần bằng 100%'}</p>
+            <button type="button" disabled={criteria.length >= 20} onClick={() => setCriteria(old => [...old, { key: `criterion_${Date.now()}`, label: '', weight: 0 }])} className={`${educationSecondaryButtonClass} w-full sm:w-auto`}><Plus size={16} aria-hidden="true" />Thêm tiêu chí</button>
+            <p className={`w-full max-w-full rounded-xl border px-3 py-2.5 text-center text-sm font-semibold tabular-nums sm:w-auto ${sum === 100 ? 'border-emerald-100 bg-emerald-50 text-emerald-700' : 'border-amber-100 bg-amber-50 text-amber-700'}`}>Tổng tỷ lệ: {sum.toFixed(2)}% {sum === 100 ? '✓' : '— cần bằng 100%'}</p>
           </div>
         </div>
-        {criteriaError && <p role="alert" className="text-sm text-red-600">{criteriaError}</p>}
-        <label className="block text-sm font-medium text-slate-700">Lý do thay đổi<textarea className="mt-1.5 block w-full rounded-xl border border-slate-200 px-3 py-2.5 leading-6 outline-none transition focus:border-orange-400 focus:ring-4 focus:ring-orange-100" rows={3} maxLength={2000} value={reason} onChange={event => setReason(event.target.value)} placeholder="Nêu lý do ban hành hoặc cập nhật bộ tiêu chí" /></label>
-        <div className="flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between"><p className="text-xs leading-5 text-slate-500">Thời điểm lưu được dùng làm thời điểm hiệu lực của phiên bản.</p><button type="button" onClick={() => void save()} disabled={busy || sum !== 100 || !reason.trim() || Boolean(criteriaError)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-orange-600 px-5 py-2.5 font-semibold text-white shadow-sm transition hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-50"><Save size={17} />{busy ? 'Đang lưu…' : 'Lưu và áp dụng toàn hệ thống'}</button></div>
+        {criteriaError && <div id="grading-criteria-error" role="alert" className={`${educationFormErrorClass} flex items-start gap-2`}><AlertCircle size={17} className="mt-0.5 shrink-0" aria-hidden="true" /><p>{criteriaError}</p></div>}
+        <label className={educationLabelClass}><span>Lý do thay đổi <span className="text-orange-700" aria-hidden="true">*</span></span><textarea aria-required="true" className={`${educationInputClass} min-h-28 resize-y leading-6`} rows={3} maxLength={2000} value={reason} onChange={event => setReason(event.target.value)} placeholder="Nêu lý do ban hành hoặc cập nhật bộ tiêu chí" /></label>
+        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-5"><p className={`${educationFormHintClass} max-w-md`}>Thời điểm lưu được dùng làm thời điểm hiệu lực của phiên bản.</p><button type="button" onClick={() => void save()} disabled={busy || sum !== 100 || !reason.trim() || Boolean(criteriaError)} className={`${educationPrimaryButtonClass} w-full sm:w-auto`}><Save size={17} aria-hidden="true" />{busy ? 'Đang lưu…' : 'Lưu và áp dụng toàn hệ thống'}</button></div>
       </div>
     </section>
 
-    <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-      <div className="border-b border-slate-100 px-5 py-4 sm:px-6"><h2 className="text-lg font-bold text-slate-900">Lịch sử cấu hình</h2><p className="mt-1 text-sm text-slate-500">Thời điểm áp dụng và phạm vi của từng phiên bản</p></div>
-      <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead className="border-b border-slate-200 bg-slate-50 text-slate-600"><tr><th className="px-5 py-3 font-semibold">Phạm vi</th><th className="px-4 py-3 font-semibold">Phiên bản</th><th className="px-4 py-3 font-semibold">Tiêu chí và tỷ lệ</th><th className="px-4 py-3 font-semibold">Thời điểm áp dụng</th></tr></thead><tbody className="divide-y divide-slate-100">{versions.map(version => <tr key={version.id} className="align-top"><td className="px-5 py-4 font-medium text-slate-800">{version.ojtSemesterId == null ? 'Toàn hệ thống' : `Kỳ OJT ${semesters.find(semester => semester.id === version.ojtSemesterId)?.code ?? version.ojtSemesterId} · phiên bản cũ`}</td><td className="px-4 py-4">v{version.version}</td><td className="px-4 py-4"><div className="flex flex-wrap gap-2">{version.criteria.map(item => <span key={item.key} className="rounded-lg bg-slate-50 px-2.5 py-1.5 text-xs text-slate-700">{item.label}: <strong>{item.weight}%</strong></span>)}</div></td><td className="whitespace-nowrap px-4 py-4 text-slate-600">{formatEffectiveAt(version)}</td></tr>)}</tbody></table>{!versions.length && <p className="p-8 text-center text-sm text-slate-500">Chưa có phiên bản cấu hình.</p>}</div>
+    <section className={educationPanelClass}>
+      <div className={`${educationSectionHeaderClass} flex items-start gap-3`}><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-600"><History size={21} aria-hidden="true" /></span><div className="min-w-0"><h2 className="text-lg font-bold tracking-tight text-slate-900">Lịch sử cấu hình</h2><p className="mt-1 text-sm leading-6 text-slate-500">Thời điểm áp dụng và phạm vi của từng phiên bản</p></div></div>
+      {loading && <LoadingState title="Đang tải lịch sử cấu hình…" compact={versions.length > 0} />}
+      {versions.length > 0 && <div role="region" className={educationTableScrollClass} tabIndex={0} aria-label="Bảng lịch sử cấu hình chấm điểm OJT">
+        <table className={`${educationTableClass} min-w-[760px]`}>
+          <thead className={educationTableHeadClass}><tr>
+            <th scope="col" className={educationTableHeaderCellClass}>Phạm vi</th>
+            <th scope="col" className={educationTableHeaderCellClass}>Phiên bản</th>
+            <th scope="col" className={educationTableHeaderCellClass}>Tiêu chí và tỷ lệ</th>
+            <th scope="col" className={educationTableHeaderCellClass}>Thời điểm áp dụng</th>
+          </tr></thead>
+          <tbody>{versions.map(version => <tr key={version.id} className={educationTableRowClass}>
+            <td className={`${educationTableCellClass} font-medium text-slate-800`}>{version.ojtSemesterId == null ? 'Toàn hệ thống' : `Kỳ OJT ${semesters.find(semester => semester.id === version.ojtSemesterId)?.code ?? version.ojtSemesterId} · phiên bản cũ`}</td>
+            <td className={`${educationTableCellClass} tabular-nums`}><span className={educationTableCodeClass}>v{version.version}</span></td>
+            <td className={educationTableCellClass}><div className="flex flex-wrap gap-2">{version.criteria.map(item => <span key={item.key} className="rounded-lg border border-slate-100 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-700">{item.label}: <strong>{item.weight}%</strong></span>)}</div></td>
+            <td className={`${educationTableCellClass} whitespace-nowrap`}>{formatEffectiveAt(version)}</td>
+          </tr>)}</tbody>
+        </table>
+      </div>}
+      {!loading && !error && !versions.length && <EmptyState title="Chưa có phiên bản cấu hình." icon={<History size={22} />} />}
     </section>
   </div>;
 }

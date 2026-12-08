@@ -7,6 +7,7 @@ export default function EducationNotifications() {
     description="Theo dõi thông báo được gửi đến tài khoản Phòng Đào tạo."
     badge="Phòng Đào tạo"
     detailed
+    contentVariant="education"
     onActionFeedback={notifyEducation}
     banner={<PageBanner
       variant="education"

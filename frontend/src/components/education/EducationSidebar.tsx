@@ -29,6 +29,52 @@ export const EducationSidebar: React.FC<SidebarProps> = ({
   const [openGroups, setOpenGroups] = React.useState<Record<string, boolean>>(
     {},
   );
+  const [isMobile, setIsMobile] = React.useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 1023px)').matches);
+  const sidebarRef = React.useRef<HTMLElement>(null);
+  const closeButtonRef = React.useRef<HTMLButtonElement>(null);
+  const mobileDrawerOpen = isMobile && isOpenMobile;
+
+  React.useEffect(() => {
+    const query = window.matchMedia('(max-width: 1023px)');
+    const update = () => {
+      setIsMobile(query.matches);
+      if (!query.matches) onCloseMobile?.();
+    };
+    update();
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, [onCloseMobile]);
+
+  React.useEffect(() => {
+    if (!mobileDrawerOpen) return;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const focusFrame = requestAnimationFrame(() => closeButtonRef.current?.focus({ preventScroll: true }));
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onCloseMobile?.();
+      }
+      if (event.key !== 'Tab') return;
+      const sidebar = sidebarRef.current;
+      const controls = Array.from(sidebar?.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], [tabindex="0"]') ?? []).filter(element => element.getClientRects().length > 0);
+      const first = controls[0], last = controls[controls.length - 1];
+      if (!first || !last) return;
+      if (event.shiftKey && (document.activeElement === first || !sidebar?.contains(document.activeElement))) {
+        event.preventDefault(); last.focus();
+      } else if (!event.shiftKey && (document.activeElement === last || !sidebar?.contains(document.activeElement))) {
+        event.preventDefault(); first.focus();
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      cancelAnimationFrame(focusFrame);
+      document.removeEventListener('keydown', handleKeyDown);
+      if (previousFocus?.isConnected && window.matchMedia('(max-width: 1023px)').matches) previousFocus.focus();
+    };
+  }, [mobileDrawerOpen, onCloseMobile]);
 
   // Mở rộng nếu chuột đang hover (desktop) hoặc menu trên thiết bị di động được mở
   const isExpanded = true;
@@ -43,7 +89,10 @@ export const EducationSidebar: React.FC<SidebarProps> = ({
     <>
       {/* Phông nền mờ trên thiết bị di động */}
       {isOpenMobile && (
-        <div
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-label="Đóng menu điều hướng"
           className="fixed inset-0 z-40 bg-slate-950/70 backdrop-blur-sm lg:hidden transition-opacity"
           onClick={onCloseMobile}
         />
@@ -51,17 +100,28 @@ export const EducationSidebar: React.FC<SidebarProps> = ({
 
       {/* Container của Sidebar với Tương tác Hover Mở rộng / Thu gọn mượt mà */}
       <aside
-        className={`peer fixed top-0 bottom-0 left-0 z-50 flex flex-col bg-[#111827] text-slate-300 shadow-2xl transition-all duration-300 ease-in-out lg:translate-x-0 ${
+        ref={sidebarRef}
+        role={mobileDrawerOpen ? 'dialog' : undefined}
+        aria-modal={mobileDrawerOpen || undefined}
+        aria-label="Điều hướng Phòng Đào tạo"
+        aria-hidden={isMobile && !isOpenMobile || undefined}
+        inert={isMobile && !isOpenMobile}
+        onTransitionEnd={event => {
+          if (mobileDrawerOpen && event.target === event.currentTarget && !event.currentTarget.contains(document.activeElement)) {
+            closeButtonRef.current?.focus({ preventScroll: true });
+          }
+        }}
+        className={`peer fixed top-0 bottom-0 left-0 z-50 flex max-h-dvh flex-col bg-[#111827] text-slate-300 shadow-2xl transition-all duration-300 ease-in-out motion-reduce:transition-none lg:visible lg:translate-x-0 lg:pointer-events-auto ${
           isOpenMobile
-            ? "translate-x-0 w-[260px]"
-            : "translate-x-0 w-[260px]"
-        } w-[260px] shadow-2xl shadow-black/70 ring-1 ring-white/10`}
+            ? "visible translate-x-0"
+            : "invisible -translate-x-full pointer-events-none"
+        } w-[260px] max-w-[calc(100vw-3rem)] lg:max-w-none shadow-2xl shadow-black/70 ring-1 ring-white/10`}
       >
         {/* Header Thương hiệu */}
         <div className="flex items-center justify-between px-4 py-4 border-b border-white/10 h-[73px] overflow-hidden">
           <div
             className="flex items-center gap-3 min-w-0 cursor-pointer"
-            onClick={() => navigate(homePath)}
+            onClick={() => { onCloseMobile?.(); navigate(homePath); }}
           >
             <div className="w-10 h-10 rounded-xl bg-white/10 flex-shrink-0 flex items-center justify-center shadow-inner border border-white/10 transition-transform duration-300 hover:scale-105">
               <FptLogoIcon size={28} />
@@ -84,9 +144,11 @@ export const EducationSidebar: React.FC<SidebarProps> = ({
 
           {/* Nút đóng trên thiết bị di động */}
           <button
+            ref={closeButtonRef}
             type="button"
+            aria-label="Đóng menu Phòng Đào tạo"
             onClick={onCloseMobile}
-            className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 lg:hidden cursor-pointer"
+            className="grid size-11 shrink-0 place-items-center rounded-xl text-slate-400 hover:text-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-400 lg:hidden cursor-pointer"
           >
             <CloseIcon size={20} />
           </button>
@@ -114,6 +176,8 @@ export const EducationSidebar: React.FC<SidebarProps> = ({
                 <div key={item.id}>
                   <button
                     type="button"
+                    aria-expanded={isGroupOpen}
+                    aria-controls={`education-nav-${item.id}`}
                     title={!isExpanded ? item.label : undefined}
                     onClick={() => {
                       toggleGroup(item.id, isGroupOpen);
@@ -157,7 +221,7 @@ export const EducationSidebar: React.FC<SidebarProps> = ({
             MENU CON
         ========================= */}
                   {isGroupOpen && isExpanded && (
-                    <div className="ml-4 mt-1 space-y-1 border-l border-white/10 pl-2">
+                    <div id={`education-nav-${item.id}`} className="ml-4 mt-1 space-y-1 border-l border-white/10 pl-2">
                       {item.children?.map((child) => {
                         const isChildActive = currentPath === child.path || currentPath.startsWith(`${child.path}/`);
 

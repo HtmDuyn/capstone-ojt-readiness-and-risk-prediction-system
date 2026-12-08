@@ -10,7 +10,11 @@ import {
   XCircle,
 } from "lucide-react";
 import React from "react";
-import { createPortal } from 'react-dom';
+import { EducationDialogPortal } from '@/components/education/EducationDialogPortal';
+import { educationDialogBackdropClass, educationDialogPanelClass, educationDialogHeaderClass, educationDialogTitleClass, educationDialogBodyClass, educationDialogFooterClass, educationDialogCloseClass, educationFormSectionClass, educationFormHintClass } from '@/components/education/EducationFormUi';
+import { educationSecondaryButtonClass, educationTableHeadClass, educationTableRowClass } from '@/components/education/EducationWorkspaceUi';
+import { educationTableCellClass, educationTableClass, educationTableCodeClass, educationTableHeaderCellClass, educationTableScrollClass } from '@/components/education/EducationTableUi';
+import { EducationNotice, EmptyState, ErrorNotice, LoadingState } from '@/components/education/EducationUi';
 
 import { PageBanner } from "@/components/common/PageBanner";
 import type { OjtEligibilityStatus, StudentProgress, SubjectStatus } from '@/types/education/studentProgress.types';
@@ -183,24 +187,25 @@ const EducationStudentProgress: React.FC = () => {
 
       <StudentProgressList students={students} loading={loading} error={loadError} warning={loadWarning} onSelect={student => void handleSelectStudent(student)} onReload={handleReload} onLoadGpa={ids => void loadGpa(ids)} />
 
-      {selectedStudent && createPortal(
+      {selectedStudent && <EducationDialogPortal>
         <div
           role="presentation"
-          className="fixed inset-0 z-[120] flex items-center justify-center overflow-hidden bg-slate-950/40 p-3 backdrop-blur-[2px] sm:p-4"
+          className={`${educationDialogBackdropClass} !z-[120] overflow-hidden`}
           onClick={handleCloseStudentDetail}
         >
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="student-progress-detail-title"
-            className="flex max-h-[calc(100dvh-1.5rem)] w-full min-w-0 max-w-5xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl sm:max-h-[92dvh]"
+            className={`${educationDialogPanelClass} max-w-5xl`}
             onClick={(event) => event.stopPropagation()}
           >
             {/* HEADER */}
 
-            <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-6 py-4">
-              <div className="min-w-0 pr-3">
-                <h2 id="student-progress-detail-title" className="text-lg font-bold leading-snug text-slate-900 sm:text-xl">
+            <div className={educationDialogHeaderClass}>
+              <div className="flex min-w-0 flex-1 items-start gap-3">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-orange-100 bg-white text-orange-600"><GraduationCap size={22} aria-hidden="true" /></span>
+                <h2 id="student-progress-detail-title" className={`${educationDialogTitleClass} min-w-0 break-words`}>
                   Chi tiết Tiến độ Học tập & Điều kiện OJT
                 </h2>
 
@@ -210,7 +215,7 @@ const EducationStudentProgress: React.FC = () => {
                 type="button"
                 aria-label="Đóng chi tiết hồ sơ"
                 onClick={handleCloseStudentDetail}
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                className={educationDialogCloseClass}
               >
                 <X size={20} />
               </button>
@@ -218,33 +223,33 @@ const EducationStudentProgress: React.FC = () => {
 
             {/* BODY */}
 
-            <div className="min-h-0 min-w-0 flex-1 space-y-6 overflow-x-hidden overflow-y-auto break-words px-4 py-6 sm:px-6">
-              {selectedStudentLoading && <p role="status" className="rounded-xl bg-blue-50 p-4 text-sm text-blue-800">Đang tải hồ sơ học tập chi tiết. Danh sách đã được tải trước để mở màn hình nhanh hơn.</p>}
-              {selectedStudentError && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-red-50 p-4 text-sm text-red-800"><span>{selectedStudentError}</span><button onClick={() => void handleSelectStudent(selectedStudent)} className="font-semibold underline">Thử lại</button></div>}
-              {selectedStudent.dataWarning && <p role="status" className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">{selectedStudent.dataWarning}</p>}
+            <div className={`${educationDialogBodyClass} space-y-6 overflow-x-hidden break-words`}>
+              {selectedStudentLoading && <LoadingState compact title="Đang tải hồ sơ học tập chi tiết…" />}
+              {selectedStudentError && <ErrorNotice message={selectedStudentError} action={<button type="button" onClick={() => void handleSelectStudent(selectedStudent)} className={educationSecondaryButtonClass}>Thử lại</button>} />}
+              {selectedStudent.dataWarning && <EducationNotice tone="warning" role="status">{selectedStudent.dataWarning}</EducationNotice>}
               <div className="space-y-4">
               {/* STUDENT INFO */}
 
-              <section className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-4 sm:px-5">
+              <section className={educationFormSectionClass}>
                   <div className="flex min-w-0 items-center gap-3 sm:gap-4">
                     <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-500 sm:h-12 sm:w-12">
                       <GraduationCap size={24} />
                     </div>
 
-                    <div className="min-w-0">
-                      <h2 className="text-lg font-bold text-slate-800 sm:text-xl">
+                    <div className="min-w-0 flex-1">
+                      <h2 className="break-words text-lg font-bold tracking-tight text-slate-900">
                         {selectedStudent.fullName}
                       </h2>
 
-                      <p className="mt-1 font-semibold text-orange-600">
+                      <p className="mt-2 inline-flex max-w-full break-all rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700">
                         {selectedStudent.studentCode}
                       </p>
 
                       <div className="mt-2 flex max-w-full flex-wrap gap-x-5 gap-y-1 text-sm">
-                        <p className="min-w-0 break-words text-slate-700">
+                        <p className="min-w-0 max-w-full break-words text-slate-700">
                           <span className="font-semibold text-slate-900">Khóa:</span>{' '}{selectedStudent.cohort}
                         </p>
-                        <p className="min-w-0 break-words text-slate-700">
+                        <p className="min-w-0 max-w-full break-words text-slate-700">
                           <span className="font-semibold text-slate-900">Khung chương trình:</span>{' '}{selectedStudent.curriculumCode}
                         </p>
                       </div>
@@ -255,10 +260,10 @@ const EducationStudentProgress: React.FC = () => {
               {/* SUMMARY */}
 
               <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="rounded-2xl border border-slate-200 bg-white p-5">
+                <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5">
                   <p className="text-sm text-slate-500">GPA hiện tại</p>
 
-                  <p className="mt-2 text-2xl font-bold text-slate-800">
+                  <p className="mt-2 break-words text-2xl font-bold tabular-nums text-slate-800">
                     {selectedStudent.gpa === null
                       ? "—"
                       : selectedStudent.gpa.toFixed(3)}
@@ -266,10 +271,10 @@ const EducationStudentProgress: React.FC = () => {
 
                 </div>
 
-                <div className="rounded-2xl border border-slate-200 bg-white p-5">
+                <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5">
                   <p className="text-sm text-slate-500">Tín chỉ hoàn thành</p>
 
-                  <p className="mt-2 text-2xl font-bold text-slate-800">
+                  <p className="mt-2 break-words text-2xl font-bold tabular-nums text-slate-800">
                     {selectedStudent.completedCredits ?? "—"}/
                     {selectedStudent.totalCredits ?? "—"}
                   </p>
@@ -287,23 +292,23 @@ const EducationStudentProgress: React.FC = () => {
                     ================================================= */}
 
               {selectedOjtEligibility && !selectedStudent.detailsUnavailable && (
-                <section className="rounded-2xl border border-slate-200 bg-white px-4 py-4 sm:px-5">
+                <section className={educationFormSectionClass}>
                   <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
-                    <div>
-                      <div className="flex items-center gap-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex min-w-0 items-start gap-3">
                         {selectedOjtEligibility === "Đủ điều kiện" ? (
                           <CheckCircle2
                             size={22}
-                            className="text-emerald-500"
+                            className="shrink-0 text-emerald-500"
                           />
                         ) : selectedOjtEligibility === "Chưa có kết quả" ? (
-                          <Circle size={22} className="text-slate-400" />
+                          <Circle size={22} className="shrink-0 text-slate-400" />
                         ) : (
-                          <XCircle size={22} className="text-red-500" />
+                          <XCircle size={22} className="shrink-0 text-red-500" />
                         )}
 
-                        <div>
-                          <h3 className="font-semibold text-slate-800">
+                        <div className="min-w-0 flex-1">
+                          <h3 className="break-words text-lg font-bold tracking-tight text-slate-900">
                             Kết quả điều kiện OJT đã lưu
                           </h3>
 
@@ -318,7 +323,7 @@ const EducationStudentProgress: React.FC = () => {
                     </div>
 
                     <span
-                      className={`inline-flex w-fit items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold ${
+                      className={`inline-flex w-fit max-w-full items-center gap-2 break-words rounded-full border px-4 py-2 text-sm font-semibold ${
                         OJT_ELIGIBILITY_STYLES[selectedOjtEligibility]
                       }`}
                     >
@@ -337,7 +342,7 @@ const EducationStudentProgress: React.FC = () => {
                   <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
                     {/* CREDIT CONDITION */}
 
-                    <div className="h-full rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                    <div className="h-full min-w-0 rounded-2xl border border-slate-200 bg-slate-50 p-4">
                       <div className="flex items-start justify-between gap-4">
                         <div>
                           <p className="text-sm font-medium text-slate-500">
@@ -375,7 +380,7 @@ const EducationStudentProgress: React.FC = () => {
 
                     {/* NOT PASSED CONDITION */}
 
-                    <div className="h-full rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                    <div className="h-full min-w-0 rounded-2xl border border-slate-200 bg-slate-50 p-4">
                       <div className="flex items-start justify-between gap-4">
                         <div>
                           <p className="text-sm font-medium text-slate-500">
@@ -423,12 +428,12 @@ const EducationStudentProgress: React.FC = () => {
               <section>
                 {/* CURRICULUM PROGRESS */}
 
-                <div className="rounded-2xl border border-slate-200 bg-white px-4 py-4 sm:px-5">
-                  <div className="flex items-center gap-3">
-                    <TrendingUp size={20} className="text-orange-500" />
+                <div className={educationFormSectionClass}>
+                  <div className="flex min-w-0 items-start gap-3">
+                    <TrendingUp size={20} className="shrink-0 text-orange-500" />
 
-                    <div>
-                      <h3 className="font-semibold text-slate-800">
+                    <div className="min-w-0 flex-1">
+                      <h3 className="break-words text-lg font-bold tracking-tight text-slate-900">
                         Tiến độ theo khung chương trình
                       </h3>
 
@@ -436,12 +441,12 @@ const EducationStudentProgress: React.FC = () => {
                   </div>
 
                   <div className="mt-4">
-                    <div className="mb-2 flex justify-between text-sm">
-                      <span className="font-medium text-slate-600">
+                    <div className="mb-2 flex flex-wrap justify-between gap-2 text-sm">
+                      <span className="min-w-0 font-medium text-slate-600">
                         Tín chỉ đã hoàn thành
                       </span>
 
-                      <span className="font-semibold text-slate-800">
+                      <span className="shrink-0 font-semibold tabular-nums text-slate-800">
                         {completedPercentage}%
                       </span>
                     </div>
@@ -458,7 +463,7 @@ const EducationStudentProgress: React.FC = () => {
 
                   {/* SEMESTERS */}
 
-                  <div className="mt-5 grid grid-cols-3 gap-x-2 gap-y-3 sm:grid-cols-5 md:grid-cols-10">
+                  <div className="mt-5 grid grid-cols-5 gap-x-2 gap-y-3 md:grid-cols-10">
                     {Array.from(
                       {
                         length: 10,
@@ -485,7 +490,7 @@ const EducationStudentProgress: React.FC = () => {
                         return (
                           <div key={semester} className="text-center">
                             <div
-                              className={`mx-auto flex h-10 w-10 items-center justify-center rounded-full border text-sm font-bold ${
+                              className={`mx-auto flex h-9 w-9 items-center justify-center rounded-full border text-sm font-bold sm:h-10 sm:w-10 ${
                                 allPassed
                                   ? "border-emerald-200 bg-emerald-50 text-emerald-700"
                                   : hasNotPassed
@@ -515,41 +520,41 @@ const EducationStudentProgress: React.FC = () => {
                     UNFINISHED SUBJECTS
                     ================================================= */}
 
-              <section className="rounded-2xl border border-slate-200 bg-white px-4 py-4 sm:px-5">
-                <div className="flex items-center gap-3">
-                  <GraduationCap size={20} className="text-blue-600" />
-                  <div>
-                    <h3 className="font-semibold text-slate-800">Lịch sử các môn đã học</h3>
-                    <p className="text-xs text-slate-500">Tất cả kết quả và các lần học đã lưu</p>
+              <section className={educationFormSectionClass}>
+                <div className="flex min-w-0 items-start gap-3">
+                  <GraduationCap size={20} className="shrink-0 text-orange-600" />
+                  <div className="min-w-0 flex-1">
+                    <h3 className="text-lg font-bold tracking-tight text-slate-900">Lịch sử các môn đã học</h3>
+                    <p className={educationFormHintClass}>Tất cả kết quả và các lần học đã lưu</p>
                   </div>
                 </div>
                 {selectedStudentLoading ? (
-                  <p role="status" className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-500">Đang tải lịch sử môn học...</p>
+                  <LoadingState compact className="mt-4" title="Đang tải lịch sử môn học…" />
                 ) : selectedStudent.courseHistory?.length ? (
-                  <div className="mt-4 overflow-x-auto rounded-xl border border-slate-200">
-                    <table className="w-full min-w-[700px] text-left text-sm">
-                      <thead className="bg-blue-50 text-slate-700"><tr>{['Mã môn','Tên môn','Học kỳ','Lần học','Trạng thái','Điểm'].map(label => <th key={label} className="whitespace-nowrap px-4 py-3 font-semibold">{label}</th>)}</tr></thead>
-                      <tbody>{selectedStudent.courseHistory.map(attempt => <tr key={attempt.id} className="border-t border-slate-100 hover:bg-blue-50/60">
-                        <td className="whitespace-nowrap px-4 py-3 font-medium">{attempt.code}</td>
-                        <td className="px-4 py-3">{attempt.name}</td>
-                        <td className="whitespace-nowrap px-4 py-3">{attempt.academicPeriod}</td>
-                        <td className="px-4 py-3">{attempt.attemptNumber}</td>
-                        <td className="whitespace-nowrap px-4 py-3">{(COURSE_RESULT_STATUS_LABELS[attempt.status] ?? attempt.status) || '—'}</td>
-                        <td className="px-4 py-3">{attempt.score ?? '—'}</td>
+                  <div role="region" aria-label="Lịch sử các môn đã học" tabIndex={0} className={`${educationTableScrollClass} mt-4 rounded-2xl border border-slate-200`}>
+                    <table className={`${educationTableClass} min-w-[700px]`}>
+                      <thead className={educationTableHeadClass}><tr>{['Mã môn','Tên môn','Học kỳ','Lần học','Trạng thái','Điểm'].map(label => <th key={label} scope="col" className={`${educationTableHeaderCellClass} whitespace-nowrap ${label === 'Điểm' ? 'text-right' : label === 'Lần học' ? 'text-center' : ''}`}>{label}</th>)}</tr></thead>
+                      <tbody>{selectedStudent.courseHistory.map(attempt => <tr key={attempt.id} className={educationTableRowClass}>
+                        <td className={educationTableCellClass}><span className={`${educationTableCodeClass} max-w-48 break-all`}>{attempt.code}</span></td>
+                        <td className={`${educationTableCellClass} max-w-72 font-medium text-slate-800 [overflow-wrap:anywhere]`}>{attempt.name}</td>
+                        <td className={`${educationTableCellClass} max-w-64 break-all`}>{attempt.academicPeriod}</td>
+                        <td className={`${educationTableCellClass} text-center tabular-nums`}>{attempt.attemptNumber}</td>
+                        <td className={`${educationTableCellClass} whitespace-nowrap`}>{(COURSE_RESULT_STATUS_LABELS[attempt.status] ?? attempt.status) || '—'}</td>
+                        <td className={`${educationTableCellClass} text-right font-semibold tabular-nums text-slate-800`}>{attempt.score ?? '—'}</td>
                       </tr>)}</tbody>
                     </table>
                   </div>
                 ) : (
-                  <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-500">Chưa có kết quả môn học đã lưu cho sinh viên này.</p>
+                  <EmptyState compact className="mt-4" title="Chưa có kết quả môn học đã lưu cho sinh viên này" icon={<GraduationCap size={22} />} />
                 )}
               </section>
 
-              <section className="rounded-2xl border border-slate-200 bg-white px-4 py-4 sm:px-5">
-                <div className="flex items-center gap-3">
-                  <AlertTriangle size={20} className="text-orange-500" />
+              <section className={educationFormSectionClass}>
+                <div className="flex min-w-0 items-start gap-3">
+                  <AlertTriangle size={20} className="shrink-0 text-orange-500" />
 
-                  <div>
-                    <h3 className="font-semibold text-slate-800">
+                  <div className="min-w-0 flex-1">
+                    <h3 className="text-lg font-bold tracking-tight text-slate-900">
                       Môn chưa hoàn thành
                     </h3>
 
@@ -557,21 +562,19 @@ const EducationStudentProgress: React.FC = () => {
                 </div>
 
                 {selectedStudent.subjects.length === 0 ? (
-                  <div className="mt-5 rounded-xl bg-slate-50 p-4 text-sm text-slate-500">
-                    Chưa có dữ liệu kết quả môn học cho sinh viên này.
-                  </div>
+                  <EmptyState compact className="mt-5" loading={selectedStudentLoading} loadingTitle="Đang tải kết quả môn học…" title="Chưa có dữ liệu kết quả môn học cho sinh viên này" icon={<GraduationCap size={22} />} />
                 ) : unfinishedSubjects.length === 0 ? (
-                  <div className="mt-5 rounded-xl bg-emerald-50 p-4 text-sm text-emerald-700">
+                  <EducationNotice tone="success" className="mt-5">
                     Không có môn chưa hoàn thành trong dữ liệu hiện tại.
-                  </div>
+                  </EducationNotice>
                 ) : (
                   <div className="mt-4 grid grid-cols-1 items-stretch gap-3 lg:grid-cols-2">
                     {unfinishedSubjects.map((subject) => (
                       <div
                         key={subject.id}
-                        className="min-w-0 rounded-xl border border-[#E2E8F0] bg-white p-3.5 transition-colors duration-150 hover:bg-[#EAF2FF]"
+                        className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 transition-colors duration-150 hover:bg-orange-50/40"
                       >
-                        <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
+                        <div className="flex min-w-0 flex-col items-start gap-2 sm:flex-row sm:flex-wrap sm:justify-between">
                           <div className="min-w-0 flex-1">
                             <p className="break-all font-semibold text-slate-800">
                               {subject.code}
@@ -583,7 +586,7 @@ const EducationStudentProgress: React.FC = () => {
                           </div>
 
                           <span
-                            className={`shrink-0 rounded-full border px-2.5 py-1 text-xs font-semibold ${
+                            className={`max-w-full shrink-0 break-words rounded-full border px-2.5 py-1 text-xs font-semibold ${
                               SUBJECT_STATUS_STYLES[subject.status]
                             }`}
                           >
@@ -601,7 +604,7 @@ const EducationStudentProgress: React.FC = () => {
                               {subject.prerequisite.map((prerequisite) => (
                                 <span
                                   key={prerequisite}
-                                  className="rounded-md bg-orange-50 px-2 py-1 text-xs font-semibold text-orange-600"
+                                  className="min-w-0 max-w-full break-all rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-semibold text-slate-600"
                                 >
                                   {prerequisite}
                                 </span>
@@ -618,18 +621,18 @@ const EducationStudentProgress: React.FC = () => {
 
             {/* FOOTER */}
 
-            <div className="flex shrink-0 justify-end border-t border-slate-100 bg-slate-50 px-6 py-4">
+            <div className={educationDialogFooterClass}>
               <button
                 type="button"
                 onClick={handleCloseStudentDetail}
-                className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
+                className={educationSecondaryButtonClass}
               >
                 Đóng
               </button>
             </div>
           </div>
-        </div>, document.body
-      )}
+        </div>
+      </EducationDialogPortal>}
     </div>
   );
 };
