@@ -1,10 +1,15 @@
 import React from "react";
-import { AlertTriangle, CheckCircle2, Download, FileSpreadsheet, RefreshCw, Upload, X } from "lucide-react";
+import { educationTableScrollClass, educationTableClass, educationTableHeaderCellClass, educationTableCellClass, educationTableCodeClass } from './EducationTableUi';
+import { CheckCircle2, Download, FileSpreadsheet, RefreshCw, Upload, X } from "lucide-react";
 import { curriculumService } from '@/services/educationService';
 import { friendlyErrorMessage } from '@/utils/shared/friendlyError';
 import { notifyEducation } from '@/utils/education/educationToast';
 import { groupCurriculumCombos, curriculumEntryKindLabel } from '@/utils/education/curriculumDisplay';
 import type { CurriculumDetail, CurriculumImportPayload, CurriculumImportPreviewResponse, Major } from '@/types/education/curriculum.types';
+import { educationPanelClass, educationPrimaryButtonClass, educationSecondaryButtonClass, educationSectionHeaderClass, educationTableHeadClass, educationTableRowClass } from './EducationWorkspaceUi';
+import { EducationDialogPortal } from './EducationDialogPortal';
+import { educationDialogBackdropClass, educationDialogPanelClass, educationDialogHeaderClass, educationDialogBodyClass, educationDialogFooterClass, educationDialogCloseClass, educationDialogTitleClass, educationFormSectionClass, educationFormHintClass } from './EducationFormUi';
+import { EducationNotice, LoadingState } from './EducationUi';
 
 /* =========================================================
    TYPES
@@ -347,7 +352,7 @@ export const CurriculumImportActions:
           onClick={
             handleDownloadTemplate
           }
-          className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
+          className={`${educationSecondaryButtonClass} w-full sm:w-auto`}
         >
           <Download
             size={17}
@@ -361,7 +366,7 @@ export const CurriculumImportActions:
           onClick={
             openModal
           }
-          className="inline-flex items-center gap-2 rounded-xl border border-orange-200 bg-orange-50 px-4 py-2.5 text-sm font-semibold text-orange-600 transition hover:bg-orange-100"
+          className={`${educationPrimaryButtonClass} w-full sm:w-auto`}
         >
           <Upload
             size={17}
@@ -375,17 +380,18 @@ export const CurriculumImportActions:
             ============================ */}
 
         {isOpen && (
-          <div className="fixed inset-0 z-[9998] flex items-center justify-center bg-slate-900/50 px-4 py-6">
-            <div className="max-h-[94vh] w-full max-w-4xl overflow-y-auto rounded-3xl bg-white shadow-2xl">
+          <EducationDialogPortal>
+          <div className={educationDialogBackdropClass}>
+            <div role="dialog" aria-modal="true" aria-labelledby="curriculum-import-title" aria-describedby="curriculum-import-description" className={`${educationDialogPanelClass} max-w-4xl`}>
               {/* HEADER */}
 
-              <div className="flex items-start justify-between border-b border-slate-100 px-6 py-5">
+              <div className={educationDialogHeaderClass}>
                 <div>
-                  <h3 className="text-xl font-bold text-slate-800">
+                  <h3 id="curriculum-import-title" className={educationDialogTitleClass}>
                     Import chương trình đào tạo
                   </h3>
 
-                  <p className="mt-1 text-sm text-slate-500">
+                  <p id="curriculum-import-description" className={`${educationFormHintClass} mt-1`}>
                     Kiểm tra dữ liệu Excel trước khi nhập chính thức vào hệ thống.
                   </p>
                 </div>
@@ -400,7 +406,7 @@ export const CurriculumImportActions:
                     isChecking ||
                     isCommitting
                   }
-                  className="rounded-xl p-2 text-slate-400 transition hover:bg-slate-100 disabled:opacity-50"
+                  className={educationDialogCloseClass}
                 >
                   <X
                     size={20}
@@ -408,10 +414,10 @@ export const CurriculumImportActions:
                 </button>
               </div>
 
-              <div className="space-y-5 px-6 py-6">
+              <div className={`${educationDialogBodyClass} space-y-6`}>
                 {/* FILE UPLOAD */}
 
-                <div className="rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50 p-7 text-center">
+                <div className={`${educationFormSectionClass} border-dashed text-center`}>
                   <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-50 text-orange-500">
                     <FileSpreadsheet
                       size={24}
@@ -447,7 +453,7 @@ export const CurriculumImportActions:
                       isChecking ||
                       isCommitting
                     }
-                    className="mt-4 inline-flex items-center gap-2 rounded-xl bg-orange-500 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-600 disabled:opacity-50"
+                    className={`${educationPrimaryButtonClass} mt-4`}
                   >
                     <Upload
                       size={17}
@@ -458,11 +464,11 @@ export const CurriculumImportActions:
 
                   {file && (
                     <div className="mx-auto mt-4 max-w-lg rounded-xl border border-slate-200 bg-white px-4 py-3 text-left">
-                      <p className="text-sm font-semibold text-slate-700">
+                      <p className="break-words text-sm font-semibold text-slate-700">
                         {file.name}
                       </p>
 
-                      <p className="mt-1 text-xs text-slate-400">
+                      <p className={`${educationFormHintClass} mt-1`}>
                         {(
                           file.size /
                           1024
@@ -477,11 +483,7 @@ export const CurriculumImportActions:
 
                 {/* TEMPLATE INFO */}
 
-                <div className="rounded-2xl border border-blue-100 bg-blue-50 px-5 py-4">
-                  <p className="text-sm font-semibold text-blue-800">
-                    File mẫu gồm 7 sheet
-                  </p>
-
+                <EducationNotice tone="info" title="File mẫu gồm 7 sheet">
                   <p className="mt-1 text-sm leading-6 text-blue-700">
                     01_Curriculum,
                     02_Courses,
@@ -495,55 +497,19 @@ export const CurriculumImportActions:
                   <p className="mt-2 text-sm leading-6 text-blue-700">
                     Chuyên ngành lấy theo bộ lọc hiện tại; tổng tín chỉ được tính từ danh sách môn. Thang GPA được tự điền theo khung đang chọn hoặc dùng giá trị mặc định.
                   </p>
-                </div>
+                </EducationNotice>
 
                 {/* MESSAGE */}
 
-                {message && (
-                  <div
-                    className={`rounded-2xl border px-5 py-4 ${
-                      message.type ===
-                      "success"
-                        ? "border-emerald-200 bg-emerald-50"
-                        : "border-red-200 bg-red-50"
-                    }`}
-                  >
-                    <div className="flex items-start gap-3">
-                      {message.type ===
-                      "success" ? (
-                        <CheckCircle2
-                          size={20}
-                          className="mt-0.5 shrink-0 text-emerald-600"
-                        />
-                      ) : (
-                        <AlertTriangle
-                          size={20}
-                          className="mt-0.5 shrink-0 text-red-600"
-                        />
-                      )}
-
-                      <p
-                        className={`text-sm leading-6 ${
-                          message.type ===
-                          "success"
-                            ? "text-emerald-700"
-                            : "text-red-700"
-                        }`}
-                      >
-                        {
-                          message.text
-                        }
-                      </p>
-                    </div>
-                  </div>
-                )}
+                {message && <EducationNotice tone={message.type === 'success' ? 'success' : 'error'}>{message.text}</EducationNotice>}
+                {(isChecking || isCommitting) && <LoadingState compact title={isChecking ? 'Đang kiểm tra dữ liệu...' : 'Đang nhập chương trình đào tạo...'} />}
 
                 {/* PREVIEW */}
 
                 {preview &&
                   payload && (
-                    <div className="space-y-4">
-                      <div className="rounded-2xl border border-slate-200 bg-white p-5">
+                    <div className="space-y-6">
+                      <div className={educationFormSectionClass}>
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div>
                             <h4 className="font-semibold text-slate-800">
@@ -568,37 +534,37 @@ export const CurriculumImportActions:
 
                         {/* COUNTS */}
 
-                        <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-3">
-                          <div className="rounded-xl bg-blue-50 p-4">
-                            <p className="text-xs font-medium text-blue-600">
+                        <div className="mt-5 grid gap-3 sm:grid-cols-3">
+                          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                            <p className="text-xs font-medium text-slate-500">
                               Môn học
                             </p>
 
-                            <p className="mt-1 text-xl font-bold text-blue-800">
+                            <p className="mt-1 text-xl font-bold text-slate-900">
                               {
                                 preview.courseCount
                               }
                             </p>
                           </div>
 
-                          <div className="rounded-xl bg-purple-50 p-4">
-                            <p className="text-xs font-medium text-purple-600">
+                          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                            <p className="text-xs font-medium text-slate-500">
                               Tổng combo
                             </p>
 
-                            <p className="mt-1 text-xl font-bold text-purple-800">
+                            <p className="mt-1 text-xl font-bold text-slate-900">
                               {
                                 preview.comboCount
                               }
                             </p>
                           </div>
 
-                          <div className="rounded-xl bg-amber-50 p-4">
-                            <p className="text-xs font-medium text-amber-600">
+                          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                            <p className="text-xs font-medium text-slate-500">
                               Nhóm tiên quyết
                             </p>
 
-                            <p className="mt-1 text-xl font-bold text-amber-800">
+                            <p className="mt-1 text-xl font-bold text-slate-900">
                               {
                                 preview.prerequisiteGroupCount
                               }
@@ -609,13 +575,13 @@ export const CurriculumImportActions:
                       </div>
 
                       {payload.combos.length > 0 && (
-                        <div className="rounded-2xl border border-slate-200 bg-white p-5">
+                        <div className={educationFormSectionClass}>
                           <h4 className="font-semibold text-slate-800">Số lượng combo theo nhóm</h4>
                           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                             {groupCurriculumCombos(payload.combos).map(group => (
-                              <div key={group.prefix} className="rounded-xl border border-purple-100 bg-purple-50/50 p-4">
-                                <p className="text-sm font-medium text-purple-700">{group.label}</p>
-                                <p className="mt-1 text-xl font-bold text-purple-800">{group.items.length}</p>
+                              <div key={group.prefix} className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                                <p className="text-sm font-medium text-slate-600">{group.label}</p>
+                                <p className="mt-1 text-xl font-bold text-slate-900">{group.items.length}</p>
                               </div>
                             ))}
                           </div>
@@ -624,18 +590,18 @@ export const CurriculumImportActions:
 
                       {/* CURRICULUM INFO */}
 
-                      <div className="rounded-2xl border border-slate-200 bg-white p-5">
+                      <div className={educationFormSectionClass}>
                         <h4 className="font-semibold text-slate-800">
                           Thông tin chương trình
                         </h4>
 
                         <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
-                          <div>
+                          <div className="min-w-0">
                             <p className="text-xs text-slate-400">
                               Mã chương trình
                             </p>
 
-                            <p className="mt-1 font-semibold text-slate-700">
+                            <p className="mt-1 break-all font-semibold text-slate-700">
                               {
                                 preview.normalized.curriculum.code
                               }
@@ -643,12 +609,12 @@ export const CurriculumImportActions:
                           </div>
 
 
-                          <div className="md:col-span-2">
+                          <div className="min-w-0 md:col-span-2">
                             <p className="text-xs text-slate-400">
                               Tên chương trình
                             </p>
 
-                            <p className="mt-1 font-semibold text-slate-700">
+                            <p className="mt-1 break-words font-semibold text-slate-700">
                               {
                                 preview.normalized.curriculum.name
                               }
@@ -679,45 +645,45 @@ export const CurriculumImportActions:
 
                       {/* COURSE PREVIEW */}
 
-                      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-                        <div className="border-b border-slate-100 px-5 py-4">
+                      <div className={educationPanelClass}>
+                        <div className={educationSectionHeaderClass}>
                           <h4 className="font-semibold text-slate-800">
                             Danh sách môn trong khung
                           </h4>
                         </div>
 
-                        <div className="max-h-[320px] overflow-auto">
-                          <table className="w-full min-w-[1040px] table-fixed text-left text-sm">
+                        <div className={`${educationTableScrollClass} max-h-[320px] overflow-y-auto`} role="region" tabIndex={0} aria-label="Xem trước môn học trong khung chương trình">
+                          <table className={`${educationTableClass} min-w-[1040px] table-fixed`}>
                             <caption className="sr-only">Xem trước môn học trong khung chương trình</caption>
                             <colgroup><col className="w-[14%]" /><col className="w-[28%]" /><col className="w-[10%]" /><col className="w-[9%]" /><col className="w-[15%]" /><col className="w-[24%]" /></colgroup>
-                            <thead className="sticky top-0 border-b border-[#CBD5E1] bg-[#EFF6FF] text-[#334155]">
+                            <thead className={`${educationTableHeadClass} sticky top-0 z-10`}>
                               <tr>
-                                <th scope="col" className="px-4 py-3 text-left align-middle font-semibold leading-5 text-slate-600">
+                                <th scope="col" className={`${educationTableHeaderCellClass} text-left align-middle`}>
                                   Mã môn
                                 </th>
 
-                                <th scope="col" className="px-4 py-3 text-left align-middle font-semibold leading-5 text-slate-600">
+                                <th scope="col" className={`${educationTableHeaderCellClass} text-left align-middle`}>
                                   Tên môn
                                 </th>
 
-                                <th scope="col" className="px-4 py-3 text-center align-middle font-semibold leading-5 text-slate-600">
+                                <th scope="col" className={`${educationTableHeaderCellClass} text-center align-middle`}>
                                   Kỳ
                                 </th>
 
-                                <th scope="col" className="px-4 py-3 text-center align-middle font-semibold leading-5 text-slate-600">
+                                <th scope="col" className={`${educationTableHeaderCellClass} text-center align-middle`}>
                                   Tín chỉ
                                 </th>
 
-                                <th scope="col" className="px-4 py-3 text-left align-middle font-semibold leading-5 text-slate-600">
+                                <th scope="col" className={`${educationTableHeaderCellClass} text-left align-middle`}>
                                   Loại
                                 </th>
-                                <th scope="col" className="px-4 py-3 text-left align-middle font-semibold leading-5 text-slate-600">
+                                <th scope="col" className={`${educationTableHeaderCellClass} text-left align-middle`}>
                                   Môn tiên quyết
                                 </th>
                               </tr>
                             </thead>
 
-                            <tbody className="divide-y divide-[#E2E8F0]">
+                            <tbody className="divide-y divide-slate-100">
                               {(['COURSE', 'ELECTIVE_SLOT'] as const).map(kind => {
                                 const rows = payload.courses
                                   .map((course, index) => ({ course, index }))
@@ -726,7 +692,7 @@ export const CurriculumImportActions:
                                 if (!rows.length) return null;
                                 return <React.Fragment key={kind}>
                                   <tr className="bg-slate-100">
-                                    <th colSpan={6} scope="rowgroup" className="px-4 py-3 text-left text-sm font-semibold text-slate-700">
+                                    <th colSpan={6} scope="rowgroup" className={`${educationTableHeaderCellClass} text-left text-sm text-slate-700`}>
                                       {label} ({rows.length})
                                     </th>
                                   </tr>
@@ -736,13 +702,13 @@ export const CurriculumImportActions:
                                       payload.courseRefs[String(group.courseId)]?.toLowerCase() === course.courseCode?.toLowerCase(),
                                     );
                                     return (
-                                      <tr key={`${course.courseCode}-${index}`} className="bg-white transition-colors duration-150 hover:bg-[#EAF2FF]">
-                                        <td className="break-words px-4 py-3 align-top font-semibold leading-6 text-orange-600">{course.courseCode}</td>
-                                        <td className="break-words px-4 py-3 align-top leading-6 text-slate-700">{normalized?.name ?? '—'}</td>
-                                        <td className="px-4 py-3 text-center align-top leading-6 tabular-nums text-slate-600">{course.semester}</td>
-                                        <td className="px-4 py-3 text-center align-top leading-6 tabular-nums text-slate-600">{course.credits}</td>
-                                        <td className="break-words px-4 py-3 align-top text-xs leading-6 text-slate-600">{label}</td>
-                                        <td className="break-words px-4 py-3 align-top text-xs leading-6 text-slate-600">
+                                      <tr key={`${course.courseCode}-${index}`} className={educationTableRowClass}>
+                                        <td className={`${educationTableCellClass} break-words align-top font-semibold text-slate-700`}><span className={educationTableCodeClass}>{course.courseCode}</span></td>
+                                        <td className={`${educationTableCellClass} break-words align-top text-slate-700`}>{normalized?.name ?? '—'}</td>
+                                        <td className={`${educationTableCellClass} text-center align-top tabular-nums text-slate-600`}>{course.semester}</td>
+                                        <td className={`${educationTableCellClass} text-center align-top tabular-nums text-slate-600`}>{course.credits}</td>
+                                        <td className={`${educationTableCellClass} break-words align-top text-xs text-slate-600`}>{label}</td>
+                                        <td className={`${educationTableCellClass} break-words align-top text-xs text-slate-600`}>
                                           {prerequisites.length
                                             ? prerequisites.map(group => group.prerequisiteCourseIds.map(id => payload.courseRefs[String(id)] ?? `ID ${id}`).join(' or ')).join(', ')
                                             : '—'}
@@ -758,16 +724,16 @@ export const CurriculumImportActions:
                       </div>
 
                       {payload.combos.length > 0 && (
-                        <div className="rounded-2xl border border-slate-200 bg-white p-5">
+                        <div className={educationFormSectionClass}>
                           <h4 className="font-semibold text-slate-800">Chi tiết combo</h4>
                           <div className="mt-4 space-y-4">
                             {groupCurriculumCombos(payload.combos).map(group => (
                               <section key={group.prefix}>
-                                <h5 className="text-sm font-semibold text-purple-800">{group.label}</h5>
+                                <h5 className="text-sm font-semibold text-slate-800">{group.label}</h5>
                                 <ul className="mt-2 space-y-1.5 text-sm text-slate-700">
                                   {group.items.map(combo => (
                                     <li key={combo.code} className="break-words">
-                                      <span className="font-semibold text-purple-800">{combo.code}</span>
+                                      <span className="inline-flex max-w-full whitespace-normal break-all rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-semibold text-slate-600">{combo.code}</span>
                                       <span className="ml-2">{combo.name}</span>
                                     </li>
                                   ))}
@@ -783,7 +749,7 @@ export const CurriculumImportActions:
 
               {/* FOOTER */}
 
-              <div className="flex flex-wrap justify-end gap-3 border-t border-slate-100 bg-slate-50 px-6 py-4">
+              <div className={`${educationDialogFooterClass} sm:flex-wrap`}>
                 <button
                   type="button"
                   onClick={
@@ -793,7 +759,7 @@ export const CurriculumImportActions:
                     isChecking ||
                     isCommitting
                   }
-                  className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-600 disabled:opacity-50"
+                  className={educationSecondaryButtonClass}
                 >
                   Hủy
                 </button>
@@ -808,7 +774,7 @@ export const CurriculumImportActions:
                     isChecking ||
                     isCommitting
                   }
-                  className="inline-flex items-center gap-2 rounded-xl bg-orange-500 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-50"
+                  className={educationPrimaryButtonClass}
                 >
                   {isChecking ? (
                     <>
@@ -842,7 +808,7 @@ export const CurriculumImportActions:
                       isChecking ||
                       isCommitting
                     }
-                    className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {isCommitting ? (
                       <>
@@ -867,6 +833,7 @@ export const CurriculumImportActions:
               </div>
             </div>
           </div>
+          </EducationDialogPortal>
         )}
       </>
     );

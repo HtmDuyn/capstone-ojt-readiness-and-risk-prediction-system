@@ -4,7 +4,7 @@ import { academicReportingService } from '@/services/educationService';
 import { getAllItems } from '@/services/educationService';
 import type { AcademicPeriod, AcademicYear, QueryParams } from '@/types/education/dashboard.types';
 import type { Major } from '@/types/education/curriculum.types';
-import type { RetakeClassReport } from '@/types/education/reporting.types';
+import type { ReportPeriod, RetakeClassReport } from '@/types/education/reporting.types';
 import { downloadCourseDemand } from '@/utils/shared/downloadFile';
 import { notifyEducation } from '@/utils/education/educationToast';
 import { getErrorMessage, isCanceledRequest, parseAcademicPeriods, parseAcademicYears, parseCohortProgress, parsePeriodStatistics, readNumber, toApiId } from '@/utils/education/educationDashboard';
@@ -12,6 +12,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { cleanQuery } from '@/services/educationService';
 import { educationReadKey, invalidateEducationReadCache } from '@/utils/education/educationReadCache';
 import { useEducationCacheRefresh } from './useEducationCacheRefresh';
+import { usePlanningDate } from './usePlanningDate';
+import { getRetakePlanningOptions } from '@/utils/education/retakePlanning';
 
 /* =========================================================
    API PATHS
@@ -33,6 +35,8 @@ export function useEducationDashboard() {
   const [academicYears, setAcademicYears] = useState<AcademicYear[]>([]);
 
   const [academicPeriods, setAcademicPeriods] = useState<AcademicPeriod[]>([]);
+  const [planningPeriods, setPlanningPeriods] = useState<ReportPeriod[]>([]);
+  const planningDate = usePlanningDate();
 
   const [selectedYear, setSelectedYear] = useState("");
   const defaultYearInitialized = useRef(false);
@@ -51,8 +55,7 @@ export function useEducationDashboard() {
   const [dashboardData, setDashboardData] = useState<unknown>(null);
   const [studentTotal, setStudentTotal] = useState<number | null>(null);
   const [dashboardWarning, setDashboardWarning] = useState("");
-  const [supportProposalLoading, setSupportProposalLoading] = useState(true);
-  const [supportProposalData, setSupportProposalData] = useState<RetakeClassReport | null>(null);
+  const [supportProposalResult, setSupportProposalResult] = useState<{ key: string; data: RetakeClassReport | null; loading: boolean; error: string }>({ key: '', data: null, loading: false, error: '' });
 
   /* ---------------- LOADING ---------------- */
 
@@ -65,8 +68,6 @@ export function useEducationDashboard() {
   const [filtersError, setFiltersError] = useState("");
 
   const [dashboardError, setDashboardError] = useState("");
-
-  const [supportProposalError, setSupportProposalError] = useState("");
 
   const [refreshKey, setRefreshKey] = useState(0);
   useEducationCacheRefresh(['/academic-years:','/academic-periods:','/majors:','/retake-class-proposals:'],()=>{clearSharedReads();setRefreshKey(value=>value+1);});
@@ -89,7 +90,7 @@ export function useEducationDashboard() {
 
       const results = await Promise.allSettled([
         sharedRead('catalog:years', () => getAllItems(API_PATHS.years), controller.signal, 5 * 60_000),
-        sharedRead('catalog:periods', () => getAllItems(API_PATHS.periods), controller.signal, 5 * 60_000),
+        sharedRead('catalog:periods', () => getAllItems<ReportPeriod>(API_PATHS.periods), controller.signal, 5 * 60_000),
         sharedRead('catalog:majors', () => getAllItems<Major>('/majors'), controller.signal, 5 * 60_000),
       ]);
 
@@ -111,8 +112,10 @@ export function useEducationDashboard() {
 
       if (results[1].status === "fulfilled") {
         setAcademicPeriods(parseAcademicPeriods(results[1].value));
+        setPlanningPeriods(results[1].value);
       } else {
         setAcademicPeriods([]);
+        setPlanningPeriods([]);
         errors.push(`Kỳ học: ${getErrorMessage(results[1].reason)}`);
       }
 
@@ -146,13 +149,15 @@ export function useEducationDashboard() {
   }, [academicPeriods, selectedPeriod]);
 
   const selectedOjtSemesterId = selectedPeriodInfo?.ojtSemesterId ?? null;
-  const supportPeriods = useMemo(() => {
-    const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' });
-    const isUpcoming = (period: AcademicPeriod) => period.kind === 'SEMESTER'
-      && period.status === 'PLANNED' && Boolean(period.startDate && period.startDate.slice(0, 10) > today);
-    return academicPeriods.filter(isUpcoming).sort((a, b) => (a.startDate ?? '').localeCompare(b.startDate ?? '') || a.id.localeCompare(b.id));
-  }, [academicPeriods]);
-  const supportPeriod = supportPeriods.find(period => period.id === supportPeriodId) ?? supportPeriods[0] ?? null;
+  const supportPlanning = useMemo(() => getRetakePlanningOptions(planningPeriods, planningDate), [planningPeriods, planningDate]);
+  const supportPeriods = useMemo(() => supportPlanning.options.map(option => academicPeriods.find(period => period.id === String(option.semester.id)))
+    .filter((period): period is AcademicPeriod => Boolean(period)), [supportPlanning, academicPeriods]);
+  const supportPlanningPeriod = supportPlanning.options.find(option => String(option.semester.id) === supportPeriodId) ?? supportPlanning.defaultOption;
+  const supportPeriod = supportPeriods.find(period => period.id === String(supportPlanningPeriod?.semester.id)) ?? null;
+  const supportRequestKey = supportPlanningPeriod ? `${supportPlanningPeriod.source}:${supportPlanningPeriod.requestPeriodId}:${selectedMajor || 'all'}` : '';
+  const supportProposalData = supportProposalResult.key === supportRequestKey ? supportProposalResult.data : null;
+  const supportProposalError = supportProposalResult.key === supportRequestKey ? supportProposalResult.error : '';
+  const supportProposalLoading = Boolean(supportRequestKey) && (supportProposalResult.key !== supportRequestKey || supportProposalResult.loading);
 
   // Scope the overview roster by its current academic placement when a period is selected.
   const overviewParams = useMemo<QueryParams>(() => ({
@@ -201,20 +206,17 @@ export function useEducationDashboard() {
   },[overviewParams]);
 
   useEffect(() => {
-    if (!supportPeriod) {
-      setSupportProposalData(null);
-      setSupportProposalError('');
-      setSupportProposalLoading(false);
+    if (!supportPeriod || !supportPlanningPeriod) {
+      setSupportProposalResult({ key: '', data: null, loading: false, error: '' });
       return;
     }
     const controller = new AbortController();
-    setSupportProposalLoading(true); setSupportProposalError(''); setSupportProposalData(null);
-    academicReportingService.retakeClassProposals(Number(supportPeriod.id), selectedMajor ? { majorId: Number(selectedMajor) } : {}, 1, controller.signal, 'CALCULATED')
-      .then(data => { if (!controller.signal.aborted) setSupportProposalData(data); })
-      .catch(error => { if (!controller.signal.aborted && !isCanceledRequest(error)) setSupportProposalError(getErrorMessage(error)); })
-      .finally(() => { if (!controller.signal.aborted) setSupportProposalLoading(false); });
+    setSupportProposalResult({ key: supportRequestKey, data: null, loading: true, error: '' });
+    academicReportingService.retakeClassProposals(supportPlanningPeriod.requestPeriodId, selectedMajor ? { majorId: Number(selectedMajor) } : {}, 1, controller.signal, supportPlanningPeriod.source)
+      .then(data => { if (!controller.signal.aborted) setSupportProposalResult({ key: supportRequestKey, data, loading: false, error: '' }); })
+      .catch(error => { if (!controller.signal.aborted) setSupportProposalResult({ key: supportRequestKey, data: null, loading: false, error: isCanceledRequest(error) ? '' : getErrorMessage(error) }); });
     return () => controller.abort();
-  }, [refreshKey, selectedMajor, supportPeriod]);
+  }, [refreshKey, selectedMajor, supportPeriod, supportPlanningPeriod, supportRequestKey]);
 
   /* =====================================================
      STATISTICS FROM BACKEND

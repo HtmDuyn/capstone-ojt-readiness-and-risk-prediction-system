@@ -822,3 +822,13 @@ body {
   0%, 100% { opacity: .85; transform: translateY(0) scale(1); }
   50% { opacity: 1; transform: translateY(-4px) scale(1.2); }
 }
+
+@media (max-width: 1279px) {
+  .education-workspace > footer { flex-wrap: wrap; }
+}
+
+@media (max-width: 639px) {
+  .education-workspace > footer { text-align: center; }
+  .education-workspace > footer > div:last-child { justify-content: center; gap: 8px 16px; }
+  .education-workspace > footer button { min-height: 44px; }
+}

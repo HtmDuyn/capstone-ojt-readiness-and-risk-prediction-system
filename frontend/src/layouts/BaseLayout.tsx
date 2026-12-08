@@ -1,4 +1,4 @@
-import React, { Suspense, useState } from "react";
+import React, { Suspense, useCallback, useState } from "react";
 import { useLocation, useNavigate, Outlet } from "react-router-dom";
 import { useAuth } from "@/hooks/shared/useAuth";
 import { EducationSidebar } from "@/components/education/EducationSidebar";
@@ -28,6 +28,7 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
   const navigate = useNavigate();
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const closeMobileMenu = useCallback(() => setMobileMenuOpen(false), []);
   const isEducation = user?.role === 'education';
   const isEnterprise = user?.role === 'enterprise';
   const isQhdn = user?.role === 'qhdn';
@@ -61,12 +62,12 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
           subtitle={brandSubtitle}
           homePath={homePath}
           isOpenMobile={mobileMenuOpen}
-          onCloseMobile={() => setMobileMenuOpen(false)}
+          onCloseMobile={closeMobileMenu}
           onLogout={handleLogout}
         />
 
         {/* Khu vực nội dung chính */}
-        <div className="relative z-10 lg:pl-[260px] flex flex-col min-h-screen flex-1 transition-all duration-300">
+        <div className={`relative z-10 lg:pl-[260px] flex flex-col min-h-screen flex-1 transition-all duration-300 ${isEducation ? 'min-w-0' : ''}`}>
           {/* Header trên cùng */}
           <Header
             user={resolvedUserSummary}
@@ -86,7 +87,7 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
           />
 
           {/* Container chính thống nhất qua Dashboard & Modules */}
-          <main className={`relative z-10 flex-1 px-4 sm:px-6 lg:px-8 py-6 w-full max-w-[1520px] mx-auto space-y-6 ${isEnterprise ? 'enterprise-workspace' : isQhdn ? 'qhdn-workspace' : ''}`}>
+          <main className={`relative z-10 flex-1 px-4 sm:px-6 lg:px-8 py-6 w-full max-w-[1520px] mx-auto space-y-6 ${isEnterprise ? 'enterprise-workspace' : isQhdn ? 'qhdn-workspace' : isEducation ? 'education-workspace min-w-0' : ''}`}>
             {isEnterprise || isQhdn
               ? <div key={location.pathname} className={isQhdn ? 'qhdn-page-transition' : 'enterprise-page-transition'}>{children || <Suspense fallback={<p role="status" className="py-8 text-center text-sm text-slate-500">Đang tải trang…</p>}><Outlet /></Suspense>}</div>
               : children || <Suspense fallback={<p role="status" className="py-8 text-center text-sm text-slate-500">Đang tải trang…</p>}><Outlet /></Suspense>}
