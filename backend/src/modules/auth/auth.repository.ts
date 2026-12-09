@@ -70,8 +70,8 @@ export const findById = async (
   return result.rows[0] ?? null;
 };
 
-export const replacePassword = (userId: number, hash: string, previousHash: string) =>
-  query(`WITH changed AS (UPDATE "Users" SET "PasswordHash"=$2,"MustChangePassword"=false,
+export const replacePassword = (client: PoolClient, userId: number, hash: string, previousHash: string) =>
+  client.query(`WITH changed AS (UPDATE "Users" SET "PasswordHash"=$2,"MustChangePassword"=false,
     "TemporaryPasswordExpiresAt"=NULL,"PasswordChangedAt"=now(),"UpdatedAt"=now(),"AuthVersion"="AuthVersion"+1
     WHERE "UserID"=$1 AND "PasswordHash"=$3 AND "Status"='ACTIVE'
     AND (NOT "MustChangePassword" OR "TemporaryPasswordExpiresAt">now()) RETURNING "UserID"),

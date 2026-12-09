@@ -14,4 +14,4 @@ export const educationPrimaryButtonClass = 'inline-flex min-h-11 min-w-0 max-w-f
 export const educationSecondaryButtonClass = 'inline-flex min-h-11 min-w-0 max-w-full items-center justify-center gap-2 whitespace-normal break-words rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-center text-sm font-semibold text-slate-600 shadow-sm shadow-slate-100/60 transition hover:border-orange-200 hover:bg-orange-50 hover:text-orange-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 disabled:cursor-not-allowed disabled:opacity-50 [&>svg]:shrink-0';
 
 export const educationTableHeadClass = 'border-b border-slate-200/90 bg-slate-50 text-xs font-semibold normal-case tracking-normal text-slate-600';
-export const educationTableRowClass = 'border-b border-slate-100 align-top transition-colors last:border-b-0 even:bg-slate-50/40 hover:bg-orange-50/50 focus-within:bg-orange-50/50';
+export const educationTableRowClass = 'border-b border-slate-100 transition-colors last:border-b-0 even:bg-slate-50/40 hover:bg-orange-50/50 focus-within:bg-orange-50/50';

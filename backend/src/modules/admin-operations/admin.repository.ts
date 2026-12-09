@@ -36,26 +36,40 @@ export async function write(c:PoolClient,config:Catalog,values:Row,id?:number) {
  return (await c.query(sql+' RETURNING *',id?[...args,id]:args)).rows[0];
 }
 
+const accountAuditScope = `a."EntityType" IN ('Users','Accounts') AND a."Action" IN ('CREATE','UPDATE','UPDATE_ACCOUNT','SOFT_DELETE','REQUEST_PASSWORD_RESET')`;
+// ActionAt defaults to CURRENT_TIMESTAMP stored as a timestamp without time zone.
+const auditTimestamp = `(a."ActionAt" AT TIME ZONE current_setting('TimeZone'))`;
+
 export async function findAuditLogPage(params: Row, p: {page:number;limit:number;offset:number}) {
  const args: unknown[] = [];
  const where: string[] = [];
- if (params.scope === 'ACCOUNT') where.push(`a."EntityType" IN ('Users','Accounts') AND a."Action"=ANY(ARRAY['CREATE','UPDATE','UPDATE_ACCOUNT','SOFT_DELETE','REQUEST_PASSWORD_RESET'])`);
- for (const [key,col] of Object.entries({logId:'LogID',userId:'UserID',entityType:'EntityType',entityId:'EntityID',action:'Action'})) {
+ if (params.scope === 'ACCOUNT') where.push(accountAuditScope);
+ for (const [key,col] of Object.entries({logId:'a."LogID"',userId:'a."UserID"',entityType:'a."EntityType"',entityId:'a."EntityID"',action:'a."Action"',roleCode:'r."RoleCode"'})) {
   if (params[key] !== undefined) {
    args.push(params[key]);
-   where.push(`a."${col}"=$${args.length}`);
+   where.push(`${col}=$${args.length}`);
   }
  }
- return pageSql(`SELECT a."LogID" AS id,a."UserID" AS "userId",a."EntityType" AS "entityType",a."EntityID" AS "entityId",a."Action" AS action,a."Detail" AS detail,(a."ActionAt" AT TIME ZONE 'UTC') AS "createdAt",a."IPAddress" AS "ipAddress",to_jsonb(a) AS "rawLog",
+ if (params.fromDate !== undefined) {
+  args.push(params.fromDate);
+  where.push(`${auditTimestamp} >= ($${args.length}::date::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')`);
+ }
+ if (params.toDate !== undefined) {
+  args.push(params.toDate);
+  where.push(`${auditTimestamp} < (($${args.length}::date + 1)::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')`);
+ }
+ return pageSql(`SELECT a."LogID" AS id,a."UserID" AS "userId",a."EntityType" AS "entityType",a."EntityID" AS "entityId",a."Action" AS action,a."Detail" AS detail,${auditTimestamp} AS "createdAt",a."IPAddress" AS "ipAddress",to_jsonb(a) AS "rawLog",
  CASE WHEN u."UserID" IS NULL THEN NULL ELSE jsonb_build_object('id',u."UserID",'username',u."Username",'fullName',u."FullName",'email',u."Email",'status',u."Status",'roleId',u."RoleID",'roleCode',r."RoleCode",'roleName',r."RoleName") END AS "user"
  FROM "AuditLogs" a LEFT JOIN "Users" u ON u."UserID"=a."UserID" LEFT JOIN "Roles" r ON r."RoleID"=u."RoleID"${where.length?' WHERE '+where.join(' AND '):''}`,args,p);
 }
 
-export async function findAccountActions(): Promise<string[]> {
- const actions = ['CREATE', 'UPDATE', 'UPDATE_ACCOUNT', 'SOFT_DELETE', 'REQUEST_PASSWORD_RESET'];
- const result = await query(`SELECT DISTINCT a."Action" AS action FROM "AuditLogs" a
-   WHERE a."EntityType" IN ('Users','Accounts') AND a."Action"=ANY($1::text[]) ORDER BY action`,[actions]);
- return result.rows.map(row=>row.action as string);
+export async function findAuditFilterOptions(scope?: 'ACCOUNT') {
+ const { rows: [options] } = await query<{ actions: string[]; entityTypes: string[] }>(`
+  SELECT COALESCE(array_agg(DISTINCT a."Action" ORDER BY a."Action") FILTER (WHERE a."Action" IS NOT NULL), '{}') AS actions,
+         COALESCE(array_agg(DISTINCT a."EntityType" ORDER BY a."EntityType") FILTER (WHERE a."EntityType" IS NOT NULL), '{}') AS "entityTypes"
+  FROM "AuditLogs" a ${scope === 'ACCOUNT' ? 'WHERE ' + accountAuditScope : ''}
+ `);
+ return options;
 }
 
 export async function findDashboardSummary(): Promise<Row> {

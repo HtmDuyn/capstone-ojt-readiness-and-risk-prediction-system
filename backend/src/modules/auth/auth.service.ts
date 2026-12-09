@@ -2,6 +2,9 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 
 import { authConfig } from "../../config/auth";
+import { query } from "../../config/database";
+import { writeTransaction } from "../../database/write-transaction";
+import { audit } from "../system/audit.repository";
 
 import {
   findByEmail,
@@ -82,6 +85,7 @@ export const getUserById = async (
 export const loginUser = async (
   email: unknown,
   password: unknown,
+  ipAddress?: string,
 ): Promise<{
   token: string;
   mustChangePassword: boolean;
@@ -189,6 +193,7 @@ export const loginUser = async (
       },
     );
 
+  await recordAccountSession(user.id, 'LOGIN', ipAddress);
   return {
     token,
     mustChangePassword: user.must_change_password,
@@ -196,7 +201,11 @@ export const loginUser = async (
   };
 };
 
-export async function changePassword(userId: number, currentPassword: unknown, newPassword: unknown) {
+export function recordAccountSession(userId: number, action: 'LOGIN' | 'LOGOUT', ipAddress?: string) {
+  return audit({ query }, userId, 'Users', userId, action, null, null, undefined, ipAddress);
+}
+
+export async function changePassword(userId: number, currentPassword: unknown, newPassword: unknown, ipAddress?: string) {
   if (typeof currentPassword !== 'string' || typeof newPassword !== 'string' || newPassword.length < 12 || Buffer.byteLength(newPassword, 'utf8') > 72) {
     throw createAuthError('New password must have at least 12 characters and at most 72 UTF-8 bytes.', 400, 'INVALID_PASSWORD');
   }
@@ -204,6 +213,9 @@ export async function changePassword(userId: number, currentPassword: unknown, n
   if (!user || !await verifyPassword(currentPassword, user.password_hash)) throw createAuthError('Current password is incorrect.', 401, 'INVALID_CREDENTIALS');
   if (await verifyPassword(newPassword, user.password_hash)) throw createAuthError('New password must differ from current password.', 400, 'PASSWORD_UNCHANGED');
   const hash = await bcrypt.hash(newPassword, 12);
-  const result = await replacePassword(userId, hash, user.password_hash);
-  if (!result.rowCount) throw createAuthError('Account changed or temporary password expired. Please login again.', 409, 'ACCOUNT_CHANGED');
+  await writeTransaction(async client => {
+    const result = await replacePassword(client, userId, hash, user.password_hash);
+    if (!result.rowCount) throw createAuthError('Account changed or temporary password expired. Please login again.', 409, 'ACCOUNT_CHANGED');
+    await audit(client, userId, 'Users', userId, 'CHANGE_PASSWORD', null, null, undefined, ipAddress);
+  });
 }

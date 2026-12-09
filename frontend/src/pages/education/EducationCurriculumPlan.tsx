@@ -225,7 +225,7 @@ const EducationCurriculumPlan: React.FC = () => {
                       "Loại",
                       "Tiên quyết",
                     ].map((h) => (
-                      <th key={h} scope="col" className={`${educationTableHeaderCellClass} align-middle ${h === 'Kỳ' || h === 'Tín chỉ' ? 'text-center' : 'text-left'}`}>
+                      <th key={h} scope="col" className={`${educationTableHeaderCellClass} ${h === 'Kỳ' || h === 'Tín chỉ' ? 'text-center' : 'text-left'}`}>
                         {h}
                       </th>
                     ))}
@@ -244,12 +244,12 @@ const EducationCurriculumPlan: React.FC = () => {
                       </tr>
                       {courses.map(course => (
                         <tr key={course.id} className={educationTableRowClass}>
-                          <td className={`${educationTableCellClass} break-words align-top font-medium text-slate-800`}><span className={educationTableCodeClass}>{course.courseCode}</span></td>
-                          <td className={`${educationTableCellClass} break-words align-top text-slate-700`}>{course.name}</td>
-                          <td className={`${educationTableCellClass} text-center align-top tabular-nums text-slate-700`}>{course.semester}</td>
-                          <td className={`${educationTableCellClass} text-center align-top tabular-nums text-slate-700`}>{course.credits ?? '—'}</td>
-                          <td className={`${educationTableCellClass} break-words align-top text-xs text-slate-600`}>{label}</td>
-                          <td className={`${educationTableCellClass} break-words align-top text-slate-600`}>{prerequisiteByCourse.get(course.courseId) || course.prerequisiteText || '—'}</td>
+                          <td className={`${educationTableCellClass} break-words font-medium text-slate-800`}><span className={educationTableCodeClass}>{course.courseCode}</span></td>
+                          <td className={`${educationTableCellClass} break-words text-slate-700`}>{course.name}</td>
+                          <td className={`${educationTableCellClass} text-center tabular-nums text-slate-700`}>{course.semester}</td>
+                          <td className={`${educationTableCellClass} text-center tabular-nums text-slate-700`}>{course.credits ?? '—'}</td>
+                          <td className={`${educationTableCellClass} break-words text-xs text-slate-600`}>{label}</td>
+                          <td className={`${educationTableCellClass} break-words text-slate-600`}>{prerequisiteByCourse.get(course.courseId) || course.prerequisiteText || '—'}</td>
                         </tr>
                       ))}
                     </React.Fragment>;
@@ -281,7 +281,7 @@ const EducationCurriculumPlan: React.FC = () => {
                           "Tín chỉ",
                           "Tiên quyết",
                         ].map((h) => (
-                          <th scope="col" className={`${educationTableHeaderCellClass} align-middle ${h === 'Kỳ' || h === 'Tín chỉ' ? 'text-center' : 'text-left'}`} key={h}>
+                          <th scope="col" className={`${educationTableHeaderCellClass} ${h === 'Kỳ' || h === 'Tín chỉ' ? 'text-center' : 'text-left'}`} key={h}>
                             {h}
                           </th>
                         ))}
@@ -290,11 +290,11 @@ const EducationCurriculumPlan: React.FC = () => {
                     <tbody>
                       {combo.courses.map((c) => (
                         <tr className={educationTableRowClass} key={c.id}>
-                          <td className={`${educationTableCellClass} break-words align-top font-medium text-slate-800`}><span className={educationTableCodeClass}>{c.courseCode}</span></td>
-                          <td className={`${educationTableCellClass} break-words align-top text-slate-700`}>{c.name}</td>
-                          <td className={`${educationTableCellClass} text-center align-top tabular-nums text-slate-700`}>{c.semester}</td>
-                          <td className={`${educationTableCellClass} text-center align-top tabular-nums text-slate-700`}>{c.credits ?? "—"}</td>
-                          <td className={`${educationTableCellClass} whitespace-pre-line break-words align-top text-slate-600`}>{c.prerequisiteText || "—"}</td>
+                          <td className={`${educationTableCellClass} break-words font-medium text-slate-800`}><span className={educationTableCodeClass}>{c.courseCode}</span></td>
+                          <td className={`${educationTableCellClass} break-words text-slate-700`}>{c.name}</td>
+                          <td className={`${educationTableCellClass} text-center tabular-nums text-slate-700`}>{c.semester}</td>
+                          <td className={`${educationTableCellClass} text-center tabular-nums text-slate-700`}>{c.credits ?? "—"}</td>
+                          <td className={`${educationTableCellClass} whitespace-pre-line break-words text-slate-600`}>{c.prerequisiteText || "—"}</td>
                         </tr>
                       ))}
                     </tbody>
