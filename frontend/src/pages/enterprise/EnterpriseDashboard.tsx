@@ -270,7 +270,7 @@ export const EnterpriseDashboard: React.FC = () => {
 
       <section aria-labelledby="enterprise-work-heading">
         <h2 id="enterprise-work-heading" className="mb-4 text-xl font-semibold tracking-tight">Việc cần xử lý</h2>
-        <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+        <div className="grid gap-4 xl:grid-cols-2">
           <article aria-labelledby="enterprise-candidates-heading" className="ojt-dashboard-panel">
             <header className="ojt-dashboard-heading gap-y-3 bg-blue-50">
               <div className="flex min-w-0 items-center gap-3">
