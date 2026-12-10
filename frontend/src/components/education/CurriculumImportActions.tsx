@@ -658,26 +658,26 @@ export const CurriculumImportActions:
                             <colgroup><col className="w-[14%]" /><col className="w-[28%]" /><col className="w-[10%]" /><col className="w-[9%]" /><col className="w-[15%]" /><col className="w-[24%]" /></colgroup>
                             <thead className={`${educationTableHeadClass} sticky top-0 z-10`}>
                               <tr>
-                                <th scope="col" className={`${educationTableHeaderCellClass} text-left align-middle`}>
+                                <th scope="col" className={`${educationTableHeaderCellClass} text-left`}>
                                   Mã môn
                                 </th>
 
-                                <th scope="col" className={`${educationTableHeaderCellClass} text-left align-middle`}>
+                                <th scope="col" className={`${educationTableHeaderCellClass} text-left`}>
                                   Tên môn
                                 </th>
 
-                                <th scope="col" className={`${educationTableHeaderCellClass} text-center align-middle`}>
+                                <th scope="col" className={`${educationTableHeaderCellClass} text-center`}>
                                   Kỳ
                                 </th>
 
-                                <th scope="col" className={`${educationTableHeaderCellClass} text-center align-middle`}>
+                                <th scope="col" className={`${educationTableHeaderCellClass} text-center`}>
                                   Tín chỉ
                                 </th>
 
-                                <th scope="col" className={`${educationTableHeaderCellClass} text-left align-middle`}>
+                                <th scope="col" className={`${educationTableHeaderCellClass} text-left`}>
                                   Loại
                                 </th>
-                                <th scope="col" className={`${educationTableHeaderCellClass} text-left align-middle`}>
+                                <th scope="col" className={`${educationTableHeaderCellClass} text-left`}>
                                   Môn tiên quyết
                                 </th>
                               </tr>
@@ -703,12 +703,12 @@ export const CurriculumImportActions:
                                     );
                                     return (
                                       <tr key={`${course.courseCode}-${index}`} className={educationTableRowClass}>
-                                        <td className={`${educationTableCellClass} break-words align-top font-semibold text-slate-700`}><span className={educationTableCodeClass}>{course.courseCode}</span></td>
-                                        <td className={`${educationTableCellClass} break-words align-top text-slate-700`}>{normalized?.name ?? '—'}</td>
-                                        <td className={`${educationTableCellClass} text-center align-top tabular-nums text-slate-600`}>{course.semester}</td>
-                                        <td className={`${educationTableCellClass} text-center align-top tabular-nums text-slate-600`}>{course.credits}</td>
-                                        <td className={`${educationTableCellClass} break-words align-top text-xs text-slate-600`}>{label}</td>
-                                        <td className={`${educationTableCellClass} break-words align-top text-xs text-slate-600`}>
+                                        <td className={`${educationTableCellClass} break-words font-semibold text-slate-700`}><span className={educationTableCodeClass}>{course.courseCode}</span></td>
+                                        <td className={`${educationTableCellClass} break-words text-slate-700`}>{normalized?.name ?? '—'}</td>
+                                        <td className={`${educationTableCellClass} text-center tabular-nums text-slate-600`}>{course.semester}</td>
+                                        <td className={`${educationTableCellClass} text-center tabular-nums text-slate-600`}>{course.credits}</td>
+                                        <td className={`${educationTableCellClass} break-words text-xs text-slate-600`}>{label}</td>
+                                        <td className={`${educationTableCellClass} break-words text-xs text-slate-600`}>
                                           {prerequisites.length
                                             ? prerequisites.map(group => group.prerequisiteCourseIds.map(id => payload.courseRefs[String(id)] ?? `ID ${id}`).join(' or ')).join(', ')
                                             : '—'}

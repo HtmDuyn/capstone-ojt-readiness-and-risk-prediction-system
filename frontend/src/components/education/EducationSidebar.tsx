@@ -118,7 +118,7 @@ export const EducationSidebar: React.FC<SidebarProps> = ({
         } w-[260px] max-w-[calc(100vw-3rem)] lg:max-w-none shadow-2xl shadow-black/70 ring-1 ring-white/10`}
       >
         {/* Header Thương hiệu */}
-        <div className="flex items-center justify-between px-4 py-4 border-b border-white/10 h-[73px] overflow-hidden">
+        <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-white/10 min-h-[73px] shrink-0">
           <div
             className="flex items-center gap-3 min-w-0 cursor-pointer"
             onClick={() => { onCloseMobile?.(); navigate(homePath); }}
@@ -127,7 +127,7 @@ export const EducationSidebar: React.FC<SidebarProps> = ({
               <FptLogoIcon size={28} />
             </div>
             <div
-              className={`transition-all duration-300 overflow-hidden whitespace-nowrap ${
+              className={`min-w-0 break-words transition-all duration-300 ${
                 isExpanded
                   ? "opacity-100 max-w-[180px] translate-x-0"
                   : "opacity-0 max-w-0 -translate-x-4 pointer-events-none"
@@ -197,7 +197,7 @@ export const EducationSidebar: React.FC<SidebarProps> = ({
                     </span>
 
                     <span
-                      className={`truncate transition-all duration-300 whitespace-nowrap ${
+                      className={`min-w-0 break-words leading-5 transition-all duration-300 ${
                         isExpanded
                           ? "opacity-100 max-w-[180px] translate-x-0"
                           : "opacity-0 max-w-0 -translate-x-2 pointer-events-none"
@@ -254,7 +254,7 @@ export const EducationSidebar: React.FC<SidebarProps> = ({
                               {child.icon}
                             </span>
 
-                            <span className="truncate">{child.label}</span>
+                            <span className="min-w-0 break-words leading-5">{child.label}</span>
 
                             {child.hasBadge && (
                               <span className="ml-auto h-2 w-2 rounded-full bg-red-500" />
@@ -295,7 +295,7 @@ export const EducationSidebar: React.FC<SidebarProps> = ({
                 </span>
 
                 <span
-                  className={`truncate transition-all duration-300 whitespace-nowrap ${
+                  className={`min-w-0 break-words leading-5 transition-all duration-300 ${
                     isExpanded
                       ? "opacity-100 max-w-[180px] translate-x-0"
                       : "opacity-0 max-w-0 -translate-x-2 pointer-events-none"
@@ -331,7 +331,7 @@ export const EducationSidebar: React.FC<SidebarProps> = ({
               <SignOutIcon size={18} className="text-rose-400" />
             </span>
             <span
-              className={`truncate transition-all duration-300 whitespace-nowrap ${
+              className={`min-w-0 break-words leading-5 transition-all duration-300 ${
                 isExpanded
                   ? "opacity-100 max-w-[180px] translate-x-0"
                   : "opacity-0 max-w-0 -translate-x-2 pointer-events-none"

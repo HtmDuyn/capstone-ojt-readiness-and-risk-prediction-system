@@ -463,7 +463,7 @@ const EducationStudentProgress: React.FC = () => {
 
                   {/* SEMESTERS */}
 
-                  <div className="mt-5 grid grid-cols-5 gap-x-2 gap-y-3 md:grid-cols-10">
+                  <div className="mt-5 grid grid-cols-3 gap-x-2 gap-y-3 min-[400px]:grid-cols-5 md:grid-cols-10">
                     {Array.from(
                       {
                         length: 10,

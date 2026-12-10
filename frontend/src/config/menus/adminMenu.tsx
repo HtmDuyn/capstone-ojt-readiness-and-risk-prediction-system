@@ -39,14 +39,13 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
 
   {
     id: 'system-metrics',
-    label: 'Giám sát hoạt động tài khoản',
+    label: 'Nhật ký hoạt động',
     path: '/admin/metrics',
     icon: <Activity size={20} />,
     banner: {
-      title: 'Giám sát hoạt động tài khoản',
+      title: 'Nhật ký hoạt động',
       description:
-        'Tra cứu nhật ký quản lý tài khoản và bảo mật tài khoản.',
-      badge: 'Nhật ký tài khoản',
+        'Tra cứu hoạt động của các vai trò trong hệ thống.',
     },
   },
 

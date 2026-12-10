@@ -299,81 +299,91 @@ const EducationStudentImport: React.FC = () => {
             <label className="flex min-h-11 items-center gap-2.5 rounded-xl border border-orange-100/80 bg-white/70 px-3 text-sm text-slate-700 md:col-span-2"><input type="checkbox" className="size-4 shrink-0 accent-orange-600" checked={errorCount > 0 && errorRows.every(row => skipped.has(row.code))} disabled={!errorCount || !!busy} onChange={e => { const next = new Set(skipped); errorRows.forEach(row => e.target.checked ? next.add(row.code) : next.delete(row.code)); setSkipped(next); setPreview(null); setPreviewSignature(''); setError(''); }} />Bỏ qua tất cả dòng lỗi</label>
             </div>
             <p className="text-sm text-slate-500">Hiển thị {visible.length}/{rows.length} sinh viên trong tệp. Cuộn ngang để xem đầy đủ thông tin; mở bảng điểm ngay tại từng sinh viên.</p>
-            <div className={`${educationTableScrollClass} max-h-[70vh] w-full overflow-y-auto rounded-2xl border border-slate-200`} role="region" tabIndex={0} aria-label="Bảng xem trước sinh viên và bảng điểm">
-              <table className={`${educationTableClass} min-w-[2200px]`}>
-                <thead className={`${educationTableHeadClass} sticky top-0 z-10`}>
-                  <tr>
-                    {[
-                      "STT",
-                      "Mã sinh viên",
-                      "Họ tên",
-                      "Email",
-                      "Số điện thoại",
-                      "Chương trình",
-                      "Chuyên ngành",
-                      "Trạng thái học vụ",
-                      "Khóa",
-                      "Nhóm",
-                      "Kết quả học tập",
-                      "Trạng thái kiểm tra",
-                      "Chi tiết lỗi",
-                      "Bỏ qua",
-                      "Bảng điểm",
-                    ].map((h) => (
-                      <th key={h} scope="col" className={`${educationTableHeaderCellClass} whitespace-nowrap`}>
-                        {h}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {visible.map((row) => (
-                    <React.Fragment key={row.code}>
-                    <tr key={row.code} className={`${educationTableRowClass} ${rowErrors(row).length ? '!bg-red-50/70 hover:!bg-red-50' : ''} ${skipped.has(row.code) ? 'opacity-60' : ''}`}>
-                      <td className={`${educationTableCellClass} text-slate-500`}>{rows.indexOf(row) + 1}</td>
-                      <td className={`${educationTableCellClass} font-semibold text-slate-900`}><span className={educationTableCodeClass}>{row.code}</span></td>
-                      <td className={educationTableCellClass}>{row.fullName}</td>
-                      <td className={educationTableCellClass}>{row.email}</td>
-                      <td className={`${educationTableCellClass} whitespace-nowrap`}>{row.academic.phone ?? '—'}</td>
-                      <td className={educationTableCellClass}>
-                        <p className="font-medium">{catalogs?.programs.find(p => p.id === row.academic.programId)?.aliases.find(alias => !alias.includes(' ') && /[A-Za-z]/.test(alias)) ?? `ID ${row.academic.programId}`}</p>
-                        {catalogs?.programs.find(
-                          (p) => p.id === row.academic.programId,
-                        )?.label ?? row.academic.programId}
-                      </td>
-                      <td className={`${educationTableCellClass} whitespace-nowrap`}>{catalogs?.programs.find(p => p.id === row.academic.programId)?.majorCode || '—'}</td>
-                      <td className={educationTableCellClass}>{row.academic.status ? STUDENT_STATUS_LABELS[row.academic.status] : 'Mặc định khi tạo mới; giữ nguyên khi cập nhật'}</td>
-                      <td className={educationTableCellClass}>
-                        {catalogs?.cohorts.find(
-                          (c) => c.id === row.academic.placement.cohortId,
-                        )?.label ?? row.academic.placement.cohortCode ?? row.academic.placement.cohortId}
-                      </td>
-                      <td className={educationTableCellClass}>{row.academic.placement.groupCode}</td>
-                      <td className={educationTableCellClass}>
-                        {row.academic.courseResults.length} kết quả
-                        {semesterPreview(row.code)?.currentSemester !== undefined && <div className="mt-1 whitespace-nowrap text-xs text-slate-500">
-                          <p>Kỳ chương trình: {semesterPreview(row.code)?.currentSemester ?? 'Chưa xác định'}</p>
-                          <p>Kỳ thực tế: {semesterPreview(row.code)?.actualSemester ?? 'Chưa xác định'}</p>
-                        </div>}
-                      </td>
-                      <td className={educationTableCellClass}><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${rowErrors(row).length ? 'bg-red-100 text-red-700' : previewSignature ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-800'}`}>{rowErrors(row).length ? 'Có lỗi' : previewSignature ? 'Hợp lệ' : 'Chờ kiểm tra'}</span></td>
-                      <td className={`${educationTableCellClass} max-w-64 text-red-700`}>{rowErrors(row).join('; ') || '—'}</td>
-                      <td className={educationTableCellClass}><label className={`inline-flex size-11 items-center justify-center rounded-xl transition hover:bg-orange-50 focus-within:outline focus-within:outline-2 focus-within:outline-orange-500 ${busy ? 'cursor-not-allowed' : 'cursor-pointer'}`}><input type="checkbox" aria-label={`Bỏ qua ${row.code}`} className="h-4 w-4 accent-orange-600" checked={skipped.has(row.code)} disabled={!!busy} onChange={() => toggleSkip(row.code)} /></label></td>
-                      <td className={educationTableCellClass}>
-                        <button
-                          className={`${educationTableActionClass} !w-auto whitespace-nowrap px-3 font-medium`}
-                          aria-expanded={selected?.code === row.code}
-                          onClick={() => setSelected(selected?.code === row.code ? null : row)}
-                        >
-                          {selected?.code === row.code ? 'Ẩn bảng điểm' : 'Xem bảng điểm'}
-                        </button>
-                      </td>
+            <div className={`${educationTableScrollClass} max-h-[70dvh] w-full overflow-y-auto rounded-2xl border border-slate-200`} role="region" tabIndex={0} aria-label="Bảng xem trước sinh viên và bảng điểm">
+              <div className="[container-type:inline-size]">
+                <table className={`${educationTableClass} min-w-[2200px]`}>
+                  <thead className={`${educationTableHeadClass} sticky top-0 z-10`}>
+                    <tr>
+                      {[
+                        "STT",
+                        "Mã sinh viên",
+                        "Họ tên",
+                        "Email",
+                        "Số điện thoại",
+                        "Chương trình",
+                        "Chuyên ngành",
+                        "Trạng thái học vụ",
+                        "Khóa",
+                        "Nhóm",
+                        "Kết quả học tập",
+                        "Trạng thái kiểm tra",
+                        "Chi tiết lỗi",
+                        "Bỏ qua",
+                        "Bảng điểm",
+                      ].map((h) => (
+                        <th key={h} scope="col" className={`${educationTableHeaderCellClass} whitespace-nowrap`}>
+                          {h}
+                        </th>
+                      ))}
                     </tr>
-                    {selected?.code === row.code && <tr className="border-t border-orange-100 bg-orange-50/30"><td colSpan={17} className={educationTableCellClass}><StudentImportCourseResults student={row} catalogs={catalogs} /></td></tr>}
-                    </React.Fragment>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {visible.map((row) => (
+                      <React.Fragment key={row.code}>
+                      <tr key={row.code} className={`${educationTableRowClass} ${rowErrors(row).length ? '!bg-red-50/70 hover:!bg-red-50' : ''} ${skipped.has(row.code) ? 'opacity-60' : ''}`}>
+                        <td className={`${educationTableCellClass} text-slate-500`}>{rows.indexOf(row) + 1}</td>
+                        <td className={`${educationTableCellClass} font-semibold text-slate-900`}><span className={educationTableCodeClass}>{row.code}</span></td>
+                        <td className={educationTableCellClass}>{row.fullName}</td>
+                        <td className={educationTableCellClass}>{row.email}</td>
+                        <td className={`${educationTableCellClass} whitespace-nowrap`}>{row.academic.phone ?? '—'}</td>
+                        <td className={educationTableCellClass}>
+                          <p className="font-medium">{catalogs?.programs.find(p => p.id === row.academic.programId)?.aliases.find(alias => !alias.includes(' ') && /[A-Za-z]/.test(alias)) ?? `ID ${row.academic.programId}`}</p>
+                          {catalogs?.programs.find(
+                            (p) => p.id === row.academic.programId,
+                          )?.label ?? row.academic.programId}
+                        </td>
+                        <td className={`${educationTableCellClass} whitespace-nowrap`}>{catalogs?.programs.find(p => p.id === row.academic.programId)?.majorCode || '—'}</td>
+                        <td className={educationTableCellClass}>{row.academic.status ? STUDENT_STATUS_LABELS[row.academic.status] : 'Mặc định khi tạo mới; giữ nguyên khi cập nhật'}</td>
+                        <td className={educationTableCellClass}>
+                          {catalogs?.cohorts.find(
+                            (c) => c.id === row.academic.placement.cohortId,
+                          )?.label ?? row.academic.placement.cohortCode ?? row.academic.placement.cohortId}
+                        </td>
+                        <td className={educationTableCellClass}>{row.academic.placement.groupCode}</td>
+                        <td className={educationTableCellClass}>
+                          {row.academic.courseResults.length} kết quả
+                          {semesterPreview(row.code)?.currentSemester !== undefined && <div className="mt-1 whitespace-nowrap text-xs text-slate-500">
+                            <p>Kỳ chương trình: {semesterPreview(row.code)?.currentSemester ?? 'Chưa xác định'}</p>
+                            <p>Kỳ thực tế: {semesterPreview(row.code)?.actualSemester ?? 'Chưa xác định'}</p>
+                          </div>}
+                        </td>
+                        <td className={educationTableCellClass}><span className={`inline-block rounded-full px-2.5 py-1 align-middle text-xs font-semibold leading-5 ${rowErrors(row).length ? 'bg-red-100 text-red-700' : previewSignature ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-800'}`}>{rowErrors(row).length ? 'Có lỗi' : previewSignature ? 'Hợp lệ' : 'Chờ kiểm tra'}</span></td>
+                        <td className={`${educationTableCellClass} max-w-64 text-red-700`}>{rowErrors(row).join('; ') || '—'}</td>
+                        <td className={educationTableCellClass}><label className={`inline-flex size-11 items-center justify-center rounded-xl transition hover:bg-orange-50 focus-within:outline focus-within:outline-2 focus-within:outline-orange-500 ${busy ? 'cursor-not-allowed' : 'cursor-pointer'}`}><input type="checkbox" aria-label={`Bỏ qua ${row.code}`} className="h-4 w-4 accent-orange-600" checked={skipped.has(row.code)} disabled={!!busy} onChange={() => toggleSkip(row.code)} /></label></td>
+                        <td className={educationTableCellClass}>
+                          <button
+                            className={`${educationTableActionClass} !w-auto whitespace-nowrap px-3 font-medium`}
+                            aria-expanded={selected?.code === row.code}
+                            onClick={() => setSelected(selected?.code === row.code ? null : row)}
+                          >
+                            {selected?.code === row.code ? 'Ẩn bảng điểm' : 'Xem bảng điểm'}
+                          </button>
+                        </td>
+                      </tr>
+                      {selected?.code === row.code && (
+                        <tr className="border-t border-orange-100 bg-orange-50/30">
+                          <td colSpan={15} className="p-0">
+                            <div className="sticky left-0 w-[100cqw] p-3 sm:p-4">
+                              <StudentImportCourseResults student={row} catalogs={catalogs} />
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                      </React.Fragment>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
             {!busy && !visible.length && <EmptyState compact title="Không có sinh viên phù hợp." description="Thử thay đổi từ khóa hoặc trạng thái kiểm tra." />}
             {selectedErrorCount > 0 && <p className={educationFormErrorClass}>Còn {selectedErrorCount} sinh viên có lỗi được chọn. Hãy sửa file hoặc bỏ qua các dòng lỗi rồi bấm Xác nhận Import.</p>}
@@ -411,14 +421,14 @@ function StudentImportCourseResults({ student, catalogs }: { student: StudentImp
   const resultStatusLabels: Record<string, string> = { PASSED: 'Đạt', FAILED: 'Không đạt' };
   return <div className="space-y-3">
     <h3 className="font-semibold text-slate-900">Bảng điểm trong tệp: {student.code} — {student.fullName}</h3>
-    {!student.academic.courseResults.length ? <EmptyState compact title="Chưa có kết quả học tập trong tệp." /> : <div className={`${educationTableScrollClass} rounded-2xl border border-slate-200 bg-white`} role="region" tabIndex={0} aria-label={`Bảng điểm trong tệp của ${student.code}`}><table className={`${educationTableClass} table-fixed`}>
+    {!student.academic.courseResults.length ? <EmptyState compact title="Chưa có kết quả học tập trong tệp." /> : <div className={`${educationTableScrollClass} rounded-2xl border border-slate-200 bg-white`} role="region" tabIndex={0} aria-label={`Bảng điểm trong tệp của ${student.code}`}><table className={`${educationTableClass} min-w-[600px] table-fixed`}>
       <colgroup><col className="w-[20%]" /><col className="w-[32%]" /><col className="w-[14%]" /><col className="w-[20%]" /><col className="w-[14%]" /></colgroup>
       <thead className={educationTableHeadClass}><tr>{['Mã môn', 'Học kỳ ghi nhận', 'Lần học', 'Trạng thái', 'Điểm số'].map(label => <th key={label} scope="col" className={educationTableHeaderCellClass}>{label}</th>)}</tr></thead>
       <tbody>{student.academic.courseResults.map((result, index) => <tr key={index} className={educationTableRowClass}>
         <td className={`${educationTableCellClass} break-words font-medium`}><span className={educationTableCodeClass}>{result.courseCode}</span></td>
         <td className={`${educationTableCellClass} break-words`}>{catalogs?.periods.find(p => p.id === result.academicPeriodId)?.label ?? result.academicPeriodId}</td>
         <td className={educationTableCellClass}>{result.attemptNumber ?? 1}</td>
-        <td className={educationTableCellClass}><span className={`inline-flex whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-semibold ${result.status === 'PASSED' ? 'border-emerald-100 bg-emerald-50 text-emerald-700' : result.status === 'FAILED' ? 'border-rose-100 bg-rose-50 text-rose-700' : 'border-slate-200 bg-slate-50 text-slate-600'}`}>{resultStatusLabels[result.status] ?? result.status}</span></td>
+        <td className={educationTableCellClass}><span className={`inline-block max-w-full rounded-full border px-2.5 py-1 align-middle text-xs font-semibold leading-5 ${result.status === 'PASSED' ? 'border-emerald-100 bg-emerald-50 text-emerald-700' : result.status === 'FAILED' ? 'border-rose-100 bg-rose-50 text-rose-700' : 'border-slate-200 bg-slate-50 text-slate-600'}`}>{resultStatusLabels[result.status] ?? result.status}</span></td>
         <td className={educationTableCellClass}>{result.score ?? '—'}</td>
       </tr>)}</tbody>
     </table></div>}
