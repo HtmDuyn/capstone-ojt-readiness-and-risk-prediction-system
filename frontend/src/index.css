@@ -837,7 +837,8 @@ body {
 /* Partner, enterprise, and QHDN workspace styles consolidated from component stylesheets. */
 
 /* Partner and QHDN workspace styles. */
-.ojt-app-shell .enterprise-hero.recruitment-hero { background: var(--ojt-banner-wash); }
+.ojt-app-shell .enterprise-hero.recruitment-hero,
+.student-shell .student-page-banner { background: var(--ojt-banner-wash); }
 .qhdn-workspace .enterprise-hero.recruitment-hero { animation: none; }
 
 /* Enterprise dashboard */
@@ -858,15 +859,18 @@ body {
   --ojt-menu-accent: #ea580c;
   --ojt-menu-accent-ink: #9a3412;
   --ojt-menu-accent-bg: #fff1e5;
+}
+
+:root:has(.ojt-app-shell), .student-shell {
   --ojt-banner: var(--ojt-ink);
   --ojt-banner-wash:
-    radial-gradient(ellipse at 100% 135%, color-mix(in srgb, var(--ojt-menu-accent) 30%, transparent), transparent 58%),
+    radial-gradient(ellipse at 100% 135%, color-mix(in srgb, var(--ojt-menu-accent, #ea580c) 30%, transparent), transparent 58%),
     radial-gradient(ellipse at 96% 0%, rgb(37 99 235 / 0.62), transparent 62%),
     radial-gradient(ellipse at 71% 122%, rgb(14 116 170 / 0.45), transparent 62%),
     linear-gradient(108deg, var(--ojt-banner) 24%, #172554 100%);
   --ojt-banner-text: #dbeafe;
-  --ojt-banner-badge: color-mix(in srgb, var(--ojt-menu-accent) 16%, transparent);
-  --ojt-banner-badge-line: color-mix(in srgb, var(--ojt-menu-accent) 70%, transparent);
+  --ojt-banner-badge: color-mix(in srgb, var(--ojt-menu-accent, #ea580c) 16%, transparent);
+  --ojt-banner-badge-line: color-mix(in srgb, var(--ojt-menu-accent, #ea580c) 70%, transparent);
 }
 
 .ojt-app-shell {

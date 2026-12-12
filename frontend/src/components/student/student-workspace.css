@@ -23,15 +23,6 @@
     radial-gradient(ellipse at 8% 98%, #ffedd5 0%, transparent 48%),
     var(--student-paper);
   --student-nav-surface: #111827;
-  --student-banner-ink: #f7faff;
-  --student-banner-line: rgb(255 255 255 / 12%);
-  --student-banner-wash:
-    radial-gradient(ellipse at 100% 135%, rgb(234 88 12 / 30%), transparent 58%),
-    radial-gradient(ellipse at 96% 0%, oklch(0.55 0.18 258 / 62%), transparent 62%),
-    radial-gradient(ellipse at 71% 122%, oklch(0.53 0.11 241 / 45%), transparent 62%),
-    linear-gradient(108deg, #111827 24%, oklch(0.29 0.085 256) 100%);
-  --student-banner-copy: #dbeafe;
-  --student-banner-badge: rgb(255 255 255 / 14%);
   --student-space-1: 0.25rem;
   --student-space-2: 0.5rem;
   --student-space-3: 0.75rem;
@@ -52,6 +43,7 @@
 html:has(.student-shell), body:has(.student-shell) { overflow-x: clip; }
 .student-shell {
   --ojt-ink: var(--student-nav-surface);
+  --ojt-surface: var(--student-surface);
   isolation: isolate;
   min-height: 100dvh;
   background: var(--student-paper);
@@ -105,7 +97,7 @@ body:has(.student-shell) > dialog :is(button, a, input, textarea, select, summar
 }
 .student-shell :is(a, button), body:has(.student-shell) > dialog :is(a, button) { scroll-margin-top: var(--student-header-height); }
 
-.student-page-banner, .student-panel {
+.student-panel {
   min-width: 0;
   border: 1px solid var(--student-line);
   border-radius: var(--student-panel-radius);
@@ -113,21 +105,7 @@ body:has(.student-shell) > dialog :is(button, a, input, textarea, select, summar
 }
 .student-profile-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--student-space-2); }
 .student-profile-facts > :nth-child(3) { grid-column: 1 / -1; }
-.student-page-banner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--student-space-4);
-  padding: var(--student-space-4);
-  border-color: var(--student-banner-line);
-  background: var(--student-banner-wash);
-  color: var(--student-banner-copy);
-}
-.student-shell .student-page-banner h1 { color: var(--student-banner-ink); font-size: 1.5rem; font-weight: 750; line-height: 1.22; text-wrap: balance; }
-.student-banner-description { max-width: 64ch; margin-top: var(--student-space-2); line-height: 1.5; }
-.student-banner-title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--student-space-3); }
-.student-banner-badge { border-radius: var(--student-control-radius); padding: var(--student-space-1) var(--student-space-2); background: var(--student-banner-badge); color: var(--student-banner-copy); font-size: 0.8125rem; }
+.student-shell .student-page-banner h1 { color: inherit; }
 .student-panel-subtle { border-radius: var(--student-control-radius); background: var(--student-subtle); }
 .student-panel-warm { border-radius: var(--student-control-radius); background: var(--student-accent-soft); }
 .student-section-divider { border-block-start: 1px solid var(--student-line); }
@@ -190,8 +168,7 @@ body:has(.student-shell) > dialog::backdrop { background: var(--student-overlay)
 
 @media (min-width: 640px) {
   .student-main { padding: var(--student-space-6); }
-  .student-topbar, .student-page-banner { padding-inline: var(--student-space-6); }
-  .student-shell .student-page-banner h1 { font-size: 1.75rem; }
+  .student-topbar { padding-inline: var(--student-space-6); }
   .student-profile-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .student-profile-facts > :nth-child(3) { grid-column: auto; }
 }

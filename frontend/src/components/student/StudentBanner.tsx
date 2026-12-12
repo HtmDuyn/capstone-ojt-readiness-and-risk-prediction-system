@@ -1,5 +1,6 @@
 import React from 'react';
 import { useLocation } from 'react-router-dom';
+import { EnterpriseScreenHeader } from '@/components/enterprise/EnterpriseScreenHeader';
 import type { StudentProfile } from '@/types/student/studentDashboardTypes';
 import { getStudentMenuItemById, getStudentMenuItemByPath } from '@/config/menus/studentMenu';
 
@@ -21,7 +22,7 @@ export interface PageBannerProps {
   description?: React.ReactNode;
   /** Nội dung breadcrumb hiển thị phía trên tiêu đề. */
   breadcrumb?: React.ReactNode;
-  /** Badge hiển thị cạnh tiêu đề. */
+  /** Badge hiển thị cạnh mô tả. */
   badge?: React.ReactNode;
   /** Class tùy chỉnh cho badge cạnh tiêu đề. */
   badgeClassName?: string;
@@ -113,23 +114,15 @@ export const StudentBanner: React.FC<PageBannerProps> = ({
 
   return (
     <div className="space-y-4">
-      <header className={`student-page-banner ${className}`}>
-        <div className={contentClassName || 'min-w-0'}>
-          {breadcrumb}
-          <div className="student-banner-title">
-            <h1>
-              {renderedTitle}
-            </h1>
-            {renderedBadge && <span className={badgeClassName || 'student-banner-badge'}>{renderedBadge}</span>}
-          </div>
-
-          {renderedDescription && (
-            <div className="student-banner-description">
-              {renderedDescription}
-            </div>
-          )}
-        </div>
-      </header>
+      <EnterpriseScreenHeader
+        title={renderedTitle}
+        description={renderedDescription}
+        breadcrumb={breadcrumb}
+        badge={renderedBadge}
+        badgeClassName={badgeClassName}
+        contentClassName={contentClassName}
+        className={`student-page-banner${className ? ` ${className}` : ''}`}
+      />
 
       {(resolvedPrimary || resolvedSecondary || extra || children) && (
         <div
