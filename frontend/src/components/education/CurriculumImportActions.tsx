@@ -6,7 +6,7 @@ import { friendlyErrorMessage } from '@/utils/shared/friendlyError';
 import { notifyEducation } from '@/utils/education/educationToast';
 import { groupCurriculumCombos, curriculumEntryKindLabel } from '@/utils/education/curriculumDisplay';
 import type { CurriculumDetail, CurriculumImportPayload, CurriculumImportPreviewResponse, Major } from '@/types/education/curriculum.types';
-import { educationPanelClass, educationPrimaryButtonClass, educationSecondaryButtonClass, educationSectionHeaderClass, educationTableHeadClass, educationTableRowClass } from './EducationWorkspaceUi';
+import { educationPanelClass, educationPrimaryButtonClass, educationSecondaryButtonClass, educationSectionHeaderClass, educationTableHeadClass, educationTableRowClass } from '@/utils/education/educationWorkspaceUi';
 import { EducationDialogPortal } from './EducationDialogPortal';
 import { educationDialogBackdropClass, educationDialogPanelClass, educationDialogHeaderClass, educationDialogBodyClass, educationDialogFooterClass, educationDialogCloseClass, educationDialogTitleClass, educationFormSectionClass, educationFormHintClass } from './EducationFormUi';
 import { EducationNotice, LoadingState } from './EducationUi';

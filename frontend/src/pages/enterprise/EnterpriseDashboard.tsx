@@ -200,8 +200,7 @@ export const EnterpriseDashboard: React.FC = () => {
         </div>
       </header>
 
-      <section aria-labelledby="enterprise-stat-heading">
-        <h2 id="enterprise-stat-heading" className="mb-3 text-lg font-semibold tracking-tight">Chỉ số OJT</h2>
+      <section aria-label="Chỉ số OJT">
         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
           {statCards.map(stat => (
             <div key={stat.statKey ?? stat.label} className="relative min-w-0 rounded-xl border border-[var(--enterprise-card-border)] bg-[var(--ojt-surface)] p-3 last:col-span-2 hover:border-[var(--ojt-focus)] sm:p-4 xl:last:col-span-1">
@@ -272,7 +271,7 @@ export const EnterpriseDashboard: React.FC = () => {
         <h2 id="enterprise-work-heading" className="mb-4 text-xl font-semibold tracking-tight">Việc cần xử lý</h2>
         <div className="grid gap-4 xl:grid-cols-2">
           <article aria-labelledby="enterprise-candidates-heading" className="ojt-dashboard-panel">
-            <header className="ojt-dashboard-heading gap-y-3 bg-blue-50">
+            <header className="ojt-dashboard-heading gap-y-3 bg-[var(--enterprise-warm)]">
               <div className="flex min-w-0 items-center gap-3">
                 <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[var(--ojt-surface)] text-[var(--ojt-accent)]">
                   <Users aria-hidden="true" size={19} />
@@ -286,7 +285,7 @@ export const EnterpriseDashboard: React.FC = () => {
                   )}
                 </div>
               </div>
-              <Link to="/enterprise/candidates" className="inline-flex min-h-11 items-center rounded-lg bg-[var(--ojt-accent)] px-3 text-sm font-semibold text-[var(--ojt-surface)] hover:bg-blue-900">
+              <Link to="/enterprise/candidates" className="enterprise-screen-primary inline-flex min-h-11 items-center justify-center rounded-lg px-3 text-sm font-semibold">
                 Duyệt hồ sơ
               </Link>
             </header>
@@ -321,14 +320,14 @@ export const EnterpriseDashboard: React.FC = () => {
           </article>
 
           <article aria-labelledby="enterprise-deadlines-heading" className="ojt-dashboard-panel">
-            <header className="ojt-dashboard-heading gap-y-3 bg-blue-50">
+            <header className="ojt-dashboard-heading gap-y-3 bg-[var(--enterprise-warm)]">
               <div className="flex min-w-0 items-center gap-3">
                 <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[var(--ojt-surface)] text-[var(--ojt-accent)]">
                   <CalendarClock aria-hidden="true" size={19} />
                 </span>
                 <h3 id="enterprise-deadlines-heading" className="text-base font-semibold">Nhiệm vụ đến hạn</h3>
               </div>
-              <Link to="/enterprise/interns" className="ojt-dashboard-link">Xem nhiệm vụ</Link>
+              <Link to="/enterprise/interns" className="enterprise-screen-primary inline-flex min-h-11 items-center justify-center rounded-lg px-3 text-sm font-semibold">Xem nhiệm vụ</Link>
             </header>
             {tasksLoading ? (
               <p role="status" className="ojt-dashboard-message">Đang tải nhiệm vụ…</p>

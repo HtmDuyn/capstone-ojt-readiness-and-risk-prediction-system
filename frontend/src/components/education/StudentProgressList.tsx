@@ -2,7 +2,7 @@ import React from 'react';
 import { ArrowDown, ArrowUp, ArrowUpDown, Eye, GraduationCap, Loader2, RefreshCw, Search, Users, X } from 'lucide-react';
 import type { StudentProgress } from '@/types/education/studentProgress.types';
 import { EducationStatCard } from './EducationStatCard';
-import { educationFilterClass, educationInputClass, educationPanelClass, educationPanelBodyClass, educationSecondaryButtonClass, educationSectionHeaderClass, educationTableHeadClass, educationTableRowClass } from './EducationWorkspaceUi';
+import { educationFilterClass, educationInputClass, educationPanelClass, educationPanelBodyClass, educationSecondaryButtonClass, educationSectionHeaderClass, educationTableHeadClass, educationTableRowClass } from '@/utils/education/educationWorkspaceUi';
 import { EducationPagination } from './EducationPagination';
 import { educationTableScrollClass, educationTableClass, educationTableHeaderCellClass, educationTableCellClass, educationTableSortClass, educationTableActionClass, educationTableCodeClass } from './EducationTableUi';
 import { EducationNotice, EmptyState, ErrorNotice, LoadingState } from './EducationUi';

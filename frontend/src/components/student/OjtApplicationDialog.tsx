@@ -4,7 +4,7 @@ import { studentPost, uploadStudentCv } from '@/services/studentService';
 import type { CV, Profile } from '@/types/student/portal';
 import { StudentDialog } from './StudentDialog';
 import { buttonClass, inputClass } from './PortalUI';
-import { explainOjtBlockers, ojtError, type Opportunity, type PartnerCompany } from './ojt';
+import { explainOjtBlockers, ojtError, type Opportunity, type PartnerCompany } from '@/utils/student/ojt';
 
 export function OjtApplicationDialog({ profile, companies, opportunities, initialPosition, cv, onUploaded, onSubmitted, onClose }: {
   profile: Pick<Profile, 'phone' | 'email' | 'fullName' | 'studentCode'>; companies: PartnerCompany[]; opportunities: Opportunity[];

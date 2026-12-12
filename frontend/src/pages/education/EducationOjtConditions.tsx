@@ -1,13 +1,13 @@
 import { OJT_ELIGIBILITY_PAGE_SIZE, useEducationOjtEligibility } from '@/hooks/education/useEducationOjtEligibility';
 import { useEducationStudentCredits } from '@/hooks/education/useEducationStudentCredits';
 import { PageBanner } from '@/components/common/PageBanner';
-import { educationFilterClass, educationInputClass, educationPanelBodyClass, educationPanelClass, educationPrimaryButtonClass, educationSecondaryButtonClass, educationSectionHeaderClass, educationTableHeadClass, educationTableRowClass } from '@/components/education/EducationWorkspaceUi';
+import { educationFilterClass, educationInputClass, educationPanelBodyClass, educationPanelClass, educationPrimaryButtonClass, educationSecondaryButtonClass, educationSectionHeaderClass, educationTableHeadClass, educationTableRowClass } from '@/utils/education/educationWorkspaceUi';
 import { EducationPagination } from '@/components/education/EducationPagination';
-import { educationTableScrollClass, educationTableClass, educationTableHeaderCellClass, educationTableCellClass, educationTableSortClass, educationTableActionClass, educationTableCodeClass } from '@/components/education/EducationTableUi';
+import { educationTableScrollClass, educationTableClass, educationTableHeaderCellClass, educationTableCellClass, educationTableSortClass, educationTableActionClass, educationTableCodeClass } from '@/utils/education/educationTableUi';
 import { EducationNotice, EmptyState, ErrorNotice, LoadingState } from '@/components/education/EducationUi';
 import { EducationStatCard } from '@/components/education/EducationStatCard';
 import { EducationDialogPortal } from '@/components/education/EducationDialogPortal';
-import { educationDialogBackdropClass, educationDialogBodyClass, educationDialogCloseClass, educationDialogFooterClass, educationDialogHeaderClass, educationDialogPanelClass, educationDialogTitleClass, educationFormHintClass, educationFormSectionClass, educationLabelClass } from '@/components/education/EducationFormUi';
+import { educationDialogBackdropClass, educationDialogBodyClass, educationDialogCloseClass, educationDialogFooterClass, educationDialogHeaderClass, educationDialogPanelClass, educationDialogTitleClass, educationFormHintClass, educationFormSectionClass, educationLabelClass } from '@/utils/education/educationFormUi';
 import { educationOjtReason } from '@/utils/education/educationOjtReason';
 import { ojtDisplayStatusLabels, sortOjtTargets, type OjtSortDirection, type OjtSortKey } from '@/utils/education/educationOjtSorting';
 import { ArrowDown, ArrowUp, ArrowUpDown, CheckCircle2, CircleCheck, CircleX, Clock3, Eye, FilterX, Search, ShieldCheck, Users, X } from 'lucide-react';

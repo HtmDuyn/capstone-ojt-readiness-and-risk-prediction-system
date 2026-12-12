@@ -6,7 +6,7 @@ import {
   type JobMatchingResult,
 } from "@/services/studentService";
 import { buttonClass, dateText } from "./PortalUI";
-import { explainOjtBlockers, type Opportunity } from "./ojt";
+import { explainOjtBlockers, type Opportunity } from "@/utils/student/ojt";
 import {
   AI_MAINTENANCE_MESSAGE,
   friendlyErrorMessage,

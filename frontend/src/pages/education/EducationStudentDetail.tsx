@@ -5,11 +5,11 @@ import { PageBanner } from '@/components/common/PageBanner';
 import { useImportedStudentDetail } from '@/hooks/education/useEducationImportedStudents';
 import type { ImportedRelation } from '@/types/education/import.types';
 import { savedOjtLabel } from '@/utils/education/savedOjtEligibility';
-import { educationPanelBodyClass, educationPanelClass, educationSecondaryButtonClass, educationTableHeadClass, educationTableRowClass } from '@/components/education/EducationWorkspaceUi';
+import { educationPanelBodyClass, educationPanelClass, educationSecondaryButtonClass, educationTableHeadClass, educationTableRowClass } from '@/utils/education/educationWorkspaceUi';
 import { EducationDialogPortal } from '@/components/education/EducationDialogPortal';
 import { EducationStatCard } from '@/components/education/EducationStatCard';
-import { educationDialogBackdropClass, educationDialogBodyClass, educationDialogCloseClass, educationDialogFooterClass, educationDialogHeaderClass, educationDialogPanelClass, educationDialogTitleClass } from '@/components/education/EducationFormUi';
-import { educationTableCellClass, educationTableClass, educationTableCodeClass, educationTableHeaderCellClass, educationTableScrollClass } from '@/components/education/EducationTableUi';
+import { educationDialogBackdropClass, educationDialogBodyClass, educationDialogCloseClass, educationDialogFooterClass, educationDialogHeaderClass, educationDialogPanelClass, educationDialogTitleClass } from '@/utils/education/educationFormUi';
+import { educationTableCellClass, educationTableClass, educationTableCodeClass, educationTableHeaderCellClass, educationTableScrollClass } from '@/utils/education/educationTableUi';
 import { EducationNotice, EmptyState, ErrorNotice, LoadingState } from '@/components/education/EducationUi';
 
 const text = (value: unknown) => value === null || value === undefined || value === '' ? '—' : String(value);

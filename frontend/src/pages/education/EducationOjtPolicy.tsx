@@ -1,8 +1,8 @@
 import React from 'react';
 import { AlertCircle, BookOpenCheck, GraduationCap, Layers3, RotateCcw, Search, X } from 'lucide-react';
 import { PageBanner } from '@/components/common/PageBanner';
-import { educationFilterClass, educationInputClass, educationPanelClass, educationSecondaryButtonClass, educationSectionHeaderClass, educationTableHeadClass, educationTableRowClass } from '@/components/education/EducationWorkspaceUi';
-import { educationTableScrollClass, educationTableClass, educationTableHeaderCellClass, educationTableCellClass, educationTableCodeClass } from '@/components/education/EducationTableUi';
+import { educationFilterClass, educationInputClass, educationPanelClass, educationSecondaryButtonClass, educationSectionHeaderClass, educationTableHeadClass, educationTableRowClass } from '@/utils/education/educationWorkspaceUi';
+import { educationTableScrollClass, educationTableClass, educationTableHeaderCellClass, educationTableCellClass, educationTableCodeClass } from '@/utils/education/educationTableUi';
 import { EmptyState, ErrorNotice, LoadingState } from '@/components/education/EducationUi';
 import { EducationStatCard } from '@/components/education/EducationStatCard';
 import { getAllItems } from '@/services/educationService';

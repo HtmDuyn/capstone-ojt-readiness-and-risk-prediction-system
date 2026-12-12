@@ -2,7 +2,7 @@ import { loadAllPages } from "@/utils/shared/loadAllPages";
 import { errorMessage, Notice } from "@/components/qhdn/QhdnUi";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Search, ChartArea, List, RefreshCw } from "lucide-react";
+import { Search, CalendarDays, ChartArea, List, RefreshCw } from "lucide-react";
 import { AcademicPeriodFilter } from "@/components/qhdn/StudentWorkflowUi";
 import { useQhdnAcademicPeriods } from "@/hooks/qhdn/useQhdnAcademicPeriods";
 import { useNearViewport } from "@/hooks/shared/useNearViewport";
@@ -243,25 +243,7 @@ export const QhdnDashboard: React.FC = () => {
         <p>Điều phối sinh viên, theo dõi chỉ tiêu và kết quả OJT.</p>
       </header>
 
-      <section aria-labelledby="qhdn-period-heading" className="ojt-dashboard-panel qhdn-overview-toolbar">
-        <div className="min-w-0">
-          <h2 id="qhdn-period-heading" className="font-semibold">Học kỳ theo dõi</h2>
-          {dashboardLoading && <p role="status" className="mt-1 flex items-center gap-2 text-sm text-[var(--ojt-muted)]">
-            <RefreshCw size={14} aria-hidden="true" className="motion-safe:animate-spin" />Đang cập nhật dữ liệu…
-          </p>}
-        </div>
-        <div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)] gap-3 min-[460px]:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] lg:w-auto lg:min-w-[24rem]">
-          <AcademicPeriodFilter selection={catalog} layout="grid" controlClassName="qhdn-overview-control" />
-        </div>
-      </section>
-
-      {periodNotice && <p role="status" className="qhdn-overview-notice">{periodNotice}</p>}
-      {catalog.error && <Notice>{catalog.error}</Notice>}
-      {eligibleError && <Notice>Không tải được số sinh viên đủ điều kiện: {eligibleError}.</Notice>}
-      {internshipError && <Notice>Không tải được số sinh viên đang thực tập và đã hoàn thành: {internshipError}.</Notice>}
-
-      <section aria-labelledby="qhdn-metrics-heading" aria-busy={dashboardLoading}>
-        <h2 id="qhdn-metrics-heading" className="qhdn-overview-section-title">Chỉ số OJT</h2>
+      <section aria-label="Chỉ số OJT" aria-busy={dashboardLoading}>
         <dl className="qhdn-overview-metrics">
           {metrics.map(metric => <div key={metric.id} className="ojt-dashboard-panel qhdn-overview-metric" data-attention={metric.attention}>
             <dt>{metric.label}</dt>
@@ -272,6 +254,30 @@ export const QhdnDashboard: React.FC = () => {
           </div>)}
         </dl>
       </section>
+
+      <section aria-labelledby="qhdn-period-heading" className="ojt-dashboard-panel qhdn-overview-toolbar">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[var(--ojt-menu-accent-bg)] text-[var(--ojt-menu-accent-ink)]">
+            <CalendarDays size={18} aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <h2 id="qhdn-period-heading" className="text-sm font-semibold">Học kỳ theo dõi</h2>
+            {dashboardLoading ? (
+              <p role="status" className="mt-0.5 flex items-center gap-1.5 text-xs text-[var(--ojt-muted)]">
+                <RefreshCw size={14} aria-hidden="true" className="shrink-0 motion-safe:animate-spin" />Đang cập nhật dữ liệu…
+              </p>
+            ) : <p className="mt-0.5 text-xs text-[var(--ojt-muted)]">Bộ lọc áp dụng cho cả 5 thẻ số liệu và các biểu đồ.</p>}
+          </div>
+        </div>
+        <div className="grid w-full min-w-0 gap-2 min-[360px]:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] md:max-w-[32rem]">
+          <AcademicPeriodFilter selection={catalog} layout="grid" controlClassName="qhdn-overview-control" />
+        </div>
+      </section>
+
+      {periodNotice && <p role="status" className="qhdn-overview-notice">{periodNotice}</p>}
+      {catalog.error && <Notice>{catalog.error}</Notice>}
+      {eligibleError && <Notice>Không tải được số sinh viên đủ điều kiện: {eligibleError}.</Notice>}
+      {internshipError && <Notice>Không tải được số sinh viên đang thực tập và đã hoàn thành: {internshipError}.</Notice>}
 
       <section aria-labelledby="qhdn-charts-heading" className="ojt-dashboard-charts">
         <h2 id="qhdn-charts-heading" className="qhdn-overview-section-title">Biểu đồ và chỉ tiêu</h2>

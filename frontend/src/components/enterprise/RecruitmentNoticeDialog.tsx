@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AlertCircle, Check, CheckCircle2, Info, ShieldQuestion, Trash2, X } from 'lucide-react';
 import { educationDangerButtonClass, educationDialogBodyClass, educationDialogCloseClass, educationDialogFooterClass, educationDialogHeaderClass, educationDialogPanelClass, educationDialogTitleClass } from '@/components/education/EducationFormUi';
-import { educationPrimaryButtonClass, educationSecondaryButtonClass } from '@/components/education/EducationWorkspaceUi';
+import { educationPrimaryButtonClass, educationSecondaryButtonClass } from '@/utils/education/educationWorkspaceUi';
 
 type Tone = 'warning' | 'success' | 'danger' | 'info';
 interface FeedbackOptions {

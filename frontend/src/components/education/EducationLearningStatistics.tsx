@@ -5,7 +5,7 @@ import type { RetakeClassReport } from '@/types/education/reporting.types';
 import { formatDate, formatNumber } from '@/utils/education/educationDashboard';
 import { EmptyState, ErrorNotice } from './EducationUi';
 import { EducationStatCard } from './EducationStatCard';
-import { educationPanelBodyClass, educationFilterClass, educationInputClass, educationPanelClass, educationSecondaryButtonClass, educationSectionHeaderClass, educationTableHeadClass, educationTableRowClass } from './EducationWorkspaceUi';
+import { educationPanelBodyClass, educationFilterClass, educationInputClass, educationPanelClass, educationSecondaryButtonClass, educationSectionHeaderClass, educationTableHeadClass, educationTableRowClass } from '@/utils/education/educationWorkspaceUi';
 import { educationTableCellClass, educationTableClass, educationTableCodeClass, educationTableHeaderCellClass, educationTableScrollClass } from './EducationTableUi';
 
 interface Props {

@@ -53,7 +53,7 @@ type Board = { items: Student[]; semesters: Semester[]; semesterBoards: Semester
 const canSelectForBulkCoordination = (student: Student) => student.bulkCoordinationBlockedReason === null;
 const cell = 'px-4 py-4 align-middle';
 const filterInput = 'qhdn-page-field truncate';
-const compactAction = 'inline-flex size-9 shrink-0 items-center justify-center rounded-lg border transition disabled:cursor-not-allowed disabled:opacity-50';
+const compactAction = 'qhdn-page-button !size-9 !min-h-0 shrink-0 !p-0';
 
 const statusIcons = { REJECTED: CircleX, ACCEPTED: BadgeCheck, WAITING_RESPONSE: Clock3, NOT_APPLIED: UserRound };
 const coordinationTabs = [
@@ -266,7 +266,7 @@ export default function QhdnOjtCoordination() {
       { Icon: TriangleAlert, label: 'Sinh viên vượt chỉ tiêu', count: companyTotals.overCapacity, tone: 'border-[var(--qhdn-page-danger-line)] bg-[var(--qhdn-page-danger-tint)] text-[var(--ojt-danger)]' },
     ];
 
-  return <div className="qhdn-page">
+  return <div className="qhdn-page qhdn-page--warm">
     <QhdnPageHeader title="Điều phối sinh viên và quản lý thực nhận" description="Theo dõi hồ sơ và phản hồi doanh nghiệp theo từng kỳ OJT; điều phối sinh viên có kết quả xét OJT hợp lệ." />
     {error && <Notice>{error}</Notice>}
     <section aria-label={tab === 'students' ? 'Thống kê trạng thái điều phối' : 'Thống kê chỉ tiêu và thực nhận'}
@@ -387,12 +387,12 @@ export default function QhdnOjtCoordination() {
                   <td className={cell + ' text-right'}>
                     <div className="flex items-center justify-end gap-1.5">
                     {status !== 'ACCEPTED' &&
-                      <button className={compactAction + ' border-[var(--ojt-line)] bg-[var(--ojt-surface)] text-[var(--ojt-danger)] hover:border-[var(--qhdn-page-danger-line)] hover:bg-[var(--qhdn-page-danger-tint)] hover:text-[var(--ojt-danger)]'} disabled={!canCoordinate || busy}
+                      <button type="button" className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-[var(--ojt-line)] bg-transparent text-red-600 hover:border-[var(--qhdn-page-danger-line)] hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-50" disabled={!canCoordinate || busy}
                         aria-label={'Điều phối ' + student.fullName} title={student.coordinationBlockedReason || 'Điều phối sinh viên đến doanh nghiệp'}
                         onClick={() => openCoordination([student])}><ArrowRightLeft size={16} className="shrink-0" aria-hidden="true" /></button>}
                     <button type="button" aria-label={'Xem hồ sơ ' + student.fullName} title="Xem hồ sơ sinh viên và CV"
                       disabled={!student.ojtSemesterId}
-                      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--ojt-line)] bg-[var(--ojt-surface)] text-[var(--ojt-muted)] transition hover:border-[var(--qhdn-panel-accent)] hover:bg-[var(--qhdn-panel-tint)] hover:text-[var(--ojt-accent)] disabled:cursor-not-allowed disabled:opacity-50"
+                      className={compactAction}
                       onClick={() => setDetail(student)}><Eye size={16} /></button>
                     </div>
                   </td>
@@ -468,7 +468,7 @@ export default function QhdnOjtCoordination() {
                     {filteredTaskCompanies.map(company=><button key={company.key} type="button" role="option"
                       aria-selected={String(company.id ?? '') === taskCompanyId}
                       aria-label={`${company.name}${company.isPriorityPartner ? ' · Đối tác ưu tiên' : ''} · Còn ${company.availableSlots} slot`}
-                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-[var(--ojt-muted)] hover:bg-[var(--qhdn-panel-tint)]"
+                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-[var(--ojt-muted)] hover:bg-[var(--enterprise-warm)]"
                       onClick={() => { setTaskCompanyId(String(company.id ?? '')); setTaskCompanyDropdownOpen(false); }}>
                       <span className="min-w-0 flex-1 truncate">{company.name}</span>
                       {company.isPriorityPartner && <Star size={15} className="shrink-0 text-[var(--qhdn-page-priority)]" aria-hidden="true" />}

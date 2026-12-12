@@ -11,9 +11,9 @@ import {
 } from "lucide-react";
 import React from "react";
 import { EducationDialogPortal } from '@/components/education/EducationDialogPortal';
-import { educationDialogBackdropClass, educationDialogPanelClass, educationDialogHeaderClass, educationDialogTitleClass, educationDialogBodyClass, educationDialogFooterClass, educationDialogCloseClass, educationFormSectionClass, educationFormHintClass } from '@/components/education/EducationFormUi';
-import { educationSecondaryButtonClass, educationTableHeadClass, educationTableRowClass } from '@/components/education/EducationWorkspaceUi';
-import { educationTableCellClass, educationTableClass, educationTableCodeClass, educationTableHeaderCellClass, educationTableScrollClass } from '@/components/education/EducationTableUi';
+import { educationDialogBackdropClass, educationDialogPanelClass, educationDialogHeaderClass, educationDialogTitleClass, educationDialogBodyClass, educationDialogFooterClass, educationDialogCloseClass, educationFormSectionClass, educationFormHintClass } from '@/utils/education/educationFormUi';
+import { educationSecondaryButtonClass, educationTableHeadClass, educationTableRowClass } from '@/utils/education/educationWorkspaceUi';
+import { educationTableCellClass, educationTableClass, educationTableCodeClass, educationTableHeaderCellClass, educationTableScrollClass } from '@/utils/education/educationTableUi';
 import { EducationNotice, EmptyState, ErrorNotice, LoadingState } from '@/components/education/EducationUi';
 
 import { PageBanner } from "@/components/common/PageBanner";

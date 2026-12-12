@@ -116,10 +116,16 @@ export function PartnerNotificationsPage({
   const departmentLabel = 'uppercase tracking-wide';
   return <div className={qhdnView ? 'qhdn-page' : enterpriseView ? 'enterprise-screen enterprise-notifications space-y-5 pb-12' : 'space-y-5 pb-12'}>
     {banner ?? <PageBanner title="Thông báo" description={description} badge={badge} variant={bannerVariant} />}
-    {!compactInbox && (<section className="grid gap-3 sm:grid-cols-2" aria-label="Tổng quan thông báo">
-      <div className="flex items-center gap-4 rounded-2xl border border-orange-100 bg-gradient-to-r from-orange-50 to-white p-4 shadow-sm sm:p-5"><span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-white text-orange-600 shadow-sm ring-1 ring-orange-100"><Bell size={22}/></span><div><p className={`text-xs font-semibold text-orange-700 ${departmentLabel}`}>Chưa đọc</p><p className="mt-0.5 text-2xl font-extrabold tabular-nums text-slate-900">{data?.unreadCount ?? '—'}</p></div><span className="ml-auto hidden text-sm text-slate-500 sm:block">Thông báo cần bạn xem</span></div>
-      <div className="flex items-center gap-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5"><span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-blue-50 text-blue-700"><MailOpen size={22}/></span><div><p className={`text-xs font-semibold text-slate-500 ${departmentLabel}`}>Tổng thông báo</p><p className="mt-0.5 text-2xl font-extrabold tabular-nums text-slate-900">{data?.total ?? '—'}</p></div><span className="ml-auto hidden text-sm text-slate-500 sm:block">Toàn bộ hộp thư</span></div>
-    </section>)}
+    <dl aria-label="Tổng quan thông báo" className="partner-stat-grid grid-cols-1 min-[380px]:grid-cols-2">
+      <div className="partner-stat-card" data-priority="true">
+        <dt className="text-xs font-semibold text-[var(--ojt-menu-accent-ink)]">Chưa đọc</dt>
+        <dd className="enterprise-metric-value mt-0.5 text-[var(--ojt-menu-accent-ink)]">{data?.unreadCount ?? '—'}</dd>
+      </div>
+      <div className="partner-stat-card">
+        <dt className="text-xs font-medium text-[var(--ojt-muted)]">Tổng thông báo</dt>
+        <dd className="enterprise-metric-value mt-0.5 text-[var(--ojt-accent)]">{data?.total ?? '—'}</dd>
+      </div>
+    </dl>
     <section aria-label="Danh sách thông báo" className={qhdnView ? 'qhdn-page-panel' : enterpriseView ? 'enterprise-screen-panel overflow-clip' : 'overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-sm'}>
       <div className={qhdnView ? 'qhdn-page-toolbar' : enterpriseView ? 'border-b border-[var(--ojt-line)] p-4 sm:p-5' : 'border-b border-slate-100 bg-gradient-to-r from-slate-50 via-white to-orange-50/40 px-5 py-5 sm:px-6'}>
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -128,10 +134,6 @@ export function PartnerNotificationsPage({
             {!compactInbox && <p className={`order-first text-xs font-bold text-orange-700 ${departmentLabel}`}>Hộp thư {badge}</p>}
             <p className="mt-1 text-sm text-slate-600">Theo dõi các cập nhật gửi đến tài khoản của bạn.</p>
           </div>
-          {compactInbox ? <dl className={`flex flex-wrap gap-x-4 gap-y-1 rounded-lg border px-3 py-2 text-xs tabular-nums ${qhdnView ? 'border-[var(--qhdn-panel-accent)] bg-[var(--ojt-surface)]' : 'border-[var(--enterprise-warm-line)] bg-[var(--enterprise-warm)]'}`}>
-            <div className="flex items-baseline gap-1 text-[var(--ojt-menu-accent-ink)]"><dt className="order-2">chưa đọc</dt><dd className="text-base font-extrabold">{data?.unreadCount ?? '—'}</dd></div>
-            <div className="flex items-baseline gap-1 text-[var(--ojt-muted)]"><dt className="order-2">tổng thông báo</dt><dd className="text-base font-extrabold text-[var(--ojt-accent)]">{data?.total ?? '—'}</dd></div>
-          </dl> : <span className="inline-flex items-center gap-1.5 rounded-full border border-orange-100 bg-white px-3 py-1.5 text-xs font-semibold text-orange-700"><span className="size-2 rounded-full bg-orange-500" aria-hidden="true"/>{data?.unreadCount ?? '—'} chưa đọc</span>}
         </div>
         <div className={qhdnView ? 'mt-4 grid grid-cols-2 gap-2 md:flex md:flex-wrap md:items-center' : enterpriseView ? 'mt-4 grid grid-cols-2 gap-2 sm:flex sm:items-center' : 'mt-4 flex flex-col gap-3 sm:flex-row sm:items-center'}>
           <div className="relative col-span-2 min-w-0 flex-1"><Search size={17} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"/><input aria-label="Tìm thông báo" placeholder="Tìm trong thông báo của trang này..." value={search} onChange={event => setSearch(event.target.value)} className={qhdnView ? 'qhdn-page-field qhdn-page-search' : 'w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3 text-sm text-slate-800 outline-none placeholder:text-slate-400 focus:border-orange-400 focus:ring-2 focus:ring-orange-100'}/></div>

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { educationPanelClass } from './EducationWorkspaceUi';
+import { educationPanelClass } from '@/utils/education/educationWorkspaceUi';
 
 const tones = {
   orange: { surface: 'from-orange-50/80', icon: 'border-orange-100 text-orange-600' },

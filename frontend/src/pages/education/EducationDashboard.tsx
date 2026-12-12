@@ -7,7 +7,7 @@ import { useEducationDashboard } from '@/hooks/education/useEducationDashboard';
 import { AlertTriangle, BarChart3, CalendarDays, CheckCircle2, FileDown, Info, PieChart, Users } from 'lucide-react';
 import React from 'react';
 import { EducationLearningStatistics } from '@/components/education/EducationLearningStatistics';
-import { educationPanelBodyClass, educationFilterClass, educationInputClass, educationPanelClass, educationSecondaryButtonClass, educationSectionHeaderClass } from '@/components/education/EducationWorkspaceUi';
+import { educationPanelBodyClass, educationFilterClass, educationInputClass, educationPanelClass, educationSecondaryButtonClass, educationSectionHeaderClass } from '@/utils/education/educationWorkspaceUi';
 
 export const EducationDashboard: React.FC = () => {
   const { academicYears, selectedYear, selectedPeriod, setSelectedPeriod, majors, selectedMajor, setSelectedMajor, exporting, filtersLoading, dashboardLoading, supportProposalLoading, supportProposalError, supportProposalData, supportPeriod, supportPeriods, setSupportPeriodId, handleRefresh, dashboardWarning, filtersError, dashboardError, filteredPeriods, totalStudents, eligibleStudents, ineligibleStudents, assessedStudents, periodStatistics, handleYearChange, handleExport } = useEducationDashboard();

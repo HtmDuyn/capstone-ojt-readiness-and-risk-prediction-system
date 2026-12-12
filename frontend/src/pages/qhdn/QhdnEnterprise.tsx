@@ -228,7 +228,7 @@ export default function QhdnEnterpriseManagement() {
     setRecruiting("");
   };
   return (
-    <div className="qhdn-page">
+    <div className="qhdn-page qhdn-page--warm">
 
       <QhdnPageHeader
         title="Doanh nghiệp & Tuyển dụng"
@@ -540,9 +540,7 @@ export default function QhdnEnterpriseManagement() {
                           <td role="cell" data-label="Thao tác" className={cell + " text-right"}>
                             <div className="flex items-center justify-end gap-1.5">
                             <button
-                              className={
-                                workflowSecondary + " !h-9 !w-9 !rounded-lg !p-0"
-                              }
+                              className="qhdn-page-button !size-9 !min-h-0 !p-0"
                               aria-label={"Xem chi tiết doanh nghiệp " + c.name}
                               title="Xem chi tiết doanh nghiệp"
                               onClick={() =>

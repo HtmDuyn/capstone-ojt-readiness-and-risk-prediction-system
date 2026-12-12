@@ -118,8 +118,8 @@ export function QhdnEnterpriseImportModal({ isOpen, onClose, onImported, mode = 
   {error&&<div role="alert" className="mb-4"><Notice>{error}</Notice></div>}
   {!preview?<form onSubmit={check} className="space-y-5">
    {mode==='file'?<div className="space-y-4">
-    <div className="flex flex-wrap items-start justify-between gap-3 rounded-xl bg-blue-50 p-4">
-     <div className="max-w-lg space-y-2 text-sm leading-relaxed text-blue-800">
+    <div className="flex flex-wrap items-start justify-between gap-3 rounded-xl bg-[var(--enterprise-warm)] p-4">
+     <div className="max-w-lg space-y-2 text-sm leading-relaxed text-[var(--ojt-menu-accent-ink)]">
       <p>Ba cột bắt buộc là <strong>Tên Doanh nghiệp, Người liên hệ, email</strong>. Tên người liên hệ cũng là tên người nhận tài khoản. File mẫu có thêm <strong>Số điện thoại, Địa chỉ, Lĩnh vực, Loại doanh nghiệp</strong>.</p>
       <p>Nhập Ưu tiên hoặc Tiêu chuẩn vào cột Loại doanh nghiệp. Ô trống mặc định là Tiêu chuẩn. Tối đa 500 doanh nghiệp mỗi lần, file tối đa 8 MB. Hệ thống chỉ đọc sheet đầu tiên.</p>
      </div>
@@ -127,7 +127,7 @@ export function QhdnEnterpriseImportModal({ isOpen, onClose, onImported, mode = 
     </div>
     <label className="flex cursor-pointer flex-col items-center gap-3 rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50 p-5 text-center transition hover:border-orange-300"><FileSpreadsheet size={30} className="text-orange-600"/><span className="text-sm font-semibold text-slate-700">Chọn file Excel (.xlsx) hoặc CSV (.csv)</span><input type="file" aria-label="Chọn file danh sách doanh nghiệp" accept=".xlsx,.csv" disabled={busy} onChange={loadFile} className="block max-w-full text-sm text-slate-500 file:mr-3 file:rounded-lg file:border-0 file:bg-white file:px-3 file:py-2 file:font-semibold file:text-orange-700"/>{fileName&&<span className="break-all text-xs text-slate-600">{fileName} · {rows.length} doanh nghiệp hợp lệ</span>}{busy&&<span role="status" className="text-sm text-slate-500">Đang xử lý…</span>}</label>
     {!!rows.length&&rowsTable}
-   </div>:<><p className="rounded-xl bg-blue-50 p-4 text-sm leading-relaxed text-blue-800">Mã doanh nghiệp được tự động sinh khi tạo tài khoản. Bạn chỉ cần nhập tên doanh nghiệp, người phụ trách và email. Doanh nghiệp tự cập nhật hồ sơ sau khi đăng nhập và đổi mật khẩu.</p>
+   </div>:<><p className="rounded-xl bg-[var(--enterprise-warm)] p-4 text-sm leading-relaxed text-[var(--ojt-menu-accent-ink)]">Mã doanh nghiệp được tự động sinh khi tạo tài khoản. Bạn chỉ cần nhập tên doanh nghiệp, người phụ trách và email. Doanh nghiệp tự cập nhật hồ sơ sau khi đăng nhập và đổi mật khẩu.</p>
    <fieldset disabled={busy} className="space-y-4">{rows.map((row,index)=><section key={index} className="space-y-4 rounded-2xl border border-slate-200 p-4 sm:p-5">
     <header className="flex items-center justify-between gap-3"><h3 className="flex items-center gap-2 text-sm font-semibold text-slate-800"><UserPlus size={18} className="text-orange-500"/>Doanh nghiệp {index+1}</h3>{rows.length>1&&<button type="button" aria-label={'Bỏ doanh nghiệp '+(index+1)} className="rounded-lg p-2 text-red-600 hover:bg-red-50" onClick={()=>{setRows(current=>current.filter((_,i)=>i!==index));invalidate();}}><Trash2 size={16}/></button>}</header>
     <div className="grid gap-4 sm:grid-cols-2">

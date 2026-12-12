@@ -12,7 +12,7 @@ import { OjtApplicationDialog } from '@/components/student/OjtApplicationDialog'
 import { ApplicationStatusNotice } from '@/components/student/ApplicationStatusNotice';
 import { studentApplicationState } from '@/utils/student/applicationStatus';
 import { notifyStudent } from '@/utils/student/studentToast';
-import { explainOjtBlockers, workModeText, type Opportunity, type PartnerCompany } from '@/components/student/ojt';
+import { explainOjtBlockers, workModeText, type Opportunity, type PartnerCompany } from '@/utils/student/ojt';
 import type { CV, Page } from '@/types/student/portal';
 import { subscribeVisibleRefresh } from '@/utils/shared/visibleRefresh';
 

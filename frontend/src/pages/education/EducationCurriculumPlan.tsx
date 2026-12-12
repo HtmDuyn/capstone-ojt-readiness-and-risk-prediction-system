@@ -1,8 +1,8 @@
 import { PageBanner } from "@/components/common/PageBanner";
 import { EmptyState, ErrorNotice, LoadingState } from '@/components/education/EducationUi';
-import { educationTableScrollClass, educationTableClass, educationTableHeaderCellClass, educationTableCellClass, educationTableCodeClass } from '@/components/education/EducationTableUi';
+import { educationTableScrollClass, educationTableClass, educationTableHeaderCellClass, educationTableCellClass, educationTableCodeClass } from '@/utils/education/educationTableUi';
 import { CurriculumImportActions } from "@/components/education/CurriculumImportActions";
-import { educationPanelBodyClass, educationFilterClass, educationInputClass, educationPanelClass, educationSectionHeaderClass, educationTableHeadClass, educationTableRowClass } from '@/components/education/EducationWorkspaceUi';
+import { educationPanelBodyClass, educationFilterClass, educationInputClass, educationPanelClass, educationSectionHeaderClass, educationTableHeadClass, educationTableRowClass } from '@/utils/education/educationWorkspaceUi';
 import { curriculumService } from '@/services/educationService';
 import { getAllItems } from "@/services/educationService";
 import type { CurriculumDetail, CurriculumSummary, Major } from '@/types/education/curriculum.types';

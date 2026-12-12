@@ -5,7 +5,6 @@ import { CollapsibleSidebar } from "@/components/partner/CollapsibleSidebar";
 import { useSidebar } from "@/hooks/shared/useSidebar";
 import { PartnerHeader, type PartnerHeaderUserSummary } from "@/components/partner/PartnerHeader";
 import { Footer } from "@/components/common/Footer";
-import '@/components/partner/partnerWorkspace.css';
 import type { NavItem } from "@/types/common.types";
 
 export interface PartnerLayoutProps {
@@ -50,6 +49,7 @@ export const PartnerLayout: React.FC<PartnerLayoutProps> = ({
   return (
     <>
       <div className={`ojt-app-shell relative flex min-h-screen flex-col text-[var(--ojt-ink)] antialiased selection:text-white ${isEnterpriseDashboard ? 'enterprise-dashboard-shell selection:bg-[var(--ojt-accent)]' : 'selection:bg-orange-500'}`}>
+        <div className="app-background" aria-hidden="true" />
 
         {/* Điều hướng Sidebar */}
         <CollapsibleSidebar

@@ -4,7 +4,7 @@ import { RetakeClassProposals } from '@/components/education/RetakeClassProposal
 import { academicReportingService as reports } from '@/services/educationService';
 import type { ReportPeriod } from '@/types/education/reporting.types';
 import { useEducationCacheRefresh } from '@/hooks/education/useEducationCacheRefresh';
-import { educationSecondaryButtonClass } from '@/components/education/EducationWorkspaceUi';
+import { educationSecondaryButtonClass } from '@/utils/education/educationWorkspaceUi';
 import { ErrorNotice } from '@/components/education/EducationUi';
 
 export default function EducationSupportClassDemand() {

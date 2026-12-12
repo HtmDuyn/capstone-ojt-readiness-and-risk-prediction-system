@@ -8,7 +8,7 @@ import {
   Users,
 } from "lucide-react";
 import type { JobMatch } from "@/services/studentService";
-import { explainOjtBlockers, workModeText, type Opportunity } from "./ojt";
+import { explainOjtBlockers, workModeText, type Opportunity } from "@/utils/student/ojt";
 
 const criteria = matchingCriteria;
 export function JobMatchCard({
