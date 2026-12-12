@@ -215,7 +215,7 @@ export const EnterpriseDashboard: React.FC = () => {
                 </Link>
               </dt>
               <dd>
-                <p className="enterprise-metric-value text-[var(--ojt-accent)]">{stat.value ?? '—'}</p>
+                <p className="enterprise-metric-value text-[var(--enterprise-action)]">{stat.value ?? '—'}</p>
                 <p className="mt-1.5 break-words text-xs leading-5 text-[var(--ojt-muted)]">{stat.detail}</p>
               </dd>
             </div>
