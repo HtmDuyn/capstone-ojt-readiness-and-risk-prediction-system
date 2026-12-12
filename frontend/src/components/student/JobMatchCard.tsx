@@ -143,11 +143,6 @@ export function JobMatchCard({
                 )}
               </div>
             ))}
-            {match.blockers.length > 0 && (
-              <p className="text-amber-800">
-                {explainOjtBlockers(match.blockers)}
-              </p>
-            )}
           </div>
         </details>
         <p className="text-xs leading-relaxed text-slate-500">
