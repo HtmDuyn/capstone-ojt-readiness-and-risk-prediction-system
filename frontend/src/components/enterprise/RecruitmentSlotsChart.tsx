@@ -1,16 +1,12 @@
-import { useMemo } from 'react';
-import { DonutChart } from "@/components/common/DonutChart";
-import { BriefcaseBusiness, ChevronRight, Loader2 } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { EnterpriseDonutChart } from "@/components/enterprise/EnterpriseDonutChart";
+import { BriefcaseBusiness } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { RecruitmentPost } from '@/services/enterpriseService';
 
 const palette = [
-  { from: '#547c9a', to: '#345a78' },
-  { from: '#8fb4ce', to: '#6b98b8' },
-  { from: '#c5dce9', to: '#a7c9de' },
-  { from: '#d9e6ef', to: '#c3d6e4' },
-  { from: '#94a3b8', to: '#73859b' },
-  { from: '#e2e8f0', to: '#cbd5e1' },
+  'var(--ojt-chart-strong)', 'var(--ojt-chart-mid)', 'var(--ojt-chart-light)',
+  'var(--ojt-chart-cool)', 'var(--ojt-chart-slate)', 'var(--ojt-chart-soft)',
 ];
 
 export function RecruitmentSlotsChart({ posts, loading, error }: {
@@ -18,6 +14,7 @@ export function RecruitmentSlotsChart({ posts, loading, error }: {
   loading: boolean;
   error: string | null;
 }) {
+  const [tooltipPortal, setTooltipPortal] = useState<HTMLDivElement | null>(null);
   const slots = useMemo(() => {
     const seen = new Set<number>();
     return [...posts].sort((a, b) => a.id - b.id).map(post => ({
@@ -36,50 +33,48 @@ export function RecruitmentSlotsChart({ posts, loading, error }: {
   ] : slots, [slots]);
 
   return (
-    <article className="overflow-hidden rounded-[26px] border border-white/80 bg-white shadow-[0_16px_50px_-36px_rgba(30,41,59,0.45)]">
-      <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-5 sm:px-6">
+    <article className="ojt-dashboard-panel">
+      <div className="ojt-dashboard-heading">
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Tổng quan tuyển dụng</p>
-          <h3 className="mt-1 flex items-center gap-2 text-base font-extrabold text-slate-900">
-            <BriefcaseBusiness className="h-4 w-4 text-slate-500" /> Slot tuyển dụng còn trống
+          <h3 className="flex items-center gap-2 text-base font-semibold">
+            <BriefcaseBusiness aria-hidden="true" className="h-4 w-4 text-[var(--ojt-accent)]" /> Chỗ còn tuyển theo tin
           </h3>
-          <p className="mt-1 text-xs leading-relaxed text-slate-500">Phân bổ số chỗ còn tuyển theo từng tin hiện tại.</p>
         </div>
-        <Link to="/enterprise/jobs" aria-label="Xem tin tuyển dụng" className="rounded-xl bg-slate-50 p-2 text-slate-500 transition hover:bg-slate-100">
-          <ChevronRight className="h-4 w-4" />
-        </Link>
+        <Link to="/enterprise/jobs" aria-label="Xem tin tuyển dụng" className="ojt-dashboard-link">Xem tin</Link>
       </div>
-      <div className="p-5 sm:p-6">
+      <div className="p-4 sm:p-5">
         {loading ? (
-          <div role="status" className="flex min-h-64 items-center justify-center gap-2 text-sm text-slate-500">
-            <Loader2 className="h-5 w-5 animate-spin text-slate-500" /> Đang tải số liệu tuyển dụng…
-          </div>
+          <p role="status" className="ojt-dashboard-message">Đang tải số liệu tuyển dụng…</p>
         ) : error ? (
-          <p role="alert" className="rounded-xl bg-rose-50 p-4 text-sm text-rose-700">Không tải được dữ liệu tuyển dụng.</p>
+          <p role="alert" className="ojt-dashboard-message">Không tải được dữ liệu tuyển dụng.</p>
         ) : (
           <>
-            <div className="relative mx-auto aspect-square w-full max-w-56">
-              <DonutChart segments={segments.map((segment, index) => ({ label: segment.title, value: segment.remaining, color: palette[index].from, gradientTo: palette[index].to }))}
-                innerRadius="66%" appearance="continuous"
-                label={total > 0 ? `Số slot còn trống theo tin tuyển dụng: ${segments.map(segment => `${segment.title}: ${segment.remaining}`).join(', ')}` : 'Chưa có slot tuyển dụng còn trống'} unit="slot">
-                <span className="text-3xl font-semibold tracking-tight tabular-nums text-slate-800">{total.toLocaleString('vi-VN')}</span>
-                <span className="mt-1 text-[10px] font-medium text-slate-400">slot còn trống</span>
-              </DonutChart>
+            <div className="grid grid-cols-[5.75rem_minmax(0,1fr)] items-center gap-3 sm:grid-cols-[6.5rem_minmax(0,1fr)]">
+              <div className="aspect-square w-full">
+                <EnterpriseDonutChart segments={segments.map((segment, index) => ({ label: segment.title, value: segment.remaining, color: palette[index] }))}
+                  tooltipPortal={tooltipPortal} tooltipClassName="ojt-dashboard-chart-tooltip"
+                  innerRadius="66%" appearance="continuous"
+                  label={total > 0 ? `Số chỗ còn tuyển theo tin tuyển dụng: ${segments.map(segment => `${segment.title}: ${segment.remaining}`).join(', ')}` : 'Chưa có chỗ còn tuyển'} unit="chỗ">
+                  <span className="text-xl font-extrabold tracking-tight tabular-nums text-[var(--ojt-accent)] sm:text-2xl">{total.toLocaleString('vi-VN')}</span>
+                  <span className="text-xs font-medium text-[var(--ojt-muted)]">chỗ còn</span>
+                </EnterpriseDonutChart>
+              </div>
+              {total > 0 ? (
+                <ul className="min-w-0 divide-y divide-[var(--ojt-line)]">
+                  {segments.map((segment, index) => (
+                    <li key={segment.id} className="flex min-w-0 items-center gap-2 py-2" title={`${segment.title}: ${segment.remaining} chỗ`}>
+                      <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: palette[index] }} />
+                      <span className="min-w-0 flex-1 break-words text-xs font-medium text-[var(--ojt-muted)]">{segment.title}</span>
+                      <span className="shrink-0 text-xs font-semibold tabular-nums text-[var(--ojt-muted)]">{segment.remaining} chỗ</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="text-xs leading-relaxed text-[var(--ojt-muted)]">Hiện chưa có chỗ còn tuyển.</p>}
             </div>
-            {total > 0 ? (
-              <ul className="mt-3 grid gap-x-3 gap-y-1 sm:grid-cols-2">
-                {segments.map((segment, index) => (
-                  <li key={segment.id} className="flex min-w-0 items-center gap-2 rounded-lg px-2 py-2 hover:bg-slate-50" title={`${segment.title}: ${segment.remaining} slot`}>
-                    <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: palette[index].to }} />
-                    <span className="min-w-0 flex-1 truncate text-xs font-medium text-slate-600">{segment.title}</span>
-                    <span className="shrink-0 text-[11px] font-semibold tabular-nums text-slate-500">{segment.remaining} slot</span>
-                  </li>
-                ))}
-              </ul>
-            ) : <p className="mt-4 text-center text-xs leading-relaxed text-slate-500">Hiện chưa có slot tuyển dụng còn trống.</p>}
-            <div className="mt-5 grid grid-cols-2 gap-3 border-t border-slate-100 pt-4 text-center">
-              <div><p className="text-lg font-bold tabular-nums text-slate-800">{posts.length}</p><p className="mt-0.5 text-[10px] text-slate-500">Tin đang tuyển</p></div>
-              <div className="border-l border-slate-100"><p className="text-lg font-bold tabular-nums text-slate-800">{slots.length}</p><p className="mt-0.5 text-[10px] text-slate-500">Tin còn slot</p></div>
+            {total > 0 && <div ref={setTooltipPortal} data-chart-details="recruitment" className="ojt-dashboard-chart-details" />}
+            <div className="mt-3 grid grid-cols-2 gap-3 border-t border-[var(--ojt-line)] pt-4 text-center">
+              <div><p className="text-xl font-extrabold tabular-nums text-[var(--ojt-accent)]">{posts.length}</p><p className="mt-0.5 text-xs text-[var(--ojt-muted)]">Tin đang tuyển</p></div>
+              <div className="border-l border-[var(--ojt-line)]"><p className="text-xl font-extrabold tabular-nums text-[var(--ojt-accent)]">{slots.length}</p><p className="mt-0.5 text-xs text-[var(--ojt-muted)]">Tin còn chỗ</p></div>
             </div>
           </>
         )}

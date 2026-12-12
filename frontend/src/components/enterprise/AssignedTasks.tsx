@@ -1,6 +1,6 @@
 import { displayTaskTime } from '@/utils/shared/taskTime';
 import { useMemo, useState } from 'react';
-import { CheckCircle2, ChevronDown, ClipboardList, Trash2, Users } from 'lucide-react';
+import { ChevronDown, Trash2, Users } from 'lucide-react';
 import type { InternTask } from '@/types/enterprise/enterpriseTypes';
 
 export const taskStatusLabels = { TODO: 'Chưa làm', DONE: 'Đã xong', OVERDUE: 'Quá hạn' };
@@ -19,13 +19,13 @@ function TaskCard({ items, onDelete }: { items: InternTask[]; onDelete: (task: I
   const overdue = items.filter(item => item.status === 'OVERDUE').length;
   const percent = Math.round(completed * 100 / items.length);
   const students = new Set(items.map(item => item.internId)).size;
-  return <details className="group rounded-2xl border border-slate-200 bg-white" onToggle={event => setExpanded(event.currentTarget.open)}>
-    <summary className="cursor-pointer list-none rounded-2xl p-4 focus-visible:outline-2 focus-visible:outline-orange-500 sm:p-5 [&::-webkit-details-marker]:hidden">
+  return <details className="group border-b border-[var(--ojt-line)] bg-[var(--ojt-surface)] last:border-b-0" onToggle={event => setExpanded(event.currentTarget.open)}>
+    <summary className="cursor-pointer list-none rounded-lg p-4 hover:bg-[var(--enterprise-wash)] focus-visible:outline-2 focus-visible:outline-orange-500 sm:p-5 [&::-webkit-details-marker]:hidden">
       <span className="flex items-center justify-between gap-3">
         <strong className="break-words text-base sm:text-lg">{task.title}</strong>
-        <ChevronDown size={17} className="shrink-0 text-slate-500 transition-transform group-open:rotate-180" />
+        <ChevronDown size={17} className="shrink-0 text-slate-500 motion-safe:transition-transform group-open:rotate-180" />
       </span>
-      <span className="mt-1 block text-sm text-slate-500">Giao: {displayTaskTime(task.createdAt)} · Hạn nộp: {displayTaskTime(task.deadline)}</span>
+      <span className="mt-1 block text-sm text-slate-500">Giao {displayTaskTime(task.createdAt)} <span className="ml-2 inline-block">Hạn nộp {displayTaskTime(task.deadline)}</span></span>
       <span className="mt-1 block break-words text-sm text-slate-600">Người giao: <span className="font-medium text-slate-800">{task.assignedBy}</span></span>
       {task.ojtSemesterName && <span className="mt-1 block text-sm text-slate-600">Đợt OJT: <span className="font-medium">{task.ojtSemesterName}</span></span>}
       <span className="mt-3 flex flex-wrap gap-2">
@@ -70,21 +70,21 @@ export function useAssignedTasks(tasks: InternTask[]) {
 
 export function TaskSummary({groups,ready}:{groups:ReturnType<typeof useAssignedTasks>['groups'];ready:boolean}) {
   const metrics = [
-    {label:'Tổng nhiệm vụ',value:groups.length,icon:ClipboardList,tone:'bg-orange-50 text-orange-700'},
-    {label:'Lượt giao',value:groups.reduce((sum,[,items])=>sum+items.length,0),icon:Users,tone:'bg-blue-50 text-blue-700'},
-    {label:'Đã hoàn thành',value:groups.reduce((sum,[,items])=>sum+items.filter(t=>t.status==='DONE').length,0),icon:CheckCircle2,tone:'bg-emerald-50 text-emerald-700'},
+    {label:'Tổng nhiệm vụ',value:groups.length},
+    {label:'Lượt giao',value:groups.reduce((sum,[,items])=>sum+items.length,0)},
+    {label:'Đã hoàn thành',value:groups.reduce((sum,[,items])=>sum+items.filter(t=>t.status==='DONE').length,0)},
   ];
-  return <dl aria-label="Tổng quan nhiệm vụ" className="grid grid-cols-3 gap-2 sm:gap-4">{metrics.map(({label,value,icon:Icon,tone})=>
-    <div key={label} className="relative rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-5">
-      <dt className="text-xs font-medium text-slate-600 sm:text-sm">{label}<span className={'absolute right-4 top-4 hidden rounded-xl p-2.5 sm:block '+tone}><Icon size={18} aria-hidden="true"/></span></dt>
-      <dd className="mt-2 text-2xl font-semibold tabular-nums text-slate-900">{ready?value:'—'}</dd>
+  return <dl aria-label="Tổng quan nhiệm vụ" className="enterprise-screen-metrics grid-cols-3 rounded-t-2xl !border-t-0">{metrics.map(({label,value}) =>
+    <div key={label} data-priority={label === 'Đã hoàn thành'}>
+      <dt className="text-xs font-medium text-[var(--ojt-muted)]">{label}</dt>
+      <dd className={`enterprise-metric-value mt-0.5 ${label === 'Đã hoàn thành' ? 'text-emerald-700' : 'text-[var(--ojt-accent)]'}`}>{ready ? value : '—'}</dd>
     </div>)}</dl>;
 }
 
 export function AssignedTasks({view,onDelete}:{view:ReturnType<typeof useAssignedTasks>;onDelete:(task:InternTask)=>void}) {
   const {groups}=view;
   return <section aria-label="Nhiệm vụ đã giao" className="space-y-4 p-3 text-slate-900 sm:p-5">
-    <div className="space-y-2.5">{groups.map(([key,items])=><TaskCard key={key} items={items} onDelete={onDelete}/>)}</div>
+    {groups.length > 0 && <div className="overflow-clip rounded-xl border border-[var(--enterprise-card-border)]">{groups.map(([key,items])=><TaskCard key={key} items={items} onDelete={onDelete}/>)}</div>}
     {!groups.length && <p className="py-8 text-center text-sm text-slate-500">Không tìm thấy nhiệm vụ phù hợp.</p>}
   </section>;
 }

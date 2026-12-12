@@ -13,12 +13,11 @@ import {
   UserPlus,
   Users,
 } from "lucide-react";
-import { PageBanner } from "@/components/common/PageBanner";
+import { QhdnPageHeader } from "@/components/qhdn/QhdnPageHeader";
 import { Field, Notice, Pager, errorMessage } from "@/components/qhdn/QhdnUi";
 import {
   AcademicPeriodFilter,
   WorkflowModal,
-  workflowInput,
   workflowPrimary,
   workflowSecondary,
 } from "@/components/qhdn/StudentWorkflowUi";
@@ -45,8 +44,8 @@ import { useQhdnAcademicPeriods } from "@/hooks/qhdn/useQhdnAcademicPeriods";
 import { linkedOjtSemesterId } from "@/utils/qhdn/qhdnAcademicPeriods";
 import { useQhdnCacheRefresh } from '@/hooks/qhdn/useQhdnCacheRefresh';
 
-const cell = "px-5 py-4 align-middle sm:px-6";
-const filterInput = workflowInput + " h-11 min-w-0 truncate";
+const cell = "px-3 py-3 align-middle xl:px-4";
+const filterInput = "qhdn-page-field truncate";
 function StatCard({
   label,
   value,
@@ -63,22 +62,21 @@ function StatCard({
   const content = (
     <>
       <div className="flex items-center justify-between gap-3">
-        <p className="text-xs font-semibold text-slate-500">{label}</p>
-        <span className="rounded-xl border border-orange-100 bg-orange-50 p-2 text-orange-600">
+        <p className="qhdn-page-stat-label">{label}</p>
+        <span className="shrink-0 text-[var(--ojt-accent)]">
           {icon}
         </span>
       </div>
-      <p className="mt-3 text-3xl font-bold text-slate-900">{value}</p>
-      <p className="mt-2 text-xs text-slate-500">{hint}</p>
+      <p className="mt-2"><strong>{value}</strong></p>
+      <p className="qhdn-page-stat-detail mt-1">{hint}</p>
     </>
   );
   const classes =
-    "rounded-2xl border border-slate-100 bg-white p-5 text-left shadow-sm";
+    "qhdn-page-panel qhdn-page-stat";
   return onClick ? (
     <button
-      className={
-        classes + " transition hover:border-orange-300 hover:shadow-md"
-      }
+      type="button"
+      className={classes}
       onClick={onClick}
     >
       {content}
@@ -230,14 +228,13 @@ export default function QhdnEnterpriseManagement() {
     setRecruiting("");
   };
   return (
-    <div className="space-y-5 pb-10">
+    <div className="qhdn-page">
 
-      <PageBanner variant="qhdn"
+      <QhdnPageHeader
         title="Doanh nghiệp & Tuyển dụng"
         description="Theo dõi đối tác, vị trí tuyển dụng và chỉ tiêu tiếp nhận sinh viên trong một nơi."
-        badge="Phòng QHDN"
       />
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <StatCard
           label="Doanh nghiệp liên kết"
           value={loading || error ? "—" : companies.length}
@@ -268,7 +265,7 @@ export default function QhdnEnterpriseManagement() {
           label="Tổng chỉ tiêu"
           value={metricsReady ? totals.capacity : "—"}
           icon={<Users size={20} />}
-          hint={`${totals.count} vị trí · Theo học kỳ đang chọn`}
+          hint={`${totals.count} vị trí trong học kỳ đang chọn`}
         />
         <StatCard
           label="Chỗ còn nhận"
@@ -302,43 +299,43 @@ export default function QhdnEnterpriseManagement() {
         <Notice>Học kỳ chính này chưa liên kết kỳ OJT. Danh mục doanh nghiệp vẫn được giữ; chưa có chỉ tiêu OJT theo kỳ để hiển thị.</Notice>
       )}
       {error && <Notice>{error}</Notice>}
-      <section className="overflow-hidden rounded-3xl border border-slate-100 bg-white shadow-sm">
-          <div className="space-y-5 border-b border-slate-100 p-5 sm:p-6">
-            <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+      <section className="qhdn-page-panel">
+            <div className="qhdn-page-section-heading">
               <div className="min-w-0">
-                <h2 className="text-lg font-bold text-slate-900">
+                <h2 className="text-lg font-bold text-[var(--ojt-ink)]">
                   Danh sách doanh nghiệp liên kết
                 </h2>
-                <p className="mt-1 text-sm text-slate-500">
+                <p className="mt-1 text-sm text-[var(--ojt-muted)]">
                   Chọn doanh nghiệp để xem thông tin liên hệ, vị trí và nhu cầu
                   tiếp nhận.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2 xl:shrink-0">
-                <button type="button" className={workflowSecondary + " h-11 flex-1 whitespace-nowrap sm:flex-none"} onClick={() => setImporting('file')}>
-                  <FileSpreadsheet size={17} />Import danh sách doanh nghiệp
+                <button type="button" className="qhdn-page-button whitespace-nowrap" onClick={() => setImporting('file')}>
+                  <FileSpreadsheet size={17} aria-hidden="true" />Nhập danh sách
                 </button>
                 <button
                   type="button"
-                  className={workflowPrimary + " h-11 flex-1 whitespace-nowrap sm:flex-none"}
+                  className="qhdn-page-button qhdn-page-primary whitespace-nowrap"
                   onClick={() => setImporting('manual')}
                 >
                   <UserPlus size={17} />
-                  Tạo tài khoản doanh nghiệp
+                  Tạo tài khoản
                 </button>
               </div>
             </div>
-            <div className="grid grid-cols-1 items-end gap-4 sm:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-7">
+          <div className="qhdn-page-toolbar space-y-3">
+            <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-7">
               <div className="min-w-0 sm:col-span-2">
                 <Field label="Tìm doanh nghiệp">
                   <div className="relative">
                     <Search
                       size={17}
-                      className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                      className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--ojt-muted)]"
                     />
                     <input
                       aria-label="Tìm doanh nghiệp"
-                      className={filterInput + " pl-10"}
+                      className={filterInput + " qhdn-page-search"}
                       value={search}
                       onChange={(e) => setSearch(e.target.value)}
                       placeholder="Tên, mã, lĩnh vực hoặc email…"
@@ -385,16 +382,16 @@ export default function QhdnEnterpriseManagement() {
                 </select>
               </Field>
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 text-xs leading-5 text-slate-500">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--ojt-line)] pt-3 text-xs leading-5 text-[var(--ojt-muted)]">
               <span>
-                <strong className="font-semibold text-slate-600">
+                <strong className="font-semibold text-[var(--ojt-muted)]">
                   Phạm vi chỉ tiêu:
                 </strong>{" "}
                 {scope}. Chỗ còn nhận chỉ tính vị trí đang mở.
               </span>
               {(search || status || companyType || recruiting) && (
                 <button
-                  className="flex items-center gap-1 font-semibold text-orange-600"
+                  className="flex items-center gap-1 font-semibold text-[var(--ojt-accent)]"
                   onClick={reset}
                 >
                   <Filter size={14} />
@@ -408,20 +405,20 @@ export default function QhdnEnterpriseManagement() {
               </Notice>
             )}
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[1360px] table-fixed text-left text-sm">
+          <div role="region" tabIndex={0} aria-label="Bảng danh sách doanh nghiệp" className="qhdn-page-table-region">
+            <table role="table" className="qhdn-page-partner-table w-full min-w-[1120px] table-fixed text-left text-sm">
               <colgroup>
-                <col className="w-16" />
+                <col className="w-12" />
                 <col className="w-[18%]" />
                 <col className="w-[16%]" />
                 <col className="w-[13%]" />
                 <col className="w-[14%]" />
                 <col className="w-[12%]" />
                 <col className="w-[11%]" />
-                <col />
+                <col className="w-28" />
               </colgroup>
-              <thead className="border-b border-slate-200 bg-slate-50/80 text-[11px] uppercase tracking-wide text-slate-500">
-                <tr>
+              <thead role="rowgroup" className="border-b border-[var(--ojt-line)] text-xs">
+                <tr role="row">
                   {[
                     "STT",
                     "Doanh nghiệp",
@@ -432,13 +429,13 @@ export default function QhdnEnterpriseManagement() {
                     "Trạng thái",
                     "Thao tác",
                   ].map((h, index) => (
-                    <th scope="col" className={'whitespace-nowrap px-5 py-4 font-bold last:text-right sm:px-6 ' + (index === 0 || h === 'Phân loại doanh nghiệp' ? 'text-center' : '')} key={h}>
+                    <th role="columnheader" scope="col" className={'px-3 py-3 font-semibold last:text-right xl:px-4 ' + (index === 0 || h === 'Phân loại doanh nghiệp' ? 'text-center' : '')} key={h}>
                       {h}
                     </th>
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody role="rowgroup" className="divide-y divide-[var(--ojt-line)]">
                 {!loading &&
                   !error &&
                   filtered
@@ -448,14 +445,15 @@ export default function QhdnEnterpriseManagement() {
                         total = positionTotals(roles);
                       return (
                         <tr
+                          role="row"
                           key={c.id}
-                          className="transition hover:bg-orange-50/30"
+                          className="transition hover:bg-[var(--qhdn-panel-tint)]"
                         >
-                          <td className={cell + " text-center tabular-nums text-slate-500"}>{(currentPage - 1) * 10 + index + 1}</td>
-                          <td className={cell}>
+                          <td role="cell" className={cell + " text-center tabular-nums text-[var(--ojt-muted)]"}>{(currentPage - 1) * 10 + index + 1}</td>
+                          <td role="cell" className={cell}>
                             <div className="min-w-0">
                               <button
-                                className="block max-w-full truncate text-left font-bold text-slate-800 hover:text-orange-600"
+                                className="block max-w-full truncate text-left font-bold text-[var(--ojt-ink)] hover:text-[var(--ojt-accent)]"
                                 title={c.name}
                                 onClick={() =>
                                   setSelected({ company: c, tab: "overview" })
@@ -463,39 +461,39 @@ export default function QhdnEnterpriseManagement() {
                               >
                                 {c.name}
                               </button>
-                              <p className="mt-1 truncate text-xs text-slate-500" title={`${c.code} · ${c.industry || "Chưa có lĩnh vực"}`}>
-                                {c.code} · {c.industry || "Chưa có lĩnh vực"}
+                              <p className="mt-1 truncate text-xs text-[var(--ojt-muted)]" title={`${c.code}, ${c.industry || "Chưa có lĩnh vực"}`}>
+                                {c.code}, {c.industry || "Chưa có lĩnh vực"}
                               </p>
                             </div>
                           </td>
-                          <td className={cell + " text-center"}>
+                          <td role="cell" data-label="Phân loại" className={cell + " text-center"}>
                             <EnterpriseClassification isPriorityPartner={c.isPriorityPartner} />
                           </td>
-                          <td className={cell}>
-                            <p className="truncate font-medium text-slate-700" title={c.contactPersonName || undefined}>
+                          <td role="cell" data-label="Liên hệ" className={cell}>
+                            <p className="truncate font-medium text-[var(--ojt-muted)]" title={c.contactPersonName || undefined}>
                               {c.contactPersonName || "Chưa có người liên hệ"}
                             </p>
-                            <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-500">
+                            <p className="mt-1 flex items-center gap-1.5 text-xs text-[var(--ojt-muted)]">
                               <Mail size={12} className="shrink-0" />
                               <span className="truncate" title={c.contactEmail || undefined}>{c.contactEmail || "Chưa có email"}</span>
                             </p>
                           </td>
-                          <td className={cell}>
+                          <td role="cell" data-label="Vị trí tuyển dụng" className={cell}>
                             {ready ? (
                               <button
-                                className="block w-full min-w-0 text-left hover:text-orange-700"
+                                className="block w-full min-w-0 text-left hover:text-[var(--ojt-accent)]"
                                 onClick={() =>
                                   setSelected({ company: c, tab: "positions" })
                                 }
                               >
-                                <span className="font-semibold text-slate-800">
+                                <span className="font-semibold text-[var(--ojt-ink)]">
                                   {total.count} vị trí{" "}
-                                  <span className="ml-1 text-xs font-normal text-slate-500">
-                                    · {total.open} mở
+                                  <span className="ml-1 text-xs font-normal text-[var(--ojt-muted)]">
+                                    ({total.open} đang mở)
                                   </span>
                                 </span>
                                 <p
-                                  className="mt-1 truncate text-xs text-slate-500"
+                                  className="mt-1 truncate text-xs text-[var(--ojt-muted)]"
                                   title={roles.map((p) => p.title).join(", ")}
                                 >
                                   {roles
@@ -508,24 +506,24 @@ export default function QhdnEnterpriseManagement() {
                                 </p>
                               </button>
                             ) : (
-                              <span className="text-slate-400">
+                              <span className="text-[var(--ojt-muted)]">
                                 {positionsLoading
                                   ? "Đang tải…"
                                   : "Chưa tải được"}
                               </span>
                             )}
                           </td>
-                          <td className={cell}>
+                          <td role="cell" data-label="Chỉ tiêu tiếp nhận" className={cell}>
                             {ready ? (
                               <>
-                                <p className="font-bold text-slate-800">
+                                <p className="font-bold text-[var(--ojt-ink)]">
                                   {total.capacity}{" "}
-                                  <span className="text-xs font-normal text-slate-500">
+                                  <span className="text-xs font-normal text-[var(--ojt-muted)]">
                                     sinh viên
                                   </span>
                                 </p>
                                 <p
-                                  className={`mt-1 text-xs font-medium ${c.status === "ACTIVE" && total.available > 0 ? "text-emerald-700" : "text-slate-500"}`}
+                                  className={`mt-1 text-xs font-medium ${c.status === "ACTIVE" && total.available > 0 ? "text-[var(--qhdn-page-success)]" : "text-[var(--ojt-muted)]"}`}
                                 >
                                   {c.status === "ACTIVE"
                                     ? `Còn nhận ${total.available} chỗ`
@@ -533,13 +531,13 @@ export default function QhdnEnterpriseManagement() {
                                 </p>
                               </>
                             ) : (
-                              <span className="text-slate-400">—</span>
+                              <span className="text-[var(--ojt-muted)]">Chưa có dữ liệu</span>
                             )}
                           </td>
-                          <td className={cell}>
+                          <td role="cell" data-label="Trạng thái" className={cell}>
                             <EnterpriseStatus status={c.status} />
                           </td>
-                          <td className={cell + " text-right"}>
+                          <td role="cell" data-label="Thao tác" className={cell + " text-right"}>
                             <div className="flex items-center justify-end gap-1.5">
                             <button
                               className={
@@ -556,8 +554,8 @@ export default function QhdnEnterpriseManagement() {
                             <button
                               type="button"
                               className={workflowSecondary + ' !h-9 !w-9 !shrink-0 !rounded-lg !p-0 ' + (c.status === 'ACTIVE'
-                                ? '!border-rose-200 !text-rose-600 hover:!bg-rose-50'
-                                : '!border-emerald-200 !text-emerald-700 hover:!bg-emerald-50')}
+                                ? '!border-[var(--qhdn-page-danger-line)] !text-[var(--ojt-danger)] hover:!bg-[var(--qhdn-page-danger-tint)]'
+                                : '!border-[var(--qhdn-page-success-line)] !text-[var(--qhdn-page-success)] hover:!bg-[var(--qhdn-page-success-tint)]')}
                               title={c.status === 'ACTIVE' ? 'Khóa tài khoản' : 'Mở khóa tài khoản'}
                               aria-label={(c.status === 'ACTIVE' ? 'Khóa tài khoản ' : 'Mở khóa tài khoản ') + c.name}
                               onClick={() => {
@@ -576,7 +574,7 @@ export default function QhdnEnterpriseManagement() {
             </table>
           </div>
           {(loading || !filtered.length) && (
-            <div className="flex flex-col items-center gap-3 p-12 text-center text-sm text-slate-500">
+            <div className="flex flex-col items-center gap-3 p-12 text-center text-sm text-[var(--ojt-muted)]">
               <Building2 size={30} className="text-slate-300" />
               <p>
                 {loading
@@ -587,7 +585,7 @@ export default function QhdnEnterpriseManagement() {
               </p>
             </div>
           )}
-          <div className="border-t border-slate-100 bg-slate-50/50 px-5 py-4 sm:px-6">
+          <div className="border-t border-[var(--ojt-line)] bg-[var(--ojt-paper)] px-5 py-4 sm:px-6">
             <Pager
               page={currentPage}
               total={filtered.length}
@@ -598,7 +596,7 @@ export default function QhdnEnterpriseManagement() {
           </div>
       </section>
       {accessTask && (
-        <WorkflowModal
+        <WorkflowModal appearance="enterprise"
           title={accessTask.status === 'INACTIVE' ? 'Khóa tài khoản doanh nghiệp' : 'Mở khóa tài khoản doanh nghiệp'}
           subtitle={`${accessTask.company.name} · ${accessTask.company.code}`}
           busy={accessBusy}
@@ -614,7 +612,7 @@ export default function QhdnEnterpriseManagement() {
             <div className="flex justify-end gap-2">
               <button type="button" className={workflowSecondary} disabled={accessBusy} onClick={() => setAccessTask(null)}>Hủy</button>
               <button type="submit" disabled={accessBusy}
-                className={workflowPrimary + (accessTask.status === 'INACTIVE' ? ' !bg-rose-600 hover:!bg-rose-700' : ' !bg-emerald-600 hover:!bg-emerald-700')}>
+                className={workflowPrimary + (accessTask.status === 'INACTIVE' ? ' !bg-[var(--ojt-danger)] hover:!bg-[var(--qhdn-page-danger-hover)]' : ' !bg-[var(--qhdn-page-success)] hover:!bg-[var(--qhdn-page-success-hover)]')}>
                 {accessTask.status === 'INACTIVE' ? <LockKeyhole size={16} /> : <UnlockKeyhole size={16} />}
                 {accessBusy ? 'Đang cập nhật…' : accessTask.status === 'INACTIVE' ? 'Xác nhận khóa' : 'Xác nhận mở khóa'}
               </button>

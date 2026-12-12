@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { PageBanner } from '@/components/common/PageBanner';
+import { EnterpriseScreenHeader } from '@/components/enterprise/EnterpriseScreenHeader';
 import { CandidateDetailModal } from '@/components/enterprise/CandidateDetailModal';
-import { Users, Search, CheckCircle2, XCircle, Eye, Check, X, Loader2, AlertCircle, ChevronLeft, ChevronRight, BriefcaseBusiness } from 'lucide-react';
+import { Users, Search, CheckCircle2, XCircle, Eye, Check, X, Loader2, AlertCircle, ChevronLeft, ChevronRight } from 'lucide-react';
 import { notifyEnterprise } from '@/utils/enterprise/enterpriseToast';
 import { enterpriseService, type EnterpriseCandidateItem, type EnterpriseCandidatePeriod, type EnterpriseAcceptancePreview, type EnterpriseCandidateSummary } from '@/services/enterpriseService';
 import { describeApiError } from '@/services/apiService';
@@ -12,14 +12,15 @@ import { friendlyErrorMessage } from '@/utils/shared/friendlyError';
 import { subscribeVisibleRefresh } from '@/utils/shared/visibleRefresh';
 import { candidateFilterMetadata } from '@/utils/enterprise/candidateFilterMetadata';
 
-const candidateFilterInput = 'h-10 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 outline-none transition focus:border-orange-400 focus:ring-2 focus:ring-orange-100 disabled:bg-slate-50 disabled:text-slate-400';
+const candidateFilterInput = 'h-11 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 outline-none transition focus:border-orange-400 focus:ring-2 focus:ring-orange-100 disabled:bg-slate-50 disabled:text-slate-400';
 const candidateFilterLabel = 'mb-1.5 block text-xs font-semibold text-slate-600';
+const candidateIconAction = 'inline-flex size-10 shrink-0 items-center justify-center bg-transparent transition-opacity enabled:hover:opacity-75 active:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ojt-focus)] disabled:cursor-not-allowed disabled:opacity-40';
 const emptySummary: EnterpriseCandidateSummary = { totalStudents: 0, accepted: 0, rejected: 0, remainingSlots: 0 };
 const candidateCards = [
-  { key: 'totalStudents', label: 'Tổng số sinh viên', icon: Users, tone: 'bg-indigo-50 text-indigo-700' },
-  { key: 'accepted', label: 'Đã nhận', icon: CheckCircle2, tone: 'bg-emerald-50 text-emerald-700' },
-  { key: 'rejected', label: 'Đã từ chối', icon: XCircle, tone: 'bg-rose-50 text-rose-700' },
-  { key: 'remainingSlots', label: 'Slot còn', icon: BriefcaseBusiness, tone: 'bg-orange-50 text-orange-700' },
+  { key: 'totalStudents', label: 'Tổng số sinh viên', valueColor: 'text-[var(--ojt-accent)]' },
+  { key: 'accepted', label: 'Đã nhận', valueColor: 'text-emerald-700' },
+  { key: 'rejected', label: 'Đã từ chối', valueColor: 'text-rose-700' },
+  { key: 'remainingSlots', label: 'Chỉ tiêu còn lại', valueColor: 'text-[var(--ojt-menu-accent-ink)]' },
 ] as const;
 // Chỉ thao tác với hồ sơ còn chờ phản hồi và thuộc lần điều phối mới nhất.
 const eligible = (candidate: EnterpriseCandidateItem) =>
@@ -47,7 +48,7 @@ export const EnterpriseCandidates: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearchTerm,setDebouncedSearchTerm]=useState('');
   const [page, setPage] = useState(1);
-  const [rejection, setRejection] = useState<{ candidateIds: number[]; studentName?: string } | null>(null);
+  const [rejection, setRejection] = useState<{ candidateIds: number[]; profiles: EnterpriseCandidateItem[] } | null>(null);
   const [rejectionReason, setRejectionReason] = useState('');
   const [rejectionError, setRejectionError] = useState('');
   const [rejectionBusy, setRejectionBusy] = useState(false);
@@ -253,20 +254,25 @@ export const EnterpriseCandidates: React.FC = () => {
   const selectable=filteredCandidates.filter(eligible);
   const selected=selectable.filter(candidate=>selectedIds.has(candidate.id));
 
-  const openRejection = (candidateIds: number[], studentName?: string) => {
+  const openRejection = (candidateIds: number[]) => {
     if (decisionBusy || acceptance || rejection || !candidateIds.length) return;
+    const candidatesById = new Map(candidates.map(candidate => [candidate.id, candidate]));
+    if (selectedCandidate) candidatesById.set(selectedCandidate.id, selectedCandidate);
+    const profiles = candidateIds.flatMap(id => {
+      const candidate = candidatesById.get(id);
+      return candidate ? [candidate] : [];
+    }).slice(0, 4);
     setRejectionReason('');
     setRejectionError('');
     setSelectedCandidate(null);
-    setRejection({ candidateIds, studentName });
+    setRejection({ candidateIds, profiles });
   };
 
   const handleDecision = (candidateId: number, decision: 'ACCEPTED' | 'REJECTED') => {
     if (decision === 'ACCEPTED') {
       void previewAcceptance([candidateId], 'single');
     } else {
-      const candidate = selectedCandidate ?? candidates.find(item => item.id === candidateId);
-      openRejection([candidateId], candidate?.student.fullName);
+      openRejection([candidateId]);
     }
   };
 
@@ -313,24 +319,9 @@ export const EnterpriseCandidates: React.FC = () => {
     : undefined;
 
   return (
-    <div className="space-y-6 pb-12">
-      <PageBanner
-        variant="enterprise"
-        title="Hồ sơ sinh viên ứng tuyển"
-        description="Xem xét hồ sơ, tiếp nhận từng sinh viên hoặc xử lý nhiều hồ sơ cùng lúc. Kiểm tra chỉ tiêu trước khi xác nhận."
-        badge="Ứng tuyển OJT"
-      />
-
-      <section aria-label="Thống kê duyệt sinh viên" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {candidateCards.map(({ key, label, icon: Icon, tone }) => (
-          <div key={key} className="min-w-0 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5"
-            title={key === 'remainingSlots' ? 'Tính theo chỉ tiêu dùng chung của kỳ OJT' : undefined}>
-            <span className={`inline-flex size-10 items-center justify-center rounded-xl ${tone}`}><Icon size={20} aria-hidden="true" /></span>
-            <p className="mt-3 text-sm font-medium text-slate-600">{label}</p>
-            <p className="mt-1 text-2xl font-bold tabular-nums text-slate-900 sm:text-3xl">{summary ? summary[key].toLocaleString('vi-VN') : '—'}</p>
-          </div>
-        ))}
-      </section>
+    <div className="enterprise-screen space-y-5 pb-12">
+      <EnterpriseScreenHeader title="Hồ sơ sinh viên ứng tuyển"
+        description="Xem hồ sơ, kiểm tra chỉ tiêu và phản hồi sinh viên." />
 
       {profileError && (
         <div className="p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl text-sm">
@@ -338,32 +329,28 @@ export const EnterpriseCandidates: React.FC = () => {
         </div>
       )}
 
-      <section aria-label="Danh sách hồ sơ ứng tuyển" className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
-      {(selectable.length>0||selectedIds.size>0)&&<div className="flex flex-wrap items-center justify-between gap-3 border-b border-orange-100 bg-orange-50/70 px-4 py-3">
-        <p className="text-sm text-slate-600">Đã chọn <strong>{selectedIds.size}</strong> hồ sơ</p>
-        <div className="flex flex-wrap gap-2">
-          {selectedIds.size > 0 && <button type="button" className={workflowSecondary} disabled={decisionBusy}
-            onClick={() => setSelectedIds(new Set())}>Bỏ chọn</button>}
-          <button type="button" className={workflowSecondary + ' !border-rose-200 !text-rose-700 hover:!bg-rose-50'}
-            disabled={!selectedIds.size || decisionBusy || loading} onClick={() => openRejection([...selectedIds])}>
-            <XCircle size={16} aria-hidden="true" />Từ chối đã chọn
-          </button>
-          <button type="button" className={workflowPrimary} disabled={!selectedIds.size || decisionBusy || loading}
-            onClick={() => previewAcceptance([...selectedIds])}>
-            <CheckCircle2 size={16} aria-hidden="true" />{bulkLoading ? 'Đang kiểm tra…' : 'Nhận đã chọn'}
-          </button>
+      <section aria-labelledby="enterprise-candidate-list" className="enterprise-screen-panel overflow-clip">
+        <div className="px-4 py-4 sm:px-5">
+          <h2 id="enterprise-candidate-list" className="text-lg font-bold tracking-tight">Danh sách hồ sơ</h2>
+          <p className="mt-1 text-sm text-[var(--ojt-muted)]">Tiếp nhận từng sinh viên hoặc xử lý nhiều hồ sơ cùng lúc.</p>
         </div>
-      </div>}
+        <dl aria-label="Thống kê duyệt sinh viên" className="enterprise-screen-metrics grid-cols-2 sm:grid-cols-4">
+          {candidateCards.map(({ key, label, valueColor }) => <div key={key} data-priority={key === 'remainingSlots'}
+            title={key === 'remainingSlots' ? 'Tính theo chỉ tiêu dùng chung của kỳ OJT' : undefined}>
+            <dt className="text-xs font-medium text-[var(--ojt-muted)]">{label}</dt>
+            <dd className={`enterprise-metric-value mt-0.5 ${valueColor}`}>{summary ? summary[key].toLocaleString('vi-VN') : '—'}</dd>
+          </div>)}
+        </dl>
       {/* Tìm theo tên hoặc mã sinh viên, lọc theo năm học, đợt OJT và trạng thái hồ sơ. */}
-      <div role="search" aria-label="Bộ lọc hồ sơ ứng tuyển" className="grid min-w-0 grid-cols-1 gap-3 border-b border-slate-100 bg-slate-50/60 p-4 sm:grid-cols-2 xl:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,1.2fr)]">
-        <div className="min-w-0 sm:col-span-2 xl:col-span-1">
+      <div role="search" aria-label="Bộ lọc hồ sơ ứng tuyển" className="grid min-w-0 grid-cols-1 gap-3 enterprise-screen-toolbar p-4 min-[380px]:grid-cols-2 sm:px-5 xl:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,1.2fr)]">
+        <div className="min-w-0 min-[380px]:col-span-2 xl:col-span-1">
           <label className={candidateFilterLabel} htmlFor="candidate-search">Tìm sinh viên</label>
           <div className="relative">
           <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
             id="candidate-search"
             type="search"
-            placeholder="Họ tên hoặc MSSV..."
+            placeholder="Họ tên hoặc mã sinh viên…"
             className={candidateFilterInput + ' pl-10'}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
@@ -463,6 +450,21 @@ export const EnterpriseCandidates: React.FC = () => {
           </div>
         </div>)}
       </div>}
+      {(selectable.length>0||selectedIds.size>0)&&<div className="flex flex-wrap items-center justify-between gap-3 border-y border-[var(--enterprise-warm-line)] bg-[var(--enterprise-warm)] px-4 py-3">
+        <p className="text-sm text-slate-600">Đã chọn <strong>{selectedIds.size}</strong> hồ sơ</p>
+        <div className="flex flex-wrap gap-2">
+          {selectedIds.size > 0 && <button type="button" className={workflowSecondary} disabled={decisionBusy}
+            onClick={() => setSelectedIds(new Set())}>Bỏ chọn</button>}
+          <button type="button" className={workflowSecondary + ' !border-rose-200 !text-rose-700 hover:!bg-rose-50'}
+            disabled={!selectedIds.size || decisionBusy || loading} onClick={() => openRejection([...selectedIds])}>
+            <XCircle size={16} aria-hidden="true" />Từ chối đã chọn
+          </button>
+          <button type="button" className={workflowPrimary + ' enterprise-screen-primary active:opacity-90'} disabled={!selectedIds.size || decisionBusy || loading}
+            onClick={() => previewAcceptance([...selectedIds])}>
+            <CheckCircle2 size={16} aria-hidden="true" />{bulkLoading ? 'Đang kiểm tra…' : 'Nhận đã chọn'}
+          </button>
+        </div>
+      </div>}
       {periodsError && (
         <p role="alert" className="px-4 py-3 text-xs text-rose-700">{periodsError}</p>
       )}
@@ -471,9 +473,9 @@ export const EnterpriseCandidates: React.FC = () => {
       {loading && candidates.length === 0 && (
         <div className="flex items-center justify-center py-16">
           <div className="flex flex-col items-center gap-3">
-            <Loader2 className="w-8 h-8 text-orange-500 animate-spin" />
+            <Loader2 className="w-8 h-8 text-orange-500 motion-safe:animate-spin" />
             <p className="text-xs text-slate-500 font-medium">
-              Đang tải danh sách ứng viên...
+              Đang tải danh sách ứng viên…
             </p>
           </div>
         </div>
@@ -513,85 +515,85 @@ export const EnterpriseCandidates: React.FC = () => {
       )}
 
       {filteredCandidates.length > 0 && (
-          <div className="overflow-x-auto" aria-busy={loading}>
-            <table className="w-full min-w-[900px] table-fixed text-left text-xs">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider">
-                <tr>
-                  <th className="w-10 px-2 py-3.5 text-center"><input type="checkbox" aria-label="Chọn tất cả hồ sơ có thể duyệt trên trang này" disabled={!selectable.length||decisionBusy||loading} checked={selectable.length>0&&selected.length===selectable.length} ref={node=>{if(node)node.indeterminate=selected.length>0&&selected.length<selectable.length;}} onChange={event=>{const checked=event.target.checked;setSelectedIds(previous=>{const next=new Set(previous);for(const candidate of selectable){if(checked)next.add(candidate.id);else next.delete(candidate.id);}return next;});}}/></th>
-                  <th className="w-16 px-3 py-3.5 text-center">STT</th>
-                  <th className="w-[25%] px-4 py-3.5">Sinh viên</th>
-                  <th className="w-[22%] px-4 py-3.5">Vị trí</th>
-                  <th className="w-[16%] px-4 py-3.5 text-center">Ngày nhận hồ sơ</th>
-                  <th className="w-[14%] px-4 py-3.5 text-center">Trạng thái</th>
-                  <th className="w-[190px] px-3 py-3.5 text-center">Thao tác</th>
+          <div role="region" aria-label="Bảng hồ sơ ứng tuyển" tabIndex={0} className="overflow-x-auto" aria-busy={loading}>
+            <table role="table" className="enterprise-screen-table enterprise-list-table w-full min-w-[830px] table-fixed text-left text-sm">
+              <thead role="rowgroup" className="text-xs font-semibold">
+                <tr role="row">
+                  <th role="columnheader" className="w-10 px-2 py-3.5 text-center"><label className="inline-flex items-center gap-2"><input type="checkbox" aria-label="Chọn tất cả hồ sơ có thể duyệt trên trang này" disabled={!selectable.length||decisionBusy||loading} checked={selectable.length>0&&selected.length===selectable.length} ref={node=>{if(node)node.indeterminate=selected.length>0&&selected.length<selectable.length;}} onChange={event=>{const checked=event.target.checked;setSelectedIds(previous=>{const next=new Set(previous);for(const candidate of selectable){if(checked)next.add(candidate.id);else next.delete(candidate.id);}return next;});}}/><span className="enterprise-mobile-select">Chọn tất cả hồ sơ trên trang</span></label></th>
+                  <th role="columnheader" className="w-16 px-3 py-3.5 text-center">STT</th>
+                  <th role="columnheader" className="w-[25%] px-4 py-3.5">Sinh viên</th>
+                  <th role="columnheader" className="w-[22%] px-4 py-3.5">Vị trí</th>
+                  <th role="columnheader" className="w-[16%] px-4 py-3.5 text-center">Ngày nhận hồ sơ</th>
+                  <th role="columnheader" className="w-[14%] px-4 py-3.5 text-center">Trạng thái</th>
+                  <th role="columnheader" className="w-[156px] px-3 py-3.5 text-center">Thao tác</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 font-medium">
+              <tbody role="rowgroup" className="divide-y divide-slate-100 font-medium">
                 {visibleCandidates.map((c, index) => (
-                  <tr key={c.id} className="hover:bg-slate-50/70 transition-colors">
-                    <td className="px-2 py-4 text-center"><input type="checkbox" aria-label={'Chọn hồ sơ '+c.student.fullName} disabled={!eligible(c)||decisionBusy||loading} checked={eligible(c)&&selectedIds.has(c.id)} onChange={event=>{const checked=event.target.checked;setSelectedIds(previous=>{const next=new Set(previous);if(checked)next.add(c.id);else next.delete(c.id);return next;});}}/></td>
-                    <td className="px-3 py-4 text-center text-slate-400">
+                  <tr key={c.id} role="row" className={selectedIds.has(c.id) ? 'bg-[var(--enterprise-warm)]' : 'hover:bg-slate-50/70'}>
+                    <td role="cell" className="px-2 py-4 text-center"><input type="checkbox" aria-label={'Chọn hồ sơ '+c.student.fullName} disabled={!eligible(c)||decisionBusy||loading} checked={eligible(c)&&selectedIds.has(c.id)} onChange={event=>{const checked=event.target.checked;setSelectedIds(previous=>{const next=new Set(previous);if(checked)next.add(c.id);else next.delete(c.id);return next;});}}/></td>
+                    <td role="cell" className="px-3 py-4 text-center text-slate-400">
                       {(page - 1) * limit + index + 1}
                     </td>
 
-                    <td className="px-4 py-4">
+                    <td role="cell" className="px-4 py-4">
                       <div className="min-w-0">
-                        <div className="truncate font-bold text-slate-900">{c.student.fullName}</div>
+                        <div className="break-words font-bold text-slate-900">{c.student.fullName}</div>
                         <div className="mt-1 truncate text-[11px] text-slate-400">
-                          {c.student.studentCode} · {c.student.programName || c.student.programCode || ''}
+                          {[c.student.studentCode, c.student.programName || c.student.programCode].filter(Boolean).join(' / ')}
                         </div>
                       </div>
                     </td>
 
-                    <td className="px-4 py-4">
+                    <td role="cell" className="px-4 py-4">
                       <div className="break-words text-slate-700">{c.position.title}</div>
                     </td>
 
-                    <td className="px-4 py-4 text-center text-slate-600">
+                    <td role="cell" className="px-4 py-4 text-center text-slate-600">
                       {c.introducedAt ? new Date(c.introducedAt).toLocaleDateString('vi-VN') : '—'}
                     </td>
 
-                    <td className="px-4 py-4 text-center">
+                    <td role="cell" className="px-4 py-4 text-center">
                       <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold ${decisionColor(c.decision)}`}>
                         {decisionLabel(c.decision)}
                       </span>
                       {c.source?.startsWith('QHDN_')&&<p className="mt-1 text-[10px] text-slate-500/90">{c.source==='QHDN_APPLICATION'?'QHDN bổ sung ứng tuyển':'QHDN điều phối'}</p>}
                     </td>
 
-                    <td className="px-3 py-4">
-                      <div className="grid grid-cols-[32px_32px_32px] items-center justify-center gap-1.5">
+                    <td role="cell" className="px-3 py-4 text-center">
+                      <div className="inline-grid grid-cols-[repeat(3,2.5rem)] items-center gap-1.5">
+                        {eligible(c) && (
+                          <button
+                            type="button"
+                            onClick={() => handleDecision(c.id, 'ACCEPTED')}
+                            disabled={decisionBusy || loading}
+                            aria-label={`Tiếp nhận ${c.student.fullName}`}
+                            title="Tiếp nhận"
+                            className={candidateIconAction + ' col-start-1 row-start-1 text-emerald-700'}
+                          >
+                            {singleLoadingId === c.id ? <Loader2 size={16} aria-hidden="true" className="motion-safe:animate-spin" /> : <Check size={16} aria-hidden="true" />}
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => setSelectedCandidate(c)}
                           aria-label={`Xem hồ sơ ${c.student.fullName}`}
                           title="Xem hồ sơ"
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:border-slate-300 hover:bg-slate-100"
+                          className={candidateIconAction + ' col-start-2 row-start-1 text-[var(--ojt-accent)]'}
                         >
-                          <Eye className="h-4 w-4" />
+                          <Eye size={16} aria-hidden="true" />
                         </button>
-                        {c.decision === 'PENDING' && c.isLatestCoordination && c.canRespond !== false && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => handleDecision(c.id, 'ACCEPTED')}
-                              disabled={decisionBusy || loading}
-                              aria-label={`Tiếp nhận ${c.student.fullName}`}
-                              title="Tiếp nhận"
-                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-600 text-white transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
-                            >
-                              {singleLoadingId === c.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDecision(c.id, 'REJECTED')}
-                              disabled={decisionBusy || loading}
-                              aria-label={`Từ chối ${c.student.fullName}`}
-                              title="Từ chối"
-                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-rose-200 bg-rose-50 text-rose-600 transition-colors hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-50"
-                            >
-                              <X className="h-4 w-4" />
-                            </button>
-                          </>
+                        {eligible(c) && (
+                          <button
+                            type="button"
+                            onClick={() => handleDecision(c.id, 'REJECTED')}
+                            disabled={decisionBusy || loading}
+                            aria-label={`Từ chối ${c.student.fullName}`}
+                            title="Từ chối"
+                            className={candidateIconAction + ' col-start-3 row-start-1 text-rose-700'}
+                          >
+                            <X size={16} aria-hidden="true" />
+                          </button>
                         )}
                       </div>
                     </td>
@@ -605,7 +607,7 @@ export const EnterpriseCandidates: React.FC = () => {
       {candidateTotal > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 p-4">
           <span className="text-xs font-medium text-slate-500">
-            Hiển thị {(page - 1) * limit + 1}–{Math.min(page * limit, candidateTotal)} trong {candidateTotal} hồ sơ
+            Hiển thị từ {(page - 1) * limit + 1} đến {Math.min(page * limit, candidateTotal)} trong {candidateTotal} hồ sơ
           </span>
           <div className="flex items-center justify-center space-x-3">
           <button
@@ -634,9 +636,9 @@ export const EnterpriseCandidates: React.FC = () => {
       )}
       </section>
 
-      {acceptance&&acceptanceMode==='single'&&<WorkflowModal title="Xác nhận tiếp nhận sinh viên" subtitle="Rà soát hồ sơ và chỉ tiêu tiếp nhận trước khi hoàn tất." busy={acceptanceBusy} onClose={()=>setAcceptance(null)}>
+      {acceptance&&acceptanceMode==='single'&&<WorkflowModal appearance="enterprise" title="Xác nhận tiếp nhận sinh viên" subtitle="Rà soát hồ sơ và chỉ tiêu tiếp nhận trước khi hoàn tất." busy={acceptanceBusy} onClose={()=>setAcceptance(null)}>
         <form className="space-y-5" onSubmit={event=>{event.preventDefault();void confirmAcceptance();}}>
-          <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5" aria-label="Thông tin tiếp nhận sinh viên">
+          <section className="space-y-5 rounded-2xl border border-[var(--enterprise-card-border)] bg-white p-4 sm:p-5" aria-label="Thông tin tiếp nhận sinh viên">
             <div className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 p-4">
               <div className="min-w-0">
                 <h3 className="font-bold text-slate-900">{acceptanceCandidate?.student.fullName ?? 'Sinh viên'}</h3>
@@ -648,7 +650,7 @@ export const EnterpriseCandidates: React.FC = () => {
               <div className="flex min-h-20 flex-col justify-center rounded-xl border border-slate-200 bg-white p-3.5"><dt className="text-xs font-semibold text-slate-500">Vị trí ứng tuyển</dt><dd className="mt-1 break-words text-sm font-semibold leading-5 text-slate-800">{acceptanceCandidate?.position.title ?? '—'}</dd></div>
               <div className="flex min-h-20 flex-col justify-center rounded-xl border border-slate-200 bg-white p-3.5"><dt className="text-xs font-semibold text-slate-500">Đợt OJT</dt><dd className="mt-1 break-words text-sm font-semibold leading-5 text-slate-800">{acceptance.semesters.map(semester=>semester.name).join(', ') || '—'}</dd></div>
             </dl>
-            {acceptance.semesters.map(semester=><div key={semester.ojtSemesterId} className="rounded-xl border border-slate-200 p-4">
+            {acceptance.semesters.map(semester=><div key={semester.ojtSemesterId} className="rounded-xl border border-[var(--enterprise-card-border)] p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h4 className="text-sm font-semibold text-slate-800">Chỉ tiêu · {semester.name}</h4>
                 <span className={`text-xs font-semibold ${semester.excessCount ? 'text-orange-700' : 'text-emerald-700'}`}>
@@ -661,47 +663,84 @@ export const EnterpriseCandidates: React.FC = () => {
                   { label: 'Đã nhận', value: semester.currentCount },
                   { label: 'Sau khi duyệt', value: semester.afterCount },
                   { label: 'Vượt', value: semester.excessCount },
-                ].map(item=><div key={item.label} className="rounded-lg bg-slate-50 px-3 py-3">
+                ].map(item=><div key={item.label} className="rounded-lg border border-[var(--enterprise-card-border)] bg-slate-50 px-3 py-3">
                   <dt className="text-xs text-slate-500">{item.label}</dt>
-                  <dd className={`mt-1 text-lg font-bold tabular-nums ${item.label==='Vượt'&&item.value?'text-orange-700':'text-slate-900'}`}>{item.value}</dd>
+                  <dd className={`mt-1 text-xl font-extrabold tabular-nums ${item.label==='Vượt'&&item.value?'text-orange-700':'text-[var(--ojt-accent)]'}`}>{item.value}</dd>
                 </div>)}
               </dl>
             </div>)}
           </section>
           {acceptance.overCapacity&&<label className="flex cursor-pointer items-start gap-3 rounded-xl border border-orange-300 bg-orange-50 p-4 text-sm leading-relaxed text-orange-950"><input type="checkbox" className="mt-0.5" checked={allowOverCapacity} disabled={acceptanceBusy} onChange={event=>setAllowOverCapacity(event.target.checked)}/><span>Tôi đồng ý tiếp nhận sinh viên này vượt chỉ tiêu doanh nghiệp.</span></label>}
           {acceptanceError&&<p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{acceptanceError}</p>}
-          <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end">
-            <button type="button" className={workflowSecondary+' min-h-11 px-5'} disabled={acceptanceBusy} onClick={()=>setAcceptance(null)}>Quay lại</button>
-            <button type="submit" className={workflowPrimary+' min-h-11 px-5 shadow-sm'} disabled={acceptanceBusy||(acceptance.overCapacity&&!allowOverCapacity)}>{acceptanceBusy?'Đang tiếp nhận…':acceptance.overCapacity?'Xác nhận nhận vượt chỉ tiêu':'Xác nhận tiếp nhận'}</button>
+          <div className="enterprise-dialog__actions">
+            <button type="button" className="enterprise-dialog__button" disabled={acceptanceBusy} onClick={()=>setAcceptance(null)}>Quay lại</button>
+            <button type="submit" className="enterprise-dialog__button enterprise-dialog__button--primary" disabled={acceptanceBusy||(acceptance.overCapacity&&!allowOverCapacity)}>{acceptanceBusy?'Đang tiếp nhận…':acceptance.overCapacity?'Xác nhận nhận vượt chỉ tiêu':'Xác nhận tiếp nhận'}</button>
           </div>
         </form>
       </WorkflowModal>}
-      {acceptance&&acceptanceMode==='bulk'&&<WorkflowModal wide scrollable title={`Xác nhận tiếp nhận ${acceptance.totalSelected} sinh viên`} busy={bulkLoading} onClose={()=>setAcceptance(null)}>
+      {acceptance&&acceptanceMode==='bulk'&&<WorkflowModal appearance="enterprise" wide scrollable title={`Xác nhận tiếp nhận ${acceptance.totalSelected} sinh viên`} busy={bulkLoading} onClose={()=>setAcceptance(null)}>
         <form className="space-y-4" onSubmit={event=>{event.preventDefault();void confirmAcceptance();}}>
           <p className="text-sm text-slate-600">Chỉ tiêu ban đầu được giữ nguyên. Sinh viên được duyệt nhận sẽ được tính vào số thực nhận của doanh nghiệp.</p>
-          <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-left text-sm"><thead className="bg-slate-50 text-slate-500"><tr>{['Đợt OJT','Chỉ tiêu','Đã nhận','Đang chọn','Sau khi nhận','Vượt chỉ tiêu'].map(label=><th key={label} className="p-2.5">{label}</th>)}</tr></thead><tbody>{acceptance.semesters.map(semester=><tr key={semester.ojtSemesterId} className="border-t border-slate-100"><td className="p-2.5 font-medium">{semester.name}</td><td className="p-2.5 tabular-nums">{semester.capacity}</td><td className="p-2.5 tabular-nums">{semester.currentCount}</td><td className="p-2.5 tabular-nums">{semester.selectedCount}</td><td className="p-2.5 font-semibold tabular-nums">{semester.afterCount}</td><td className={'p-2.5 font-semibold tabular-nums '+(semester.excessCount?'text-orange-700':'text-slate-500')}>{semester.excessCount} sinh viên</td></tr>)}</tbody></table></div>
+          <div className="divide-y divide-[var(--ojt-line)] border-y border-[var(--ojt-line)]">
+            {acceptance.semesters.map(semester => <section key={semester.ojtSemesterId} className="py-3">
+              <h3 className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm font-semibold [overflow-wrap:anywhere]">
+                <span>{semester.name}</span>
+                <span className={semester.excessCount ? 'text-[var(--ojt-warning)]' : 'text-[var(--ojt-muted)]'}>
+                  Vượt chỉ tiêu: <strong className="tabular-nums">{semester.excessCount}</strong> sinh viên
+                </span>
+              </h3>
+              <dl className="grid grid-cols-2 gap-x-3 gap-y-2 sm:grid-cols-4">
+                {[
+                  { label: 'Chỉ tiêu', value: semester.capacity },
+                  { label: 'Đã nhận', value: semester.currentCount },
+                  { label: 'Đang chọn', value: semester.selectedCount },
+                  { label: 'Sau khi nhận', value: semester.afterCount },
+                ].map(({ label, value }) => <div key={label} className="min-w-0">
+                  <dt className="text-xs text-[var(--ojt-muted)]">{label}</dt>
+                  <dd className="text-lg font-bold tabular-nums text-[var(--ojt-accent)]">{value}</dd>
+                </div>)}
+              </dl>
+            </section>)}
+          </div>
           {acceptance.overCapacity&&<label className="flex items-start gap-3 rounded-xl border border-orange-200 bg-orange-50 p-4 text-sm text-orange-900"><input type="checkbox" className="mt-0.5" checked={allowOverCapacity} disabled={bulkLoading} onChange={event=>setAllowOverCapacity(event.target.checked)}/><span>Tôi đồng ý nhận vượt chỉ tiêu theo số lượng chênh lệch hiển thị ở trên.</span></label>}
           {acceptanceError&&<p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{acceptanceError}</p>}
-          <div className="flex justify-end gap-2"><button type="button" className={workflowSecondary} disabled={bulkLoading} onClick={()=>setAcceptance(null)}>Hủy</button><button type="submit" className={workflowPrimary} disabled={bulkLoading||(acceptance.overCapacity&&!allowOverCapacity)}>{bulkLoading?'Đang tiếp nhận…':acceptance.overCapacity?'Đồng ý nhận vượt chỉ tiêu':'Xác nhận tiếp nhận'}</button></div>
+          <div className="enterprise-dialog__actions"><button type="button" className="enterprise-dialog__button" disabled={bulkLoading} onClick={()=>setAcceptance(null)}>Hủy</button><button type="submit" className="enterprise-dialog__button enterprise-dialog__button--primary" disabled={bulkLoading||(acceptance.overCapacity&&!allowOverCapacity)}>{bulkLoading?'Đang tiếp nhận…':acceptance.overCapacity?'Đồng ý nhận vượt chỉ tiêu':'Xác nhận tiếp nhận'}</button></div>
         </form>
       </WorkflowModal>}
-      {rejection && <WorkflowModal scrollable
+      {rejection && <WorkflowModal appearance="enterprise" scrollable
         title={`Từ chối ${rejection.candidateIds.length} hồ sơ`}
-        subtitle={rejection.studentName}
+        subtitle={rejection.candidateIds.length > 1 ? 'Lý do này áp dụng cho tất cả hồ sơ đã chọn.' : undefined}
         busy={rejectionBusy}
         onClose={() => setRejection(null)}>
-        <form onSubmit={submitRejection} className="min-h-0 space-y-4 overflow-y-auto overscroll-contain">
-          {rejection.candidateIds.length > 1 && <p className="text-sm text-slate-600">Lý do này áp dụng cho tất cả hồ sơ đã chọn.</p>}
+        <form onSubmit={submitRejection} className="space-y-4">
+          {rejection.profiles.length > 0 && <section aria-label="Hồ sơ được chọn" className="rounded-lg border border-[var(--enterprise-card-border)] bg-[var(--ojt-paper)] px-3.5 py-1">
+            <ul className="divide-y divide-[var(--ojt-line)]">
+              {rejection.profiles.map(candidate => <li key={candidate.id} className="py-2.5">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+                  <p className="min-w-0 break-words text-sm font-semibold text-[var(--ojt-ink)]">{candidate.student.fullName}</p>
+                  <span className="break-all text-xs tabular-nums text-[var(--ojt-muted)]">{candidate.student.studentCode}</span>
+                </div>
+                <p className="mt-1 break-words text-xs text-[var(--ojt-muted)]">{candidate.position.title}</p>
+                {candidate.recruitmentRound?.name && <p className="mt-0.5 break-words text-xs text-[var(--ojt-muted)]">{candidate.recruitmentRound.name}</p>}
+              </li>)}
+            </ul>
+            {rejection.candidateIds.length > rejection.profiles.length && <p className="border-t border-[var(--ojt-line)] py-2 text-xs font-medium text-[var(--ojt-muted)]">
+              Thêm {rejection.candidateIds.length - rejection.profiles.length} hồ sơ đã chọn
+            </p>}
+          </section>}
           <label className="block space-y-1.5 text-sm font-semibold text-slate-800">
             <span>Lý do từ chối</span>
-            <textarea className={workflowInput} rows={4} required maxLength={300} disabled={rejectionBusy}
+            <textarea className={workflowInput} rows={4} required maxLength={300} disabled={rejectionBusy} aria-describedby="enterprise-rejection-reason-help"
               placeholder="Nhập lý do từ chối…" value={rejectionReason} onChange={event => setRejectionReason(event.target.value)} />
-            <span className="block text-right text-xs font-normal tabular-nums text-slate-500">{rejectionReason.length}/300</span>
+            <span className="flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs font-normal text-[var(--ojt-muted)]">
+              <span id="enterprise-rejection-reason-help">Lý do sẽ được gửi cho ứng viên.</span>
+              <span className="ml-auto tabular-nums">{rejectionReason.length}/300</span>
+            </span>
           </label>
           {rejectionError && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{rejectionError}</p>}
-          <div className="flex flex-wrap justify-end gap-2">
-            <button type="button" className={workflowSecondary} disabled={rejectionBusy} onClick={() => setRejection(null)}>Hủy</button>
-            <button type="submit" className={workflowPrimary + ' !bg-rose-600 hover:!bg-rose-700'} disabled={rejectionBusy || !rejectionReason.trim()}>
+          <div className="enterprise-dialog__actions">
+            <button type="button" className="enterprise-dialog__button" disabled={rejectionBusy} onClick={() => setRejection(null)}>Hủy</button>
+            <button type="submit" className="enterprise-dialog__button enterprise-dialog__button--danger" disabled={rejectionBusy || !rejectionReason.trim()}>
               {rejectionBusy ? 'Đang từ chối…' : 'Xác nhận từ chối'}
             </button>
           </div>

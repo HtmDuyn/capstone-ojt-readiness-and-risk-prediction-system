@@ -113,7 +113,7 @@ export function QhdnEnterpriseImportModal({ isOpen, onClose, onImported, mode = 
    <Pager page={safePage} total={tableRows.length} limit={20} busy={busy} onChange={setPage}/>
   </div>
  );
- return <WorkflowModal wide title={mode==='file'?'Import danh sách doanh nghiệp':'Tạo tài khoản doanh nghiệp'} subtitle={mode==='file'?'Tạo tài khoản hàng loạt từ Excel/CSV và gửi thông tin đăng nhập đến email từng doanh nghiệp.':'Nhập trực tiếp thông tin đối tác, kiểm tra và xác nhận trước khi tạo tài khoản.'} busy={busy} onClose={onClose}>
+ return <WorkflowModal appearance="enterprise" wide title={mode==='file'?'Import danh sách doanh nghiệp':'Tạo tài khoản doanh nghiệp'} subtitle={mode==='file'?'Tạo tài khoản hàng loạt từ Excel/CSV và gửi thông tin đăng nhập đến email từng doanh nghiệp.':'Nhập trực tiếp thông tin đối tác, kiểm tra và xác nhận trước khi tạo tài khoản.'} busy={busy} onClose={onClose}>
   <ol className="mb-5 grid grid-cols-2 gap-2">{[mode==='file'?'Chọn file':'Nhập thông tin','Kiểm tra & xác nhận'].map((label,i)=><li key={label} aria-current={step===i+1?'step':undefined} className={'flex items-center gap-2 rounded-xl p-3 text-xs font-semibold sm:text-sm '+(step===i+1?'bg-orange-50 text-orange-700':'bg-slate-50 text-slate-500')}><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white">{i+1}</span>{label}</li>)}</ol>
   {error&&<div role="alert" className="mb-4"><Notice>{error}</Notice></div>}
   {!preview?<form onSubmit={check} className="space-y-5">

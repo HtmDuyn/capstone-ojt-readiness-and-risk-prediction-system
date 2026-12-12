@@ -110,14 +110,16 @@ export function Table({
   children,
   align = "left",
   leftAlignedHeaders = [],
+  regionLabel,
 }: {
   headers: string[];
   children: ReactNode;
   align?: "left" | "center";
   leftAlignedHeaders?: string[];
+  regionLabel?: string;
 }) {
   return (
-    <div className="overflow-x-auto">
+    <div className="overflow-x-auto" role={regionLabel ? "region" : undefined} aria-label={regionLabel} tabIndex={regionLabel ? 0 : undefined}>
       <table className={`w-full text-sm ${align === "center" ? "text-center" : "text-left"}`}>
         <thead className="border-b bg-slate-50">
           <tr>

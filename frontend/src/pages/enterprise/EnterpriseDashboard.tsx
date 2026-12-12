@@ -1,22 +1,12 @@
 import React, { useEffect, useId, useMemo, useState } from 'react';
 import {
-  Users,
-  CheckCircle2,
-  TrendingUp,
-  ChevronRight,
-  BriefcaseBusiness,
-  ClipboardCheck,
-  Loader2,
-  AlertCircle,
-  AlertTriangle,
-  Clock3,
   CalendarClock,
+  Users,
 } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, LabelList, XAxis, YAxis } from 'recharts';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
 import { useReducedMotion } from '@/hooks/shared/useReducedMotion';
 import { displayTaskTime } from '@/utils/shared/taskTime';
-import { PageBanner } from '@/components/common/PageBanner';
 import {
   enterpriseService,
   type DashboardCandidate,
@@ -72,13 +62,14 @@ export const EnterpriseDashboard: React.FC = () => {
   });
   const [tasksLoading, setTasksLoading] = useState(true);
   const [tasksError, setTasksError] = useState<string | null>(null);
+  const [candidateTooltipPortal, setCandidateTooltipPortal] = useState<HTMLDivElement | null>(null);
   const [dashboardStats, setDashboardStats] = useState(emptyDashboardStats);
   const [recruitmentPosts, setRecruitmentPosts] = useState<RecruitmentPost[]>([]);
   const [pendingCandidates, setPendingCandidates] = useState<DashboardCandidate[]>([]);
   const [statsLoading, setStatsLoading] = useState(true);
   const [statsError, setStatsError] = useState<string | null>(null);
   const reducedMotion = useReducedMotion();
-  const candidateGradientId = `enterprise-status-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  const candidateGradientId = `candidate-gradient-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const [statsRevision, setStatsRevision] = useState(0);
   const [taskRevision, setTaskRevision] = useState(0);
   // Cập nhật tiến độ không cần tải lại thống kê ứng viên và tin tuyển dụng.
@@ -172,10 +163,10 @@ export const EnterpriseDashboard: React.FC = () => {
   const candidateStages = useMemo<CandidateStage[]>(() => [
     { label: 'Chờ duyệt', value: dashboardStats.pendingCandidates },
     {
-      label: 'Đã nhận',
+      label: 'Đang theo dõi',
       value: dashboardStats.activeInterns,
     },
-    { label: 'Đã hoàn thành', value: dashboardStats.completedInterns },
+    { label: 'Đã có điểm OJT', value: dashboardStats.completedInterns },
     { label: 'Đã từ chối', value: dashboardStats.rejectedCandidates },
   ], [dashboardStats]);
   const candidateChartLabel = useMemo(
@@ -183,282 +174,199 @@ export const EnterpriseDashboard: React.FC = () => {
     [candidateStages],
   );
   const statCards = [
-    {
-      label: 'Hồ sơ chờ duyệt',
-      value: profileError ? undefined : summary?.pendingCandidates,
-      detail: 'Ứng viên đang chờ phản hồi',
-      icon: Users,
-      to: '/enterprise/candidates',
-      tone: 'amber',
-    },
-    {
-      label: 'Đã tiếp nhận',
-      value: profileError ? undefined : summary?.activeInterns,
-      detail: 'Đã tiếp nhận và chưa kết thúc thực tập',
-      icon: BriefcaseBusiness,
-      to: '/enterprise/interns',
-      tone: 'emerald',
-    },
-    {
-      label: 'Đã hoàn thành',
-      value: profileError ? undefined : summary?.completedInterns,
-      detail: 'Sinh viên đã được chấm điểm OJT',
-      icon: CheckCircle2,
-      to: '/enterprise/interns',
-      tone: 'indigo',
-    },
-    {
-      label: 'Tin tuyển dụng',
-      value: statsLoading || statsError ? undefined : dashboardStats.totalRecruitmentPosts,
-      detail: `${dashboardStats.publishedRecruitmentPosts} tin đang hiển thị`,
-      icon: BriefcaseBusiness,
-      to: '/enterprise/jobs',
-      tone: 'blue',
-    },
-    {
-      label: 'Vị trí còn trống',
-      value: statsLoading || statsError ? undefined : dashboardStats.remainingPositions,
-      detail: 'Trong các tin đang tuyển',
-      icon: ClipboardCheck,
-      to: '/enterprise/jobs',
-      tone: 'cyan',
-    },
+    { label: 'Hồ sơ chờ duyệt', value: profileError ? undefined : summary?.pendingCandidates,
+      detail: 'Hồ sơ đang chờ phản hồi', to: '/enterprise/candidates' },
+    { label: 'Đang theo dõi', statKey: 'Đã tiếp nhận', value: profileError ? undefined : summary?.activeInterns,
+      detail: 'Đã chấp nhận hoặc phân công, chưa có điểm', to: '/enterprise/interns' },
+    { label: 'Đã có điểm OJT', statKey: 'Đã hoàn thành', value: profileError ? undefined : summary?.completedInterns,
+      detail: 'Có điểm đánh giá đã nộp', to: '/enterprise/interns' },
+    { label: 'Tin tuyển dụng', value: statsLoading || statsError ? undefined : dashboardStats.totalRecruitmentPosts,
+      detail: statsLoading || statsError ? '—' : `${dashboardStats.publishedRecruitmentPosts} tin đang hiển thị`, to: '/enterprise/jobs' },
+    { label: 'Chỗ còn tuyển', statKey: 'Vị trí còn trống', value: statsLoading || statsError ? undefined : dashboardStats.remainingPositions,
+      detail: 'Trong các tin đang tuyển', to: '/enterprise/jobs' },
   ];
-  const statTones: Record<string, string> = {
-    amber: 'bg-amber-50 text-amber-700 ring-amber-100',
-    indigo: 'bg-indigo-50 text-indigo-700 ring-indigo-100',
-    emerald: 'bg-emerald-50 text-emerald-700 ring-emerald-100',
-    blue: 'bg-blue-50 text-blue-700 ring-blue-100',
-    cyan: 'bg-cyan-50 text-cyan-700 ring-cyan-100',
-  };
 
   return (
-    <div className="enterprise-dashboard space-y-6 pb-12">
-      <PageBanner
-        variant="enterprise"
-        title={companyName}
-        breadcrumb={<span className="text-xs font-semibold uppercase tracking-[0.2em] text-cyan-100/80">Tổng quan hoạt động doanh nghiệp</span>}
-        description="Quản lý tiếp nhận sinh viên, vị trí tuyển dụng, tiến độ thực tập và các đầu việc cần xử lý tại một nơi."
-        badge={profile?.status === 'ACTIVE' ? 'Đối tác chính thức' : 'Doanh nghiệp đối tác'}
-      />
-
-      {/* Mỗi thẻ thống kê liên kết đến màn hình xử lý số liệu tương ứng. */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
-        {statCards.map((stat, index) => {
-          const Icon = stat.icon;
-          return (
-            <Link
-              key={stat.label}
-              to={stat.to}
-              data-stat-label={stat.label}
-              style={{ animationDelay: `${80 + index * 70}ms` }}
-              className="enterprise-reveal group relative overflow-hidden rounded-2xl border border-white/70 bg-white p-4 shadow-[0_8px_24px_-16px_rgba(15,23,42,0.35)] transition duration-300 hover:-translate-y-1 hover:border-indigo-100 hover:shadow-lg sm:p-5"
-            >
-              <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-indigo-200 to-transparent opacity-0 transition-opacity group-hover:opacity-100" />
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-500">
-                    {stat.label}
-                  </p>
-                  <p className="mt-3 text-3xl font-black tracking-tight text-slate-900">
-                    {stat.value ?? '—'}
-                  </p>
-                </div>
-                <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1 ${statTones[stat.tone]}`}>
-                  <Icon className="h-5 w-5" />
-                </span>
-              </div>
-              <div className="mt-3 flex items-end justify-between gap-2 text-[10px]">
-                <span className="font-medium leading-relaxed text-slate-500">{stat.detail}</span>
-                <ChevronRight className="mb-0.5 h-4 w-4 shrink-0 text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-orange-500" />
-              </div>
-            </Link>
-          );
-        })}
-      </div>
-
-      <section className="grid items-start gap-5 xl:grid-cols-[minmax(280px,0.82fr)_minmax(0,1.7fr)]">
-        <div className="min-w-0 space-y-5">
-          <RecruitmentSlotsChart posts={recruitmentPosts} loading={statsLoading} error={statsError} />
-          <EnterpriseTaskProgress summary={taskSummary} loading={tasksLoading} error={tasksError} />
+    <div className="enterprise-dashboard min-w-0 space-y-6 pb-4 tabular-nums sm:space-y-7">
+      <header className="rounded-2xl bg-[var(--ojt-banner)] px-5 py-6 text-[var(--ojt-surface)] [background-image:var(--ojt-banner-wash)] sm:px-8 sm:py-8">
+        <h1 className="text-balance break-words text-[1.75rem] font-semibold leading-tight tracking-tight sm:text-4xl">
+          Tổng quan doanh nghiệp
+        </h1>
+        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+          <p className="min-w-0 break-words text-sm font-medium text-[var(--ojt-banner-text)] sm:text-base">{companyName}</p>
+          <span className="rounded-full border border-[var(--ojt-banner-badge-line)] bg-[var(--ojt-banner-badge)] px-2.5 py-1 text-xs text-[var(--ojt-banner-text)]">
+            {profile?.status === 'ACTIVE' ? 'Đối tác chính thức' : 'Doanh nghiệp đối tác'}
+          </span>
         </div>
-        <div className="min-w-0 space-y-5">
-          <article className="enterprise-reveal overflow-hidden rounded-[26px] border border-white/80 bg-white shadow-[0_16px_50px_-36px_rgba(30,41,59,0.45)]" style={{ animationDelay: '100ms' }}>
-            <div className="flex flex-col gap-3 border-b border-slate-100 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-              <div>
-                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-indigo-600">Student status</p>
-                <h2 className="mt-1 flex items-center gap-2 text-base font-extrabold text-slate-900">
-                  <TrendingUp className="h-4 w-4 text-indigo-500" />
-                  Trạng thái tiếp nhận sinh viên
-                </h2>
-                <p className="mt-1 text-xs text-slate-500">Số lượng theo từng giai đoạn xử lý hồ sơ và thực tập.</p>
-              </div>
-              <Link
-                to="/enterprise/candidates"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 transition hover:text-indigo-800"
-              >
-                Quản lý hồ sơ <ChevronRight className="h-4 w-4" />
-              </Link>
+      </header>
+
+      <section aria-labelledby="enterprise-stat-heading">
+        <h2 id="enterprise-stat-heading" className="mb-3 text-lg font-semibold tracking-tight">Chỉ số OJT</h2>
+        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+          {statCards.map(stat => (
+            <div key={stat.statKey ?? stat.label} className="relative min-w-0 rounded-xl border border-[var(--enterprise-card-border)] bg-[var(--ojt-surface)] p-3 last:col-span-2 hover:border-[var(--ojt-focus)] sm:p-4 xl:last:col-span-1">
+              <dt className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                <Link
+                  to={stat.to}
+                  data-stat-label={stat.statKey ?? stat.label}
+                  aria-label={stat.value === undefined ? stat.label : `${stat.label}: ${stat.value}`}
+                  className="flex min-h-10 flex-1 items-center text-xs font-semibold leading-4 text-[var(--ojt-muted)] after:absolute after:inset-0 after:rounded-xl sm:text-sm"
+                >
+                  {stat.label}
+                </Link>
+              </dt>
+              <dd>
+                <p className="enterprise-metric-value text-[var(--ojt-accent)]">{stat.value ?? '—'}</p>
+                <p className="mt-1.5 break-words text-xs leading-5 text-[var(--ojt-muted)]">{stat.detail}</p>
+              </dd>
             </div>
-            <div className="p-5 sm:p-6">
-              {statsLoading ? (
-                <div role="status" className="flex flex-col items-center gap-3 py-8">
-                  <Loader2 className="h-7 w-7 animate-spin text-indigo-500" />
-                  <p className="text-xs font-medium text-slate-500">Đang tải trạng thái sinh viên...</p>
-                </div>
-              ) : statsError ? (
-                <div role="alert" className="rounded-xl bg-rose-50 p-5 text-center">
-                  <AlertCircle className="mx-auto mb-2 h-6 w-6 text-rose-500" />
-                  <p className="text-sm font-medium text-rose-700">{statsError}</p>
-                </div>
-              ) : (
-                <>
-                  <div
-                    role="img"
-                    aria-label={`Biểu đồ cột trạng thái sinh viên: ${candidateChartLabel}`}
-                    className="relative h-64"
-                  >
-                    <ChartContainer config={{ value: { label: 'Sinh viên', color: '#38bdf8' } }} className="h-full w-full aspect-auto">
-                      <BarChart accessibilityLayer data={candidateStages} margin={{ top: 24, right: 8, left: -24, bottom: 8 }}>
+          ))}
+        </dl>
+      </section>
+
+      <section aria-labelledby="enterprise-charts-heading" className="ojt-dashboard-charts">
+        <h2 id="enterprise-charts-heading" className="mb-3 text-lg font-semibold tracking-tight">Biểu đồ và tiến độ</h2>
+        <div className="grid gap-3 lg:grid-cols-2 min-[1440px]:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1fr)]">
+          <article className="ojt-dashboard-panel lg:col-span-2 min-[1440px]:col-span-1">
+            <header className="ojt-dashboard-heading">
+              <div className="min-w-0">
+                <h3 className="text-base font-semibold">Trạng thái ứng viên và thực tập</h3>
+                <p className="mt-1 text-xs text-[var(--ojt-muted)]">Số lượng theo từng nhóm hồ sơ và tiến độ OJT.</p>
+              </div>
+              <Link to="/enterprise/candidates" className="ojt-dashboard-link">Quản lý hồ sơ</Link>
+            </header>
+            {statsLoading ? <p role="status" className="ojt-dashboard-message">Đang tải trạng thái sinh viên…</p>
+              : statsError ? <p role="alert" className="ojt-dashboard-message text-[var(--ojt-danger)]">{statsError}</p>
+              : (
+                <div className="p-4 sm:p-5">
+                  <div role="img" aria-label={`Biểu đồ trạng thái sinh viên: ${candidateChartLabel}`} className="h-56">
+                    <ChartContainer config={{ value: { label: 'Sinh viên', color: 'var(--ojt-chart-strong)' } }} className="h-full w-full aspect-auto">
+                      <BarChart accessibilityLayer layout="vertical" data={candidateStages} margin={{ top: 4, right: 36, left: 0, bottom: 4 }}>
                         <defs>
-                          <linearGradient id={candidateGradientId} x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stopColor="#7dd3fc" />
-                            <stop offset="45%" stopColor="#e0f2fe" />
-                            <stop offset="100%" stopColor="#fed7aa" />
+                          <linearGradient id={candidateGradientId} x1="0" y1="0" x2="1" y2="0">
+                            <stop offset="0%" stopColor="var(--ojt-chart-strong)" />
+                            <stop offset="100%" stopColor="var(--ojt-chart-mid)" />
                           </linearGradient>
                         </defs>
-                        <CartesianGrid vertical={false} stroke="#e0f2fe" strokeDasharray="3 3" />
-                        <XAxis dataKey="label" axisLine={false} tickLine={false} tickMargin={10} interval={0} fontSize={10} />
-                        <YAxis axisLine={false} tickLine={false} allowDecimals={false} />
-                        <ChartTooltip cursor={false} content={<ChartTooltipContent indicator="line" color="#38bdf8" />} />
-                        <Bar dataKey="value" fill={`url(#${candidateGradientId})`} radius={[6, 6, 0, 0]} maxBarSize={48} isAnimationActive={!reducedMotion}>
-                          <LabelList dataKey="value" position="top" className="fill-slate-600 text-xs font-semibold" />
+                        <CartesianGrid horizontal={false} stroke="var(--ojt-line)" />
+                        <XAxis type="number" axisLine={false} tickLine={false} allowDecimals={false} />
+                        <YAxis type="category" dataKey="label" width={108} axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: 'var(--ojt-muted)' }} />
+                        <ChartTooltip cursor={false} portal={candidateTooltipPortal} wrapperStyle={{ pointerEvents: 'none' }}
+                          content={<ChartTooltipContent className="ojt-dashboard-chart-tooltip" color="var(--ojt-chart-strong)" />} />
+                        <Bar dataKey="value" fill={`url(#${candidateGradientId})`} radius={[0, 4, 4, 0]} maxBarSize={20} isAnimationActive={!reducedMotion}>
+                          <LabelList dataKey="value" position="right" className="fill-[var(--ojt-ink)] text-xs font-semibold" />
                         </Bar>
                       </BarChart>
                     </ChartContainer>
                   </div>
-                </>
-              )}
-            </div>
-            {!tasksLoading && !tasksError && (
-              <div className="border-t border-slate-100 bg-slate-50/70 px-5 py-4 sm:px-6">
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="flex items-center gap-2 text-xs font-bold text-slate-800">
-                    <CalendarClock className="h-4 w-4 text-orange-500" />
-                    Việc cần theo dõi
-                  </h3>
-                  <div className="flex items-center gap-3 text-[10px] font-semibold">
-                    <span className={taskSummary.overdue > 0 ? 'text-rose-600' : 'text-slate-500'}>
-                      {taskSummary.overdue} task quá hạn
-                    </span>
-                    <span className="text-amber-600">{taskSummary.dueSoon} sắp đến hạn</span>
-                  </div>
+                  <div ref={setCandidateTooltipPortal} data-chart-details="candidates" className="ojt-dashboard-chart-details" />
                 </div>
-                {taskSummary.attention.length > 0 ? (
-                  <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                    {taskSummary.attention.map(task => {
-                      const dueDate = task.dueAt ?? task.dueDate;
-                      const overdue = task.enterpriseStatus === 'OVERDUE';
-                      return (
-                        <div key={task.id} className="flex min-w-0 items-center gap-2 rounded-xl border border-white bg-white px-3 py-2.5">
-                          <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${overdue ? 'bg-rose-50 text-rose-600' : 'bg-amber-50 text-amber-600'}`}>
-                            {overdue ? <AlertTriangle className="h-4 w-4" /> : <Clock3 className="h-4 w-4" />}
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            <p className="truncate text-[10px] font-bold text-slate-700">{task.name}</p>
-                            <p className="truncate text-[9px] text-slate-400">{task.fullName || 'Sinh viên'}</p>
-                          </div>
-                          <span className={`shrink-0 text-[9px] font-bold ${overdue ? 'text-rose-600' : 'text-amber-600'}`}>
-                            {displayTaskTime(dueDate)}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <p className="rounded-xl border border-white bg-white px-3 py-3 text-[10px] font-medium text-slate-500">
-                    Chưa có task quá hạn hoặc đến hạn trong 7 ngày tới.
-                  </p>
-                )}
-              </div>
-            )}
+              )}
           </article>
-          <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
-            <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4 sm:px-6">
-              <div>
-                <h3 className="font-bold text-slate-900 text-base">Hồ sơ Sinh viên Chờ duyệt</h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Sinh viên đăng ký OJT nguyện vọng vào doanh nghiệp
-                </p>
-              </div>
-              <Link
-                to="/enterprise/candidates"
-                className="text-xs font-semibold text-orange-600 hover:text-orange-700 flex items-center space-x-1"
-              >
-                <span>Xem tất cả</span>
-                <ChevronRight className="w-4 h-4" />
-              </Link>
-            </div>
+          <RecruitmentSlotsChart posts={recruitmentPosts} loading={statsLoading} error={statsError} />
+          <EnterpriseTaskProgress summary={taskSummary} loading={tasksLoading} error={tasksError} />
+        </div>
+      </section>
 
-            <div className="p-5 sm:p-6">
-              {statsLoading ? <p role="status" className="py-6 text-center text-sm text-slate-500">Đang tải danh sách hồ sơ chờ duyệt…</p> : statsError ? <p role="alert" className="rounded-xl bg-rose-50 p-4 text-sm text-rose-700">Không tải được danh sách hồ sơ chờ duyệt.</p> : pendingCandidates.length > 0 ? (
-                <div className="space-y-2">
-                  {pendingCandidates.map((candidate, index) => (
-                    <Link
-                      key={candidate.id}
-                      to="/enterprise/candidates"
-                      className="flex items-center gap-3 rounded-xl border border-slate-100 bg-white px-3 py-2.5 transition hover:border-orange-200 hover:bg-orange-50/40"
-                    >
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-orange-50 text-xs font-bold text-orange-600">
-                        {index + 1}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-bold text-slate-800">
-                          {candidate.fullName}
-                        </p>
-                        <p className="truncate text-xs text-slate-500">
-                          {candidate.studentCode}
-                          {candidate.positionTitle ? ` · ${candidate.positionTitle}` : ''}
+      <section aria-labelledby="enterprise-work-heading">
+        <h2 id="enterprise-work-heading" className="mb-4 text-xl font-semibold tracking-tight">Việc cần xử lý</h2>
+        <div className="grid gap-4 xl:grid-cols-2">
+          <article aria-labelledby="enterprise-candidates-heading" className="ojt-dashboard-panel">
+            <header className="ojt-dashboard-heading gap-y-3 bg-blue-50">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[var(--ojt-surface)] text-[var(--ojt-accent)]">
+                  <Users aria-hidden="true" size={19} />
+                </span>
+                <div className="min-w-0">
+                  <h3 id="enterprise-candidates-heading" className="text-base font-semibold">Hồ sơ chờ duyệt</h3>
+                  {!statsLoading && !statsError && (
+                    <p className="mt-0.5 text-sm text-[var(--ojt-accent)]">
+                      <strong className="text-lg font-extrabold">{dashboardStats.pendingCandidates}</strong> hồ sơ đang chờ
+                    </p>
+                  )}
+                </div>
+              </div>
+              <Link to="/enterprise/candidates" className="inline-flex min-h-11 items-center rounded-lg bg-[var(--ojt-accent)] px-3 text-sm font-semibold text-[var(--ojt-surface)] hover:bg-blue-900">
+                Duyệt hồ sơ
+              </Link>
+            </header>
+            {statsLoading ? (
+              <p role="status" className="ojt-dashboard-message">Đang tải hồ sơ chờ duyệt…</p>
+            ) : statsError ? (
+              <p role="alert" className="ojt-dashboard-message text-[var(--ojt-danger)]">Không tải được danh sách hồ sơ chờ duyệt.</p>
+            ) : pendingCandidates.length ? (
+              <ul className="divide-y divide-[var(--ojt-line)]">
+                {pendingCandidates.map(candidate => (
+                  <li key={candidate.id}>
+                    <Link to="/enterprise/candidates" className="ojt-dashboard-row hover:bg-[var(--ojt-paper)]">
+                      <div className="min-w-0 flex-[1_1_10rem]">
+                        <p className="break-words font-semibold">{candidate.fullName}</p>
+                        <p className="mt-0.5 flex flex-wrap gap-x-3 break-words text-xs text-[var(--ojt-muted)]">
+                          <span>{candidate.studentCode}</span>
+                          {candidate.positionTitle && <span>{candidate.positionTitle}</span>}
                         </p>
                       </div>
-                      <span className="shrink-0 text-right text-[11px] font-semibold text-slate-400">
+                      <span className="text-xs text-[var(--ojt-muted)]">
                         {candidate.introducedAt
                           ? new Date(candidate.introducedAt).toLocaleString('vi-VN', {
-                              day: '2-digit',
-                              month: '2-digit',
-                              hour: '2-digit',
-                              minute: '2-digit',
+                              day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
                             })
                           : 'Mới'}
                       </span>
                     </Link>
-                  ))}
-                  <Link
-                    to="/enterprise/candidates"
-                    className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-orange-500 px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-orange-600"
-                  >
-                    <span>Vào duyệt hồ sơ ngay</span>
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </Link>
-                </div>
-              ) : (
-                <div className="flex flex-col items-center rounded-xl bg-slate-50 px-4 py-7 text-center">
-                  <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-white text-slate-400 shadow-sm">
-                    <CheckCircle2 className="h-5 w-5" />
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="ojt-dashboard-message">Chưa có hồ sơ nào đang chờ duyệt.</p>}
+          </article>
+
+          <article aria-labelledby="enterprise-deadlines-heading" className="ojt-dashboard-panel">
+            <header className="ojt-dashboard-heading gap-y-3 bg-blue-50">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[var(--ojt-surface)] text-[var(--ojt-accent)]">
+                  <CalendarClock aria-hidden="true" size={19} />
+                </span>
+                <h3 id="enterprise-deadlines-heading" className="text-base font-semibold">Nhiệm vụ đến hạn</h3>
+              </div>
+              <Link to="/enterprise/interns" className="ojt-dashboard-link">Xem nhiệm vụ</Link>
+            </header>
+            {tasksLoading ? (
+              <p role="status" className="ojt-dashboard-message">Đang tải nhiệm vụ…</p>
+            ) : tasksError ? (
+              <p role="alert" className="ojt-dashboard-message text-[var(--ojt-danger)]">{tasksError}</p>
+            ) : (
+              <>
+                <div className="flex flex-wrap gap-2 px-4 py-3 text-sm sm:px-5">
+                  <span className={`rounded-md px-2.5 py-1 ${taskSummary.overdue > 0 ? 'bg-[var(--ojt-accent)] text-[var(--ojt-surface)]' : 'bg-[var(--ojt-paper)] text-[var(--ojt-muted)]'}`}>
+                    <strong className="text-base font-extrabold">{taskSummary.overdue}</strong> quá hạn
                   </span>
-                  <p className="text-sm font-semibold text-slate-700">
-                    Hiện chưa có hồ sơ ứng viên nào đang chờ duyệt tiếp nhận.
-                  </p>
-                  <p className="mt-1 text-xs text-slate-400">
-                    Hồ sơ mới đăng ký của sinh viên sẽ tự động hiển thị tại đây.
-                  </p>
+                  <span className="rounded-md bg-[var(--ojt-paper)] px-2.5 py-1 text-[var(--ojt-muted)]">
+                    <strong className="text-base font-extrabold text-[var(--ojt-accent)]">{taskSummary.dueSoon}</strong> sắp đến hạn
+                  </span>
                 </div>
-              )}
-            </div>
-          </div>
+                {taskSummary.attention.length ? (
+                  <ul className="divide-y divide-[var(--ojt-line)] border-t border-[var(--ojt-line)]">
+                    {taskSummary.attention.map(task => (
+                      <li key={task.id} className="ojt-dashboard-row gap-y-2">
+                        <div className="min-w-0 flex-[1_1_10rem]">
+                          <p className="break-words font-medium">{task.name}</p>
+                          <p className="mt-0.5 break-words text-xs text-[var(--ojt-muted)]">{task.fullName || 'Sinh viên'}</p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--ojt-muted)]">
+                          <span className={`rounded-md px-2 py-1 font-medium ${task.enterpriseStatus === 'OVERDUE' ? 'bg-blue-100 text-blue-900' : 'bg-[var(--ojt-paper)]'}`}>
+                            {task.enterpriseStatus === 'OVERDUE' ? 'Quá hạn' : 'Sắp đến hạn'}
+                          </span>
+                          <span className="font-semibold">{displayTaskTime(task.dueAt ?? task.dueDate)}</span>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                ) : <p className="ojt-dashboard-message pt-1">Chưa có nhiệm vụ quá hạn hoặc đến hạn trong 7 ngày tới.</p>}
+              </>
+            )}
+          </article>
         </div>
       </section>
-
     </div>
   );
 };

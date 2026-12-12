@@ -36,7 +36,7 @@ import {
   windowAcceptsPosts,
   windowAllowsPostCreation,
 } from "@/utils/enterprise/recruitment";
-import { useRecruitmentFeedback } from "./RecruitmentNoticeDialog";
+import { useEnterpriseRecruitmentFeedback } from "./EnterpriseRecruitmentNoticeDialog";
 
 interface PositionDraft extends RequirementGroups {
   key: string;
@@ -145,7 +145,7 @@ export function RecruitmentPostDialog({
   const [saving, setSaving] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [validationAttempted, setValidationAttempted] = useState(false);
-  const feedback = useRecruitmentFeedback();
+  const feedback = useEnterpriseRecruitmentFeedback();
   const previousFocus = useRef<HTMLElement | null>(null);
   const [windowId, setWindowId] = useState(
     post?.windowId ??
@@ -319,7 +319,7 @@ export function RecruitmentPostDialog({
       <dialog
         ref={dialog}
         aria-labelledby="recruitment-dialog-title"
-        className="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-1rem)] max-w-4xl overflow-hidden rounded-2xl border-0 p-0 shadow-2xl backdrop:bg-slate-950/50 backdrop:backdrop-blur-sm sm:w-[calc(100%-3rem)]"
+        className="enterprise-dialog max-w-4xl"
         onCancel={(event) => {
           event.preventDefault();
           if (!submitting.current) onClose();
@@ -328,13 +328,10 @@ export function RecruitmentPostDialog({
         <form
           onSubmit={save}
           noValidate
-          className="flex max-h-[min(92dvh,calc(100dvh-2rem))] flex-col"
+          className="enterprise-dialog__frame"
         >
-          <header className="flex shrink-0 items-start justify-between gap-4 border-b border-slate-100 px-5 py-5 sm:px-7">
-            <div>
-              <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-orange-600">
-                Tuyển dụng thực tập
-              </p>
+          <header className="enterprise-dialog__header">
+            <div className="min-w-0">
               <h2
                 id="recruitment-dialog-title"
                 className="text-xl font-bold text-slate-900"
@@ -351,7 +348,7 @@ export function RecruitmentPostDialog({
               disabled={saving}
               onClick={onClose}
               aria-label="Đóng biểu mẫu"
-              className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 disabled:opacity-40"
+              className="enterprise-dialog__button enterprise-dialog__close"
             >
               <X size={20} />
             </button>
@@ -364,10 +361,10 @@ export function RecruitmentPostDialog({
               {submitError}
             </p>
           )}
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          <div className="enterprise-dialog__body">
             <fieldset
               disabled={saving || !canSave}
-              className="min-w-0 space-y-7 px-5 py-5 sm:px-7"
+              className="min-w-0 space-y-7"
             >
               <section className="space-y-3 border-b border-slate-100 pb-5">
                 <label
@@ -394,17 +391,17 @@ export function RecruitmentPostDialog({
                     </option>
                     {windows.map((w) => (
                       <option key={w.id} value={w.id}>
-                        {w.name} · {w.periodCode}{" "}
-                        {!windowAcceptsPosts(w, now) ? "— Chỉ lưu nháp" : ""}
+                        {w.name}{w.periodCode ? ` (${w.periodCode})` : ""}
+                        {!windowAcceptsPosts(w, now) ? " — Chỉ lưu nháp" : ""}
                       </option>
                     ))}
                   </select>
                 )}
                 {selectedWindow && (
-                  <div className="grid gap-2 text-xs text-slate-600 sm:grid-cols-2">
+                  <div className="grid grid-cols-2 gap-x-2 gap-y-2 border-y border-slate-200 py-2.5 text-xs leading-5 tabular-nums text-slate-600">
                     <p>
                       Mở đăng tin:{" "}
-                      <strong>
+                      <strong className="block text-slate-800">
                         {formatRecruitmentDate(
                           selectedWindow.postingStartsAt ??
                             selectedWindow.startsAt,
@@ -413,7 +410,7 @@ export function RecruitmentPostDialog({
                     </p>
                     <p>
                       Hạn công bố tin:{" "}
-                      <strong className="text-orange-800">
+                      <strong className="block text-orange-800">
                         {formatRecruitmentDate(
                           selectedWindow.postingDeadlineAt ??
                             selectedWindow.endsAt,
@@ -423,7 +420,7 @@ export function RecruitmentPostDialog({
                     {selectedWindow.applicationStartsAt && (
                       <p>
                         Sinh viên bắt đầu ứng tuyển:{" "}
-                        <strong>
+                        <strong className="block text-slate-800">
                           {formatRecruitmentDate(
                             selectedWindow.applicationStartsAt,
                           )}
@@ -433,7 +430,7 @@ export function RecruitmentPostDialog({
                     {selectedWindow.resultsEndsAt && (
                       <p>
                         Hạn hoàn tất phản hồi:{" "}
-                        <strong>
+                        <strong className="block text-slate-800">
                           {formatRecruitmentDate(selectedWindow.resultsEndsAt)}
                         </strong>
                       </p>
@@ -867,18 +864,18 @@ export function RecruitmentPostDialog({
               </section>
             </fieldset>
           </div>
-          <footer className="shrink-0 space-y-3 border-t border-slate-100 bg-white px-5 py-4 sm:px-7">
+          <footer className="enterprise-dialog__footer">
             <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
               <p className="flex items-center gap-1.5 text-xs text-slate-500">
                 <Eye size={14} />
                 Sinh viên chỉ thấy tin đã công bố.
               </p>
-              <div className="flex justify-end gap-3">
+              <div className="enterprise-dialog__actions">
                 <button
                   type="button"
                   disabled={saving}
                   onClick={onClose}
-                  className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 disabled:opacity-40"
+                  className="enterprise-dialog__button"
                 >
                   Hủy
                 </button>
@@ -887,12 +884,12 @@ export function RecruitmentPostDialog({
                   name="status"
                   value="DRAFT"
                   disabled={saving || !canSave}
-                  className="flex items-center gap-2 rounded-xl border border-orange-200 px-4 py-2.5 text-sm font-semibold text-orange-700 hover:bg-orange-50 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="enterprise-dialog__button"
                 >
                   {saving ? (
-                    <Loader2 size={17} className="animate-spin" />
+                    <Loader2 size={17} className="motion-safe:animate-spin" />
                   ) : (
-                    <Save size={17} />
+                    <Save size={17} className="hidden sm:block" />
                   )}
                   Lưu nháp
                 </button>
@@ -901,12 +898,12 @@ export function RecruitmentPostDialog({
                   name="status"
                   value="PUBLISHED"
                   disabled={saving || !canSave || !accepts}
-                  className="flex items-center gap-2 rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="enterprise-dialog__button enterprise-dialog__button--primary"
                 >
                   {saving ? (
-                    <Loader2 size={17} className="animate-spin" />
+                    <Loader2 size={17} className="motion-safe:animate-spin" />
                   ) : (
-                    <Check size={17} />
+                    <Check size={17} className="hidden sm:block" />
                   )}
                   Công bố
                 </button>

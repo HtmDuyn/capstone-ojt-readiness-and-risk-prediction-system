@@ -59,11 +59,11 @@ function CvDocument({ studentId, cv, label }: { studentId: number; cv: QhdnStude
       </div></div>
       <div className="flex flex-wrap gap-2">
         <button type="button" className={workflowSecondary + ' !rounded-lg !px-3 !py-2 !text-xs'} aria-expanded={preview} onClick={() => setPreview(value => !value)}><Eye size={14} />{preview ? 'Ẩn CV' : 'Xem CV'}</button>
-        <button type="button" className={workflowSecondary + ' !rounded-lg !px-3 !py-2 !text-xs'} disabled={downloading} onClick={download}>{downloading ? <LoaderCircle size={14} className="animate-spin" /> : <Download size={14} />}Tải CV</button>
+        <button type="button" className={workflowSecondary + ' !rounded-lg !px-3 !py-2 !text-xs'} disabled={downloading} onClick={download}>{downloading ? <LoaderCircle size={14} className="motion-safe:animate-spin" /> : <Download size={14} />}Tải CV</button>
       </div>
     </div>
     {error && <Notice>{error}</Notice>}
-    {preview && loading && <p role="status" className="flex items-center gap-2 py-4 text-sm text-slate-500"><LoaderCircle size={16} className="animate-spin" />Đang tải CV…</p>}
+    {preview && loading && <p role="status" className="flex items-center gap-2 py-4 text-sm text-slate-500"><LoaderCircle size={16} className="motion-safe:animate-spin" />Đang tải CV…</p>}
     {preview && url && <><iframe title={label + ' của sinh viên'} src={url} className="h-[60vh] min-h-80 w-full rounded-lg border border-slate-200" /><p className="text-xs text-slate-500">Nếu trình duyệt không hiển thị PDF, chọn “Tải CV” để mở file.</p></>}
   </article>;
 }
@@ -88,8 +88,8 @@ export function StudentProfileModal({ studentId, ojtSemesterId, fullName, histor
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [studentId, ojtSemesterId]);
-  return <WorkflowModal wide scrollable title="Chi tiết hồ sơ sinh viên" subtitle={fullName} onClose={onClose}>
-    {loading && <p role="status" className="flex items-center justify-center gap-2 py-12 text-sm text-slate-500"><LoaderCircle size={18} className="animate-spin" />Đang tải hồ sơ sinh viên…</p>}
+  return <WorkflowModal appearance="enterprise" wide scrollable title="Chi tiết hồ sơ sinh viên" subtitle={fullName} onClose={onClose}>
+    {loading && <p role="status" className="flex items-center justify-center gap-2 py-12 text-sm text-slate-500"><LoaderCircle size={18} className="motion-safe:animate-spin" />Đang tải hồ sơ sinh viên…</p>}
     {error && <Notice>{error}</Notice>}
     {profile && <div className="min-h-0 max-h-[min(56dvh,32rem)] space-y-4 overflow-y-auto overscroll-contain pr-2">
       <section className="space-y-2"><h3 className="flex items-center gap-2 border-b border-slate-100 pb-2 font-semibold text-slate-800"><UserRound size={17} className="text-orange-600" />Thông tin sinh viên</h3>

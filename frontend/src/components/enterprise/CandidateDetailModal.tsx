@@ -2,7 +2,7 @@ import {RecruitmentRequirements} from '@/components/common/RecruitmentRequiremen
 import { useEffect, useState } from 'react';
 import { CheckCircle2, Download, Eye, FileText, Loader2, RefreshCw, XCircle } from 'lucide-react';
 import { enterpriseService, type EnterpriseCandidateItem } from '@/services/enterpriseService';
-import { WorkflowModal, workflowSecondary } from '@/components/qhdn/StudentWorkflowUi';
+import { WorkflowModal } from '@/components/qhdn/StudentWorkflowUi';
 import { downloadFile } from '@/utils/shared/downloadFile';
 import { friendlyErrorMessage } from '@/utils/shared/friendlyError';
 
@@ -61,12 +61,12 @@ function SubmittedCv({ candidate }: { candidate: EnterpriseCandidateItem }) {
         </div>
       </div>
       {cv && <div className="flex flex-wrap gap-2">
-        <button type="button" className={workflowSecondary} aria-haspopup="dialog" aria-expanded={preview} onClick={() => setPreview(true)}><Eye size={16} />Xem CV</button>
-        <button type="button" className={workflowSecondary} disabled={downloading} onClick={download}>{downloading ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}Tải CV</button>
+        <button type="button" className="enterprise-dialog__button" aria-haspopup="dialog" aria-expanded={preview} onClick={() => setPreview(true)}><Eye size={16} />Xem CV</button>
+        <button type="button" className="enterprise-dialog__button" disabled={downloading} onClick={download}>{downloading ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}Tải CV</button>
       </div>}
     </div>
     {error && <div role="alert" className="space-y-2 rounded-xl bg-rose-50 p-3 text-sm text-rose-700"><p>{error}</p>{preview && <button type="button" onClick={() => setRevision(value => value + 1)} className="inline-flex items-center gap-2 font-semibold"><RefreshCw size={14} />Thử tải lại CV</button>}</div>}
-    {preview && <WorkflowModal fullscreen title={'CV của ' + candidate.student.fullName} subtitle={cv?.fileName} onClose={() => setPreview(false)}
+    {preview && <WorkflowModal appearance="enterprise" fullscreen title={'CV của ' + candidate.student.fullName} subtitle={cv?.fileName} onClose={() => setPreview(false)}
       headerActions={<button type="button" className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-blue-500 disabled:opacity-50" disabled={downloading} onClick={download}>{downloading ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}Tải CV</button>}>
       <div className="flex min-h-0 flex-1 flex-col gap-2">
         {loading && <p role="status" className="flex items-center gap-2 py-4 text-sm text-slate-600"><Loader2 size={16} className="animate-spin" />Đang tải CV…</p>}
@@ -91,10 +91,10 @@ export function CandidateDetailModal({ candidate, busy, decisionLabel, onClose, 
   const canRespond = candidate.decision === 'PENDING' && candidate.isLatestCoordination && candidate.canRespond !== false;
   const skills = submitted?.skills ?? [];
   const profileSkills = candidate.skills ?? [];
-  return <WorkflowModal wide scrollable title={candidate.student.fullName} subtitle={`MSSV: ${candidate.student.studentCode}`} titleClassName="text-xl font-extrabold text-slate-950" busy={busy} onClose={onClose}>
+  return <WorkflowModal appearance="enterprise" wide scrollable title={candidate.student.fullName} subtitle={`MSSV: ${candidate.student.studentCode}`} titleClassName="text-xl font-extrabold text-slate-950" busy={busy} onClose={onClose}>
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain pr-1" data-candidate-content>
-        <div className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-3 rounded-xl border border-[var(--enterprise-card-border)] bg-slate-50/70 p-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="min-w-0"><p className="text-[11px] font-medium text-slate-500">Vị trí ứng tuyển</p><p className="mt-1 break-words text-sm font-bold text-slate-900">{text(candidate.position.title)}</p></div>
           <div><p className="text-[11px] font-medium text-slate-500">Trạng thái</p><p className={`mt-1 text-sm font-bold ${candidate.decision === 'ACCEPTED' ? 'text-emerald-700' : candidate.decision === 'REJECTED' ? 'text-rose-700' : 'text-amber-700'}`}>{decisionLabel}</p></div>
           <div><p className="text-[11px] font-medium text-slate-500">Ngày nộp đơn</p><p className="mt-1 text-sm font-semibold text-slate-800">{dateText(submitted?.appliedAt)}</p></div>
@@ -147,11 +147,11 @@ export function CandidateDetailModal({ candidate, busy, decisionLabel, onClose, 
         {candidate.decision === 'PENDING' && candidate.canRespond === false && <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">Hiện ngoài hạn xét tuyển. Quyết định chỉ được cập nhật trong thời hạn phản hồi.</p>}
         <SubmittedCv candidate={candidate} />
       </div>
-      <footer className="mt-4 flex shrink-0 flex-wrap justify-end gap-2 border-t border-slate-100 pt-4">
+      <footer className="enterprise-dialog__actions mt-4 shrink-0">
         {canRespond ? <>
-          <button type="button" disabled={busy} onClick={() => onDecision('REJECTED')} className="inline-flex items-center justify-center gap-2 rounded-xl bg-rose-50 px-4 py-2.5 text-sm font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50"><XCircle size={16} />Từ chối</button>
-          <button type="button" disabled={busy} onClick={() => onDecision('ACCEPTED')} className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50">{busy ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}Tiếp nhận thực tập OJT</button>
-        </> : <button type="button" className={workflowSecondary} disabled={busy} onClick={onClose}>Đóng</button>}
+          <button type="button" disabled={busy} onClick={() => onDecision('REJECTED')} className="enterprise-dialog__button !text-[var(--enterprise-dialog-danger)]"><XCircle size={16} />Từ chối</button>
+          <button type="button" disabled={busy} onClick={() => onDecision('ACCEPTED')} className="enterprise-dialog__button enterprise-dialog__button--primary">{busy ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}Tiếp nhận thực tập OJT</button>
+        </> : <button type="button" className="enterprise-dialog__button" disabled={busy} onClick={onClose}>Đóng</button>}
       </footer>
     </div>
   </WorkflowModal>;

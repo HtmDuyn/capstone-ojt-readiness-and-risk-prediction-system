@@ -9,6 +9,24 @@ export const recruitmentStatusLabels: Record<RecruitmentPost['status'], string> 
 };
 export const enterprisePeriodLabels = { ACTIVE: 'Đang diễn ra', CLOSED: 'Đã đóng' } as const;
 
+export type RecruitmentDisplayStatus = RecruitmentPost['status'] | 'RECRUITING';
+
+export const recruitmentDisplayStatusLabels: Record<RecruitmentDisplayStatus, string> = {
+  ...recruitmentStatusLabels,
+  PUBLISHED: 'Đã công bố',
+  RECRUITING: 'Đang tuyển',
+};
+
+export function recruitmentDisplayStatus(post: RecruitmentPost, window: RecruitmentWindow | undefined, now: number): RecruitmentDisplayStatus {
+  if (post.status !== 'PUBLISHED') return post.status;
+  if (post.deadlineAt && Date.parse(post.deadlineAt) <= now) return 'CLOSED';
+  if (!window || window.status !== 'OPEN' || window.periodStatus !== 'ACTIVE' || window.resultsFinalizedAt) return 'PUBLISHED';
+
+  const opensAt = Date.parse(window.applicationStartsAt ?? window.startsAt);
+  const closesAt = Date.parse(window.applicationEndsAt ?? window.endsAt);
+  return opensAt <= now && now < closesAt && now < Date.parse(window.endsAt) ? 'RECRUITING' : 'PUBLISHED';
+}
+
 export function windowAllowsPostCreation(window?: RecruitmentWindow) {
   return window?.periodStatus === 'ACTIVE' && window.canCreate === true;
 }

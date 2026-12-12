@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, ChevronLeft, ChevronRight, ClipboardCheck, Eye, FilePenLine, Loader2, LockKeyhole, Pencil, Save, Search, Send } from 'lucide-react';
 import { notifyEnterprise } from '@/utils/enterprise/enterpriseToast';
 import { OjtCertificatePanel } from '@/components/common/OjtCertificateDialog';
-import { PageBanner } from '@/components/common/PageBanner';
-import { StudentDialog } from '@/components/student/StudentDialog';
+import { EnterpriseScreenHeader } from '@/components/enterprise/EnterpriseScreenHeader';
+import { EnterpriseDialog } from '@/components/enterprise/EnterpriseDialog';
 import { InternshipEvaluationDetailsDialog } from '@/components/enterprise/InternshipEvaluationDetailsDialog';
 import { enterpriseService, type EnterpriseInternshipItem, type EnterpriseInternshipTask } from '@/services/enterpriseService';
 import { useEnterprise } from '@/contexts/EnterpriseContext';
@@ -79,10 +79,10 @@ function evaluationState(row: EvaluationRow): 'saved' | 'submitted' | 'missing' 
   return row.status === 'DRAFT' && evaluationAverage(row) !== null ? 'saved' : 'missing';
 }
 
-const inputClass = 'rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:border-orange-400 focus:outline-none focus:ring-2 focus:ring-orange-100 disabled:bg-slate-50 disabled:text-slate-400';
+const inputClass = 'min-h-11 rounded-lg border border-[var(--ojt-line)] bg-white px-3 py-2 text-sm text-slate-700 focus:border-orange-400 focus:outline-none focus:ring-2 focus:ring-orange-100 disabled:bg-slate-50 disabled:text-slate-400';
 const secondaryClass = 'inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50';
 const iconActionClass = secondaryClass + ' !h-9 !w-9 shrink-0 !rounded-lg !p-0';
-const primaryClass = 'inline-flex items-center justify-center gap-2 rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-50';
+const primaryClass = 'inline-flex items-center justify-center gap-2 min-h-11 rounded-lg enterprise-screen-primary px-4 py-2.5 text-sm font-semibold active:opacity-85 disabled:cursor-not-allowed disabled:opacity-50';
 const PAGE_SIZE = 20;
 const emptyCriteria: EvaluationScores['criteria'] = [];
 
@@ -286,48 +286,56 @@ export function EnterpriseEvaluation() {
     } catch (e) { setConfirmationError(errorText(e)); }
   };
 
-  return <div className="space-y-5 pb-10">
-    <PageBanner variant="enterprise" title="Đánh giá kết quả OJT" badge="Chấm điểm OJT"
-      description="Chấm điểm, lưu và chỉnh sửa đánh giá; xác nhận khi hoàn tất để gửi kết quả đến Phòng QHDN." />
+  return <div className="enterprise-screen space-y-5 pb-10">
+    <EnterpriseScreenHeader title="Đánh giá kết quả OJT"
+      description="Chấm điểm, lưu đánh giá và gửi kết quả đến Phòng QHDN." />
     {error && <div role="alert" className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700"><AlertCircle size={18} />{error}</div>}
     {taskError && <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">{taskError}</div>}
     {rows.some(row => !row.templateId && row.status !== 'SUBMITTED') && <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">Một số kỳ OJT chưa có quy ước chấm điểm do Phòng Đào tạo ban hành. Sinh viên thuộc các kỳ này sẽ được mở chấm điểm sau khi có bộ tiêu chí áp dụng.</div>}
     {rows.some(row => row.gradingChanged && !row.locked) && <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">Bộ tiêu chí áp dụng đã thay đổi so với đánh giá đã lưu. Vui lòng nhập lại điểm theo các cột và tỷ lệ mới trước khi lưu.</div>}
-    <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm" aria-busy={loading || busy}>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-5">
-        <div><h2 className="text-lg font-bold text-slate-900">Đánh giá thực tập sinh</h2><p className="mt-1 text-sm text-slate-500">Điểm tổng = tổng (điểm từng tiêu chí × tỷ lệ %) / 100, thang điểm 0–10. Sinh viên cùng đợt tiếp nhận dùng chung bộ tiêu chí, cố định từ khi gửi điểm đầu tiên đến QHDN.</p></div>
-        <span className="rounded-full bg-orange-50 px-3 py-1.5 text-xs font-semibold text-orange-700">Đã chốt điểm {rows.filter(row => row.status === 'SUBMITTED').length} / {rows.length} sinh viên</span>
-      </div>
-      <div className="space-y-4 border-b border-slate-100 bg-slate-50/60 p-5">
-        <div className="flex flex-wrap items-end gap-3">
-          <label className="min-w-52 flex-1 text-xs font-semibold text-slate-600">Tìm sinh viên<div className="relative mt-1.5"><Search size={16} className="absolute left-3 top-3 text-slate-400" /><input className={inputClass + ' w-full pl-9'} placeholder="Họ tên, mã sinh viên, vị trí…" value={search} disabled={busy || loading} onChange={e => setSearch(e.target.value)} /></div></label>
-          <label className="text-xs font-semibold text-slate-600">Trạng thái đợt<select aria-label="Lọc trạng thái đợt OJT" className={inputClass + ' mt-1.5 block max-w-full'} value={roundStatus} disabled={busy || loading} onChange={e => { const value = e.target.value; setRoundStatus(value === 'ACTIVE' || value === 'CLOSED' ? value : 'all'); setRound('all'); }}><option value="all">Tất cả trạng thái đợt</option><option value="ACTIVE">{enterprisePeriodLabels.ACTIVE}</option><option value="CLOSED">{enterprisePeriodLabels.CLOSED}</option></select></label>
-          <label className="min-w-0 max-w-full text-xs font-semibold text-slate-600">Đợt OJT<select aria-label="Lọc đợt OJT" className={inputClass + ' mt-1.5 block max-w-full'} value={round} disabled={busy || loading} onChange={e => setRound(e.target.value)}><option value="all">Tất cả đợt OJT</option>{rounds.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
-          <label className="text-xs font-semibold text-slate-600">Trạng thái điểm<select aria-label="Lọc trạng thái điểm" className={inputClass + ' mt-1.5 block max-w-full'} value={status} disabled={busy || loading} onChange={e => setStatus(e.target.value)}><option value="all">Tất cả trạng thái điểm</option><option value="saved">Đã lưu</option><option value="submitted">Đã chốt điểm</option><option value="missing">Thiếu điểm</option></select></label>
+    <section className="enterprise-screen-panel overflow-clip" aria-labelledby="enterprise-evaluation-list" aria-busy={loading || busy}>
+      <div className="flex flex-wrap items-start justify-between gap-4 p-4 sm:p-5">
+        <div className="min-w-0 max-w-2xl">
+          <h2 id="enterprise-evaluation-list" className="text-lg font-bold tracking-tight">Đánh giá thực tập sinh</h2>
+          <p className="mt-1 text-sm leading-relaxed text-[var(--ojt-muted)]">Điểm tổng = tổng (điểm từng tiêu chí × tỷ lệ %) / 100, trên thang điểm từ 0 đến 10. Sinh viên cùng đợt tiếp nhận dùng chung bộ tiêu chí, cố định từ khi gửi điểm đầu tiên đến QHDN.</p>
         </div>
-        <div className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-4">
-          <label className="text-xs font-semibold text-slate-600">Nhập điểm<input type="number" min={0} max={10} step="0.01" inputMode="decimal" placeholder="0–10" className={inputClass + ' mt-1.5 block w-32'} value={bulkScore} disabled={busy || loading} aria-invalid={bulkScore !== '' && parseEvaluationScore(bulkScore) === null} onChange={e => setBulkScore(e.target.value)} /></label>
+        <dl className="rounded-lg border border-[var(--enterprise-warm-line)] bg-[var(--enterprise-warm)] px-3 py-2">
+          <dt className="text-xs font-semibold text-[var(--ojt-menu-accent-ink)]">Đã chốt điểm</dt>
+          <dd className="enterprise-metric-value mt-0.5 text-[var(--ojt-menu-accent-ink)]">{rows.filter(row => row.status === 'SUBMITTED').length} / {rows.length} <span className="text-xs font-medium text-[var(--ojt-muted)]">sinh viên</span></dd>
+        </dl>
+      </div>
+      <div className="enterprise-screen-toolbar space-y-4 p-4 sm:p-5">
+        <div className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]">
+          <label className="min-w-0 text-xs font-semibold text-slate-600">Tìm sinh viên<div className="relative mt-1.5"><Search size={16} className="absolute left-3 top-3 text-slate-400" /><input className={inputClass + ' w-full pl-9'} placeholder="Họ tên, mã sinh viên, vị trí…" value={search} disabled={busy || loading} onChange={e => setSearch(e.target.value)} /></div></label>
+          <label className="text-xs font-semibold text-slate-600">Trạng thái đợt<select aria-label="Lọc trạng thái đợt OJT" className={inputClass + ' mt-1.5 block w-full'} value={roundStatus} disabled={busy || loading} onChange={e => { const value = e.target.value; setRoundStatus(value === 'ACTIVE' || value === 'CLOSED' ? value : 'all'); setRound('all'); }}><option value="all">Tất cả trạng thái đợt</option><option value="ACTIVE">{enterprisePeriodLabels.ACTIVE}</option><option value="CLOSED">{enterprisePeriodLabels.CLOSED}</option></select></label>
+          <label className="min-w-0 max-w-full text-xs font-semibold text-slate-600">Đợt OJT<select aria-label="Lọc đợt OJT" className={inputClass + ' mt-1.5 block w-full'} value={round} disabled={busy || loading} onChange={e => setRound(e.target.value)}><option value="all">Tất cả đợt OJT</option>{rounds.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
+          <label className="text-xs font-semibold text-slate-600">Trạng thái điểm<select aria-label="Lọc trạng thái điểm" className={inputClass + ' mt-1.5 block w-full'} value={status} disabled={busy || loading} onChange={e => setStatus(e.target.value)}><option value="all">Tất cả trạng thái điểm</option><option value="saved">Đã lưu</option><option value="submitted">Đã chốt điểm</option><option value="missing">Thiếu điểm</option></select></label>
+        </div>
+        <div className="flex flex-wrap items-end gap-3 border-t border-[var(--ojt-line)] pt-4">
+          <h3 className="w-full text-sm font-semibold">Nhập điểm hàng loạt</h3>
+          <label className="text-xs font-semibold text-slate-600">Nhập điểm<input type="number" min={0} max={10} step="0.01" inputMode="decimal" placeholder="0 đến 10" className={inputClass + ' mt-1.5 block w-32'} value={bulkScore} disabled={busy || loading} aria-invalid={bulkScore !== '' && parseEvaluationScore(bulkScore) === null} onChange={e => setBulkScore(e.target.value)} /></label>
           <label className="text-xs font-semibold text-slate-600">Chọn cột điểm<select className={inputClass + ' mt-1.5 block'} value={column} disabled={busy || loading || !selectedRows.length} onChange={e => setColumn(e.target.value)}><option value="">Tất cả tiêu chí</option>{bulkColumns.map(field => <option key={field.key} value={field.key}>{field.label} ({field.weight}%)</option>)}</select></label>
           <button type="button" className={primaryClass} disabled={busy || loading || !selectedRows.length} onClick={() => void saveBulkScores()}><Save size={16} />Lưu điểm</button>
           <button type="button" className="pb-2 text-xs font-semibold text-orange-600 hover:underline disabled:opacity-50" disabled={busy || loading || !filtered.some(row => !row.locked)} onClick={() => setSelected(new Set(filtered.filter(row => !row.locked).map(row => row.id)))}>Chọn tất cả kết quả lọc</button>
         </div>
         <p className="text-xs leading-relaxed text-slate-500">Nhập điểm cho đúng các tiêu chí được ban hành. Khi chọn sinh viên thuộc nhiều bộ tiêu chí, áp dụng hàng loạt sẽ điền điểm vào tất cả tiêu chí của từng sinh viên.</p>
       </div>
-      {loading ? <div role="status" className="flex items-center justify-center gap-2 py-20 text-sm text-slate-500"><Loader2 size={22} className="animate-spin text-orange-500" />Đang tải sinh viên và tiến độ task…</div>
+      {loading ? <div role="status" className="flex items-center justify-center gap-2 py-20 text-sm text-slate-500"><Loader2 size={22} className="motion-safe:animate-spin text-orange-500" />Đang tải sinh viên và tiến độ task…</div>
         : !rows.length ? <div className="space-y-3 p-12 text-center text-sm text-slate-500"><ClipboardCheck className="mx-auto text-slate-300" size={32} /><p>{error ? 'Không thể tải danh sách đánh giá.' : 'Chưa có sinh viên trong danh sách thực tập.'}</p>{error && <button type="button" className={secondaryClass} onClick={() => void fetchRows()}>Thử lại</button>}</div>
         : <>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[1120px] text-left text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-xs text-slate-500"><tr>
-                <th className="w-12 px-4 py-4"><input ref={selectAllRef} type="checkbox" aria-label="Chọn sinh viên có thể chấm trên trang này" className="h-4 w-4 accent-orange-500" checked={checked} disabled={busy || !editableVisible.length} onChange={() => setSelected(current => { const next = new Set(current); for (const row of editableVisible) { if (checked) next.delete(row.id); else next.add(row.id); } return next; })} /></th>
-                <th scope="col" className="w-14 px-3 py-4 text-center">STT</th>
-                <th className="min-w-56 px-3 py-4">Sinh viên</th>
-                <th className="w-32 px-3 py-4">Task</th>
-                {tableColumns.map(field => <th key={field.key} className="w-36 px-3 py-4 text-center">{field.label}<span className="mt-1 block font-normal">{field.weight === null ? 'Trọng số theo hồ sơ' : `${field.weight}%`}</span></th>)}
-                <th className="w-32 px-3 py-4 text-center">Điểm tổng</th><th className="w-36 px-4 py-4">Trạng thái</th>
-                <th className="w-32 px-4 py-4 text-right">Thao tác</th>
+          <p className="px-4 py-2 text-xs text-[var(--ojt-muted)] max-md:hidden xl:hidden">Vuốt ngang bảng để xem các cột điểm và thao tác.</p>
+          <div role="region" aria-label="Bảng điểm thực tập sinh" tabIndex={0} className="overflow-x-auto">
+            <table role="table" className="enterprise-screen-table enterprise-score-table w-full min-w-[1080px] text-left text-sm">
+              <thead role="rowgroup" className="border-b border-slate-200 bg-slate-50 text-xs text-slate-500"><tr role="row">
+                <th role="columnheader" className="w-12 px-4 py-4"><label className="inline-flex items-center gap-2"><input ref={selectAllRef} type="checkbox" aria-label="Chọn sinh viên có thể chấm trên trang này" className="h-4 w-4 accent-orange-500" checked={checked} disabled={busy || !editableVisible.length} onChange={() => setSelected(current => { const next = new Set(current); for (const row of editableVisible) { if (checked) next.delete(row.id); else next.add(row.id); } return next; })} /><span className="enterprise-mobile-select">Chọn sinh viên có thể chấm</span></label></th>
+                <th role="columnheader" scope="col" className="w-14 px-3 py-4 text-center">STT</th>
+                <th role="columnheader" className="min-w-56 px-3 py-4">Sinh viên</th>
+                <th role="columnheader" className="w-32 px-3 py-4">Task</th>
+                {tableColumns.map(field => <th role="columnheader" key={field.key} className="w-36 px-3 py-4 text-center">{field.label}<span className="mt-1 block font-normal">{field.weight === null ? 'Trọng số theo hồ sơ' : `${field.weight}%`}</span></th>)}
+                <th role="columnheader" className="w-32 px-3 py-4 text-center">Điểm tổng</th><th role="columnheader" className="w-36 px-4 py-4">Trạng thái</th>
+                <th role="columnheader" className="w-32 px-4 py-4 text-right">Thao tác</th>
               </tr></thead>
-              <tbody className="divide-y divide-slate-100">{!visible.length ? <tr><td colSpan={tableColumns.length + 7} className="py-14 text-center text-slate-500">Không có sinh viên phù hợp với bộ lọc.</td></tr> : visible.map((row, index) => {
+              <tbody role="rowgroup" className="divide-y divide-slate-100">{!visible.length ? <tr role="row"><td role="cell" colSpan={tableColumns.length + 7} className="py-14 text-center text-slate-500">Không có sinh viên phù hợp với bộ lọc.</td></tr> : visible.map((row, index) => {
                 const completed = row.tasks.filter(task => task.enterpriseStatus === 'DONE').length;
                 const average = row.status === 'SUBMITTED' ? row.submittedAverage : evaluationAverage(row);
                 const state = evaluationState(row);
@@ -335,23 +343,25 @@ export function EnterpriseEvaluation() {
                 const scoreAction = row.locked ? 'Đã khóa chấm điểm' : hasScores ? 'Chỉnh sửa điểm' : 'Chấm điểm';
                 const usesHistoricalCriteria = round === 'all' && row.status === 'SUBMITTED'
                   && row.criteria.some(criterion => !tableColumns.some(field => field.key === criterion.key));
-                return <tr key={row.id} className={selected.has(row.id) ? 'bg-orange-50/40' : 'hover:bg-slate-50/50'}>
-                  <td className="px-4 py-5 align-top"><input type="checkbox" aria-label={`Chọn ${row.fullName} (${row.studentCode})`} className="mt-1 h-4 w-4 accent-orange-500" checked={selected.has(row.id)} disabled={busy || row.locked} onChange={() => toggle(row.id)} /></td>
-                  <td className="px-3 py-4 text-center tabular-nums text-slate-500">{(page - 1) * PAGE_SIZE + index + 1}</td>
-                  <td className="px-3 py-4"><p className="font-semibold text-slate-900">{row.fullName}</p><p className="mt-0.5 text-xs text-slate-500">{row.studentCode} · {row.roundName}</p><p className="mt-1 text-xs text-slate-500">{row.position || 'Chưa có vị trí'}</p></td>
-                  <td className="px-3 py-4">
+                return <tr role="row" key={row.id} className={selected.has(row.id) ? 'bg-orange-50/40' : 'hover:bg-slate-50/50'}>
+                  <td role="cell" className="px-4 py-5 align-top"><input type="checkbox" aria-label={`Chọn ${row.fullName} (${row.studentCode})`} className="mt-1 h-4 w-4 accent-orange-500" checked={selected.has(row.id)} disabled={busy || row.locked} onChange={() => toggle(row.id)} /></td>
+                  <td role="cell" className="px-3 py-4 text-center tabular-nums text-slate-500">{(page - 1) * PAGE_SIZE + index + 1}</td>
+                  <td role="cell" className="px-3 py-4"><p className="font-semibold text-slate-900">{row.fullName}</p><p className="mt-0.5 text-xs text-slate-500">{row.studentCode} / {row.roundName}</p><p className="mt-1 text-xs text-slate-500">{row.position || 'Chưa có vị trí'}</p></td>
+                  <td role="cell" data-score-cell="tasks" className="px-3 py-4">
+                    <span className="enterprise-score-label">Nhiệm vụ</span>
                     <p className="text-sm font-semibold tabular-nums text-slate-700">{taskError ? '—' : `${completed}/${row.tasks.length}`}</p>
                     {!taskError && row.tasks.length > 0 && <div className="mt-1.5 h-1.5 w-20 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label={`Tiến độ task của ${row.fullName}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(completed / row.tasks.length * 100)}><div className={'h-full rounded-full ' + (completed / row.tasks.length >= 0.8 ? 'bg-emerald-500' : 'bg-amber-400')} style={{ width: `${completed / row.tasks.length * 100}%` }} /></div>}
                     <button type="button" disabled={busy} onClick={() => setDetailId(row.id)} aria-label={`Chi tiết task của ${row.fullName}`} className="mt-2 text-xs text-emerald-700 hover:underline">Chi tiết</button>
                   </td>
-                  {usesHistoricalCriteria && tableColumns.length > 0 ? <td colSpan={tableColumns.length} className="px-3 py-4 text-center align-middle">
+                  {usesHistoricalCriteria && tableColumns.length > 0 ? <td role="cell" data-score-cell="historical" colSpan={tableColumns.length} className="px-3 py-4 text-center align-middle">
                     <p className="text-xs font-medium text-slate-600">Đã chốt theo bộ tiêu chí khác</p>
                     <button type="button" className="mt-1 text-xs font-semibold text-orange-600 hover:underline disabled:opacity-50" disabled={busy}
                       aria-label={`Xem điểm theo bộ tiêu chí đã chốt của ${row.fullName} (${row.studentCode})`}
                       onClick={() => setEvaluationDetailId(row.id)}>Xem điểm đã chốt</button>
                   </td> : tableColumns.map(field => {
                     const criterion = row.templateId === null ? undefined : field.criteriaByTemplate.get(row.templateId);
-                    return <td key={field.key} className="px-3 py-4 text-center align-middle">
+                    return <td role="cell" key={field.key} data-score-cell="criterion" className="px-3 py-4 text-center align-middle">
+                    <span className="enterprise-score-label">{field.label}</span>
                     <div className="flex min-h-[2.875rem] flex-col items-center justify-center">
                       <span aria-label={`${criterion?.label ?? field.label} của ${row.fullName} (${row.studentCode})`} className="text-base font-semibold tabular-nums text-slate-800">{criterion ? row.scoreDetails[criterion.key] || '—' : '—'}</span>
                       {criterion && field.weight === null && <span title={row.templateName} aria-label={`Trọng số ${criterion.label} của ${row.fullName}: ${criterion.weight}%`} className="mt-1 text-[11px] leading-4 text-slate-500">Trọng số {criterion.weight}%</span>}
@@ -363,14 +373,15 @@ export function EnterpriseEvaluation() {
                     </div>
                   </td>;
                   })}
-                  <td className="px-3 py-4 text-center align-middle">
+                  <td role="cell" data-score-cell="total" className="px-3 py-4 text-center align-middle">
+                    <span className="enterprise-score-label">Điểm tổng</span>
                     <div className="flex min-h-[2.875rem] flex-col items-center justify-center">
                       <output aria-label={`Điểm tổng của ${row.fullName}`} className="text-base font-bold tabular-nums text-orange-600">{average === null ? '—' : average.toFixed(2)}</output>
                       <span aria-hidden="true" className="mt-1 h-4" />
                     </div>
                   </td>
-                  <td className="px-4 py-4"><span className={'inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold ' + (state === 'submitted' ? 'bg-emerald-50 text-emerald-700' : state === 'saved' ? 'bg-blue-50 text-blue-700' : 'bg-rose-50 text-rose-600')}>{state === 'submitted' ? 'Đã chốt điểm' : state === 'saved' ? 'Đã lưu' : 'Thiếu điểm'}</span>{!row.templateId && row.status !== 'SUBMITTED' ? <p className="mt-2 text-xs text-amber-700">Chờ Đào tạo ban hành tiêu chí</p> : row.gradingChanged && !row.locked && <p className="mt-2 text-xs text-amber-700">Cần chấm lại theo quy ước mới</p>}</td>
-                  <td className="px-4 py-4 text-right"><div className="flex items-center justify-end gap-2">
+                  <td role="cell" data-score-cell="status" className="px-4 py-4"><span className={'inline-flex rounded-md px-2.5 py-1 text-[11px] font-semibold ' + (state === 'submitted' ? 'bg-emerald-50 text-emerald-700' : state === 'saved' ? 'bg-blue-50 text-blue-700' : 'bg-rose-50 text-rose-600')}>{state === 'submitted' ? 'Đã chốt điểm' : state === 'saved' ? 'Đã lưu' : 'Thiếu điểm'}</span>{!row.templateId && row.status !== 'SUBMITTED' ? <p className="mt-2 text-xs text-amber-700">Chờ Đào tạo ban hành tiêu chí</p> : row.gradingChanged && !row.locked && <p className="mt-2 text-xs text-amber-700">Cần chấm lại theo quy ước mới</p>}</td>
+                  <td role="cell" data-score-cell="actions" className="px-4 py-4 text-right"><div className="flex items-center justify-end gap-2">
                     <button type="button" className={iconActionClass} disabled={busy} title="Xem thông tin sinh viên và đánh giá doanh nghiệp" aria-label={`Xem thông tin sinh viên và đánh giá của ${row.fullName} (${row.studentCode})`} onClick={() => setEvaluationDetailId(row.id)}><Eye size={16} aria-hidden="true" /></button>
                     <button type="button" className={iconActionClass} disabled={busy || row.locked} title={scoreAction} aria-label={`${scoreAction} của ${row.fullName} (${row.studentCode})`} onClick={() => openEditor(row)}>{row.locked ? <LockKeyhole size={16} aria-hidden="true" /> : hasScores ? <Pencil size={16} aria-hidden="true" /> : <FilePenLine size={16} aria-hidden="true" />}</button>
                   </div></td>
@@ -389,13 +400,13 @@ export function EnterpriseEvaluation() {
       </div>
     </section>
     {evaluationDetail && <InternshipEvaluationDetailsDialog internship={evaluationDetail.internship} semesterLabel={evaluationDetail.semester} companyName={profile?.name} onClose={() => setEvaluationDetailId(null)} />}
-    {editor && editingRow && <StudentDialog wide title={`${editingRow.criteria.some(field => (editingRow.scoreDetails[field.key] ?? '').trim() !== '') ? 'Chỉnh sửa điểm' : 'Chấm điểm'} · ${editingRow.fullName}`} busy={busy||certificateBusy} onClose={() => setEditor(null)}>
+    {editor && editingRow && <EnterpriseDialog appearance="enterprise" wide title={`${editingRow.criteria.some(field => (editingRow.scoreDetails[field.key] ?? '').trim() !== '') ? 'Chỉnh sửa điểm' : 'Chấm điểm'} cho ${editingRow.fullName}`} busy={busy||certificateBusy} onClose={() => setEditor(null)}>
       <form onSubmit={event => { event.preventDefault(); void saveEditor(); }} className="space-y-4">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
           <span><strong className="font-semibold text-slate-800">MSSV:</strong> {editingRow.studentCode}</span>
           <span className="hidden h-4 w-px bg-slate-200 sm:block" aria-hidden="true" />
           <span>{editingRow.position || 'Chưa có vị trí'}</span>
-          <span className="ml-auto font-medium text-slate-500">Thang điểm 0–10</span>
+          <span className="ml-auto font-medium text-slate-500">Thang điểm từ 0 đến 10</span>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm font-semibold text-slate-800">{editingRow.templateName}</p>
@@ -425,16 +436,20 @@ export function EnterpriseEvaluation() {
         {editorError && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{editorError}</p>}
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
           <p className="max-w-2xl text-xs leading-relaxed text-slate-500">Bạn vẫn có thể chỉnh sửa trước khi xác nhận gửi đến QHDN. Tiêu chí chưa nhập điểm sẽ được ghi nhận là thiếu điểm.</p>
-          <div className="flex shrink-0 justify-end gap-2">
-            <button type="button" className={secondaryClass} disabled={busy||certificateBusy} onClick={() => setEditor(null)}>Hủy</button>
-            <button type="submit" className={primaryClass} disabled={busy||certificateBusy}>{busy ? <><Loader2 size={16} className="animate-spin" />Đang lưu…</> : 'Lưu điểm'}</button>
+          <div className="enterprise-dialog__actions">
+            <button type="button" className="enterprise-dialog__button" disabled={busy||certificateBusy} onClick={() => setEditor(null)}>Hủy</button>
+            <button type="submit" className="enterprise-dialog__button enterprise-dialog__button--primary" disabled={busy||certificateBusy}>{busy ? <><Loader2 size={16} className="motion-safe:animate-spin" />Đang lưu…</> : 'Lưu điểm'}</button>
           </div>
         </div>
       </form>
-    </StudentDialog>}
-    {confirming && <StudentDialog title="Xác nhận đánh giá" busy={busy} onClose={() => setConfirming(false)}>
+    </EnterpriseDialog>}
+    {confirming && <EnterpriseDialog appearance="enterprise" title="Xác nhận đánh giá" busy={busy} onClose={() => setConfirming(false)}
+      footer={<>
+        <button type="button" disabled={busy} className="enterprise-dialog__button" onClick={() => setConfirming(false)}>Quay lại chỉnh sửa</button>
+        <button type="button" disabled={busy} className="enterprise-dialog__button enterprise-dialog__button--primary" onClick={() => void confirmEvaluations()}>{busy ? <Loader2 size={16} className="motion-safe:animate-spin" /> : <Send size={16} />}{busy ? 'Đang gửi…' : 'Gửi QHDN'}</button>
+      </>}>
       <p className="text-sm leading-6 text-slate-600">Bạn sắp gửi đánh giá của <strong className="text-slate-900">{selectedRows.length} sinh viên</strong> đến Phòng QHDN. Sau khi gửi, điểm sẽ được khóa chỉnh sửa. Sinh viên chỉ xem được điểm và nhận thông báo khi Phòng QHDN công bố kết quả.</p>
-      <ol aria-label="Danh sách sinh viên gửi đánh giá" className="mt-4 max-h-80 divide-y divide-slate-100 overflow-y-auto border-y border-slate-100 pr-2">
+      <ol aria-label="Danh sách sinh viên gửi đánh giá" className="mt-4 divide-y divide-slate-100 border-y border-slate-100">
         {selectedRows.map((row, index) => <li key={row.id} className="grid grid-cols-[1.25rem_minmax(0,1fr)_auto] items-start gap-3 py-3.5">
           <span className="pt-0.5 text-xs font-medium tabular-nums text-slate-400">{index + 1}</span>
           <div className="min-w-0">
@@ -446,14 +461,13 @@ export function EnterpriseEvaluation() {
         </li>)}
       </ol>
       {confirmationError && <p role="alert" className="mt-4 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{confirmationError}</p>}
-      <div className="mt-6 flex justify-end gap-3"><button type="button" disabled={busy} className={secondaryClass} onClick={() => setConfirming(false)}>Quay lại chỉnh sửa</button><button type="button" disabled={busy} className={primaryClass} onClick={() => void confirmEvaluations()}>{busy ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}{busy ? 'Đang gửi…' : 'Xác nhận gửi QHDN'}</button></div>
-    </StudentDialog>}
-    {detail && <StudentDialog title={`Chi tiết task · ${detail.fullName}`} busy={busy} onClose={() => setDetailId(null)}>
-      <p className="mb-4 text-sm text-slate-500">{detail.studentCode} · {detail.position}</p>
-      {taskError ? <p className="text-sm text-amber-700">{taskError}</p> : !detail.tasks.length ? <p className="text-sm text-slate-500">Sinh viên chưa có task được giao.</p> : <ul className="max-h-64 divide-y divide-slate-100 overflow-auto rounded-xl border border-slate-200 px-4">{detail.tasks.map(task => <li key={task.id} className="flex items-start justify-between gap-3 py-3 text-sm"><div><p className="font-medium text-slate-800">{task.name}</p>{task.description && <p className="mt-1 whitespace-pre-wrap text-xs text-slate-500">{task.description}</p>}</div><span className="shrink-0 text-xs text-emerald-700">{task.enterpriseStatus === 'DONE' ? 'Đã xong' : task.enterpriseStatus === 'OVERDUE' ? 'Quá hạn' : 'Chưa làm'}</span></li>)}</ul>}
+    </EnterpriseDialog>}
+    {detail && <EnterpriseDialog appearance="enterprise" title={`Chi tiết nhiệm vụ của ${detail.fullName}`} busy={busy} onClose={() => setDetailId(null)}
+      footer={<button type="button" className="enterprise-dialog__button" onClick={() => setDetailId(null)}>Đóng</button>}>
+      <p className="mb-4 text-sm text-slate-500">{detail.studentCode} / {detail.position}</p>
+      {taskError ? <p className="text-sm text-amber-700">{taskError}</p> : !detail.tasks.length ? <p className="text-sm text-slate-500">Sinh viên chưa có task được giao.</p> : <ul className="divide-y divide-slate-100 border-y border-[var(--ojt-line)]">{detail.tasks.map(task => <li key={task.id} className="flex items-start justify-between gap-3 py-3 text-sm"><div><p className="font-medium text-slate-800">{task.name}</p>{task.description && <p className="mt-1 whitespace-pre-wrap text-xs text-slate-500">{task.description}</p>}</div><span className="shrink-0 text-xs text-emerald-700">{task.enterpriseStatus === 'DONE' ? 'Đã xong' : task.enterpriseStatus === 'OVERDUE' ? 'Quá hạn' : 'Chưa làm'}</span></li>)}</ul>}
       <div className="mt-5"><h3 className="text-sm font-semibold text-slate-700">Nhận xét</h3><p className="mt-2 whitespace-pre-wrap text-sm text-slate-600">{detail.comments || 'Chưa có nhận xét.'}</p></div>
-      <div className="mt-5 flex justify-end"><button type="button" className={secondaryClass} onClick={() => setDetailId(null)}>Đóng</button></div>
-    </StudentDialog>}
+    </EnterpriseDialog>}
   </div>;
 }
 

@@ -115,6 +115,7 @@ desktop.ini
 
 # Local caches
 .cache/
+.agents/
 .parcel-cache/
 .eslintcache
 .stylelintcache

@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { CheckCircle2 } from 'lucide-react';
-import { PageBanner } from '@/components/common/PageBanner';
+import { QhdnPageHeader } from '@/components/qhdn/QhdnPageHeader';
 import { RecruitmentRounds } from '@/components/qhdn/RecruitmentRounds';
 import { RecruitmentSemesterNotice } from '@/components/qhdn/RecruitmentConfirmation';
 import { AcademicPeriodFilter, WorkflowModal, workflowInput, workflowPrimary, workflowSecondary } from '@/components/qhdn/StudentWorkflowUi';
@@ -79,28 +79,30 @@ export default function QhdnRegistrationWindows() {
   };
   const safePage = Math.min(page, Math.max(1, Math.ceil(windows.length / 10)));
 
-  return <div className="space-y-5 pb-10">
-    <PageBanner variant="qhdn" title="Quản lý các đợt OJT" description="Mỗi học kỳ đang diễn ra được tạo một đợt OJT, quản lý lịch tuyển dụng và chốt tổng hợp kết quả." badge="Phòng QHDN" />
-    <section className="flex flex-wrap items-end justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5">
-      <AcademicPeriodFilter selection={semester} disabled={busy} />
+  return <div className="qhdn-page">
+    <QhdnPageHeader title="Quản lý các đợt OJT" description="Mỗi học kỳ đang diễn ra được tạo một đợt OJT, quản lý lịch tuyển dụng và chốt tổng hợp kết quả." />
+    <section className="qhdn-page-panel qhdn-page-toolbar">
+      <div className="grid max-w-2xl gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+        <AcademicPeriodFilter selection={semester} disabled={busy} layout="grid" controlClassName="qhdn-page-field" />
+      </div>
     </section>
     {semester.error && <Notice>{semester.error}</Notice>}
     <RecruitmentRounds key={semester.periodId} selection={semester} refreshKey={revision} onChanged={refresh} />
-    <details className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-      <summary className="cursor-pointer p-5 font-semibold text-slate-700">Các đợt đăng ký cũ <span className="ml-2 rounded-md bg-slate-100 px-2 py-1 text-xs tabular-nums text-slate-500">{windows.length}</span></summary>
-      <div className="space-y-4 border-t border-slate-100 p-5">
-        <p className="text-sm text-slate-500">Gia hạn, mở hoặc đóng các đợt đăng ký đã tạo trước đây. Đợt OJT mới được tạo ở phần trên.</p>
+    <details className="qhdn-page-panel qhdn-page-disclosure">
+      <summary className="cursor-pointer px-4 py-3.5 font-semibold sm:px-5">Các đợt đăng ký cũ <span className="ml-2 rounded-md bg-[var(--ojt-paper)] px-2 py-1 text-xs tabular-nums text-[var(--ojt-muted)]">{windows.length}</span></summary>
+      <div className="space-y-4 p-4 sm:p-5">
+        <p className="text-sm text-[var(--ojt-muted)]">Gia hạn, mở hoặc đóng các đợt đăng ký đã tạo trước đây. Đợt OJT mới được tạo ở phần trên.</p>
         {error && <Notice>{error}</Notice>}
-        {loading || semester.loading ? <p role="status" className="py-6 text-center text-sm text-slate-500">Đang tải các đợt đăng ký…</p> : error ? null : !windows.length ?
-          <p className="rounded-xl bg-slate-50 p-6 text-center text-sm text-slate-500">Chưa có đợt đăng ký cũ trong học kỳ này.</p> : <>
-            <div className="overflow-x-auto"><table className="w-full min-w-[900px] text-left text-sm">
-              <thead className="bg-slate-50 text-xs text-slate-500"><tr>{['STT', 'Đợt đăng ký', 'Bắt đầu', 'Kết thúc', 'Trạng thái', 'Thao tác'].map((label, index) => <th scope="col" key={label} className={'px-4 py-3 font-semibold ' + (index === 0 ? 'w-16 text-center' : index === 5 ? 'text-right' : '')}>{label}</th>)}</tr></thead>
-              <tbody className="divide-y divide-slate-100">{windows.slice((safePage - 1) * 10, safePage * 10).map((window, index) => <tr key={window.id}>
-                <td className={cell + ' text-center tabular-nums text-slate-500'}>{(safePage - 1) * 10 + index + 1}</td>
-                <td className={cell + ' font-medium text-slate-800'}>{window.name}</td>
-                <td className={cell + ' whitespace-nowrap text-slate-600'}>{localDate(window.startsAt)}</td>
-                <td className={cell + ' whitespace-nowrap text-slate-600'}>{localDate(window.endsAt)}</td>
-                <td className={cell}><span className={'whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ' + (window.status === 'OPEN' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600')}>{windowLabels[window.status] || window.status}</span></td>
+        {loading || semester.loading ? <p role="status" className="py-6 text-center text-sm text-[var(--ojt-muted)]">Đang tải các đợt đăng ký…</p> : error ? null : !windows.length ?
+          <p className="rounded-xl bg-[var(--ojt-paper)] p-6 text-center text-sm text-[var(--ojt-muted)]">Chưa có đợt đăng ký cũ trong học kỳ này.</p> : <>
+            <div role="region" tabIndex={0} aria-label="Bảng các đợt đăng ký cũ" className="qhdn-page-table-region"><table className="w-full min-w-[740px] text-left text-sm">
+              <thead className="bg-[var(--ojt-paper)] text-xs text-[var(--ojt-muted)]"><tr>{['STT', 'Đợt đăng ký', 'Bắt đầu', 'Kết thúc', 'Trạng thái', 'Thao tác'].map((label, index) => <th scope="col" key={label} className={'px-4 py-3 font-semibold ' + (index === 0 ? 'w-16 text-center' : index === 5 ? 'text-right' : '')}>{label}</th>)}</tr></thead>
+              <tbody className="divide-y divide-[var(--ojt-line)]">{windows.slice((safePage - 1) * 10, safePage * 10).map((window, index) => <tr key={window.id}>
+                <td className={cell + ' text-center tabular-nums text-[var(--ojt-muted)]'}>{(safePage - 1) * 10 + index + 1}</td>
+                <td className={cell + ' font-medium text-[var(--ojt-ink)]'}>{window.name}</td>
+                <td className={cell + ' whitespace-nowrap text-[var(--ojt-muted)]'}>{localDate(window.startsAt)}</td>
+                <td className={cell + ' whitespace-nowrap text-[var(--ojt-muted)]'}>{localDate(window.endsAt)}</td>
+                <td className={cell}><span className={'whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ' + (window.status === 'OPEN' ? 'bg-emerald-50 text-emerald-700' : 'bg-[var(--ojt-paper)] text-[var(--ojt-muted)]')}>{windowLabels[window.status] || window.status}</span></td>
                 <td className={cell}><div className="flex justify-end gap-2">
                   <button type="button" className={workflowSecondary + ' !rounded-lg !px-3 !py-2 !text-xs'} disabled={busy} onClick={() => openTask('extend', window)}>Gia hạn</button>
                   <button type="button" className={(window.status === 'OPEN' ? workflowSecondary : workflowPrimary) + ' whitespace-nowrap !rounded-lg !px-3 !py-2 !text-xs'} disabled={busy || cannotOpen(window)} title={cannotOpen(window) ? openPeriodMessage : undefined} onClick={() => openTask('toggle', window)}>{window.status === 'OPEN' ? 'Đóng đợt' : 'Mở đợt'}</button>
@@ -111,14 +113,14 @@ export default function QhdnRegistrationWindows() {
           </>}
       </div>
     </details>
-    {task && <WorkflowModal title={task.kind === 'extend' ? 'Gia hạn đăng ký' : task.window.status === 'OPEN' ? 'Đóng đợt đăng ký' : 'Mở lại đợt đăng ký'} subtitle={task.window.name} busy={busy} onClose={() => setTask(null)}>
+    {task && <WorkflowModal appearance="enterprise" title={task.kind === 'extend' ? 'Gia hạn đăng ký' : task.window.status === 'OPEN' ? 'Đóng đợt đăng ký' : 'Mở lại đợt đăng ký'} subtitle={task.window.name} busy={busy} onClose={() => setTask(null)}>
       <form onSubmit={submit} className="space-y-4">
         {taskError && <Notice>{taskError}</Notice>}
         {task.kind==='toggle'&&task.window.status!=='OPEN'&&<RecruitmentSemesterNotice semesterName={semester.selectedPeriod?.name} />}
         {task.kind === 'extend' ? <Field label={'Hạn mới (sau ' + localDate(task.window.endsAt) + ')'}><input name="endsAt" type="datetime-local" defaultValue={localDateTimeInput(task.window.endsAt)} min={localDateTimeInput(task.window.endsAt)} className={workflowInput} required /></Field> :
           <Notice>{task.window.status === 'OPEN' ? 'Sinh viên sẽ ngừng nộp hồ sơ trong đợt này.' : 'Đợt cần còn hạn và có sinh viên đủ điều kiện trong phạm vi.'}</Notice>}
         <Field label="Lý do"><textarea name="reason" defaultValue={task.kind === 'extend' ? 'Điều chỉnh thời hạn để sinh viên có thêm thời gian hoàn thiện và nộp hồ sơ.' : task.window.status === 'OPEN' ? 'Tạm dừng tiếp nhận hồ sơ theo kế hoạch tuyển dụng của học kỳ.' : 'Mở lại đợt đăng ký theo kế hoạch tiếp nhận của học kỳ.'} className={workflowInput} required maxLength={2000} rows={3} /></Field>
-        <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
+        <div className="flex justify-end gap-2 border-t border-[var(--ojt-line)] pt-4">
           <button type="button" className={workflowSecondary} disabled={busy} onClick={() => setTask(null)}>Hủy</button>
           <button className={workflowPrimary} disabled={busy || !semester.semesterId || (task.kind === 'toggle' && cannotOpen(task.window))}><CheckCircle2 size={16} />{busy ? 'Đang xử lý…' : 'Xác nhận'}</button>
         </div>

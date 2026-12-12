@@ -1,20 +1,21 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertCircle, BriefcaseBusiness, ChevronLeft, ChevronRight, FileText, LayoutGrid, Loader2, LockKeyhole, Plus, Search, UserCheck, Users } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AlertCircle, BriefcaseBusiness, CalendarDays, ChevronLeft, ChevronRight, Grid2X2, List, Loader2, LockKeyhole, Plus, Search } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
-import { PageBanner } from '@/components/common/PageBanner';
 import { RecruitmentPostDialog } from '@/components/enterprise/RecruitmentPostDialog';
 import { RecruitmentPostDetailsDialog } from '@/components/enterprise/RecruitmentPostDetailsDialog';
-import { useRecruitmentFeedback } from '@/components/enterprise/RecruitmentNoticeDialog';
+import { useEnterpriseRecruitmentFeedback } from '@/components/enterprise/EnterpriseRecruitmentNoticeDialog';
 import { notifyEnterprise } from '@/utils/enterprise/enterpriseToast';
 import { RecruitmentPostCard } from '@/components/enterprise/RecruitmentPostCard';
-import { enterprisePeriodLabels, formatRecruitmentDateTime, loadRecruitmentData, postDeleteLockReason, postEditLockReason, postPublishLockReason, recruitmentError, recruitmentStatusLabels, recruitmentTotals, windowAcceptsPosts, windowAllowsPostCreation } from '@/utils/enterprise/recruitment';
+import { enterprisePeriodLabels, formatRecruitmentDateTime, loadRecruitmentData, postDeleteLockReason, postEditLockReason, postPublishLockReason, recruitmentDisplayStatus, recruitmentDisplayStatusLabels, recruitmentError, recruitmentStatusLabels, recruitmentTotals, windowAcceptsPosts, windowAllowsPostCreation } from '@/utils/enterprise/recruitment';
 import { enterpriseService, type RecruitmentPost, type RecruitmentWindow } from '@/services/enterpriseService';
 import { useEnterprise } from '@/contexts/EnterpriseContext';
 import { useEnterpriseCacheRefresh } from '@/hooks/enterprise/useEnterpriseCacheRefresh';
 
-const PAGE_SIZE = 6;
-const currentStatuses = ['DRAFT', 'PUBLISHED', 'CLOSED'] as const;
+const PAGE_SIZE = 10;
+const currentStatuses = ['DRAFT', 'PUBLISHED', 'RECRUITING', 'CLOSED'] as const;
 const recruitmentCachePrefixes = ['/enterprise/recruitment/posts:', '/enterprise/recruitment/windows:'];
+const controlClass = 'min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600';
+const actionFocus = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600 active:bg-orange-100';
 
 // Trang Tuyển dụng gồm lịch đăng tin, bộ lọc, danh sách tin và các thao tác với tin nháp.
 export function EnterpriseJobs() {
@@ -31,7 +32,7 @@ export function EnterpriseJobs() {
   const [windows, setWindows] = useState<RecruitmentWindow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const feedback = useRecruitmentFeedback();
+  const feedback = useEnterpriseRecruitmentFeedback();
   const [revision, setRevision] = useState(0);
   const refresh = useCallback(() => setRevision(value => value + 1), []);
   useEnterpriseCacheRefresh(recruitmentCachePrefixes, refresh);
@@ -39,7 +40,9 @@ export function EnterpriseJobs() {
   const [selectedWindowId, setSelectedWindowId] = useState<number>(-1);
   const [periodStatusFilter, setPeriodStatusFilter] = useState<'' | RecruitmentWindow['periodStatus']>('');
   const [search, setSearch] = useState('');
+  const [listView, setListView] = useState<'table' | 'cards'>('cards');
   const [page, setPage] = useState(1);
+  const listHeading = useRef<HTMLHeadingElement>(null);
   const [editor, setEditor] = useState<{ post: RecruitmentPost | null } | null>(null);
   const [detailPost, setDetailPost] = useState<RecruitmentPost | null>(null);
   const [actionBusy, setActionBusy] = useState<number | null>(null);
@@ -65,8 +68,10 @@ export function EnterpriseJobs() {
     return windows.flatMap(window => [
       window.postingStartsAt ?? window.startsAt,
       window.postingDeadlineAt ?? window.endsAt,
+      window.applicationStartsAt ?? window.startsAt,
       window.applicationEndsAt ?? window.endsAt,
       window.resultsEndsAt ?? window.endsAt,
+      window.endsAt,
     ]).concat(deadlines).map(time => Date.parse(time));
   }, [windows, posts]);
 
@@ -95,17 +100,30 @@ export function EnterpriseJobs() {
   const creationWindows = useMemo(() => windows.filter(windowAllowsPostCreation), [windows]);
   const canCreate = creationWindows.length > 0
     && (selectedWindow ? windowAllowsPostCreation(selectedWindow) : periodStatusFilter !== 'CLOSED');
+  const displayStatuses = useMemo(
+    () => new Map(posts.map(post => [post.id, recruitmentDisplayStatus(post, windowsById.get(post.windowId), now)])),
+    [posts, windowsById, now],
+  );
   const filtered = useMemo(() => {
     const query = search.trim().toLocaleLowerCase('vi');
     return posts.filter(post => (selectedWindowId <= 0 || post.windowId === selectedWindowId)
       && (!periodStatusFilter || periodFilteredWindowIds.has(post.windowId))
-      && (!status || post.status === status) && (!query || [post.title, post.content, post.periodCode,
+      && (!status || displayStatuses.get(post.id) === status) && (!query || [post.title, post.content, post.periodCode,
       ...(post.positions ?? []).flatMap(p => [p.title, p.description, p.requiredSkills, p.preferredSkills, p.suitableMajors, p.otherRequirements, p.location])]
       .some(value => value?.toLocaleLowerCase('vi').includes(query))));
-  }, [posts, search, status, selectedWindowId, periodStatusFilter, periodFilteredWindowIds]);
+  }, [posts, search, status, selectedWindowId, periodStatusFilter, periodFilteredWindowIds, displayStatuses]);
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
-  const visible = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const firstResult = (currentPage - 1) * PAGE_SIZE;
+  const visible = filtered.slice(firstResult, firstResult + PAGE_SIZE);
+  const pageNumbers = [...new Set([1, currentPage - 1, currentPage, currentPage + 1, totalPages])]
+    .filter(number => number >= 1 && number <= totalPages);
+  const changePage = (next: number) => {
+    if (next === currentPage) return;
+    setPage(next);
+    listHeading.current?.focus({ preventScroll: true });
+    listHeading.current?.scrollIntoView({ block: 'start' });
+  };
   const totals = useMemo(() => recruitmentTotals(filtered), [filtered]);
   // Phản ánh tin vừa lưu ngay trên danh sách rồi đồng bộ số liệu với API.
   const onSaved = (post: RecruitmentPost) => {
@@ -146,124 +164,173 @@ export function EnterpriseJobs() {
     finally { setActionBusy(null); }
   };
 
-  const listContent = loading ? <div role="status" className="flex items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-white py-16 text-sm text-slate-500">
-      <Loader2 size={20} className="animate-spin text-orange-600" />Đang tải tin tuyển dụng và thời hạn đăng tin...
-    </div> : error ? <div role="alert" className="rounded-2xl border border-slate-200 bg-white px-5 py-12 text-center">
-      <AlertCircle size={22} className="mx-auto mb-2 text-rose-600" /><p className="text-sm text-rose-800">{error}</p>
-      <button type="button" onClick={refresh} className="mt-3 text-sm font-semibold text-orange-700 hover:underline">Thử lại</button>
-    </div> : <div>
-      <section aria-label="Đợt và hạn đăng tin" className="border-b border-slate-100 px-5 py-4 sm:px-7 sm:py-5">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:max-w-2xl">
-            <div>
-              <label htmlFor="recruitment-period-status" className="mb-1.5 block text-xs font-medium text-slate-500">Trạng thái đợt</label>
-              <select id="recruitment-period-status" value={periodStatusFilter}
-                onChange={e => {
-                  const value = e.target.value;
-                  setPeriodStatusFilter(value === 'ACTIVE' || value === 'CLOSED' ? value : '');
-                  setSelectedWindowId(0);
-                  setPage(1);
-                }}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100">
-                <option value="">Tất cả trạng thái</option>
-                <option value="ACTIVE">{enterprisePeriodLabels.ACTIVE}</option>
-                <option value="CLOSED">{enterprisePeriodLabels.CLOSED}</option>
-              </select>
-            </div>
-            <div>
-              <label htmlFor="recruitment-window-view" className="mb-1.5 block text-xs font-medium text-slate-500">Đợt đăng tin</label>
-              {windows.length > 0 ? <select id="recruitment-window-view" value={selectedWindowId}
-                onChange={e => { setSelectedWindowId(Number(e.target.value)); setPage(1); }}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100">
-                <option value="0">Tất cả đợt đăng tin</option>
-                {periodFilteredWindows.map(w => <option key={w.id} value={w.id}>{w.name}{w.periodCode ? ` · ${w.periodCode}` : ''}</option>)}
-              </select> : <p className="text-sm text-slate-500">QHDN chưa thiết lập đợt đăng tin.</p>}
-            </div>
-          </div>
-          {selectedWindow && <div className="min-w-0 space-y-2 text-sm">
-            <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-              <span className="font-medium text-slate-600">Bắt đầu đăng tin:</span>
-              <time dateTime={postingStartsAt} className="font-bold tabular-nums text-blue-700">
-                {formatRecruitmentDateTime(postingStartsAt)}
-              </time>
-            </p>
-            <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-              <span className="font-semibold text-slate-800">Hạn kết thúc đăng tin và công bố tin:</span>
-              <time dateTime={postingDeadlineAt} className="font-bold tabular-nums text-orange-700">
-                {formatRecruitmentDateTime(postingDeadlineAt)}
-              </time>
-            </p>
-          </div>}
+  const hasListFilters = Boolean(search.trim() || status || periodStatusFilter);
+  const recruitingCount = filtered.filter(post => displayStatuses.get(post.id) === 'RECRUITING').length;
+  const phases = [
+    { label: 'Đăng và công bố tin', start: postingStartsAt, end: postingDeadlineAt },
+    { label: 'Sinh viên ứng tuyển', start: selectedWindow?.applicationStartsAt, end: selectedWindow?.applicationEndsAt },
+    { label: 'Xét tuyển và phản hồi', start: selectedWindow?.resultsStartsAt, end: selectedWindow?.resultsEndsAt },
+  ];
+
+  return <div className="mx-auto w-full min-w-0 max-w-[1440px] space-y-5 pb-8 font-sans">
+    <header className="enterprise-hero recruitment-hero relative overflow-hidden text-[var(--ojt-surface)]">
+      <div className="relative z-10 min-w-0">
+        <h1 className="break-words font-semibold">Tin tuyển dụng</h1>
+        <p className="mt-2 text-sm leading-relaxed text-[var(--ojt-banner-text)]">Quản lý tin và chỉ tiêu tuyển dụng thực tập.</p>
+      </div>
+    </header>
+
+    {loading ? <div role="status" className="enterprise-screen-panel flex items-center justify-center gap-3 px-4 py-16 text-sm text-slate-600">
+      <Loader2 size={20} aria-hidden="true" className="shrink-0 text-orange-700 motion-safe:animate-spin" />Đang tải tin tuyển dụng và lịch đăng tin…
+    </div> : error ? <div role="alert" className="enterprise-screen-panel px-5 py-12 text-center">
+      <AlertCircle size={22} aria-hidden="true" className="mx-auto mb-2 text-rose-700" />
+      <p className="text-sm text-rose-800">{error}</p>
+      <button type="button" onClick={refresh} className={`mt-2 min-h-11 rounded-lg px-3 text-sm font-semibold text-orange-800 hover:bg-orange-50 ${actionFocus}`}>Thử lại</button>
+    </div> : <div className="space-y-5">
+      <section aria-labelledby="recruitment-schedule-title" className="enterprise-screen-panel p-4 sm:p-5">
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-orange-100 text-orange-800"><CalendarDays size={18} aria-hidden="true" /></span>
+          <h2 id="recruitment-schedule-title" className="font-bold text-slate-900">Lịch tuyển dụng</h2>
         </div>
-        {!creationWindows.length && <p className="mt-3 text-xs text-amber-800">Chưa có đợt đăng tin khả dụng trong học kỳ đang diễn ra.</p>}
-        {periodStatusFilter !== 'CLOSED' && creationWindows.length > 0 && !canCreate && <p className="mt-3 text-xs text-amber-800">Chọn đợt đăng tin trong học kỳ đang diễn ra để tạo tin.</p>}
-        {selectedWindow?.periodStatus === 'ACTIVE' && selectedWindow.editLockCode === 'RECRUITMENT_EDIT_LOCKED_BY_OJT_REGISTRATION' && <p role="status" className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-amber-800">
-          <LockKeyhole size={14} className="shrink-0" />Sinh viên đang đăng ký hoặc xét tuyển: không thể công bố tin. Bạn vẫn có thể chỉnh sửa và lưu tin nháp.
+
+        <div className="mt-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+          <div className="min-w-0">
+            <label htmlFor="recruitment-period-status" className="mb-1.5 block text-xs font-medium text-slate-600">Trạng thái học kỳ</label>
+            <select id="recruitment-period-status" value={periodStatusFilter}
+              onChange={e => {
+                const value = e.target.value;
+                setPeriodStatusFilter(value === 'ACTIVE' || value === 'CLOSED' ? value : '');
+                setSelectedWindowId(0);
+                setPage(1);
+              }}
+              className={controlClass}>
+              <option value="">Tất cả trạng thái</option>
+              <option value="ACTIVE">{enterprisePeriodLabels.ACTIVE}</option>
+              <option value="CLOSED">{enterprisePeriodLabels.CLOSED}</option>
+            </select>
+          </div>
+          <div className="min-w-0">
+            {windows.length > 0 ? <>
+              <label htmlFor="recruitment-window-view" className="mb-1.5 block text-xs font-medium text-slate-600">Đợt đăng tin</label>
+              <select id="recruitment-window-view" value={selectedWindowId}
+                onChange={e => { setSelectedWindowId(Number(e.target.value)); setPage(1); }}
+                className={controlClass}>
+                <option value="0">Tất cả đợt đăng tin</option>
+                {periodFilteredWindows.map(window => <option key={window.id} value={window.id}>{window.name}{window.periodCode ? ` (${window.periodCode})` : ''}</option>)}
+              </select>
+            </> : <p className="text-sm text-slate-600 sm:pt-7">QHDN chưa thiết lập đợt đăng tin.</p>}
+          </div>
+        </div>
+
+        {selectedWindow && <ol aria-label="Ba hạn của đợt tuyển dụng" className="mt-4 grid overflow-hidden rounded-xl border border-orange-100 bg-orange-50/60 divide-y divide-orange-100 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+          {phases.map(({ label, start, end }, index) => {
+            const active = selectedWindow.periodStatus === 'ACTIVE' && selectedWindow.status === 'OPEN'
+              && start && end && Date.parse(start) <= now && now < Date.parse(end);
+
+            return <li key={label} className="min-w-0 px-3 py-2.5 sm:px-4">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className={`rounded-md px-1.5 py-0.5 text-xs font-semibold tabular-nums ${active ? 'bg-orange-100 text-orange-900' : 'bg-orange-50 text-orange-800'}`}>Hạn {index + 1}</span>
+                <span className="text-xs font-semibold text-slate-800">{label}</span>
+                {active && <span className="sr-only">Đang diễn ra</span>}
+              </div>
+              <dl className="mt-1 grid text-xs leading-5 tabular-nums text-slate-600">
+                <div className="flex flex-wrap gap-x-1"><dt>Mở</dt><dd>{start ? <time dateTime={start}>{formatRecruitmentDateTime(start)}</time> : '—'}</dd></div>
+                <div className="flex flex-wrap gap-x-1"><dt>Đến</dt><dd className="font-semibold text-slate-800">{end ? <time dateTime={end}>{formatRecruitmentDateTime(end)}</time> : '—'}</dd></div>
+              </dl>
+            </li>;
+          })}
+        </ol>}
+
+        {!canCreate && <p id="recruitment-create-hint" className="mt-3 text-sm text-amber-900">
+          {!creationWindows.length ? 'Chưa có đợt đăng tin khả dụng trong học kỳ đang diễn ra.' : 'Chọn đợt đăng tin thuộc học kỳ đang diễn ra để tạo tin.'}
+        </p>}
+        {selectedWindow?.periodStatus === 'ACTIVE' && selectedWindow.editLockCode === 'RECRUITMENT_EDIT_LOCKED_BY_OJT_REGISTRATION' && <p role="status" className="mt-3 flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          <LockKeyhole size={16} aria-hidden="true" className="mt-0.5 shrink-0" />Sinh viên đang đăng ký hoặc xét tuyển. Bạn vẫn có thể chỉnh sửa và lưu tin nháp.
         </p>}
       </section>
-      <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:px-7">
-        <div className="relative flex-1">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input aria-label="Tìm tin tuyển dụng" type="search" placeholder="Tìm tin hoặc vị trí..." value={search}
-            onChange={e => { setSearch(e.target.value); setPage(1); }}
-            className="w-full rounded-lg border border-slate-200 py-2 pl-9 pr-3 text-sm outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100" />
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <select aria-label="Lọc trạng thái tin" value={status} onChange={e => { setPage(1); selectStatus(e.target.value); }}
-            className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-600">
-            <option value="">Tất cả trạng thái</option>
-            {currentStatuses.map(value => <option key={value} value={value}>{recruitmentStatusLabels[value]}</option>)}
-          </select>
-          <button type="button" disabled={!canCreate} onClick={() => setEditor({ post: null })}
-            className="inline-flex items-center gap-2 rounded-lg bg-orange-600 px-3 py-2 text-sm font-semibold text-white hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-40">
-            <Plus size={17} />Tạo tin tuyển dụng
-          </button>
-        </div>
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-1 px-5 pb-3 text-xs text-slate-400 sm:px-7">
-        <p><strong className="font-medium text-slate-600">{filtered.length} tin</strong> · {filtered.filter(p => p.status === 'PUBLISHED').length} đang hiển thị</p>
-        <p>Tin mới nhất hiển thị trước</p>
-      </div>
 
-      {!visible.length ? <div className="border-t border-slate-100 px-6 py-14 text-center">
-        <BriefcaseBusiness size={30} className="mx-auto mb-3 text-slate-300" />
-        <h2 className="font-medium text-slate-700">{search || status || periodStatusFilter ? 'Không có tin phù hợp' : 'Chưa có tin tuyển dụng'}</h2>
-        {search || status || periodStatusFilter ? <p className="mt-1 text-sm text-slate-400">Thử đổi từ khóa hoặc trạng thái.</p> :
-          canCreate && <p className="mt-1 text-sm text-slate-400">Tạo tin đầu tiên để bắt đầu tuyển thực tập sinh.</p>}
-      </div> : <section aria-label="Danh sách tin tuyển dụng" className="grid grid-cols-1 gap-3 bg-slate-50/70 p-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-        {visible.map(post => <RecruitmentPostCard key={post.id} post={post} window={windowsById.get(post.windowId)} busy={actionBusy !== null}
-          onView={() => setDetailPost(post)} onEdit={() => setEditor({ post })} onAction={action => void changePost(post, action)} />)}
-      </section>}
-      {totalPages > 1 && <nav aria-label="Phân trang tin tuyển dụng" className="flex items-center justify-end gap-4 border-t border-slate-100 px-5 py-4 sm:px-7">
-        <span className="text-xs text-slate-500">Trang {currentPage}/{totalPages}</span>
-        <button type="button" aria-label="Trang trước" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)} className="rounded-lg p-1 text-slate-500 hover:bg-slate-50 disabled:opacity-30"><ChevronLeft size={17} /></button>
-        <button type="button" aria-label="Trang sau" disabled={currentPage === totalPages} onClick={() => setPage(currentPage + 1)} className="rounded-lg p-1 text-slate-500 hover:bg-slate-50 disabled:opacity-30"><ChevronRight size={17} /></button>
-      </nav>}
-      </div>;
+      <section aria-labelledby="recruitment-list-title" className="enterprise-screen-panel">
+        <div className="space-y-4 p-4 sm:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 ref={listHeading} tabIndex={-1} id="recruitment-list-title" className="scroll-mt-4 text-lg font-bold tracking-tight text-slate-900 focus:outline-none">Danh sách tin tuyển dụng</h2>
+              <p className="mt-1 text-xs text-slate-600">Tin mới nhất hiển thị trước</p>
+            </div>
+            <button type="button" disabled={!canCreate}
+              aria-describedby={!canCreate ? 'recruitment-create-hint' : undefined}
+              onClick={() => setEditor({ post: null })}
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-orange-700 px-4 text-sm font-semibold text-white hover:bg-orange-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700 active:bg-orange-900 disabled:cursor-not-allowed disabled:opacity-60">
+              <Plus size={18} aria-hidden="true" />Tạo tin tuyển dụng
+            </button>
+          </div>
+          <div className="grid grid-cols-1 items-center gap-2 min-[390px]:grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_minmax(9rem,12rem)_auto]">
+            <div className="relative min-w-0 min-[390px]:col-span-2 sm:col-span-1">
+              <Search size={17} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+              <input aria-label="Tìm tin tuyển dụng" type="search" placeholder="Tìm tin hoặc vị trí…" value={search}
+                onChange={e => { setSearch(e.target.value); setPage(1); }} className={`${controlClass} !pl-9`} />
+            </div>
+            <select aria-label="Lọc trạng thái tin" value={status} onChange={e => { setPage(1); selectStatus(e.target.value); }} className={controlClass}>
+              <option value="">Tất cả trạng thái tin</option>
+              {currentStatuses.map(value => <option key={value} value={value}>{recruitmentDisplayStatusLabels[value]}</option>)}
+            </select>
+            <div role="group" aria-label="Kiểu hiển thị tin tuyển dụng" className="inline-flex w-fit gap-1 rounded-lg border border-slate-200 bg-slate-50 p-0.5">
+              {([{ id: 'table', label: 'Bảng', Icon: List }, { id: 'cards', label: 'Thẻ', Icon: Grid2X2 }] as const).map(({ id, label, Icon }) => (
+                <button key={id} type="button" aria-pressed={listView === id} onClick={() => setListView(id)}
+                  className={`inline-flex min-h-10 items-center gap-1.5 rounded-md border px-2.5 text-sm font-semibold ${actionFocus} ${listView === id ? 'border-orange-200 bg-orange-50 text-orange-900' : 'border-transparent text-slate-600 hover:bg-slate-100'}`}>
+                  <Icon size={16} aria-hidden="true" />{label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
 
-  return <div className="min-w-0 space-y-6">
-    <PageBanner variant="enterprise" title={<><BriefcaseBusiness size={27} className="shrink-0 text-orange-400" />Tin tuyển dụng</>}
-      breadcrumb={<span className="text-xs font-medium text-cyan-100">Doanh nghiệp / Tuyển dụng thực tập</span>}
-      description="Quản lý tin và chỉ tiêu tuyển dụng thực tập của doanh nghiệp."
-      badge="Tuyển dụng thực tập" />
-    <dl aria-label="Tổng quan tuyển dụng" className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-      {[
-        { label: 'Tin tuyển dụng', value: filtered.length, icon: FileText, tone: 'bg-blue-50 text-blue-600' },
-        { label: 'Vị trí tuyển', value: totals.positions, icon: LayoutGrid, tone: 'bg-violet-50 text-violet-600' },
-        { label: 'Tổng chỉ tiêu', value: totals.capacity, icon: Users, tone: 'bg-emerald-50 text-emerald-600' },
-        { label: 'Chỗ còn lại', value: totals.remaining, icon: UserCheck, tone: 'bg-orange-50 text-orange-600' },
-      ].map(({ label, value, icon: Icon, tone }) => <div key={label} className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <dt className="flex items-center justify-between gap-3 text-sm font-medium text-slate-500">
-          <span>{label}</span><span className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${tone}`}><Icon size={20} aria-hidden="true" /></span>
-        </dt>
-        <dd className={`mt-1 text-2xl font-bold tracking-tight tabular-nums ${label === 'Chỗ còn lại' ? 'text-orange-600' : 'text-slate-900'}`}>{loading || error ? '—' : value}</dd>
-      </div>)}
-    </dl>
-    <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-      {listContent}
-    </section>
+        <dl aria-label="Tổng quan kết quả tuyển dụng" className="enterprise-screen-metrics grid-cols-2 sm:grid-cols-4">
+          {[
+            { label: 'Tin phù hợp', value: filtered.length, detail: `${recruitingCount} đang tuyển` },
+            { label: 'Vị trí tuyển', value: totals.positions },
+            { label: 'Tổng chỉ tiêu', value: totals.capacity },
+            { label: 'Chỗ còn lại', value: totals.remaining },
+          ].map(({ label, value, detail }) => <div key={label} data-priority={label === 'Chỗ còn lại'}>
+            <dt className="text-xs font-medium text-slate-600">{label}</dt>
+            <dd className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              <span className={`enterprise-metric-value ${label === 'Chỗ còn lại' ? 'text-[var(--ojt-menu-accent-ink)]' : 'text-[var(--ojt-accent)]'}`}>{value}</span>
+              {detail && <span className="text-xs tabular-nums text-slate-600">{detail}</span>}
+            </dd>
+          </div>)}
+        </dl>
+
+        {!visible.length ? <div className="px-5 py-12 text-center">
+          <BriefcaseBusiness size={26} aria-hidden="true" className="mx-auto mb-3 text-slate-500" />
+          <h3 className="font-semibold text-slate-800">{hasListFilters ? 'Không có tin phù hợp' : selectedWindow ? 'Đợt này chưa có tin tuyển dụng' : 'Chưa có tin tuyển dụng'}</h3>
+          {hasListFilters ? <p className="mt-1 text-sm text-slate-600">Thử đổi từ khóa hoặc trạng thái.</p>
+            : !selectedWindow && canCreate && <p className="mt-1 text-sm text-slate-600">Tạo tin đầu tiên để bắt đầu tuyển thực tập sinh.</p>}
+          {selectedWindow && <button type="button" onClick={() => { setSelectedWindowId(0); setPage(1); }}
+            className={`mt-2 min-h-11 rounded-lg px-3 text-sm font-semibold text-orange-800 hover:bg-orange-50 ${actionFocus}`}>Xem tất cả đợt đăng tin</button>}
+        </div> : <div aria-label="Các tin phù hợp" className={listView === 'cards'
+          ? 'grid grid-cols-1 gap-3 bg-slate-50/60 p-3 sm:grid-cols-2 sm:p-5 xl:grid-cols-3'
+          : 'divide-y divide-slate-200 [--job-list-columns:minmax(0,2fr)_minmax(4.75rem,0.8fr)_minmax(3.25rem,0.7fr)_minmax(5rem,0.8fr)_11rem] xl:[--job-list-columns:minmax(0,2fr)_minmax(5.5rem,0.8fr)_minmax(4.5rem,0.7fr)_minmax(6.5rem,0.8fr)_11rem]'}>
+          {listView === 'table' && <div aria-hidden="true" className="hidden grid-cols-[var(--job-list-columns)] items-center gap-3 bg-slate-50 px-5 py-3 text-xs font-semibold text-slate-600 lg:grid xl:gap-4">
+            <span>Tin và vị trí</span><span>Trạng thái</span><span>Còn trống / Chỉ tiêu</span><span>Hạn ứng tuyển</span><span className="text-right">Thao tác</span>
+          </div>}
+          {visible.map(post => <RecruitmentPostCard key={post.id} view={listView} post={post} displayStatus={displayStatuses.get(post.id) ?? post.status} window={windowsById.get(post.windowId)} busy={actionBusy !== null} now={now}
+            onView={() => setDetailPost(post)} onEdit={() => setEditor({ post })} onAction={action => void changePost(post, action)} />)}
+        </div>}
+        {visible.length > 0 && <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-4 py-3 sm:px-5">
+          <p role="status" className="text-sm tabular-nums text-slate-600">Đang xem <strong className="font-semibold text-slate-900">{firstResult + 1}–{firstResult + visible.length}</strong> / {filtered.length} tin</p>
+          {totalPages > 1 && <nav aria-label="Phân trang tin tuyển dụng" className="flex flex-wrap items-center gap-1">
+            <button type="button" aria-label="Trang trước" disabled={currentPage === 1} onClick={() => changePage(currentPage - 1)} className={`inline-flex size-10 items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100 disabled:opacity-35 ${actionFocus}`}><ChevronLeft size={18} /></button>
+            {pageNumbers.map((number, index) => <span key={number} className="inline-flex items-center gap-1">
+              {index > 0 && number - pageNumbers[index - 1] > 1 && <span className="px-1 text-sm text-slate-600" aria-hidden="true">…</span>}
+              <button type="button" aria-label={`Trang ${number}`} aria-current={number === currentPage ? 'page' : undefined} onClick={() => changePage(number)}
+                className={`size-10 rounded-lg text-sm font-semibold tabular-nums ${actionFocus} ${number === currentPage ? 'border border-orange-200 bg-orange-50 text-orange-900' : 'text-slate-700 hover:bg-slate-100'}`}>{number}</button>
+            </span>)}
+            <button type="button" aria-label="Trang sau" disabled={currentPage === totalPages} onClick={() => changePage(currentPage + 1)} className={`inline-flex size-10 items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100 disabled:opacity-35 ${actionFocus}`}><ChevronRight size={18} /></button>
+          </nav>}
+        </footer>}
+      </section>
+    </div>}
     {feedback.dialog}
-    {detailPost && <RecruitmentPostDetailsDialog post={detailPost} lockReason={postEditLockReason(detailPost, windowsById.get(detailPost.windowId))} onClose={() => setDetailPost(null)}
+    {detailPost && <RecruitmentPostDetailsDialog post={detailPost} displayStatus={displayStatuses.get(detailPost.id) ?? detailPost.status} lockReason={postEditLockReason(detailPost, windowsById.get(detailPost.windowId))} onClose={() => setDetailPost(null)}
       onEdit={() => { setDetailPost(null); setEditor({ post: detailPost }); }} />}
     {editor && <RecruitmentPostDialog windows={editor.post ? windows : creationWindows} initialWindowId={selectedWindow?.id} post={editor.post} now={now} onClose={() => setEditor(null)} onSaved={onSaved} />}
   </div>;

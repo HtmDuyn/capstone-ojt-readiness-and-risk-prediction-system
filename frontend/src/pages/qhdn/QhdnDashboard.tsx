@@ -2,22 +2,7 @@ import { loadAllPages } from "@/utils/shared/loadAllPages";
 import { errorMessage, Notice } from "@/components/qhdn/QhdnUi";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import {
-  Users,
-  Building2,
-  CheckCircle2,
-  AlertTriangle,
-  ArrowRight,
-  TrendingUp,
-  FileCheck2,
-  Calendar,
-  Search,
-  ChartArea,
-  List,
-  RefreshCw,
-  Award,
-} from "lucide-react";
-import { PageBanner } from "@/components/common/PageBanner";
+import { Search, ChartArea, List, RefreshCw } from "lucide-react";
 import { AcademicPeriodFilter } from "@/components/qhdn/StudentWorkflowUi";
 import { useQhdnAcademicPeriods } from "@/hooks/qhdn/useQhdnAcademicPeriods";
 import { useNearViewport } from "@/hooks/shared/useNearViewport";
@@ -214,471 +199,231 @@ export const QhdnDashboard: React.FC = () => {
     };
   }, [placementStats, internshipStats, enterpriseQuotaList, selectedSemesterId]);
 
+  const metrics = [
+    {
+      id: 'handed-off',
+      label: <button type="button" className="qhdn-overview-metric-link"
+        onClick={() => navigate('/qhdn/coordination' + (selectedSemesterId ? '?semester=' + selectedSemesterId : ''))}>Sinh viên đủ điều kiện</button>,
+      value: kpiStats.handedOff ?? "—",
+      detail: selectedSemesterName,
+    },
+    {
+      id: 'acceptance-rate',
+      label: "Tỷ lệ tiếp nhận thực tập",
+      value: kpiStats.acceptanceRate == null ? "—" : `${kpiStats.acceptanceRate}%`,
+      detail: `Được tiếp nhận: ${kpiStats.assigned ?? "—"} / ${kpiStats.handedOff ?? "—"} sinh viên`,
+    },
+    {
+      id: 'completed',
+      label: <button type="button" className="qhdn-overview-metric-link" onClick={() => navigate("/qhdn/evaluations")}>Đã hoàn thành thực tập</button>,
+      value: kpiStats.completed ?? "—",
+      detail: `Đang thực tập: ${kpiStats.inProgress ?? "—"} sinh viên`,
+    },
+    {
+      id: 'partners',
+      label: <button type="button" className="qhdn-overview-metric-link" onClick={() => navigate("/qhdn/enterprises")}>Doanh nghiệp liên kết</button>,
+      value: kpiStats.partnerCount ?? "—",
+      detail: `Tổng chỉ tiêu: ${quotas ? quotas.reduce((total, row) => total + row.capacity, 0) : "—"} chỗ`,
+    },
+    {
+      id: 'rejected',
+      label: <button type="button" className="qhdn-overview-metric-link" onClick={() => navigate("/qhdn/coordination")}>Bị doanh nghiệp từ chối</button>,
+      value: kpiStats.rejected ?? "—",
+      detail: `Chờ doanh nghiệp duyệt: ${kpiStats.waiting ?? "—"} sinh viên`,
+      attention: true,
+    },
+  ];
+
+  const dashboardLoading = catalog.loading || isLoading || eligibleLoading;
+
   return (
-    <div className="qhdn-dashboard space-y-6 pb-12 font-sans" onPointerMove={event => {
-      if (event.pointerType === 'touch' || reducedMotion || !(event.target instanceof Element)) return;
-      const card = event.target.closest<HTMLElement>('.card-glass');
-      if (!card) return;
-      const rect = card.getBoundingClientRect();
-      card.style.setProperty('--spot-x', `${event.clientX - rect.left}px`);
-      card.style.setProperty('--spot-y', `${event.clientY - rect.top}px`);
-    }}>
-      {/* Banner */}
-      <PageBanner
-        variant="qhdn"
-        title="Dashboard Quan hệ Doanh nghiệp"
-        description="Giám sát luồng nhận sinh viên từ Phòng Đào tạo, phân bổ chỉ tiêu doanh nghiệp, tiếp nhận đánh giá và công bố kết quả OJT cho sinh viên."
-        badge="Phòng QHDN"
-      />
+    <div className="qhdn-overview space-y-6 pb-12">
+      <header className="qhdn-overview-banner">
+        <h1>Tổng quan Quan hệ Doanh nghiệp</h1>
+        <p>Điều phối sinh viên, theo dõi chỉ tiêu và kết quả OJT.</p>
+      </header>
 
-      {/* KPI Cards Grid (5 Cards) */}
-      <div className="qhdn-kpis grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
-        {/* KPI 1: Nhận từ Đào tạo */}
-        <div
-          onClick={() => navigate('/qhdn/coordination' + (selectedSemesterId ? '?semester=' + selectedSemesterId : ''))}
-          className="card-glass border border-slate-200/80 p-5 cursor-pointer hover:border-orange-300 hover:shadow-md transition-all group"
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-500">
-              SV Đủ điều kiện ({selectedSemesterName})
-            </span>
-            <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center group-hover:bg-orange-100 group-hover:text-orange-600 transition-colors">
-              <Users size={18} />
-            </div>
-          </div>
-          <p className="mt-3 text-2xl font-bold text-slate-900">
-            {kpiStats.handedOff ?? "—"}
-          </p>
-          <div className="mt-2 flex items-center justify-between text-xs">
-            <span className="text-slate-500 flex items-center gap-1">
-              <TrendingUp size={13} className="text-blue-600" />
-              <span>Đủ điều kiện OJT</span>
-            </span>
-            <span className="font-semibold text-slate-400">
-              {kpiStats.handedOff ?? "—"} SV
-            </span>
-          </div>
+      <section aria-labelledby="qhdn-period-heading" className="ojt-dashboard-panel qhdn-overview-toolbar">
+        <div className="min-w-0">
+          <h2 id="qhdn-period-heading" className="font-semibold">Học kỳ theo dõi</h2>
+          {dashboardLoading && <p role="status" className="mt-1 flex items-center gap-2 text-sm text-[var(--ojt-muted)]">
+            <RefreshCw size={14} aria-hidden="true" className="motion-safe:animate-spin" />Đang cập nhật dữ liệu…
+          </p>}
         </div>
-
-        {/* KPI 2: Điều phối thành công */}
-        <div className="card-glass border border-slate-200/80 p-5">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-500">
-              Tỷ lệ tiếp nhận thực tập
-            </span>
-            <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-              <CheckCircle2 size={18} />
-            </div>
-          </div>
-          <p className="mt-3 text-2xl font-bold text-slate-900">
-            {kpiStats.acceptanceRate == null ? "—" : `${kpiStats.acceptanceRate}%`}
-          </p>
-          <p className="mt-2 text-xs text-slate-500">
-            Được DN nhận:{" "}
-            <strong className="text-slate-800 font-bold">
-              {kpiStats.assigned ?? "—"}
-            </strong>{" "}
-            / {kpiStats.handedOff ?? "—"} SV
-          </p>
+        <div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)] gap-3 min-[460px]:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] lg:w-auto lg:min-w-[24rem]">
+          <AcademicPeriodFilter selection={catalog} layout="grid" controlClassName="qhdn-overview-control" />
         </div>
+      </section>
 
-        {/* KPI 3: Đã hoàn thành thực tập (chèn thêm từ card dài vào 4 card trên) */}
-        <div
-          onClick={() => navigate("/qhdn/evaluations")}
-          className="card-glass border border-slate-200/80 p-5 cursor-pointer hover:border-teal-300 hover:shadow-md transition-all group"
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-500">
-              Đã hoàn thành thực tập
-            </span>
-            <div className="w-9 h-9 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center group-hover:bg-teal-100 group-hover:text-teal-700 transition-colors">
-              <Award size={18} />
-            </div>
-          </div>
-          <p className="mt-3 text-2xl font-bold text-teal-700">
-            {kpiStats.completed ?? "—"}{" "}
-            <span className="text-sm font-semibold text-slate-400">SV</span>
-          </p>
-          <p className="mt-2 text-xs text-slate-500 flex items-center justify-between">
-            <span>
-              Đang thực tập:{" "}
-              <strong className="text-slate-800 font-bold">
-                {kpiStats.inProgress ?? "—"}
-              </strong>
-            </span>
-            <span className="text-teal-600 font-semibold group-hover:translate-x-0.5 transition-transform">
-              Sổ ĐG &rarr;
-            </span>
-          </p>
-        </div>
-
-        {/* KPI 4: Doanh nghiệp đối tác */}
-        <div
-          onClick={() => navigate("/qhdn/enterprises")}
-          className="card-glass border border-slate-200/80 p-5 cursor-pointer hover:border-purple-300 hover:shadow-md transition-all group"
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-500">
-              Doanh nghiệp liên kết ({selectedSemesterName})
-            </span>
-            <div className="w-9 h-9 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center group-hover:bg-purple-100 group-hover:text-purple-700 transition-colors">
-              <Building2 size={18} />
-            </div>
-          </div>
-          <p className="mt-3 text-2xl font-bold text-slate-900">
-            {kpiStats.partnerCount ?? "—"}
-          </p>
-          <p className="mt-2 text-xs text-slate-500">
-            Tổng sức chứa:{" "}
-            <strong className="text-slate-800 font-bold">
-              {quotas ? quotas.reduce((total, row) => total + row.capacity, 0) : "—"}
-            </strong>{" "}
-            slot
-          </p>
-        </div>
-
-        {/* KPI 5: Hồ sơ bị doanh nghiệp từ chối */}
-        <div
-          onClick={() => navigate("/qhdn/coordination")}
-          className="card-glass border border-slate-200/80 p-5 cursor-pointer hover:border-rose-300 hover:shadow-md transition-all group"
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-500">
-              Bị doanh nghiệp từ chối
-            </span>
-            <div className="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center group-hover:bg-rose-100 group-hover:text-rose-700 transition-colors">
-              <AlertTriangle size={18} />
-            </div>
-          </div>
-          <p className="mt-3 text-2xl font-bold text-rose-600">
-            {kpiStats.rejected ?? "—"}
-          </p>
-          <p className="mt-2 text-xs text-slate-500">
-            Chờ DN duyệt:{" "}
-            <strong className="text-amber-600 font-bold">
-              {kpiStats.waiting ?? "—"} SV
-            </strong>
-          </p>
-        </div>
-      </div>
-
-      {/* Filter Toolbar: Năm học & Kỳ OJT Selector */}
-      {periodNotice && <p role="status" className="text-sm font-medium text-red-700">{periodNotice}</p>}
-      <div className="qhdn-filter card-glass border border-slate-200/80 p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-orange-100 text-orange-700 flex items-center justify-center shrink-0">
-            <Calendar size={18} />
-          </div>
-          <div>
-            <h3 className="text-sm font-bold text-slate-900">
-              Chọn học kỳ theo dõi
-            </h3>
-            <p className="text-xs text-slate-500">
-              Danh sách sinh viên đủ điều kiện, điều phối DN và kết quả OJT theo kỳ
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
-          {(catalog.loading || isLoading || eligibleLoading) && (
-            <span className="text-xs text-orange-600 flex items-center gap-1.5 animate-pulse mr-1">
-              <RefreshCw size={13} className="animate-spin" />
-              Đang cập nhật dữ liệu...
-            </span>
-          )}
-
-          <AcademicPeriodFilter selection={catalog} />
-        </div>
-      </div>
-
+      {periodNotice && <p role="status" className="qhdn-overview-notice">{periodNotice}</p>}
       {catalog.error && <Notice>{catalog.error}</Notice>}
       {eligibleError && <Notice>Không tải được số sinh viên đủ điều kiện: {eligibleError}.</Notice>}
       {internshipError && <Notice>Không tải được số sinh viên đang thực tập và đã hoàn thành: {internshipError}.</Notice>}
 
-      {/* Charts Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Chart 1: Tiến độ luồng OJT */}
-        <div ref={pipelineSectionRef} data-visible={visibleCharts.pipeline} data-motion={reducedMotion?'reduced':'animated'} className="qhdn-chart-card card-glass border border-slate-200/80 p-5 flex flex-col justify-between">
-          <div className="flex items-center justify-between mb-3">
-            <div>
-              <h2 className="text-sm font-bold text-slate-900">
-                Tiến độ Toàn trình OJT ({selectedSemesterName})
-              </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Từ chối · Đã chốt DN · Chờ duyệt · Đang thực tập · Hoàn thành
-              </p>
-            </div>
-            <TrendingUp className="text-slate-400" size={18} />
-          </div>
-          <div className="relative w-full h-72">
-            {visibleCharts.pipeline && !eligibleLoading ? <OjtPipelineChart stats={kpiStats} reducedMotion={reducedMotion} /> : <p role="status" className="flex h-full items-center justify-center text-sm text-slate-500">Đang tải tiến độ OJT…</p>}
-            {kpiStats.rejected === null && <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-              <p className="rounded-xl bg-white/95 px-4 py-2 text-sm text-slate-500">Chưa có dữ liệu thống kê tổng hợp.</p>
-            </div>}
-          </div>
-        </div>
+      <section aria-labelledby="qhdn-metrics-heading" aria-busy={dashboardLoading}>
+        <h2 id="qhdn-metrics-heading" className="qhdn-overview-section-title">Chỉ số OJT</h2>
+        <dl className="qhdn-overview-metrics">
+          {metrics.map(metric => <div key={metric.id} className="ojt-dashboard-panel qhdn-overview-metric" data-attention={metric.attention}>
+            <dt>{metric.label}</dt>
+            <dd>
+              <p className="qhdn-overview-value">{metric.value}</p>
+              <p className="mt-1 text-xs leading-5 text-[var(--ojt-muted)]">{metric.detail}</p>
+            </dd>
+          </div>)}
+        </dl>
+      </section>
 
-        {/* Chart 2: Quota Doanh nghiệp */}
-        <div ref={quotaSectionRef} data-visible={visibleCharts.quota} data-motion={reducedMotion?'reduced':'animated'} className="qhdn-chart-card card-glass border border-slate-200/80 p-5 flex flex-col justify-between">
-          <div className="flex items-center justify-between mb-3">
-            <div>
-              <h2 className="text-sm font-bold text-slate-900">
-                Phân bổ chỉ tiêu Quota Doanh nghiệp (
-                {enterpriseQuotaList.length} DN)
-              </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                {quotaViewMode === "chart"
-                  ? "Đường tổng quota của Top 8 doanh nghiệp có chỉ tiêu lớn nhất"
-                  : "Bảng xếp hạng đầy đủ chỉ tiêu tất cả đối tác"}
-              </p>
-            </div>
-
-            {/* Toggle view mode */}
-            <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg">
-              <button
-                type="button"
-                onClick={() => setQuotaViewMode("chart")}
-                className={`px-2.5 py-1 rounded text-xs font-semibold flex items-center gap-1 transition-colors ${
-                  quotaViewMode === "chart"
-                    ? "bg-white text-slate-900 shadow-xs"
-                    : "text-slate-600"
-                }`}
-                title="Xem dạng biểu đồ Top 8"
-              >
-                <ChartArea size={13} />
-                Top 8
-              </button>
-              <button
-                type="button"
-                onClick={() => setQuotaViewMode("list")}
-                className={`px-2.5 py-1 rounded text-xs font-semibold flex items-center gap-1 transition-colors ${
-                  quotaViewMode === "list"
-                    ? "bg-white text-slate-900 shadow-xs"
-                    : "text-slate-600"
-                }`}
-                title="Xem toàn bộ danh sách đối tác"
-              >
-                <List size={13} />
-                Toàn bộ
-              </button>
+      <section aria-labelledby="qhdn-charts-heading" className="ojt-dashboard-charts">
+        <h2 id="qhdn-charts-heading" className="qhdn-overview-section-title">Biểu đồ và chỉ tiêu</h2>
+        <div className="qhdn-overview-columns">
+          <div ref={pipelineSectionRef} data-visible={visibleCharts.pipeline} data-motion={reducedMotion?'reduced':'animated'} className="ojt-dashboard-panel">
+            <header className="ojt-dashboard-heading">
+              <div className="min-w-0">
+                <h3 className="font-semibold">Tiến độ toàn trình OJT</h3>
+                <p className="mt-1 break-words text-sm text-[var(--ojt-muted)]">{selectedSemesterName}</p>
+              </div>
+            </header>
+            <div className="qhdn-overview-chart">
+              {!visibleCharts.pipeline || eligibleLoading
+                ? <p role="status" className="qhdn-overview-chart-message">Đang tải tiến độ OJT…</p>
+                : <OjtPipelineChart stats={kpiStats} reducedMotion={reducedMotion} />}
             </div>
           </div>
 
-          {/* View Mode 1: Top 8 Chart */}
-          {quotaViewMode === "chart" && (
-            <div className="relative w-full h-72">
-              {visibleCharts.quota && !isLoading && !eligibleLoading ? <EnterpriseQuotaChart partners={top8Partners} reducedMotion={reducedMotion} /> : <p role="status" className="flex h-full items-center justify-center text-sm text-slate-500">Đang tải chỉ tiêu doanh nghiệp…</p>}
-            </div>
-          )}
-
-          {/* View Mode 2: Full Scrollable Ranking List */}
-          {quotaViewMode === "list" && (
-            <div className="space-y-2 h-72 flex flex-col">
-              <div className="relative">
-                <Search
-                  size={14}
-                  className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"
-                />
-                <input
-                  type="text"
-                  placeholder="Tìm doanh nghiệp trong danh sách..."
-                  value={quotaSearch}
-                  onChange={(e) => setQuotaSearch(e.target.value)}
-                  className="w-full pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs"
-                />
-              </div>
-
-              <div className="flex items-center gap-2 px-2 text-[11px] font-semibold text-slate-500"><span className="w-5 shrink-0 text-center">STT</span><span className="flex-1">Doanh nghiệp</span><span className="w-36">Chỉ tiêu</span></div>
-              <div className="flex-1 overflow-y-auto space-y-1.5 pr-1 text-xs">
-                {fullRankingPartners.length === 0 ? (
-                  <div className="h-full flex items-center justify-center text-slate-400 text-xs">
-                    Chưa có dữ liệu chỉ tiêu doanh nghiệp cho kỳ này
-                  </div>
-                ) : (
-                  fullRankingPartners.map((ent, idx) => {
-                    const fill =
-                      ent.totalQuota > 0
-                        ? Math.round((ent.acceptedCount / ent.totalQuota) * 100)
-                        : 0;
-                    return (
-                      <div
-                        key={ent.id}
-                        className="p-2 rounded-lg bg-slate-50 hover:bg-slate-100 flex items-center justify-between gap-3 border border-slate-100"
-                      >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="w-5 text-center text-slate-400 font-bold">
-                            {idx + 1}
-                          </span>
-                          <div className="truncate">
-                            <p className="font-bold text-slate-900 truncate">
-                              {ent.name}
-                            </p>
-                            <p className="text-[11px] text-slate-400">
-                              Mã: {ent.code} • {ent.industry}
-                            </p>
-                          </div>
-                        </div>
-
-                        <div className="w-36 shrink-0">
-                          <div className="flex justify-between text-[11px] font-semibold text-slate-700 mb-0.5">
-                            <span>
-                              {ent.acceptedCount} / {ent.totalQuota}
-                            </span>
-                            <span>{fill}%</span>
-                          </div>
-                          <div className="h-1.5 rounded-full bg-violet-100 overflow-hidden">
-                            <div
-                              className="h-full rounded-full bg-gradient-to-r from-indigo-500 via-violet-500 to-fuchsia-400"
-                              style={{ width: `${Math.min(100,fill)}%` }}
-                            />
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Bottom Widgets */}
-      <div ref={coordinationSection} className="grid grid-cols-1 xl:grid-cols-2 gap-6" aria-busy={coordinationsLoading}>
-        {coordinationsError && <p role="alert" className="text-sm text-rose-700 xl:col-span-2">{coordinationsError}</p>}
-        {/* Widget 1: Sinh viên bị doanh nghiệp từ chối */}
-        <div className="card-glass border border-slate-200/80 p-5">
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center">
-                <AlertTriangle size={18} />
-              </div>
-              <div>
-                <h2 className="text-sm font-bold text-slate-900">
-                  Hồ sơ bị doanh nghiệp từ chối
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Sinh viên có thể chọn vị trí khác và nộp lại hồ sơ trực tiếp
+          <div ref={quotaSectionRef} data-visible={visibleCharts.quota} data-motion={reducedMotion?'reduced':'animated'} className="ojt-dashboard-panel">
+            <header className="ojt-dashboard-heading">
+              <div className="min-w-0">
+                <h3 className="font-semibold">Chỉ tiêu doanh nghiệp</h3>
+                <p className="mt-1 text-sm text-[var(--ojt-muted)]">
+                  {quotaViewMode === 'chart' && top8Partners.length > 0
+                    ? `${top8Partners.length} / ${enterpriseQuotaList.length} doanh nghiệp có tổng chỉ tiêu cao nhất`
+                    : `${enterpriseQuotaList.length} doanh nghiệp trong kỳ`}
                 </p>
               </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => navigate("/qhdn/coordination")}
-              className="text-xs font-semibold text-orange-600 hover:text-orange-700 flex items-center gap-1 cursor-pointer"
-            >
-              Theo dõi hồ sơ
-              <ArrowRight size={14} />
-            </button>
-          </div>
+              <div className="qhdn-overview-toggle" role="group" aria-label="Cách xem chỉ tiêu">
+                <button type="button" onClick={() => setQuotaViewMode("chart")} aria-pressed={quotaViewMode === "chart"} title="Xem dạng biểu đồ Top 8">
+                  <ChartArea size={15} aria-hidden="true" />Top 8
+                </button>
+                <button type="button" onClick={() => setQuotaViewMode("list")} aria-pressed={quotaViewMode === "list"} title="Xem toàn bộ danh sách đối tác">
+                  <List size={15} aria-hidden="true" />Toàn bộ
+                </button>
+              </div>
+            </header>
 
-          <div className="space-y-2.5">
+            {quotaViewMode === "chart" && (
+              <div className="qhdn-overview-chart">
+                {visibleCharts.quota && !isLoading && !eligibleLoading
+                  ? <EnterpriseQuotaChart partners={top8Partners} reducedMotion={reducedMotion} />
+                  : <p role="status" className="qhdn-overview-chart-message">Đang tải chỉ tiêu doanh nghiệp…</p>}
+              </div>
+            )}
+
+            {quotaViewMode === "list" && (
+              <div className="qhdn-overview-ranking">
+                <div className="relative">
+                  <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--ojt-muted)]" />
+                  <input type="text" aria-label="Tìm doanh nghiệp theo tên, mã hoặc ngành"
+                    placeholder="Tìm doanh nghiệp…" value={quotaSearch}
+                    onChange={(e) => setQuotaSearch(e.target.value)} className="qhdn-overview-control qhdn-overview-search" />
+                </div>
+                <div className="qhdn-overview-ranking-header"><span>Doanh nghiệp</span><span>Đã nhận / chỉ tiêu</span></div>
+                <div className="min-h-0 flex-1 overflow-y-auto">
+                  {fullRankingPartners.length === 0 ? (
+                    <p className="qhdn-overview-chart-message">
+                      {dashboardLoading ? 'Đang tải chỉ tiêu doanh nghiệp…' : enterpriseQuotaList.length ? 'Không tìm thấy doanh nghiệp phù hợp.' : 'Chưa có dữ liệu chỉ tiêu doanh nghiệp cho kỳ này.'}
+                    </p>
+                  ) : (
+                    <ol className="divide-y divide-[var(--ojt-line)]">
+                      {fullRankingPartners.map((ent, idx) => {
+                        const fill = ent.totalQuota > 0 ? Math.round((ent.acceptedCount / ent.totalQuota) * 100) : 0;
+                        return (
+                          <li key={ent.id} className="qhdn-overview-ranking-row">
+                            <div className="min-w-0">
+                              <p className="break-words text-sm font-semibold">{idx + 1}. {ent.name}</p>
+                              <p className="mt-0.5 break-words text-xs text-[var(--ojt-muted)]">{ent.code}, {ent.industry}</p>
+                            </div>
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap justify-between gap-x-2 text-xs font-semibold tabular-nums">
+                                <span>{ent.acceptedCount} / {ent.totalQuota}</span><span>{fill}%</span>
+                              </div>
+                              <div className="qhdn-overview-track" aria-hidden="true">
+                                <div style={{ width: `${Math.min(100,fill)}%` }} />
+                              </div>
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="qhdn-responses-heading">
+        <h2 id="qhdn-responses-heading" className="qhdn-overview-section-title">Phản hồi từ doanh nghiệp</h2>
+        <div ref={coordinationSection} className="qhdn-overview-columns" aria-busy={coordinationsLoading}>
+          {coordinationsError && <p role="alert" className="qhdn-overview-notice col-span-full">{coordinationsError}</p>}
+          <article className="ojt-dashboard-panel qhdn-overview-rejected">
+            <header className="ojt-dashboard-heading qhdn-overview-response-heading">
+              <div className="min-w-0">
+                <h3 className="font-semibold">Hồ sơ bị từ chối</h3>
+                <p className="mt-1 text-sm text-[var(--ojt-muted)]">Sinh viên có thể ứng tuyển lại vào vị trí khác.</p>
+              </div>
+              <button type="button" onClick={() => navigate("/qhdn/coordination")} className="ojt-dashboard-link">Theo dõi hồ sơ</button>
+            </header>
             {rejectedCoordinations.length === 0 ? (
-              <p className="text-center text-slate-400 py-6 text-xs">
+              <p className="ojt-dashboard-message">
                 {coordinationsLoading ? 'Đang tải hồ sơ…' : coordinationsError ? 'Không tải được hồ sơ.' : 'Hiện không có hồ sơ nào bị doanh nghiệp từ chối.'}
               </p>
             ) : (
-              rejectedCoordinations.slice(0, 4).map((coor, index) => (
-                <div
-                  key={coor.id}
-                  className="p-3 rounded-xl border border-slate-200/80 bg-slate-50 flex items-center justify-between gap-3 text-xs"
-                >
-                  <span className="shrink-0 rounded-md bg-white px-2 py-1 text-xs font-medium tabular-nums text-slate-500">STT {index + 1}</span>
-                  <div className="min-w-0 flex-1">
-                    <p className="font-bold text-slate-900 text-sm">
-                      {coor.student?.fullName || "Sinh viên"}{" "}
-                      {coor.student?.studentCode && (
-                        <span className="font-normal text-xs text-slate-500">
-                          ({coor.student.studentCode})
-                        </span>
-                      )}
-                    </p>
-                    <p className="text-slate-600 mt-0.5">
-                      Doanh nghiệp:{" "}
-                      <span className="font-medium text-slate-800">
-                        {coor.company?.name || "Doanh nghiệp"}
-                      </span>
-                    </p>
-                    <p className="text-rose-700 mt-1 italic">
-                      Lý do: {coor.rejectReason || "Chưa đạt yêu cầu phỏng vấn"}
-                    </p>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => navigate("/qhdn/coordination")}
-                    className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shrink-0 cursor-pointer transition-colors"
-                  >
-                    Xem trạng thái
-                  </button>
-                </div>
-              ))
+              <ul className="divide-y divide-[var(--qhdn-rejection-border)]">
+                {rejectedCoordinations.slice(0, 4).map(coor => (
+                  <li key={coor.id} className="ojt-dashboard-row">
+                    <div className="min-w-0 flex-[1_1_12rem] [overflow-wrap:anywhere]">
+                      <p className="font-semibold">{coor.student?.fullName || "Sinh viên"}</p>
+                      {coor.student?.studentCode && <p className="text-xs text-[var(--ojt-muted)]">{coor.student.studentCode}</p>}
+                      <p className="mt-1 text-xs text-[var(--ojt-muted)]">{coor.company?.name || "Doanh nghiệp"}</p>
+                      <p className="mt-1 text-xs text-[var(--ojt-danger)]">Lý do: {coor.rejectReason || "Chưa đạt yêu cầu phỏng vấn"}</p>
+                    </div>
+                    <button type="button" onClick={() => navigate("/qhdn/coordination")} className="ojt-dashboard-link">Xem trạng thái</button>
+                  </li>
+                ))}
+              </ul>
             )}
-          </div>
-        </div>
+          </article>
 
-        {/* Widget 2: Phản hồi tiếp nhận mới nhất từ Doanh nghiệp */}
-        <div className="card-glass border border-slate-200/80 p-5">
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center">
-                <FileCheck2 size={18} />
+          <article className="ojt-dashboard-panel qhdn-overview-accepted-panel">
+            <header className="ojt-dashboard-heading qhdn-overview-response-heading">
+              <div className="min-w-0">
+                <h3 className="font-semibold">Phản hồi tiếp nhận mới nhất</h3>
+                <p className="mt-1 text-sm text-[var(--ojt-muted)]">Sinh viên được đối tác chấp thuận thực tập.</p>
               </div>
-              <div>
-                <h2 className="text-sm font-bold text-slate-900">
-                  Phản hồi tiếp nhận mới nhất từ Doanh nghiệp
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Sinh viên đã được doanh nghiệp đối tác chấp thuận thực tập
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => navigate("/qhdn/enterprises")}
-              className="text-xs font-semibold text-orange-600 hover:text-orange-700 flex items-center gap-1 cursor-pointer"
-            >
-              Xem DN đối tác
-              <ArrowRight size={14} />
-            </button>
-          </div>
-
-          <div className="space-y-2.5">
+              <button type="button" onClick={() => navigate("/qhdn/enterprises")} className="ojt-dashboard-link">Xem đối tác</button>
+            </header>
             {acceptedCoordinations.length === 0 ? (
-              <p className="text-center text-slate-400 py-6 text-xs">
+              <p className="ojt-dashboard-message">
                 {coordinationsLoading ? 'Đang tải hồ sơ…' : coordinationsError ? 'Không tải được hồ sơ.' : 'Chưa có phản hồi tiếp nhận mới từ doanh nghiệp trong kỳ này.'}
               </p>
             ) : (
-              acceptedCoordinations.slice(0, 4).map((coor, index) => (
-                <div
-                  key={coor.id}
-                  className="p-3 rounded-xl border border-slate-200/80 bg-slate-50 flex items-center justify-between gap-3 text-xs"
-                >
-                  <span className="shrink-0 rounded-md bg-white px-2 py-1 text-xs font-medium tabular-nums text-slate-500">STT {index + 1}</span>
-                  <div className="min-w-0 flex-1">
-                    <p className="font-bold text-slate-900 text-sm">
-                      {coor.student?.fullName || "Sinh viên"}{" "}
-                      <span className="font-normal text-xs text-slate-500">
-                        ⟶ {coor.company?.name || "Doanh nghiệp"}
-                      </span>
-                    </p>
-                    <p className="text-slate-500 mt-0.5">
-                      Vị trí:{" "}
-                      <span className="font-medium text-slate-700">
-                        {coor.position?.title || "Thực tập sinh"}
-                      </span>
-                    </p>
-                  </div>
-
-                  <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80 shrink-0">
-                    Đã chấp thuận
-                  </span>
-                </div>
-              ))
+              <ul className="divide-y divide-[var(--qhdn-success-border)]">
+                {acceptedCoordinations.slice(0, 4).map(coor => (
+                  <li key={coor.id} className="ojt-dashboard-row">
+                    <div className="min-w-0 flex-[1_1_12rem] [overflow-wrap:anywhere]">
+                      <p className="font-semibold">{coor.student?.fullName || "Sinh viên"}</p>
+                      <p className="mt-1 text-xs text-[var(--ojt-muted)]">{coor.company?.name || "Doanh nghiệp"}</p>
+                      <p className="mt-0.5 text-xs text-[var(--ojt-muted)]">Vị trí: {coor.position?.title || "Thực tập sinh"}</p>
+                    </div>
+                    <span className="qhdn-overview-accepted">Đã chấp thuận</span>
+                  </li>
+                ))}
+              </ul>
             )}
-          </div>
+          </article>
         </div>
-      </div>
+      </section>
     </div>
   );
 };
