@@ -106,6 +106,12 @@ export interface Registration {
     cv?: CV | null;
   };
   review?: { reason?: string } | null;
+  coordination?: {
+    decision: string;
+    rejectReason: string | null;
+    company: Named;
+    position: { id: number; title: string };
+  } | null;
 }
 export interface Profile {
   id: number;
