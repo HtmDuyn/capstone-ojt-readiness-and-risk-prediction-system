@@ -28,10 +28,10 @@ export function JobMatchCard({
   return (
     <article
       aria-label={`Top ${match.rank}: ${match.title}`}
-      className={`flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border bg-white shadow-sm transition-shadow hover:shadow-md ${first ? "border-orange-300 ring-1 ring-orange-100" : "border-slate-200"}`}
+      className="student-panel flex h-full flex-col overflow-hidden"
     >
       <div
-        className={`flex items-center justify-between gap-2 border-b px-5 py-3 ${first ? "border-orange-100 bg-orange-50" : "border-slate-100 bg-slate-50/80"}`}
+        className={`flex items-center justify-between gap-2 px-4 py-3 ${first ? "student-panel-warm" : "student-panel-subtle"}`}
       >
         <span
           className={`inline-flex items-center gap-2 text-sm font-bold ${first ? "text-orange-700" : "text-slate-600"}`}
@@ -58,7 +58,7 @@ export function JobMatchCard({
             </h4>
           </div>
         </div>
-        <div className="flex items-center gap-4 rounded-xl bg-slate-50 p-3">
+        <div className="student-panel-subtle flex items-center gap-3 p-3">
           <div
             role="meter"
             aria-label="Tổng điểm matching"
@@ -74,7 +74,7 @@ export function JobMatchCard({
               <span className="text-xl font-extrabold tracking-tight text-slate-900">
                 {score.toFixed(1)}
               </span>
-              <span className="text-[10px] font-medium text-slate-500">
+              <span className="student-muted text-xs font-medium">
                 / 100 điểm
               </span>
             </div>
@@ -161,7 +161,7 @@ export function JobMatchCard({
             type="button"
             disabled={!canApply}
             onClick={() => opportunity && onApply(opportunity)}
-            className={`inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400 ${first ? "bg-orange-600 text-white hover:bg-orange-700" : "bg-slate-900 text-white hover:bg-slate-800"}`}
+            className="student-primary inline-flex w-full items-center justify-center gap-2 text-sm"
           >
             Ứng tuyển
             <ArrowUpRight size={16} aria-hidden="true" />

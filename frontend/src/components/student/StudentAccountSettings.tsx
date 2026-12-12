@@ -7,7 +7,7 @@ import { useStudentPortal } from '@/contexts/StudentPortalContext';
 import { Eye, EyeOff, Info, LockKeyhole, Save, UserRound } from 'lucide-react';
 
 const inputClass = 'mt-2 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100';
-const buttonClass = 'inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-orange-500 px-4 text-sm font-semibold text-white transition hover:bg-orange-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50';
+const buttonClass = 'student-primary inline-flex items-center justify-center gap-2 text-sm';
 
 export default function StudentAccountSettings({ onProfileSaved, initialProfile }: { onProfileSaved?: () => void; initialProfile?: { fullName: string; phone: string | null } }) {
   const { updateUser, logout } = useAuth();
@@ -57,7 +57,7 @@ export default function StudentAccountSettings({ onProfileSaved, initialProfile 
     } catch (e) { setError(e instanceof Error ? e.message : 'Đổi mật khẩu thất bại.'); }
     finally { setBusy(false); }
   };
-  return <section aria-labelledby="student-account-settings" className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+  return <section aria-labelledby="student-account-settings" className="student-panel p-4 sm:p-5">
     <div className="border-b border-slate-100 pb-4"><h2 id="student-account-settings" className="text-lg font-semibold text-slate-900">Cài đặt tài khoản</h2><p className="mt-1 text-sm text-slate-500">Quản lý thông tin liên hệ và bảo mật tài khoản.</p></div>
     {mustChangePassword && <p className="mt-3 rounded-xl bg-amber-50 p-3 text-amber-800">Bạn cần đổi mật khẩu tạm trước khi sử dụng các chức năng sinh viên.</p>}
     {loading && <p role="status" className="mt-3">Đang tải hồ sơ...</p>}

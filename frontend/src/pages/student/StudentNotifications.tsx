@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bell, Check, CheckCheck, Mail, MailOpen, Search, X } from 'lucide-react';
+import { Bell, Check, CheckCheck, Mail, MailOpen, Search } from 'lucide-react';
+import { StudentDialog } from '@/components/student/StudentDialog';
 import { useStudentPortal } from '@/contexts/StudentPortalContext';
 import { useStudentResource } from '@/hooks/student/useStudentResource';
 import { notifyStudent } from '@/utils/student/studentToast';
@@ -78,22 +79,22 @@ function NotificationsContent() {
 
   return <div className="space-y-5">
     <section className="grid gap-3 sm:grid-cols-2" aria-label="Tổng quan thông báo">
-      <div className="flex items-center gap-4 rounded-2xl border border-orange-100 bg-gradient-to-r from-orange-50 to-white p-4 shadow-sm sm:p-5">
+      <div className="student-panel flex items-center gap-3 p-4">
         <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-white text-orange-600 shadow-sm ring-1 ring-orange-100"><Bell size={22}/></span>
-        <div><p className="text-xs font-semibold uppercase tracking-wide text-orange-700">Chưa đọc</p><p className="mt-0.5 text-2xl font-extrabold tabular-nums text-slate-900">{unreadCount ?? '—'}</p></div>
+        <div><p className="student-muted text-sm font-semibold">Chưa đọc</p><p className="mt-0.5 text-2xl font-bold tabular-nums">{unreadCount ?? '—'}</p></div>
         <span className="ml-auto hidden text-sm text-slate-500 sm:block">Thông báo cần bạn xem</span>
       </div>
       <div className="flex items-center gap-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5">
         <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-blue-50 text-blue-700"><MailOpen size={22}/></span>
-        <div><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Tổng thông báo</p><p className="mt-0.5 text-2xl font-extrabold tabular-nums text-slate-900">{totalNotifications.data?.total ?? '—'}</p></div>
+        <div><p className="student-muted text-sm font-semibold">Tổng thông báo</p><p className="mt-0.5 text-2xl font-bold tabular-nums">{totalNotifications.data?.total ?? '—'}</p></div>
         <span className="ml-auto hidden text-sm text-slate-500 sm:block">Toàn bộ hộp thư</span>
       </div>
     </section>
 
-    <section className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-sm" aria-labelledby="notifications-list-heading">
-      <div className="border-b border-slate-100 bg-gradient-to-r from-slate-50 via-white to-orange-50/40 px-5 py-5 sm:px-6">
+    <section className="student-panel" aria-labelledby="notifications-list-heading">
+      <div className="border-b border-slate-200 p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div><p className="text-xs font-bold uppercase tracking-[0.14em] text-orange-700">Hộp thư của bạn</p><h2 id="notifications-list-heading" className="mt-1 text-lg font-bold text-slate-900">Thông báo</h2><p className="mt-1 text-sm text-slate-500">Cập nhật mới nhất về học vụ và thực tập.</p></div>
+          <div><h2 id="notifications-list-heading" className="text-lg font-semibold">Thông báo</h2><p className="student-muted mt-1 text-sm">Cập nhật mới nhất về học vụ và thực tập.</p></div>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-orange-100 bg-white px-3 py-1.5 text-xs font-semibold text-orange-700"><span className="size-2 rounded-full bg-orange-500"/>{unreadCount ?? '—'} chưa đọc</span>
         </div>
         <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -120,13 +121,13 @@ function NotificationsContent() {
       </div>
     </section>
 
-    {selected && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-sm">
-      <section role="dialog" aria-modal="true" aria-label="Chi tiết thông báo" className="max-h-[85vh] w-full max-w-xl space-y-5 overflow-y-auto rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl sm:p-7">
-        <header className="flex items-start gap-3 border-b border-slate-100 pb-4"><span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-orange-50 text-orange-600"><Bell size={21}/></span><div className="min-w-0 flex-1"><p className="text-xs font-bold uppercase tracking-wide text-orange-700">Chi tiết thông báo</p><h2 className="mt-1 break-words text-lg font-bold leading-snug text-slate-900">{selected.title}</h2><p className="mt-1 text-xs text-slate-500">{dateText(selected.sentAt)}</p></div><button type="button" aria-label="Đóng" onClick={() => setSelected(null)} className="rounded-full p-2 text-slate-500 hover:bg-slate-100"><X size={18}/></button></header>
+    {selected && <StudentDialog title={selected.title} onClose={() => setSelected(null)}>
+      <div className="space-y-4">
+        <p className="student-muted text-sm">{dateText(selected.sentAt)}</p>
         <p className="whitespace-pre-wrap break-words text-sm leading-7 text-slate-700">{selected.content}</p>
         <div className="flex justify-end border-t border-slate-100 pt-4"><button type="button" className={buttonClass + ' rounded-xl px-5'} onClick={() => setSelected(null)}>Đóng</button></div>
-      </section>
-    </div>}
+      </div>
+    </StudentDialog>}
   </div>;
 }
 

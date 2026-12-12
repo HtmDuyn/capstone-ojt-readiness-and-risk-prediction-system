@@ -101,18 +101,18 @@ function ProgressContent({ semesterId }: { semesterId?: number }) {
 
       <section className="grid gap-3 sm:grid-cols-3" aria-label="Tổng quan nhiệm vụ">
         {([
-          { label: 'Tổng nhiệm vụ', value: counts.ALL, icon: ClipboardList, tone: 'bg-blue-50 text-blue-700' },
+          { label: taskPage.total > counts.ALL ? 'Nhiệm vụ trong trang' : 'Tổng nhiệm vụ', value: counts.ALL, icon: ClipboardList, tone: 'bg-blue-50 text-blue-700' },
           { label: 'Đang thực hiện', value: counts.IN_PROGRESS, icon: Clock3, tone: 'bg-orange-50 text-orange-700' },
           { label: 'Đã hoàn thành', value: counts.DONE, icon: CheckCircle2, tone: 'bg-emerald-50 text-emerald-700' },
-        ] as const).map(item => <div key={item.label} className="flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 shadow-sm sm:px-5">
+        ] as const).map(item => <div key={item.label} className="student-panel flex items-center gap-3 px-4 py-3">
           <span className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${item.tone}`}><item.icon size={20} /></span>
           <span className="min-w-0"><span className="block text-xs font-medium text-slate-500">{item.label}</span><span className="mt-0.5 block text-xl font-bold tabular-nums text-slate-900">{item.value}</span></span>
         </div>)}
       </section>
 
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(19rem,0.86fr)_minmax(0,1.14fr)]">
-        <section className="flex min-h-[34rem] flex-col overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-sm" aria-label="Danh sách nhiệm vụ">
-          <div className="border-b border-slate-100 bg-gradient-to-r from-orange-50/70 to-white p-4 sm:p-5">
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(17rem,0.86fr)_minmax(0,1.14fr)]">
+        <section className="student-panel flex flex-col lg:min-h-[30rem]" aria-label="Danh sách nhiệm vụ">
+          <div className="border-b border-slate-200 p-4">
           <h2 className="mb-3 flex items-center gap-2 text-base font-bold text-slate-900"><ClipboardList size={19} className="text-orange-600" /> Nhiệm vụ được giao</h2>
           <div className="relative">
             <Search size={18} aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -125,7 +125,7 @@ function ProgressContent({ semesterId }: { semesterId?: number }) {
             />
           </div>
 
-          <div className="-mx-1 mt-4 flex gap-2 overflow-x-auto px-1 pb-1" role="group" aria-label="Lọc nhiệm vụ theo trạng thái">
+          <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Lọc nhiệm vụ theo trạng thái">
             {filters.map(item => (
               <button
                 key={item.value}
@@ -166,7 +166,10 @@ function ProgressContent({ semesterId }: { semesterId?: number }) {
                     <button
                       type="button"
                       aria-current={isSelected ? 'true' : undefined}
-                      onClick={() => setSelectedTaskId(task.id)}
+                      onClick={() => {
+                        setSelectedTaskId(task.id);
+                        if (!window.matchMedia('(min-width: 1024px)').matches) document.getElementById('student-task-detail')?.scrollIntoView({ block: 'start' });
+                      }}
                       className={`w-full rounded-xl border p-3.5 text-left transition ${
                         isSelected
                           ? 'border-orange-300 bg-orange-50/70 shadow-sm ring-1 ring-orange-100'
@@ -221,10 +224,10 @@ function ProgressContent({ semesterId }: { semesterId?: number }) {
           </div>
         </section>
 
-        <section className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-sm" aria-label="Chi tiết nhiệm vụ">
+        <section id="student-task-detail" className="student-panel scroll-mt-20 overflow-hidden" aria-label="Chi tiết nhiệm vụ">
           {activeTask ? (
             <>
-              <header className="border-b border-slate-100 bg-gradient-to-br from-slate-50 via-white to-orange-50/50 p-5 sm:p-6">
+              <header className="border-b border-slate-200 p-4 sm:p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
                     <h2 className="text-xl font-bold leading-snug text-slate-900 sm:text-2xl">{activeTask.name}</h2>
@@ -324,7 +327,7 @@ export default function StudentOJTProgress() {
   const semesters=new Map(portal.profile?.ojtRegistrations.items.map(r=>[r.ojtSemesterId,r.semester?.name??r.semester?.code??`Kỳ OJT #${r.ojtSemesterId}`]));
 
   return (
-    <div className="mx-auto max-w-[1400px] space-y-5 pb-12 font-outfit">
+    <div className="min-w-0 space-y-4 pb-6">
       <StudentBanner
         title="Nhiệm vụ thực tập"
         description="Theo dõi yêu cầu, hạn nộp và bài nộp cho các nhiệm vụ OJT."

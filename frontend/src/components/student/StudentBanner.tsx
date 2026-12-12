@@ -1,5 +1,4 @@
 import React from 'react';
-import { GraduationCap } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
 import type { StudentProfile } from '@/types/student/studentDashboardTypes';
 import { getStudentMenuItemById, getStudentMenuItemByPath } from '@/config/menus/studentMenu';
@@ -114,34 +113,29 @@ export const StudentBanner: React.FC<PageBannerProps> = ({
 
   return (
     <div className="space-y-4">
-      <div
-        className={`qhdn-hero relative overflow-hidden text-white ${className}`}
-      >
-        <div className={`relative z-10 ${contentClassName || 'max-w-3xl'} space-y-3`}>
-          <div className="mb-2">
-            {breadcrumb ?? <span className="qhdn-hero-eyebrow"><GraduationCap size={13} /> CỔNG SINH VIÊN · OJT</span>}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="font-extrabold tracking-tight text-white flex items-center gap-2">
+      <header className={`student-page-banner ${className}`}>
+        <div className={contentClassName || 'min-w-0'}>
+          {breadcrumb}
+          <div className="student-banner-title">
+            <h1>
               {renderedTitle}
             </h1>
-            {renderedBadge && <span className={badgeClassName || 'qhdn-hero-badge'}>{!badgeClassName && <span />}{renderedBadge}</span>}
+            {renderedBadge && <span className={badgeClassName || 'student-banner-badge'}>{renderedBadge}</span>}
           </div>
 
           {renderedDescription && (
-            <div className="text-xs sm:text-sm text-purple-100 leading-relaxed font-normal">
+            <div className="student-banner-description">
               {renderedDescription}
             </div>
           )}
         </div>
-      </div>
+      </header>
 
       {(resolvedPrimary || resolvedSecondary || extra || children) && (
         <div
           role="group"
           aria-label="Thao tác trang"
-          className="flex flex-col gap-4 rounded-2xl border border-slate-200/80 bg-white/95 p-4 text-slate-800 shadow-sm sm:flex-row sm:flex-wrap sm:items-end sm:justify-between"
+          className="student-panel flex flex-col gap-4 p-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between"
         >
           {(resolvedPrimary || resolvedSecondary) && (
             <div className="flex flex-wrap items-center gap-3">
@@ -149,7 +143,7 @@ export const StudentBanner: React.FC<PageBannerProps> = ({
                 <button
                   type="button"
                   onClick={resolvedPrimary.onClick}
-                  className={`btn-login px-5 py-2.5 rounded-xl text-white font-bold text-xs sm:text-sm shadow-lg shadow-orange-500/30 transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] cursor-pointer inline-flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2 ${resolvedPrimary.className || ''}`}
+                  className={`student-primary inline-flex items-center justify-center gap-2 text-sm ${resolvedPrimary.className || ''}`}
                 >
                   {resolvedPrimary.icon}
                   <span>{resolvedPrimary.label}</span>
@@ -160,7 +154,7 @@ export const StudentBanner: React.FC<PageBannerProps> = ({
                 <button
                   type="button"
                   onClick={resolvedSecondary.onClick}
-                  className={`px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold border border-slate-200 transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] cursor-pointer inline-flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2 ${resolvedSecondary.className || ''}`}
+                  className={`student-secondary inline-flex items-center justify-center gap-2 text-sm ${resolvedSecondary.className || ''}`}
                 >
                   {resolvedSecondary.icon}
                   <span>{resolvedSecondary.label}</span>

@@ -54,9 +54,11 @@ const EducationOjtConditions: React.FC = () => {
   };
   const hasStaleResults = sourceLoaded.results && targets.some(target => savedResults[target.student.id]?.isStale);
   const otherStatuses = [
-    ['Gặp lỗi', statusCounts.ERROR], ['Cần xét lại', statusCounts.STALE], ['Không hoạt động', statusCounts.INACTIVE],
+    ['Gặp lỗi', statusCounts.ERROR],
+    ['Cần xét lại', statusCounts.STALE], ['Không hoạt động', statusCounts.INACTIVE],
   ] as const;
   const visibleOtherStatuses = otherStatuses.filter(([, count]) => count > 0);
+  const assessedCount = statusCounts.ELIGIBLE + statusCounts.NOT_ELIGIBLE + statusCounts.REVIEW_REQUIRED;
   return <div className="space-y-5">
     <PageBanner variant="education" title="Xét điều kiện đi OJT" description="Đối chiếu tín chỉ tích lũy với ngưỡng được cấu hình riêng cho từng khung chương trình." badge="Phòng Đào tạo" />
 
@@ -76,7 +78,7 @@ const EducationOjtConditions: React.FC = () => {
 
     <section className="grid gap-4 sm:grid-cols-6 2xl:grid-cols-5">
       <div className="min-w-0 sm:col-span-3 2xl:col-span-1"><EducationStatCard label="Tổng sinh viên" value={loading || !sourceLoaded.students ? '—' : targets.length} icon={<Users size={21}/>} tone="slate" /></div>
-      <div className="min-w-0 sm:col-span-3 2xl:col-span-1"><EducationStatCard label="Sinh viên đã xét" value={loading || !sourceLoaded.students || !sourceLoaded.results ? '—' : targets.filter(target => Boolean(savedResults[target.student.id])).length} icon={<CheckCircle2 size={21}/>} tone="blue" /></div>
+      <div className="min-w-0 sm:col-span-3 2xl:col-span-1"><EducationStatCard label="Sinh viên đã xét" value={loading || !sourceLoaded.students || !sourceLoaded.results ? '—' : assessedCount} icon={<CheckCircle2 size={21}/>} tone="blue" /></div>
       <div className="min-w-0 sm:col-span-2 2xl:col-span-1"><EducationStatCard label="Đủ điều kiện" value={loading || !sourceLoaded.students || !sourceLoaded.results ? '—' : statusCounts.ELIGIBLE} icon={<CircleCheck size={21}/>} tone="emerald" /></div>
       <div className="min-w-0 sm:col-span-2 2xl:col-span-1"><EducationStatCard label="Chưa đủ điều kiện" value={loading || !sourceLoaded.students || !sourceLoaded.results ? '—' : statusCounts.NOT_ELIGIBLE} icon={<CircleX size={21}/>} tone="rose" /></div>
       <div className="min-w-0 sm:col-span-2 2xl:col-span-1"><EducationStatCard label="Chưa xét" value={loading || !sourceLoaded.students || !sourceLoaded.results ? '—' : statusCounts.PENDING} icon={<Clock3 size={21}/>} tone="amber" /></div>
