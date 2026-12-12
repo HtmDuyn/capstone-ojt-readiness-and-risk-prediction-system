@@ -1,15 +1,16 @@
 import {RecruitmentRequirements} from '@/components/common/RecruitmentRequirements';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Building2, ChevronRight, FileText, MapPin, Search, Send, BriefcaseBusiness, Inbox, AlertCircle, RefreshCw, Mail, Phone, UserRound, Clock3, Gift } from 'lucide-react';
+import { Building2, ChevronRight, MapPin, Search, Send, BriefcaseBusiness, Inbox, AlertCircle, RefreshCw, Mail, Phone, UserRound, Clock3, Gift } from 'lucide-react';
 import { useStudentPortal } from '@/contexts/StudentPortalContext';
 import { useStudentResource } from '@/hooks/student/useStudentResource';
-import { ApiError, allStudentPages, getStudentOjtRegistration, studentGet, studentQuery, type StudentCertificate } from '@/services/studentService';
+import { ApiError, allStudentPages, getStudentOjtRegistration, studentGet, studentQuery } from '@/services/studentService';
 import { buttonClass, dateText, Empty, handleStudentTabKey, inputClass, Pagination, ResourceState, StudentPage } from '@/components/student/PortalUI';
 import { StudentCvCard } from '@/components/student/StudentCvCard';
 import { StudentJobMatches } from '@/components/student/StudentJobMatches';
 import { StudentDialog } from '@/components/student/StudentDialog';
 import { OjtApplicationDialog } from '@/components/student/OjtApplicationDialog';
 import { ApplicationStatusNotice } from '@/components/student/ApplicationStatusNotice';
+import { StudentApplicationRecord, type StudentApplication } from '@/components/student/StudentApplicationRecord';
 import { studentApplicationState } from '@/utils/student/applicationStatus';
 import { notifyStudent } from '@/utils/student/studentToast';
 import { explainOjtBlockers, workModeText, type Opportunity, type PartnerCompany } from '@/utils/student/ojt';
@@ -25,13 +26,6 @@ type RegistrationWindow = {
   isApplicationOpen?: boolean;
   applicationStatus?: 'OPEN' | 'UPCOMING' | 'CLOSED';
   canSubmit?: boolean; blockingReasons?: string[]; blockingMessages?: string[];
-};
-type Application = {
-  id: number; status: string; appliedAt: string; company: { name: string };
-  position: { title: string }; cv?: CV | null;
-  certificates?: StudentCertificate[];
-  reviewNote?: string | null;
-  coordination?: { decision: string; rejectReason?: string | null } | null;
 };
 type OpportunityResults = Page<Opportunity> & { blockers: string[] };
 
@@ -75,7 +69,7 @@ function RegistrationContent() {
   const windows = useStudentResource(profile ? 'ojt-started-qhdn-rounds:' + scope : null,
     (signal) => allStudentPages<RegistrationWindow>('/ojt-registration-windows?view=rounds', signal), { snapshot: true });
   const applications = useStudentResource(recordsRequested && profile ? 'ojt-applications:' + scope + ':' + applicationPage : null,
-    (signal) => studentGet<Page<Application>>('/job-applications' + studentQuery({ page: applicationPage, limit: 20 }), signal), { snapshot: true });
+    (signal) => studentGet<Page<StudentApplication>>('/job-applications' + studentQuery({ page: applicationPage, limit: 20 }), signal), { snapshot: true });
   const rounds = windows.data ?? [];
   const chosenWindow = rounds.find(item => String(item.id) === windowChoice) ?? rounds[0];
   useEffect(() => {
@@ -92,7 +86,7 @@ function RegistrationContent() {
         const status = { status: coordination.decision, company: coordination.company, position: coordination.position, coordination };
         if (studentApplicationState(status) !== 'unknown') return status;
       }
-      const applications = await studentGet<Page<Application>>('/job-applications' + studentQuery({ page: 1, limit: 1, ojtSemesterId: applicationSemesterId }), signal);
+      const applications = await studentGet<Page<StudentApplication>>('/job-applications' + studentQuery({ page: 1, limit: 1, ojtSemesterId: applicationSemesterId }), signal);
       return applications.items[0] ?? null;
     });
   const current = currentStatus.data;
@@ -158,7 +152,7 @@ function RegistrationContent() {
   return (
     <div className="space-y-4">
       <ResourceState loading={currentStatus.loading} refreshing={false} error={currentStatus.error} retry={currentStatus.reload} />
-      {current && <div aria-live="polite"><ApplicationStatusNotice application={current} /></div>}
+      {current && activeTab === 'apply' && <div aria-live="polite"><ApplicationStatusNotice application={current} /></div>}
       <section className="student-panel p-4 sm:p-5">
         <div role="tablist" aria-label="OJT và hồ sơ ứng tuyển" className="student-tabs" onKeyDown={handleStudentTabKey}>
           <button type="button" role="tab" id="apply-tab" aria-controls="apply-panel" aria-selected={activeTab === 'apply'} tabIndex={activeTab === 'apply' ? 0 : -1} onClick={() => setActiveTab('apply')}>Ứng tuyển thực tập</button>
@@ -212,27 +206,58 @@ function RegistrationContent() {
         {chosenWindow && <StudentJobMatches key={`${scope}:${chosenWindow.id}:${cv?.id??'no-cv'}`} windowId={chosenWindow.id} cvFileId={cv?.id??null} opportunities={opportunities.data?.items??[]} onApply={openApplication} onBusyChange={setMatchingBusy}/>}
         </div>
 
-        <div role="tabpanel" id="records-panel" aria-labelledby="records-tab" hidden={activeTab !== 'records'} className="pt-5">
-        <div className="min-w-0 space-y-5 rounded-2xl bg-slate-50/70 p-0 sm:p-4">
-        <section aria-label="Hồ sơ đã nộp" className="min-w-0 space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-          <header className="flex items-start gap-3"><span className="rounded-xl bg-orange-50 p-2.5 text-orange-600"><BriefcaseBusiness size={22}/></span><div><h2 className="text-lg font-semibold text-slate-800">Hồ sơ đã nộp</h2><p className="mt-1 text-sm text-slate-500">Theo dõi các vị trí thực tập mà bạn đã ứng tuyển.</p></div></header>
-          {applications.loading&&<div role="status" aria-label="Đang tải hồ sơ đã nộp" className="animate-pulse space-y-3">{[0,1,2].map(i=><div key={i} className="h-20 rounded-xl bg-slate-100"/>)}</div>}
-          {applications.error&&<div role="alert" className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50/60 p-4"><AlertCircle size={20} className="mt-0.5 shrink-0 text-amber-600"/><div className="min-w-0 flex-1"><h3 className="text-sm font-semibold text-slate-800">Không thể tải danh sách hồ sơ</h3><p className="mt-1 text-sm text-slate-600">Đã xảy ra sự cố khi tải dữ liệu. Vui lòng thử lại.</p><button type="button" onClick={applications.reload} className="mt-3 inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"><RefreshCw size={15}/>Thử lại</button></div></div>}
-          {!applications.loading && !applications.error && !applicationItems.length && <div className="flex flex-col items-center rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center"><span className="rounded-full bg-white p-3 text-slate-400"><Inbox size={28}/></span><h3 className="mt-3 text-sm font-semibold text-slate-700">Bạn chưa có hồ sơ ứng tuyển nào</h3><p className="mt-1 text-sm text-slate-500">Các vị trí bạn đã ứng tuyển sẽ được hiển thị tại đây.</p></div>}
-          <div className="space-y-3">
-            {applicationItems.map((application) => <article key={application.id} className="min-w-0 space-y-2 rounded-xl border border-slate-200 p-4 transition hover:border-orange-200 sm:p-5">
-              <h3 className="font-semibold">{application.position.title}</h3>
-              <ApplicationStatusNotice application={application} showReapplyGuidance={!applicationLocked} onReapply={!applicationLocked && studentApplicationState(application) === 'rejected' ? reapply : undefined} canReapply={canApply} />
-              <p className="text-sm text-slate-500">{application.company.name} · {dateText(application.appliedAt)}</p>
-              {application.cv && <p className="flex items-center gap-2 break-all text-xs text-slate-500"><FileText size={14} />CV đã gửi: {application.cv.fileName}</p>}
-              {!!application.certificates?.length&&<div className="space-y-1 text-xs text-slate-600"><p>Chứng chỉ đã đính kèm:</p>{application.certificates.map((item,index)=><a key={index} href={item.url} target="_blank" rel="noopener noreferrer" className="block break-all text-left text-blue-600 underline">{item.name}</a>)}</div>}
-            </article>)}
-          </div>
-          {applications.refreshing && <p role="status" className="text-xs text-slate-500">Đang cập nhật hồ sơ ứng tuyển…</p>}
-          {(applications.data?.total ?? 0) > 20 && <Pagination page={applicationPage} total={applications.data!.total} onChange={setApplicationPage} disabled={applications.pending} />}
-        </section>
-        {recordsRequested && <StudentCvCard embedded cv={cv} onBusyChange={setCvBusy} onProfileUpdated={refreshRecruitment} onUploaded={(uploaded) => { setSavedCv(uploaded); refreshRecruitment(); }} />}
-        </div>
+        <div role="tabpanel" id="records-panel" aria-labelledby="records-tab" hidden={activeTab !== 'records'} className="min-w-0 space-y-5 pt-5">
+          <section aria-labelledby="submitted-applications-title" className="space-y-4">
+            <header className="flex items-center gap-3">
+              <span className="student-panel-warm grid size-10 shrink-0 place-items-center text-[var(--student-accent)]">
+                <BriefcaseBusiness size={20} aria-hidden="true" />
+              </span>
+              <h2 id="submitted-applications-title" className="text-lg font-semibold">Hồ sơ đã nộp</h2>
+            </header>
+            {current && activeTab === 'records' && (
+              <div aria-live="polite"><ApplicationStatusNotice application={current} /></div>
+            )}
+            {applications.loading && (
+              <div role="status" aria-label="Đang tải hồ sơ đã nộp" className="space-y-3 motion-safe:animate-pulse">
+                {[0, 1, 2].map((i) => <div key={i} className="student-panel-subtle h-20" />)}
+              </div>
+            )}
+            {applications.error && (
+              <div role="alert" className="student-panel-warm flex items-start gap-3 p-4">
+                <AlertCircle size={20} className="mt-0.5 shrink-0 text-[var(--student-accent)]" aria-hidden="true" />
+                <div className="min-w-0">
+                  <h3 className="text-sm font-semibold">Không thể tải danh sách hồ sơ</h3>
+                  <p className="student-muted mt-1 text-sm">Đã xảy ra sự cố khi tải dữ liệu. Vui lòng thử lại.</p>
+                  <button type="button" onClick={applications.reload} className="student-secondary mt-3 inline-flex items-center gap-2 bg-white text-sm">
+                    <RefreshCw size={15} aria-hidden="true" />
+                    Thử lại
+                  </button>
+                </div>
+              </div>
+            )}
+            {!applications.loading && !applications.error && !applicationItems.length && (
+              <div className="student-panel-subtle student-muted flex flex-col items-center px-4 py-8 text-center">
+                <Inbox size={24} aria-hidden="true" />
+                <p className="mt-2 text-sm font-semibold">Bạn chưa có hồ sơ ứng tuyển nào</p>
+              </div>
+            )}
+            {applicationItems.length > 0 && (
+              <ul className="space-y-3">
+                {applicationItems.map((application) => (
+                  <li key={application.id}>
+                    <StudentApplicationRecord
+                      application={application}
+                      onReapply={applicationLocked ? undefined : reapply}
+                      canReapply={canApply}
+                    />
+                  </li>
+                ))}
+              </ul>
+            )}
+            {applications.refreshing && <p role="status" className="student-muted text-xs">Đang cập nhật hồ sơ ứng tuyển…</p>}
+            {(applications.data?.total ?? 0) > 20 && <Pagination page={applicationPage} total={applications.data!.total} onChange={setApplicationPage} disabled={applications.pending} />}
+          </section>
+          {recordsRequested && <StudentCvCard embedded cv={cv} onBusyChange={setCvBusy} onProfileUpdated={refreshRecruitment} onUploaded={(uploaded) => { setSavedCv(uploaded); refreshRecruitment(); }} />}
         </div>
       </section>
 

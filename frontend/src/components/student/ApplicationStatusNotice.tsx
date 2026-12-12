@@ -2,6 +2,20 @@ import { CheckCircle2, Clock3, FileText, XCircle } from 'lucide-react';
 import { applicationRejectionReason, studentApplicationState, type ApplicationStatusSource } from '@/utils/student/applicationStatus';
 import { statusText } from './PortalUI';
 
+export function ApplicationRejectionDetails({ application, showReapplyGuidance }: {
+  application: ApplicationStatusSource;
+  showReapplyGuidance: boolean;
+}) {
+  return <>
+    <p className="whitespace-pre-wrap text-sm leading-6 [overflow-wrap:anywhere]">
+      <strong>Lý do từ chối từ doanh nghiệp:</strong> {applicationRejectionReason(application)}
+    </p>
+    {showReapplyGuidance && (
+      <p className="text-sm leading-6">Bạn có thể đăng ký doanh nghiệp khác hoặc vị trí khác còn nhận hồ sơ nếu đáp ứng điều kiện. Không nộp lại đúng vị trí đã ứng tuyển trong cùng tin tuyển dụng.</p>
+    )}
+  </>;
+}
+
 export function ApplicationStatusNotice({ application, onView, onReapply, canReapply = false, showReapplyGuidance = true }: {
   application: ApplicationStatusSource & { company: { name: string }; position: { title: string } };
   onView?: () => void;
@@ -26,10 +40,7 @@ export function ApplicationStatusNotice({ application, onView, onReapply, canRea
         <p className="break-words text-sm">{company} · {application.position.title}</p>
         {state === 'pending' && <p className="text-sm leading-6">Hồ sơ đã được gửi đến doanh nghiệp và đang đợi xét duyệt. Bạn chưa thể đăng ký thêm doanh nghiệp hoặc vị trí khác trong kỳ này cho đến khi có kết quả từ chối.</p>}
         {state === 'accepted' && <p className="text-sm leading-6">Bạn đã có doanh nghiệp tiếp nhận thực tập. Bạn không thể nộp thêm hồ sơ trong kỳ OJT này.</p>}
-        {state === 'rejected' && <>
-          <p className="whitespace-pre-wrap break-words text-sm leading-6 [overflow-wrap:anywhere]"><strong>Lý do từ chối từ doanh nghiệp:</strong> {applicationRejectionReason(application)}</p>
-          {showReapplyGuidance && <p className="text-sm leading-6">Bạn có thể đăng ký doanh nghiệp khác hoặc vị trí khác còn nhận hồ sơ nếu đáp ứng điều kiện. Không nộp lại đúng vị trí đã ứng tuyển trong cùng tin tuyển dụng.</p>}
-        </>}
+        {state === 'rejected' && <ApplicationRejectionDetails application={application} showReapplyGuidance={showReapplyGuidance} />}
         {state === 'rejected' && onReapply ? <button type="button" disabled={!canReapply} onClick={onReapply}
           className="mt-1 rounded-lg border border-current bg-white px-3 py-2 text-sm font-semibold hover:bg-white/70 disabled:cursor-not-allowed disabled:opacity-50">Đăng ký doanh nghiệp khác</button>
           : onView && <button type="button" onClick={onView} className="mt-1 rounded text-sm font-semibold underline underline-offset-4">Xem hồ sơ đã nộp</button>}
