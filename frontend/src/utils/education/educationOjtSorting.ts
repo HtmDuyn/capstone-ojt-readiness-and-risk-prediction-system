@@ -15,7 +15,7 @@ const statusLabels: Record<OjtDisplayStatus, string> = {
 export { statusLabels as ojtDisplayStatusLabels };
 
 export function sortOjtTargets<T extends Target>(targets: T[], key: OjtSortKey | null, direction: OjtSortDirection, context: SortContext): T[] {
-  if (!key) return targets;
+  if (!key) return targets.slice().sort((a, b) => b.student.id - a.student.id);
   const value = (target: T): string | number | null => {
     const { student, reason } = target;
     const result = context.results[student.id];

@@ -32,7 +32,7 @@ export async function findCoordinationStudents(client: PoolClient, semesterId: n
       (s."Status"='ACTIVE' AND u."Status"='ACTIVE') AS "isActive",
       COALESCE(eligibility.result->>'status'='ELIGIBLE' AND eligibility.result->>'isStale'='false'
         AND NOT ${latestOjt202PassedSql('s')},false) AS "isFreshEligible"
-      ${from} ORDER BY s."StudentCode",s."StudentID",target."OJTSemesterID"
+      ${from} ORDER BY s."StudentID" DESC,target."OJTSemesterID"
       LIMIT $2 OFFSET $3`, [semesterId, page.limit, page.offset])).rows;
     return { items, semesters, total, page: page.page, limit: page.limit };
 }

@@ -517,7 +517,7 @@ export const importService = {
     return { ...resource.result, importId: resource.id, students: resource.students, success: true };
   },
   listImportedStudents: (filters: ImportedStudentFilters, page: number, signal?: AbortSignal) =>
-    getPage<ImportedStudent>('/students', { ...filters, page, limit: 20 }, signal),
+    getPage<ImportedStudent>('/students', { ...filters, order: 'newest', page, limit: 20 }, signal),
   listStudentImportBatches: (signal?: AbortSignal) =>
     getAllItems<StudentImportBatch>('/academic-imports', { kind: 'STUDENT', status: 'COMPLETED' }, signal),
   getImportedStudent: async (id: number, signal?: AbortSignal) =>

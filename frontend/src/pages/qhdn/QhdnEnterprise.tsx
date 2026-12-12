@@ -43,9 +43,11 @@ import type {
 import { useQhdnAcademicPeriods } from "@/hooks/qhdn/useQhdnAcademicPeriods";
 import { linkedOjtSemesterId } from "@/utils/qhdn/qhdnAcademicPeriods";
 import { useQhdnCacheRefresh } from '@/hooks/qhdn/useQhdnCacheRefresh';
+import { subscribeVisibleRefresh } from '@/utils/shared/visibleRefresh';
 
 const cell = "px-3 py-3 align-middle xl:px-4";
 const filterInput = "qhdn-page-field truncate";
+const companyActivityTime = (company: CompanyListItem) => Date.parse(company.latestActivityAt ?? company.createdAt ?? '') || 0;
 function StatCard({
   label,
   value,
@@ -101,7 +103,11 @@ export default function QhdnEnterpriseManagement() {
   const [error, setError] = useState(""),
     [positionsError, setPositionsError] = useState("");
   const [revision, setRevision] = useState(0);
+  const [activityRevision, setActivityRevision] = useState(0);
   useQhdnCacheRefresh(['/companies:','/positions:'],()=>setRevision(value=>value+1),300);
+  useEffect(() => subscribeVisibleRefresh(() => setActivityRevision(value => value + 1), { interval: 30_000 }), []);
+  const activityAcademicPeriodId = catalog.selectedPeriod?.id;
+  const activityAcademicYearId = catalog.yearId ? Number(catalog.yearId) : undefined;
   const [search, setSearch] = useState(""),
     [status, setStatus] = useState(""),
     [companyType, setCompanyType] = useState(""),
@@ -136,14 +142,13 @@ export default function QhdnEnterpriseManagement() {
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
-    setLoading(true);
-    setError("");
     Promise.resolve().then(() => loadAllPages(
-      page => listCompanies({ page, limit: 100 }, signal).then(response => response.data), signal,
+      page => listCompanies({ page, limit: 100, activityAcademicPeriodId, activityAcademicYearId }, signal).then(response => response.data), signal,
     ))
       .then((c) => {
         if (!signal.aborted) {
           setCompanies(c);
+          setError("");
         }
       })
       .catch((e) => {
@@ -156,7 +161,7 @@ export default function QhdnEnterpriseManagement() {
         if (!signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [revision]);
+  }, [revision, activityRevision, activityAcademicPeriodId, activityAcademicYearId]);
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
@@ -173,7 +178,7 @@ export default function QhdnEnterpriseManagement() {
         page,
         limit: 100,
         ...(semester ? { ojtSemesterId: Number(semester) } : {}),
-      }, signal).then(response => response.data), signal,
+      }, signal, 0).then(response => response.data), signal,
     ))
       .then(items => { if (!signal.aborted) setPositions(items); })
       .catch((e) => {
@@ -213,7 +218,9 @@ export default function QhdnEnterpriseManagement() {
             .includes(search.trim().toLocaleLowerCase("vi")),
       )
     );
-  });
+  }).sort((a, b) => companyActivityTime(b) - companyActivityTime(a) || b.id - a.id);
+  const firstCompanyId = filtered[0]?.id;
+  useEffect(() => setPage(1), [firstCompanyId]);
   const currentPage = Math.min(
     page,
     Math.max(1, Math.ceil(filtered.length / 10)),
@@ -641,6 +648,8 @@ export default function QhdnEnterpriseManagement() {
           onClose={() => setImporting(null)}
           onImported={(result) => {
             setImporting(null);
+            reset();
+            setPage(1);
             setRevision((v) => v + 1);
             notifyQhdn(
               `Đã tạo ${result.created} tài khoản doanh nghiệp. ${emailDeliveryMessage(result.emailDelivery)}`,

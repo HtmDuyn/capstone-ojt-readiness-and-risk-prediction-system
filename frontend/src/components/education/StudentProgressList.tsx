@@ -59,8 +59,8 @@ export function StudentProgressList({ students, loading, error, warning, onSelec
         && (!filters.eligibility || s.eligibilityStatus === filters.eligibility);
     });
     return result.sort((a, b) => {
+      if (!sort) return Number(b.id) - Number(a.id);
       const byCode = a.studentCode.localeCompare(b.studentCode, 'vi', { numeric: true });
-      if (!sort) return byCode;
       let left: string | number | null;
       let right: string | number | null;
       switch (sort.key) {

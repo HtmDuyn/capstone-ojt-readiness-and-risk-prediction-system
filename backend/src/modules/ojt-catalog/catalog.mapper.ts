@@ -10,6 +10,6 @@ export function api(resource:Resource,r:Row):Row {
     out[key]=value;
   }
   if(resource==='positions'&&r.Occupied!==undefined)out.remainingSlots=Math.max(0,(r.Capacity??0)-r.Occupied);
-  for(const key of ['studentCode','fullName','companyName','positionTitle','ojtSemesterId','studentId','companyId','positionId','student','company','position','academicSupervisor','evaluation','result','template','registration','assignment'])if(r[key]!==undefined)out[key]=r[key];
+  for(const key of ['studentCode','fullName','companyName','positionTitle','latestActivityAt','ojtSemesterId','studentId','companyId','positionId','student','company','position','academicSupervisor','evaluation','result','template','registration','assignment'])if(r[key]!==undefined)out[key]=r[key];
   return out;
 }

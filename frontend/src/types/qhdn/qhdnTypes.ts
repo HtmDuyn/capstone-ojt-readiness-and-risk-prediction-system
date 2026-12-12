@@ -116,6 +116,7 @@ export interface CompanyListItem {
   contactEmail?: string | null;
   status: string;
   createdAt?: string;
+  latestActivityAt?: string | null;
 }
 
 export interface CompanyProfile extends CompanyListItem {

@@ -32,7 +32,7 @@ export const studentById = async (id:number,activeOnly=true,client?:PoolClient) 
  return (client?await client.query(sql,[id]):await query(sql,[id])).rows[0];
 };
 
-export type StudentFilters={importedOnly:boolean;importBatchId?:string|number;search?:string;status?:string;groupCode?:string;currentSemester?:number;programId?:number;majorId?:number;cohortId?:number;enrollmentYear?:number};
+export type StudentFilters={importedOnly:boolean;newestFirst?:boolean;importBatchId?:string|number;search?:string;status?:string;groupCode?:string;currentSemester?:number;programId?:number;majorId?:number;cohortId?:number;enrollmentYear?:number};
 
 export async function studentPage(filters:StudentFilters,limit:number,offset:number){
  const args:unknown[]=[],conditions:string[]=['s."DeletedAt" IS NULL'];
@@ -47,7 +47,8 @@ export async function studentPage(filters:StudentFilters,limit:number,offset:num
   const value=filters[key as keyof StudentFilters];if(value!==undefined)add(`${col}=?`,value);
  }
  const where=' WHERE '+conditions.join(' AND ');
- return (await query(`WITH filtered AS (${studentSelect}${where}),paged AS (SELECT * FROM filtered ORDER BY id LIMIT $${args.length+1} OFFSET $${args.length+2}) SELECT (SELECT count(*)::int FROM filtered) AS total,COALESCE(jsonb_agg(to_jsonb(paged) ORDER BY id) FILTER (WHERE id IS NOT NULL),'[]'::jsonb) AS items FROM paged`,[...args,limit,offset])).rows[0];
+ const order=filters.newestFirst?'id DESC':'id ASC';
+ return (await query(`WITH filtered AS (${studentSelect}${where}),paged AS (SELECT * FROM filtered ORDER BY ${order} LIMIT $${args.length+1} OFFSET $${args.length+2}) SELECT (SELECT count(*)::int FROM filtered) AS total,COALESCE(jsonb_agg(to_jsonb(paged) ORDER BY ${order}) FILTER (WHERE id IS NOT NULL),'[]'::jsonb) AS items FROM paged`,[...args,limit,offset])).rows[0];
 }
 
 export async function studentProgressPage(limit:number,offset:number){return (await query(`WITH progress_rows AS (

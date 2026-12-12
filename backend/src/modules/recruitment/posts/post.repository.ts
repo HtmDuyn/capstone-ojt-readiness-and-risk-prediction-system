@@ -15,7 +15,7 @@ export async function listPosts(c:PoolClient,filters:Filters,limit:number,offset
  if(filters.status!==undefined)add(`CASE WHEN p."Status"='PUBLISHED' AND p."DeadlineAt"<=clock_timestamp() THEN 'CLOSED' ELSE p."Status" END=?`,filters.status);
  const sql=postSelect+(where.length?' WHERE '+where.join(' AND '):'');
  const total=(await c.query(`SELECT count(*)::int AS n FROM (${sql}) posts`,args)).rows[0].n;
- const rows=(await c.query(`${sql} ORDER BY p."PostID" DESC LIMIT $${args.length+1} OFFSET $${args.length+2}`,[...args,limit,offset])).rows;
+ const rows=(await c.query(`${sql} ORDER BY COALESCE(p."PublishedAt",p."CreatedAt") DESC,p."PostID" DESC LIMIT $${args.length+1} OFFSET $${args.length+2}`,[...args,limit,offset])).rows;
  return {total,rows};
 }
 

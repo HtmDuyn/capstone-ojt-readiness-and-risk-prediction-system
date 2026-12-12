@@ -17,6 +17,8 @@ const recruitmentCachePrefixes = ['/enterprise/recruitment/posts:', '/enterprise
 const controlClass = 'min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600';
 const actionFocus = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600 active:bg-orange-100';
 
+const postActivityTime = (post: RecruitmentPost) => Date.parse(post.publishedAt ?? post.createdAt ?? '') || 0;
+
 // Trang Tuyển dụng gồm lịch đăng tin, bộ lọc, danh sách tin và các thao tác với tin nháp.
 export function EnterpriseJobs() {
   // Lưu bộ lọc trạng thái vào URL để mở đúng danh sách khi đi từ trang Tổng quan.
@@ -110,7 +112,8 @@ export function EnterpriseJobs() {
       && (!periodStatusFilter || periodFilteredWindowIds.has(post.windowId))
       && (!status || displayStatuses.get(post.id) === status) && (!query || [post.title, post.content, post.periodCode,
       ...(post.positions ?? []).flatMap(p => [p.title, p.description, p.requiredSkills, p.preferredSkills, p.suitableMajors, p.otherRequirements, p.location])]
-      .some(value => value?.toLocaleLowerCase('vi').includes(query))));
+      .some(value => value?.toLocaleLowerCase('vi').includes(query))))
+      .sort((a, b) => postActivityTime(b) - postActivityTime(a) || b.id - a.id);
   }, [posts, search, status, selectedWindowId, periodStatusFilter, periodFilteredWindowIds, displayStatuses]);
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
@@ -130,7 +133,7 @@ export function EnterpriseJobs() {
     notifyEnterprise(post.status === 'PUBLISHED'
       ? `Đã công bố tin “${post.title}”. Sinh viên có thể xem ngay.`
       : `Đã lưu tin “${post.title}”. Trạng thái: ${recruitmentStatusLabels[post.status]}.`);
-    setPosts(current => [...current.filter(item => item.id !== post.id), post].sort((a, b) => b.id - a.id));
+    setPosts(current => [...current.filter(item => item.id !== post.id), post]);
     setSelectedWindowId(post.windowId); setEditor(null); setPage(1); setSearch(''); selectStatus('');
     refresh(); reloadProfile();
   };
@@ -156,6 +159,8 @@ export function EnterpriseJobs() {
         const response = await enterpriseService.publishRecruitmentPost(post.id);
         if (!response.success || !response.data) throw new Error('Chưa cập nhật được trạng thái tin.');
         setPosts(current => current.map(item => item.id === post.id ? response.data : item));
+        setPage(1);
+        if (status === 'DRAFT') selectStatus('');
         refresh();
         notifyEnterprise(`Đã công bố tin “${post.title}”. Sinh viên có thể xem ngay.`);
       }

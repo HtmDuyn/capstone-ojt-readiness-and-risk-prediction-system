@@ -104,6 +104,16 @@
  *               "type": "string",
  *               "pattern": "^[1-9][0-9]*$"
  *             }
+ *           },
+ *           {
+ *             "name": "order",
+ *             "in": "query",
+ *             "description": "Sort by student creation order before pagination.",
+ *             "schema": {
+ *               "type": "string",
+ *               "enum": ["oldest", "newest"],
+ *               "default": "oldest"
+ *             }
  *           }
  *         ],
  *         "responses": {
