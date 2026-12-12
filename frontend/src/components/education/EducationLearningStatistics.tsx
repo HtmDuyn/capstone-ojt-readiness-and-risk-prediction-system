@@ -6,7 +6,7 @@ import { formatDate, formatNumber } from '@/utils/education/educationDashboard';
 import { EmptyState, ErrorNotice } from './EducationUi';
 import { EducationStatCard } from './EducationStatCard';
 import { educationPanelBodyClass, educationFilterClass, educationInputClass, educationPanelClass, educationSecondaryButtonClass, educationSectionHeaderClass, educationTableHeadClass, educationTableRowClass } from '@/utils/education/educationWorkspaceUi';
-import { educationTableCellClass, educationTableClass, educationTableCodeClass, educationTableHeaderCellClass, educationTableScrollClass } from './EducationTableUi';
+import { educationTableCellClass, educationTableClass, educationTableCodeClass, educationTableHeaderCellClass, educationTableScrollClass } from '@/utils/education/educationTableUi';
 
 interface Props {
   periods: AcademicPeriod[];

@@ -4,7 +4,7 @@ import type { StudentProgress } from '@/types/education/studentProgress.types';
 import { EducationStatCard } from './EducationStatCard';
 import { educationFilterClass, educationInputClass, educationPanelClass, educationPanelBodyClass, educationSecondaryButtonClass, educationSectionHeaderClass, educationTableHeadClass, educationTableRowClass } from '@/utils/education/educationWorkspaceUi';
 import { EducationPagination } from './EducationPagination';
-import { educationTableScrollClass, educationTableClass, educationTableHeaderCellClass, educationTableCellClass, educationTableSortClass, educationTableActionClass, educationTableCodeClass } from './EducationTableUi';
+import { educationTableScrollClass, educationTableClass, educationTableHeaderCellClass, educationTableCellClass, educationTableSortClass, educationTableActionClass, educationTableCodeClass } from '@/utils/education/educationTableUi';
 import { EducationNotice, EmptyState, ErrorNotice, LoadingState } from './EducationUi';
 
 const initialFilters = { search: '', cohort: '', eligibility: '' };

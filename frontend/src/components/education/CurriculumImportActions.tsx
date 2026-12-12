@@ -1,5 +1,5 @@
 import React from "react";
-import { educationTableScrollClass, educationTableClass, educationTableHeaderCellClass, educationTableCellClass, educationTableCodeClass } from './EducationTableUi';
+import { educationTableScrollClass, educationTableClass, educationTableHeaderCellClass, educationTableCellClass, educationTableCodeClass } from '@/utils/education/educationTableUi';
 import { CheckCircle2, Download, FileSpreadsheet, RefreshCw, Upload, X } from "lucide-react";
 import { curriculumService } from '@/services/educationService';
 import { friendlyErrorMessage } from '@/utils/shared/friendlyError';
@@ -8,7 +8,7 @@ import { groupCurriculumCombos, curriculumEntryKindLabel } from '@/utils/educati
 import type { CurriculumDetail, CurriculumImportPayload, CurriculumImportPreviewResponse, Major } from '@/types/education/curriculum.types';
 import { educationPanelClass, educationPrimaryButtonClass, educationSecondaryButtonClass, educationSectionHeaderClass, educationTableHeadClass, educationTableRowClass } from '@/utils/education/educationWorkspaceUi';
 import { EducationDialogPortal } from './EducationDialogPortal';
-import { educationDialogBackdropClass, educationDialogPanelClass, educationDialogHeaderClass, educationDialogBodyClass, educationDialogFooterClass, educationDialogCloseClass, educationDialogTitleClass, educationFormSectionClass, educationFormHintClass } from './EducationFormUi';
+import { educationDialogBackdropClass, educationDialogPanelClass, educationDialogHeaderClass, educationDialogBodyClass, educationDialogFooterClass, educationDialogCloseClass, educationDialogTitleClass, educationFormSectionClass, educationFormHintClass } from '@/utils/education/educationFormUi';
 import { EducationNotice, LoadingState } from './EducationUi';
 
 /* =========================================================

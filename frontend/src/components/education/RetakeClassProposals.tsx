@@ -5,7 +5,7 @@ import type { ReportPeriod, RetakeClassReport } from '@/types/education/reportin
 import { useEducationCacheRefresh } from '@/hooks/education/useEducationCacheRefresh';
 import { EducationStatCard } from './EducationStatCard';
 import { educationFilterClass, educationInputClass, educationPanelClass, educationSecondaryButtonClass, educationSectionHeaderClass, educationTableHeadClass, educationTableRowClass } from '@/utils/education/educationWorkspaceUi';
-import { educationTableCellClass, educationTableClass, educationTableCodeClass, educationTableHeaderCellClass, educationTableScrollClass } from './EducationTableUi';
+import { educationTableCellClass, educationTableClass, educationTableCodeClass, educationTableHeaderCellClass, educationTableScrollClass } from '@/utils/education/educationTableUi';
 import { EducationPagination } from './EducationPagination';
 import { EducationNotice, EmptyState, ErrorNotice, LoadingState } from './EducationUi';
 import { getRetakePlanningOptions } from '@/utils/education/retakePlanning';

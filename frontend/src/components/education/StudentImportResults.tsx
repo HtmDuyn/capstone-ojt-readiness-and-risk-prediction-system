@@ -1,5 +1,5 @@
 import type { ImportCommitResponse } from '@/types/education/import.types';
-import { educationTableScrollClass, educationTableClass, educationTableHeaderCellClass, educationTableCellClass, educationTableCodeClass } from './EducationTableUi';
+import { educationTableScrollClass, educationTableClass, educationTableHeaderCellClass, educationTableCellClass, educationTableCodeClass } from '@/utils/education/educationTableUi';
 import { educationTableHeadClass, educationTableRowClass } from '@/utils/education/educationWorkspaceUi';
 import { EmptyState } from './EducationUi';
 

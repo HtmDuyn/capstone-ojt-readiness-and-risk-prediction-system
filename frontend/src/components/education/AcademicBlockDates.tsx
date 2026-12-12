@@ -2,7 +2,7 @@ import type { SemesterDates } from '@/types/education/academic.types';
 import { blockDateBounds } from '@/utils/education/academicCalendar';
 import { AcademicDateInput } from './AcademicDateInput';
 import { educationInputClass } from '@/utils/education/educationWorkspaceUi';
-import { educationLabelClass } from './EducationFormUi';
+import { educationLabelClass } from '@/utils/education/educationFormUi';
 
 type DateField = 'startDate' | 'endDate';
 
