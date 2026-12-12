@@ -6,6 +6,7 @@ import { fingerprint } from '../../eligibility/checks/eligibility.service';
 import type { Row } from '../reports/report.service';
 import { filters,report } from '../reports/report.service';
 import { collectRetakeDemand,planRetakeClasses,RETAKE_CLASS_POLICY } from './retake-class.policy';
+import { validateRetakePlanningWindow } from './retake-planning.policy';
 import * as retakeRepo from './retake-class.repository';
 
 export async function retakeClassProposals(params:Row){
@@ -22,25 +23,25 @@ export async function retakeClassProposals(params:Row){
     if(preview){
       if(block.Kind!=='SEMESTER')throw invalid('semesterPeriodId must reference a regular semester.',400,'SEMESTER_REQUIRED');
       if(!['PLANNED','ACTIVE'].includes(block.Status))throw invalid('Select a planned or active semester.',409,'BLOCK_NOT_OPEN_FOR_PLANNING');
-      let dates;try{dates=previewBlockCalendar(block.CalendarStart);}catch{throw invalid('Semester start date is invalid.',409,'BLOCK_DATES_INVALID');}
+      const savedBlock10=block.StoredBlock10Start&&block.StoredBlock10End
+        ?{startDate:block.StoredBlock10Start,endDate:block.StoredBlock10End}:undefined;
+      let dates;try{dates=previewBlockCalendar(block.CalendarStart,savedBlock10);}catch{throw invalid('Semester start date is invalid.',409,'BLOCK_DATES_INVALID');}
       if(!block.YearStart||dates.mainSemester.startDate<block.YearStart||dates.block.endDate>block.YearEnd||dates.block.endDate>block.CalendarEnd||block.NextSemesterStart&&dates.block.endDate>=block.NextSemesterStart)
         throw invalid('Calculated Block must fit within the selected semester and academic year.',409,'CALCULATED_BLOCK_CONFLICT');
       calendarPreview={...dates,source:'CALCULATED',sourceSemesterId:periodId,storedSemesterEndDate:block.CalendarEnd,
         requiresCalendarReview:false};
       block={...block,AcademicPeriodID:null,ParentPeriodID:periodId,Kind:'BLOCK3',Status:'PLANNED',
-        PeriodCode:`${block.PeriodCode}-BLOCK3-PREVIEW`,Name:`Block 3 - ${block.Name}`,StartDate:dates.block.startDate,EndDate:dates.block.endDate};
+        PeriodCode:`${block.PeriodCode}-BLOCK3-PREVIEW`,Name:`Block 3 - ${block.Name}`,StartDate:dates.block.startDate,EndDate:dates.block.endDate,
+        CalendarStart:dates.block.startDate,CalendarEnd:dates.block.endDate};
     }
     if(block.Kind!=='BLOCK3')throw invalid('Select an academic period of kind BLOCK3.',400,'BLOCK3_REQUIRED');
     const parent=block.ParentSemester;
     if(!parent||parent.Kind!=='SEMESTER'||parent.AcademicYearID!==block.AcademicYearID)
       throw invalid('Block 3 must have a valid parent semester.',409,'BLOCK_PARENT_INVALID');
-    if(parent.Status!=='PLANNED'||new Date(parent.StartDate).toISOString().slice(0,10)<=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'}))
-      throw invalid('Select an upcoming semester.',409,'UPCOMING_SEMESTER_REQUIRED');
-    if(block.Status!=='PLANNED')throw invalid('Select a planned Block 3.',409,'BLOCK_NOT_OPEN_FOR_PLANNING');
-    if(!block.StartDate||!block.EndDate||new Date(block.EndDate)<new Date(block.StartDate))throw invalid('Block dates need review.',409,'BLOCK_DATES_INVALID');
-    if(!preview&&(new Date(block.StartDate)<new Date(parent.StartDate)||new Date(block.EndDate)>new Date(parent.EndDate)))
-      throw invalid('Block 3 must be within its parent semester.',409,'BLOCK_OUTSIDE_PARENT_SEMESTER');
-    if(new Date(block.EndDate).getTime()+86400000<=Date.now())throw invalid('Select a Block 3 that has not ended.',409,'BLOCK_ALREADY_ENDED');
+    validateRetakePlanningWindow(
+      {status:parent.Status,startDate:block.ParentCalendarStart,endDate:block.ParentCalendarEnd},
+      {status:block.Status,startDate:block.CalendarStart,endDate:block.CalendarEnd},
+    );
     if(courseId&&!(await retakeRepo.courseExists(c,courseId)))throw invalid('Course not found.',404);
     const majorId=params.majorId===undefined?null:positiveId(params.majorId,'majorId');
     if(cacheable){

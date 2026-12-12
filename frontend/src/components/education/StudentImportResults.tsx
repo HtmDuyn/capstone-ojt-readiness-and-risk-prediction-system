@@ -1,26 +1,29 @@
 import type { ImportCommitResponse } from '@/types/education/import.types';
+import { educationTableScrollClass, educationTableClass, educationTableHeaderCellClass, educationTableCellClass, educationTableCodeClass } from './EducationTableUi';
+import { educationTableHeadClass, educationTableRowClass } from './EducationWorkspaceUi';
+import { EmptyState } from './EducationUi';
 
 export function StudentImportResults({ result }: { result: ImportCommitResponse }) {
-  return <div className="space-y-2 rounded-lg bg-white p-3 text-slate-700">
-    <p className="font-semibold">Chi tiết sinh viên đã import</p>
-    <p>Đã tạo mới {result.created} tài khoản, cập nhật {result.updated} hồ sơ.</p>
-    {result.students?.length ? <div className="overflow-x-auto" aria-live="polite">
-      <table className="w-full min-w-[600px] border-collapse text-left text-sm">
-        <thead><tr className="text-slate-500">
-          <th scope="col" className="px-2 py-2 font-semibold">STT</th>
-          <th scope="col" className="px-2 py-2 font-semibold">Mã sinh viên</th>
-          <th scope="col" className="px-2 py-2 font-semibold">Email</th>
-          <th scope="col" className="px-2 py-2 font-semibold">Kết quả</th>
-          <th scope="col" className="px-2 py-2 font-semibold">OJT202</th>
+  return <div className="min-w-0 space-y-4 text-sm text-slate-700">
+    <p className="font-semibold text-slate-900">Chi tiết sinh viên đã import</p>
+    <p className="leading-6 text-slate-500">Đã tạo mới {result.created} tài khoản, cập nhật {result.updated} hồ sơ.</p>
+    {result.students?.length ? <div className={`${educationTableScrollClass} rounded-2xl border border-slate-200`} role="region" tabIndex={0} aria-label="Kết quả nhập dữ liệu sinh viên" aria-live="polite">
+      <table className={`${educationTableClass} min-w-[600px]`}>
+        <thead className={educationTableHeadClass}><tr>
+          <th scope="col" className={educationTableHeaderCellClass}>STT</th>
+          <th scope="col" className={educationTableHeaderCellClass}>Mã sinh viên</th>
+          <th scope="col" className={educationTableHeaderCellClass}>Email</th>
+          <th scope="col" className={educationTableHeaderCellClass}>Kết quả</th>
+          <th scope="col" className={educationTableHeaderCellClass}>OJT202</th>
         </tr></thead>
-        <tbody>{result.students.map((student, index) => <tr key={student.studentCode} className="align-top">
-          <td className="px-2 py-2 tabular-nums">{index + 1}</td>
-          <td className="px-2 py-2 font-medium">{student.studentCode}</td>
-          <td className="px-2 py-2 break-all">{student.email ?? '—'}</td>
-          <td className="px-2 py-2">{student.action === 'CREATED' ? 'Tạo mới' : 'Cập nhật'}</td>
-          <td className="px-2 py-2">{student.hasPassedOjt202 === true ? <span className="font-semibold text-emerald-700">PASSED</span> : '—'}</td>
+        <tbody className="divide-y divide-slate-100">{result.students.map((student, index) => <tr key={student.studentCode} className={educationTableRowClass}>
+          <td className={`${educationTableCellClass} tabular-nums`}>{index + 1}</td>
+          <td className={`${educationTableCellClass} font-medium`}><span className={educationTableCodeClass}>{student.studentCode}</span></td>
+          <td className={`${educationTableCellClass} break-all`}>{student.email ?? '—'}</td>
+          <td className={educationTableCellClass}><span className={`inline-flex whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-semibold ${student.action === 'CREATED' ? 'border-emerald-100 bg-emerald-50 text-emerald-700' : 'border-blue-100 bg-blue-50 text-blue-700'}`}>{student.action === 'CREATED' ? 'Tạo mới' : 'Cập nhật'}</span></td>
+          <td className={educationTableCellClass}>{student.hasPassedOjt202 === true ? <span className="inline-flex rounded-full border border-emerald-100 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">PASSED</span> : '—'}</td>
         </tr>)}</tbody>
       </table>
-    </div> : <p>Chưa tải được chi tiết sinh viên đã import.</p>}
+    </div> : <EmptyState compact title="Chưa tải được chi tiết sinh viên đã import." />}
   </div>;
 }

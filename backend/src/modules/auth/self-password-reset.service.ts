@@ -5,6 +5,7 @@ import { mailIsConfigured } from '../../config/mail';
 import { scheduleAccountEmailDelivery } from '../../shared/email-wakeup';
 import { inputError as invalid } from '../../shared/errors';
 import { encryptEmail } from '../imports/email-delivery/email.crypto';
+import { audit } from '../system/audit.repository';
 import { withActiveAccount } from './account-reset-transaction.service';
 import { cancelResetEmails,deleteUsedResetCode,findActiveResetCode,findValidResetDigest,incrementResetAttempts,queueSelfResetEmail,saveNewPassword,saveSelfResetCode } from './auth.repository';
 
@@ -49,7 +50,7 @@ export async function sendPasswordResetCode(value: unknown) {
   if (queued) scheduleAccountEmailDelivery();
 }
 
-export async function resetPasswordWithCode(value: unknown, code: unknown, password: unknown) {
+export async function resetPasswordWithCode(value: unknown, code: unknown, password: unknown, ipAddress?: string) {
   const email = normalizeEmail(value);
   if (typeof code !== 'string' || !(/^[0-9]{6}$/.test(code) || /^[A-Za-z0-9_-]{43}$/.test(code))) {
     throw invalid('Mã hoặc liên kết đặt lại mật khẩu không hợp lệ.');
@@ -69,6 +70,7 @@ export async function resetPasswordWithCode(value: unknown, code: unknown, passw
     await saveNewPassword(client, [account.UserID, await bcrypt.hash(password, 12)]);
     await deleteUsedResetCode(client, [account.UserID]);
     await cancelResetEmails(client, account.UserID, true);
+    await audit(client, account.UserID, 'Users', account.UserID, 'RESET_PASSWORD', null, null, undefined, ipAddress);
     return true;
   });
   if (!changed) {

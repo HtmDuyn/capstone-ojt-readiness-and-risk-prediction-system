@@ -7,6 +7,8 @@ export async function withRetakeSnapshotTransaction<T>(work:(c:PoolClient)=>Prom
 
 export const planningPeriod = async (c:PoolClient,id:number,preview:boolean) => (await c.query(`SELECT period.*,
  to_char(period."StartDate",'YYYY-MM-DD') AS "CalendarStart",to_char(period."EndDate",'YYYY-MM-DD') AS "CalendarEnd",
+ to_char(parent."StartDate",'YYYY-MM-DD') AS "ParentCalendarStart",to_char(parent."EndDate",'YYYY-MM-DD') AS "ParentCalendarEnd",
+ to_char(period."Block10StartDate",'YYYY-MM-DD') AS "StoredBlock10Start",to_char(period."Block10EndDate",'YYYY-MM-DD') AS "StoredBlock10End",
  to_char(year."StartDate",'YYYY-MM-DD') AS "YearStart",to_char(year."EndDate",'YYYY-MM-DD') AS "YearEnd",
  (SELECT to_char(next."StartDate",'YYYY-MM-DD') FROM "AcademicPeriods" next
   WHERE next."Kind"='SEMESTER' AND next."StartDate">period."StartDate" ORDER BY next."StartDate" LIMIT 1) AS "NextSemesterStart",

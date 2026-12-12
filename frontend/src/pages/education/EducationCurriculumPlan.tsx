@@ -1,5 +1,8 @@
 import { PageBanner } from "@/components/common/PageBanner";
+import { EmptyState, ErrorNotice, LoadingState } from '@/components/education/EducationUi';
+import { educationTableScrollClass, educationTableClass, educationTableHeaderCellClass, educationTableCellClass, educationTableCodeClass } from '@/components/education/EducationTableUi';
 import { CurriculumImportActions } from "@/components/education/CurriculumImportActions";
+import { educationPanelBodyClass, educationFilterClass, educationInputClass, educationPanelClass, educationSectionHeaderClass, educationTableHeadClass, educationTableRowClass } from '@/components/education/EducationWorkspaceUi';
 import { curriculumService } from '@/services/educationService';
 import { getAllItems } from "@/services/educationService";
 import type { CurriculumDetail, CurriculumSummary, Major } from '@/types/education/curriculum.types';
@@ -106,15 +109,17 @@ const EducationCurriculumPlan: React.FC = () => {
         description="Nhập và tra cứu khung chương trình, môn học và combo. Không sửa, xóa hoặc thay thế dữ liệu đã nhập."
         badge="Phòng Đào tạo"
       />
-      <section className="min-w-0 space-y-5">
-        <div className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-sm">
-        <div className="border-b border-slate-100 bg-gradient-to-r from-blue-50/80 via-white to-orange-50/40 px-5 py-5 sm:px-6">
-          <div className="mb-4 flex items-start gap-3"><span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-blue-100 text-blue-700"><LibraryBig size={22}/></span><div><p className="text-xs font-bold uppercase tracking-[0.14em] text-blue-700">Tra cứu học vụ</p><h2 className="mt-1 text-lg font-bold text-slate-900">Chọn khung chương trình</h2><p className="mt-1 text-sm text-slate-500">Lọc theo chuyên ngành để xem môn học, tín chỉ và các combo.</p></div></div>
-        <div className="flex flex-wrap items-end gap-3">
-          <label className="min-w-0 flex-1 space-y-1.5 text-xs font-semibold text-slate-600 sm:min-w-44"><span>Chuyên ngành</span>
+      <section className="min-w-0 space-y-6">
+        <div className={educationPanelClass}>
+        <div className={educationSectionHeaderClass}>
+          <div className="flex items-start gap-3"><span className="grid size-11 shrink-0 place-items-center rounded-2xl border border-orange-100 bg-orange-50 text-orange-600"><LibraryBig size={22}/></span><div><p className="text-xs font-semibold text-slate-500">Tra cứu học vụ</p><h2 className="mt-1 text-lg font-bold text-slate-900">Chọn khung chương trình</h2><p className="mt-1 text-sm text-slate-500">Lọc theo chuyên ngành để xem môn học, tín chỉ và các combo.</p></div></div>
+        </div>
+        <div className={educationPanelBodyClass}>
+        <div className={`${educationFilterClass} grid grid-cols-1 items-end gap-4 md:grid-cols-2`}>
+          <label className="min-w-0 space-y-2 text-xs font-semibold text-slate-600"><span>Chuyên ngành</span>
           <select
             aria-label="Chuyên ngành"
-            className="h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+            className={educationInputClass}
             value={majorId}
             onChange={(e) => {
               defaultsApplied.current = true;
@@ -130,10 +135,10 @@ const EducationCurriculumPlan: React.FC = () => {
             ))}
           </select>
           </label>
-          <label className="min-w-0 flex-[1.5] space-y-1.5 text-xs font-semibold text-slate-600 sm:min-w-60"><span>Khung chương trình</span>
+          <label className="min-w-0 space-y-2 text-xs font-semibold text-slate-600"><span>Khung chương trình</span>
           <select
             aria-label="Khung chương trình"
-            className="h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+            className={educationInputClass}
             value={programId}
             onChange={(e) => { defaultsApplied.current = true; setProgramId(e.target.value); }}
           >
@@ -147,45 +152,38 @@ const EducationCurriculumPlan: React.FC = () => {
               ))}
           </select>
           </label>
+          <div className="flex flex-wrap justify-end gap-3 border-t border-slate-100 pt-4 md:col-span-2">
           <CurriculumImportActions
             majors={majors}
             selectedMajorCode={selectedMajor?.code ?? null}
             curriculumDetail={detail}
             onCommitted={() => setRefresh((v) => v + 1)}
           />
+          </div>
         </div>
         </div>
         </div>
-        {loading && <p role="status">Đang tải dữ liệu...</p>}
-        {error && (
-          <p role="alert" className="text-red-700">
-            {error}
-          </p>
-        )}
-        {!programId && (
-          <p className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-5 py-8 text-center text-sm text-slate-600">
-            Chọn khung đã nhập để xem; sử dụng chức năng import để thêm khung
-            mới.
-          </p>
-        )}
+        {(loading || (!defaultsApplied.current && !error)) && <LoadingState framed compact title="Đang tải dữ liệu..." />}
+        {error && <ErrorNotice message={error} />}
+        {!programId && !loading && !error && defaultsApplied.current && <EmptyState framed title="Chọn khung đã nhập để xem" description="Sử dụng chức năng import để thêm khung mới." icon={<LibraryBig size={22} />} />}
         {detail && (
           <>
-            <div className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-sm">
-            <div className="border-b border-slate-100 bg-gradient-to-br from-slate-50 via-white to-blue-50/50 p-5 sm:p-6">
+            <div className={educationPanelClass}>
+            <div className={educationSectionHeaderClass}>
               <div className="flex flex-wrap items-start justify-between gap-4">
-                <div className="min-w-0"><p className="text-xs font-bold uppercase tracking-[0.14em] text-blue-700">{detail.code}</p><h2 className="mt-1 break-words text-xl font-bold leading-snug text-slate-900 sm:text-2xl">{detail.name}</h2><p className="mt-1 text-sm text-slate-500">{detail.majorName}</p></div>
-                <span className="inline-flex shrink-0 items-center gap-2 rounded-full border border-blue-100 bg-white px-3 py-1.5 text-xs font-semibold text-blue-700"><GraduationCap size={15}/>Khung chương trình</span>
+                <div className="min-w-0"><p className="inline-flex max-w-full whitespace-normal break-all rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-600">{detail.code}</p><h2 className="mt-2 break-words text-lg font-bold leading-snug text-slate-900">{detail.name}</h2><p className="mt-1 break-words text-sm text-slate-500">{detail.majorName}</p></div>
+                <span className="inline-flex shrink-0 items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600"><GraduationCap size={15} className="text-orange-600"/>Khung chương trình</span>
               </div>
-              <dl className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <dl className="mt-5 grid gap-3 sm:grid-cols-6 2xl:grid-cols-5">
                 {([
                   ['Tổng tín chỉ', detail.totalCredits, BookOpen],
                   ['Mức tín chỉ xét điều kiện OJT', detail.eligibilityCredits ?? 'Chưa cấu hình', GraduationCap],
                   ['Ngưỡng điểm đạt OJT', detail.ojtPassScore == null ? 'Chưa cấu hình' : `${detail.ojtPassScore}/10`, GraduationCap],
                   ['Môn học', detail.courses.length, ListChecks],
                   ['Tổng combo', detail.combos.length, Layers3],
-                ] as const).map(([label, value, Icon]) => (
-                  <div key={String(label)} className="flex min-w-0 items-center gap-3 rounded-2xl border border-slate-100 bg-white/90 px-4 py-3 shadow-sm">
-                    <Icon size={18} className="shrink-0 text-blue-600"/>
+                ] as const).map(([label, value, Icon], index) => (
+                  <div key={String(label)} className={`flex min-w-0 items-center gap-3 rounded-2xl border border-slate-200/70 bg-white px-4 py-3 ${index < 2 ? 'sm:col-span-3' : 'sm:col-span-2'} 2xl:col-span-1`}>
+                    <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-600"><Icon size={18}/></span>
                     <span className="min-w-0"><dt className="text-xs font-medium text-slate-500">{label}</dt><dd className="mt-0.5 break-words text-sm font-bold text-slate-900">{value}</dd></span>
                   </div>
                 ))}
@@ -195,29 +193,29 @@ const EducationCurriculumPlan: React.FC = () => {
                   <h3 className="text-sm font-semibold text-slate-800">Số lượng combo theo nhóm</h3>
                   <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     {groupCurriculumCombos(detail.combos).map(group => (
-                      <div key={group.prefix} className="rounded-xl border border-violet-100 bg-violet-50/50 p-4">
-                        <p className="text-sm font-medium text-violet-700">{group.label}</p>
-                        <p className="mt-1 text-xl font-bold text-violet-800">{group.items.length}</p>
+                      <div key={group.prefix} className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                        <p className="text-sm font-medium text-slate-600">{group.label}</p>
+                        <p className="mt-1 text-xl font-bold text-slate-900">{group.items.length}</p>
                       </div>
                     ))}
                   </div>
                 </div>
               )}
             </div>
-            <div className="space-y-5 p-5 sm:p-6">
+            <div className={`${educationPanelBodyClass} space-y-5 sm:space-y-6`}>
               <div className="min-w-0">
                 <h3 className="text-sm font-semibold text-slate-800">Mô tả khung chương trình</h3>
                 <p className={`mt-1 whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-700 ${hasLongDescription && !descriptionExpanded ? 'line-clamp-3' : ''}`}>
                   {description || 'Chưa có mô tả'}
                 </p>
-                {hasLongDescription && <button type="button" onClick={() => setDescriptionExpanded(value => !value)} aria-expanded={descriptionExpanded} className="mt-2 text-sm font-medium text-orange-700 hover:underline focus-visible:rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500">{descriptionExpanded ? 'Thu gọn' : 'Xem thêm'}</button>}
+                {hasLongDescription && <button type="button" onClick={() => setDescriptionExpanded(value => !value)} aria-expanded={descriptionExpanded} className="mt-2 inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-medium text-orange-700 hover:bg-orange-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500">{descriptionExpanded ? 'Thu gọn' : 'Xem thêm'}</button>}
               </div>
-            <div className="flex items-end justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wide text-blue-700">Chi tiết đào tạo</p><h3 className="mt-1 flex items-center gap-2 text-base font-bold text-slate-900"><BookOpen size={18} className="text-blue-700"/>Môn học trong khung</h3></div><span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">{visibleCourses.length} môn</span></div>
-            <div className="overflow-x-auto rounded-2xl border border-slate-200">
-              <table className="w-full min-w-[1040px] table-fixed text-left text-sm">
+            <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-medium text-slate-500">Chi tiết đào tạo</p><h3 className="mt-1 flex items-center gap-2 text-lg font-bold text-slate-900"><BookOpen size={18} className="text-orange-600"/>Môn học trong khung</h3></div><span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-600">{visibleCourses.length} môn</span></div>
+            <div className={`${educationTableScrollClass} rounded-2xl border border-slate-200`} role="region" tabIndex={0} aria-label="Môn học trong khung chương trình">
+              <table className={`${educationTableClass} min-w-[1040px] table-fixed`}>
                 <caption className="sr-only">Danh sách môn học trong khung chương trình</caption>
                 <colgroup><col className="w-[12%]" /><col className="w-[34%]" /><col className="w-[11%]" /><col className="w-[8%]" /><col className="w-[13%]" /><col className="w-[22%]" /></colgroup>
-                <thead className="bg-slate-50 text-slate-600">
+                <thead className={educationTableHeadClass}>
                   <tr className="border-b border-slate-200">
                     {[
                       "Mã môn",
@@ -227,7 +225,7 @@ const EducationCurriculumPlan: React.FC = () => {
                       "Loại",
                       "Tiên quyết",
                     ].map((h) => (
-                      <th key={h} scope="col" className={`px-4 py-3 align-middle font-semibold leading-5 ${h === 'Kỳ' || h === 'Tín chỉ' ? 'text-center' : 'text-left'}`}>
+                      <th key={h} scope="col" className={`${educationTableHeaderCellClass} ${h === 'Kỳ' || h === 'Tín chỉ' ? 'text-center' : 'text-left'}`}>
                         {h}
                       </th>
                     ))}
@@ -240,18 +238,18 @@ const EducationCurriculumPlan: React.FC = () => {
                     if (!courses.length) return null;
                     return <React.Fragment key={kind}>
                       <tr className="bg-slate-100">
-                        <th colSpan={6} scope="rowgroup" className="px-4 py-3 text-left text-sm font-semibold text-slate-700">
+                        <th colSpan={6} scope="rowgroup" className={`${educationTableHeaderCellClass} text-left text-sm text-slate-700`}>
                           {label} ({courses.length})
                         </th>
                       </tr>
                       {courses.map(course => (
-                        <tr key={course.id} className="border-t border-slate-100 bg-white transition-colors hover:bg-blue-50/50">
-                          <td className="break-words px-4 py-3 align-top font-medium leading-6 text-slate-800">{course.courseCode}</td>
-                          <td className="break-words px-4 py-3 align-top leading-6 text-slate-700">{course.name}</td>
-                          <td className="px-4 py-3 text-center align-top leading-6 tabular-nums text-slate-700">{course.semester}</td>
-                          <td className="px-4 py-3 text-center align-top leading-6 tabular-nums text-slate-700">{course.credits ?? '—'}</td>
-                          <td className="break-words px-4 py-3 align-top text-xs leading-6 text-slate-600">{label}</td>
-                          <td className="break-words px-4 py-3 align-top leading-6 text-slate-600">{prerequisiteByCourse.get(course.courseId) || course.prerequisiteText || '—'}</td>
+                        <tr key={course.id} className={educationTableRowClass}>
+                          <td className={`${educationTableCellClass} break-words font-medium text-slate-800`}><span className={educationTableCodeClass}>{course.courseCode}</span></td>
+                          <td className={`${educationTableCellClass} break-words text-slate-700`}>{course.name}</td>
+                          <td className={`${educationTableCellClass} text-center tabular-nums text-slate-700`}>{course.semester}</td>
+                          <td className={`${educationTableCellClass} text-center tabular-nums text-slate-700`}>{course.credits ?? '—'}</td>
+                          <td className={`${educationTableCellClass} break-words text-xs text-slate-600`}>{label}</td>
+                          <td className={`${educationTableCellClass} break-words text-slate-600`}>{prerequisiteByCourse.get(course.courseId) || course.prerequisiteText || '—'}</td>
                         </tr>
                       ))}
                     </React.Fragment>;
@@ -259,22 +257,22 @@ const EducationCurriculumPlan: React.FC = () => {
                 </tbody>
               </table>
             </div>
-            <div className="flex items-end justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wide text-violet-700">Lựa chọn chuyên sâu</p><h3 className="mt-1 flex items-center gap-2 text-base font-bold text-slate-900"><Layers3 size={18} className="text-violet-700"/>Chi tiết combo</h3></div><span className="rounded-full bg-violet-50 px-3 py-1 text-xs font-semibold text-violet-700">{detail.combos.length} combo</span></div>
+            <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-medium text-slate-500">Lựa chọn chuyên sâu</p><h3 className="mt-1 flex items-center gap-2 text-lg font-bold text-slate-900"><Layers3 size={18} className="text-orange-600"/>Chi tiết combo</h3></div><span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-600">{detail.combos.length} combo</span></div>
             {!detail.combos.length && <p className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-4 py-5 text-sm text-slate-500">Khung này chưa có combo.</p>}
             {groupCurriculumCombos(detail.combos).map(group => (
               <div key={group.prefix} className="space-y-3">
-                <h4 className="text-sm font-semibold text-violet-800">{group.label}</h4>
+                <h4 className="text-sm font-semibold text-slate-700">{group.label}</h4>
                 {group.items.map((combo) => (
-                  <section key={combo.id} className="min-w-0 space-y-3 rounded-2xl border border-violet-100 bg-violet-50/20 p-4 sm:p-5">
+                  <section key={combo.id} className="min-w-0 space-y-4 rounded-2xl border border-slate-200 bg-slate-50/50 p-3 sm:p-4 xl:p-5">
                     <h5 className="break-words text-sm font-semibold leading-6 text-slate-900">
                   {combo.code} — {combo.name}
                     </h5>
                 <p className="whitespace-pre-line break-words text-sm leading-6 text-slate-600">{combo.note}</p>
-                <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
-                  <table className="w-full min-w-[1040px] table-fixed text-left text-sm">
+                <div className={`${educationTableScrollClass} rounded-2xl border border-slate-200 bg-white`} role="region" tabIndex={0} aria-label={`Môn học của combo ${combo.code}`}>
+                  <table className={`${educationTableClass} min-w-[1040px] table-fixed`}>
                     <caption className="sr-only">Danh sách môn học của combo {combo.code}</caption>
                     <colgroup><col className="w-[12%]" /><col className="w-[34%]" /><col className="w-[11%]" /><col className="w-[8%]" /><col className="w-[35%]" /></colgroup>
-                    <thead className="bg-slate-50 text-slate-600">
+                    <thead className={educationTableHeadClass}>
                       <tr className="border-b border-slate-200">
                         {[
                           "Mã môn",
@@ -283,7 +281,7 @@ const EducationCurriculumPlan: React.FC = () => {
                           "Tín chỉ",
                           "Tiên quyết",
                         ].map((h) => (
-                          <th scope="col" className={`px-4 py-3 align-middle font-semibold leading-5 ${h === 'Kỳ' || h === 'Tín chỉ' ? 'text-center' : 'text-left'}`} key={h}>
+                          <th scope="col" className={`${educationTableHeaderCellClass} ${h === 'Kỳ' || h === 'Tín chỉ' ? 'text-center' : 'text-left'}`} key={h}>
                             {h}
                           </th>
                         ))}
@@ -291,12 +289,12 @@ const EducationCurriculumPlan: React.FC = () => {
                     </thead>
                     <tbody>
                       {combo.courses.map((c) => (
-                        <tr className="border-t border-slate-100 bg-white transition-colors hover:bg-violet-50/40" key={c.id}>
-                          <td className="break-words px-4 py-3 align-top font-medium leading-6 text-slate-800">{c.courseCode}</td>
-                          <td className="break-words px-4 py-3 align-top leading-6 text-slate-700">{c.name}</td>
-                          <td className="px-4 py-3 text-center align-top leading-6 tabular-nums text-slate-700">{c.semester}</td>
-                          <td className="px-4 py-3 text-center align-top leading-6 tabular-nums text-slate-700">{c.credits ?? "—"}</td>
-                          <td className="whitespace-pre-line break-words px-4 py-3 align-top leading-6 text-slate-600">{c.prerequisiteText || "—"}</td>
+                        <tr className={educationTableRowClass} key={c.id}>
+                          <td className={`${educationTableCellClass} break-words font-medium text-slate-800`}><span className={educationTableCodeClass}>{c.courseCode}</span></td>
+                          <td className={`${educationTableCellClass} break-words text-slate-700`}>{c.name}</td>
+                          <td className={`${educationTableCellClass} text-center tabular-nums text-slate-700`}>{c.semester}</td>
+                          <td className={`${educationTableCellClass} text-center tabular-nums text-slate-700`}>{c.credits ?? "—"}</td>
+                          <td className={`${educationTableCellClass} whitespace-pre-line break-words text-slate-600`}>{c.prerequisiteText || "—"}</td>
                         </tr>
                       ))}
                     </tbody>

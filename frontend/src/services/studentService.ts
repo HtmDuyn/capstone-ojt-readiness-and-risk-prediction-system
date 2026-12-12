@@ -117,7 +117,8 @@ export async function studentGet<T>(
   path: string,
   signal?: AbortSignal,
 ): Promise<T> {
-  const live = /^\/(ojt-registration-windows|students\/me\/(tasks|opportunities|recruitment-assignment|matching-profile|ojt-risk-assessment))(\?|$)/.test(path);
+  const live = /^\/(job-applications|ojt-registration-windows|students\/me\/(tasks|opportunities|recruitment-assignment|matching-profile|ojt-risk-assessment))(\?|$)/.test(path)
+    || /^\/students\/\d+\?include=ojtRegistrations&ojtSemesterId=/.test(path);
   return studentRead(path, async sharedSignal => {
     const response = await apiRequest<{ data: T }>(path, { signal: sharedSignal });
     if (!Object.prototype.hasOwnProperty.call(response, 'data'))
@@ -216,6 +217,11 @@ export const getStudentProfile = (id: number, signal?: AbortSignal) =>
       studentQuery({ include: 'academicProgress,ojtRegistrations,recruitmentAssignment', ojtLimit: 100 }),
     signal,
   );
+export const getStudentOjtRegistration = (id: number, semesterId: number, signal?: AbortSignal) =>
+  studentGet<Pick<Profile, 'ojtRegistrations'>>(
+    `/students/${id}` + studentQuery({ include: 'ojtRegistrations', ojtSemesterId: semesterId, ojtLimit: 1 }),
+    signal,
+  ).then(profile => profile.ojtRegistrations.items[0] ?? null);
 export const getStudentAcademicProgress = (id: number, signal?: AbortSignal) =>
   studentGet<Pick<Profile, 'academicProgress'>>(
     `/students/${id}` + studentQuery({ include: 'academicProgress' }), signal,

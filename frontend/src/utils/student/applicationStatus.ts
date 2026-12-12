@@ -7,8 +7,8 @@ export interface ApplicationStatusSource {
 export function studentApplicationState(application: ApplicationStatusSource) {
   const status = application.status.toUpperCase();
   const decision = application.coordination?.decision?.toUpperCase();
-  if (decision === 'ACCEPTED' || status === 'ACCEPTED') return 'accepted';
-  if (decision === 'REJECTED' || status === 'REJECTED') return 'rejected';
+  if (decision === 'ACCEPTED' || decision === 'ACCEPT' || decision === 'APPROVED' || status === 'ACCEPTED') return 'accepted';
+  if (decision === 'REJECTED' || decision === 'REJECT' || status === 'REJECTED') return 'rejected';
   if (status === 'WITHDRAWN') return 'withdrawn';
   if (decision === 'PENDING' || ['SUBMITTED', 'PENDING', 'REVIEWING', 'INTERVIEW', 'OFFERED', 'APPROVED', 'HANDED_OFF'].includes(status)) return 'pending';
   return 'unknown';

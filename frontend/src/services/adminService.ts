@@ -10,13 +10,13 @@ export const getAccountRoles = () => adminRead('account-roles', signal =>
   apiRequest<{ data: AccountRole[] }>('/accounts/roles', { signal }), 24 * 60 * 60_000);
 export interface AccountCount { roleCode: string | null; status: string | null; count: number }
 export interface Summary { accounts: number; activeAccounts: number; students: number; companies: number; ojtSemesters: number; newAccounts30: number; accountBreakdown?: AccountCount[] }
-export interface AuditLog { id: number; userId: number | null; entityType: string; entityId: number | null; action: string; createdAt: string; ipAddress: string | null; detail: unknown; rawLog: unknown; user: { fullName: string; username: string; email: string; roleCode: string } | null }
-export interface AuditFilters { page?: number; limit?: number; logId?: number; userId?: number; entityType?: string; entityId?: number; action?: string; scope?: 'ACCOUNT' }
+export interface AuditLog { id: number; userId: number | null; entityType: string; entityId: number | null; action: string; createdAt: string; ipAddress: string | null; detail: unknown; rawLog: unknown; user: { fullName: string; username: string; email: string; roleCode: string | null } | null }
+export interface AuditFilters { page?: number; limit?: number; logId?: number; userId?: number; entityType?: string; entityId?: number; action?: string; scope?: 'ACCOUNT'; roleCode?: string; fromDate?: string; toDate?: string }
 export const getAccounts = () => apiRequest<{ data: Account[]; total: number }>('/accounts');
 export const getSummary = () => adminRead(SUMMARY_CACHE_KEY, signal =>
   apiRequest<{ data: { summary: Summary } }>('/admin/dashboard', { method: 'POST', body: JSON.stringify({ section: 'summary' }), signal }), ADMIN_SUMMARY_TTL);
 export const ADMIN_SUMMARY_CACHE_KEY=SUMMARY_CACHE_KEY;
-export const getAuditLogs = (filters: AuditFilters = {}, signal?: AbortSignal) => apiRequest<{ data: { total: number; items: AuditLog[]; page: number; limit: number; actions?: string[] } }>('/admin/audit-logs/list', { method: 'POST', body: JSON.stringify(filters), signal });
+export const getAuditLogs = (filters: AuditFilters = {}, signal?: AbortSignal) => apiRequest<{ data: { total: number; items: AuditLog[]; page: number; limit: number; actions?: string[]; entityTypes?: string[] } }>('/admin/audit-logs/list', { method: 'POST', body: JSON.stringify(filters), signal });
 export const formatDate = (value?: string | null) => value ? new Date(value).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }) : '—';
 
 export interface CreateAccountInput { fullName: string; email: string; phone?: string | null; roleId: number }

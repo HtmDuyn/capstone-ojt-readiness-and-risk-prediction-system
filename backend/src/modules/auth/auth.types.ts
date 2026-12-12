@@ -1,11 +1,7 @@
 import type { JwtPayload } from "jsonwebtoken";
 
-export type RoleCode =
-  | "ADMIN"
-  | "ACADEMIC"
-  | "OJT_COORD"
-  | "STUDENT"
-  | "ENTERPRISE";
+export const ROLE_CODES = ['ADMIN', 'ACADEMIC', 'OJT_COORD', 'STUDENT', 'ENTERPRISE'] as const;
+export type RoleCode = typeof ROLE_CODES[number];
 
 export interface AuthUserRecord {
   studentId: number | null;

@@ -5,7 +5,7 @@ RequestHandler,
 Response,
 } from "express";
 import { parseLoginInput } from '../../../modules/auth/auth.schema';
-import { changePassword,getUserById,loginUser,publicAuthUser } from '../../../modules/auth/auth.service';
+import { changePassword,getUserById,loginUser,publicAuthUser,recordAccountSession } from '../../../modules/auth/auth.service';
 import { resetPasswordWithCode,sendPasswordResetCode } from '../../../modules/auth/self-password-reset.service';
 import { inputObject } from '../../../shared/validation/primitives';
 
@@ -20,14 +20,14 @@ export const forgotPassword: RequestHandler = async (req, res, next) => {
 export const resetPassword: RequestHandler = async (req, res, next) => {
   try {
     const { email, code, newPassword } = inputObject(req.body, ['email', 'code', 'newPassword']);
-    await resetPasswordWithCode(email, code, newPassword);
+    await resetPasswordWithCode(email, code, newPassword, req.ip);
     res.json({ success: true, message: 'Đã đặt lại mật khẩu. Bạn có thể đăng nhập bằng mật khẩu mới.' });
   } catch (error) { next(error); }
 };
 
 export const changeOwnPassword: RequestHandler = async (req, res, next) => {
   try {
-    await changePassword(req.user!.userId, req.body?.currentPassword, req.body?.newPassword);
+    await changePassword(req.user!.userId, req.body?.currentPassword, req.body?.newPassword, req.ip);
     res.json({ success: true, message: 'Password changed. Please login again.' });
   } catch (error) { next(error); }
 };
@@ -49,6 +49,7 @@ export const login = async (
       await loginUser(
         email,
         password,
+        req.ip,
       );
 
     res.status(200).json({
@@ -124,13 +125,14 @@ export const getCurrentUser = async (
 };
 
 export const logout = async (
-  _req: Request,
+  req: Request,
   res: Response,
-  _next: NextFunction,
+  next: NextFunction,
 ): Promise<void> => {
-  res.status(200).json({
-    success: true,
-    message:
-      "Logout successful",
-  });
+  try {
+    await recordAccountSession(req.user!.userId, 'LOGOUT', req.ip);
+    res.status(200).json({ success: true, message: "Logout successful" });
+  } catch (error) {
+    next(error);
+  }
 };
