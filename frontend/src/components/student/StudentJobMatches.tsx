@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { Sparkles, LoaderCircle, RefreshCw } from "lucide-react";
+import { Info, Sparkles, LoaderCircle, RefreshCw } from "lucide-react";
 import {
   matchStudentJobs,
   ApiError,
   type JobMatchingResult,
 } from "@/services/studentService";
-import { buttonClass, dateText } from "./PortalUI";
+import { dateText } from "./PortalUI";
 import { explainOjtBlockers, type Opportunity } from "@/utils/student/ojt";
 import {
   AI_MAINTENANCE_MESSAGE,
@@ -105,55 +105,63 @@ export function StudentJobMatches({
       }
     }
   }
+  const matches = result?.matches ?? [];
+  const sharedBlockers =
+    matches.length > 1 && matches.every((match) => !match.canApply)
+      ? [...new Set(matches[0].blockers)].filter((blocker) =>
+          matches.every((match) => match.blockers.includes(blocker)),
+        )
+      : [];
+
   return (
     <section
       aria-labelledby="job-matches-title"
-      className="space-y-5 rounded-3xl border border-slate-200 bg-slate-50/70 p-4 sm:p-6"
+      className="space-y-4 rounded-[var(--student-panel-radius)] border border-slate-200 bg-slate-50/70 p-4 sm:p-5"
     >
-      <header>
-        <h3
-          id="job-matches-title"
-          className="flex items-center gap-2 text-lg font-semibold text-slate-900"
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 flex-1 basis-60">
+          <h3
+            id="job-matches-title"
+            className="flex items-center gap-2 text-lg font-semibold text-slate-900"
+          >
+            <Sparkles size={20} className="shrink-0 text-orange-700" aria-hidden="true" />
+            Top 5 vị trí phù hợp nhất với CV
+          </h3>
+          <p className="mt-1 text-sm leading-relaxed text-slate-600">
+            So sánh các vị trí trong đợt đăng ký đã chọn theo CV mới nhất bạn đã xác nhận.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => void run()}
+          disabled={busy || !cvFileId}
+          aria-describedby={cvFileId ? "job-matches-consent" : undefined}
+          className="student-primary inline-flex items-center gap-2 text-sm"
         >
-          <Sparkles size={20} className="text-orange-600" />
-          Top 5 vị trí phù hợp nhất với CV
-        </h3>
-        <p className="mt-1 text-sm text-slate-600">
-          Gợi ý trong đợt đăng ký đã chọn, dựa trên CV mới nhất đã được bạn xác
-          nhận. Nếu ít hơn 5 vị trí hợp lệ, hệ thống hiển thị số thực có.
-        </p>
+          {busy ? (
+            <LoaderCircle size={17} className="animate-spin" aria-hidden="true" />
+          ) : result ? (
+            <RefreshCw size={17} aria-hidden="true" />
+          ) : (
+            <Sparkles size={17} aria-hidden="true" />
+          )}
+          {busy
+            ? "Đang tìm vị trí phù hợp…"
+            : result
+              ? "Cập nhật gợi ý"
+              : "Đồng ý và xem top 5"}
+        </button>
       </header>
-      {!cvFileId && (
+      {cvFileId ? (
+        <p id="job-matches-consent" className="text-xs leading-relaxed text-slate-600">
+          Khi bấm nút, bạn đồng ý gửi thông tin nghề nghiệp đã xác nhận (kỹ năng, dự án,
+          kinh nghiệm, ngoại ngữ và ngành học chính thức) đến Gemini để xếp hạng vị trí.
+        </p>
+      ) : (
         <p className="text-sm text-amber-800">
           Bạn cần tải CV, đọc và xác nhận hồ sơ CV trước khi tìm gợi ý.
         </p>
       )}
-      {cvFileId && (
-        <p id="job-matches-consent" className="text-sm text-slate-600">
-          Khi bấm nút, bạn đồng ý gửi thông tin nghề nghiệp đã xác nhận (kỹ năng, dự án,
-          kinh nghiệm, ngoại ngữ và ngành học chính thức) đến Gemini để xếp hạng vị trí.
-        </p>
-      )}
-      <button
-        type="button"
-        onClick={() => void run()}
-        disabled={busy || !cvFileId}
-        aria-describedby={cvFileId ? "job-matches-consent" : undefined}
-        className={buttonClass + " inline-flex items-center gap-2"}
-      >
-        {busy ? (
-          <LoaderCircle size={17} className="animate-spin" />
-        ) : result ? (
-          <RefreshCw size={17} />
-        ) : (
-          <Sparkles size={17} />
-        )}
-        {busy
-          ? "Đang tìm vị trí phù hợp…"
-          : result
-            ? "Cập nhật gợi ý"
-            : "Đồng ý và xem top 5"}
-      </button>
       {error && (
         <div
           role="alert"
@@ -162,24 +170,27 @@ export function StudentJobMatches({
           <p>{error}</p>
           {error === AI_MAINTENANCE_MESSAGE && (
             <p className="mt-1">
-              Bạn vẫn có thể xem danh sách tuyển dụng và ứng tuyển trực tiếp bên
-              dưới.
+              Bạn vẫn có thể xem danh sách tuyển dụng và ứng tuyển trực tiếp.
             </p>
           )}
         </div>
       )}
       {result && (
-        <div className="space-y-3" aria-live="polite">
+        <div className="space-y-3 border-t border-slate-200 pt-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1" aria-live="polite">
+            {matches.length > 0 && (
+              <p className="text-sm font-semibold text-slate-900">
+                {matches.length} gợi ý tốt nhất trong {result.candidateCount} vị trí đã đánh giá
+              </p>
+            )}
+            {result.generatedAt && (
+              <p className="text-xs text-slate-600">Cập nhật {dateText(result.generatedAt)}</p>
+            )}
+          </div>
           {explaining && <p role="status" className="flex items-center gap-2 text-xs text-slate-500"><LoaderCircle size={14} className="animate-spin"/>Đã có kết quả xếp hạng. Đang bổ sung diễn giải từng tiêu chí…</p>}
           {explanationError && <p role="status" className="text-xs text-slate-500">{explanationError}</p>}
-          <p className="text-xs text-slate-500">
-            {result.scoreMeaning}
-            {result.generatedAt
-              ? ` Kết quả tại ${dateText(result.generatedAt)}.`
-              : ""}
-          </p>
-          {result.additionalPositionsPending && result.matches.length > 0 && (
-            <p className="text-xs text-slate-500">
+          {result.additionalPositionsPending && matches.length > 0 && (
+            <p className="text-xs text-slate-600">
               Một số vị trí chưa có kết quả đánh giá đầy đủ. Thứ hạng dưới đây
               áp dụng cho các vị trí đã đánh giá; cập nhật gợi ý để xét thêm vị
               trí còn lại.
@@ -194,7 +205,7 @@ export function StudentJobMatches({
             </p>
           )}
           {result.status === "WINDOW_UNAVAILABLE" && (
-            <p className="text-sm text-amber-800">
+            <p className="text-sm text-amber-800" role="status">
               {explainOjtBlockers(result.blockers)}
             </p>
           )}
@@ -202,53 +213,44 @@ export function StudentJobMatches({
             <p className="text-sm text-amber-800" role="status">
               Có vị trí tuyển dụng còn chỗ. Hệ thống đang chuẩn bị dữ liệu tin
               tuyển dụng để matching; vui lòng thử lại sau ít phút. Bạn vẫn có
-              thể xem tin và ứng tuyển bên dưới.
+              thể xem tin và ứng tuyển từ danh sách tuyển dụng.
             </p>
           )}
           {result.status === "NO_READY_POSITIONS" && (
-            <p className="text-sm text-slate-600">
+            <p className="text-sm text-slate-600" role="status">
               Chưa có vị trí còn chỗ, chưa ứng tuyển và đã được đọc tin trong
-              đợt này. Bạn có thể xem danh sách doanh nghiệp bên dưới hoặc thử
+              đợt này. Bạn có thể xem danh sách doanh nghiệp hoặc thử
               lại sau.
             </p>
           )}
-          {result.matches.length > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5">
-              <div>
-                <h4 className="text-base font-bold text-slate-900">
-                  Vị trí dành cho bạn
-                </h4>
-                <p className="mt-1 text-xs text-slate-500">
-                  Top {result.matches.length} từ {result.candidateCount} vị trí
-                  đã đánh giá
-                </p>
-              </div>
-              <span className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-500">
-                Điểm cao → thấp
-              </span>
-            </div>
+          {sharedBlockers.length > 0 && (
+            <p role="status" className="student-panel-warm flex items-start gap-2 px-3 py-2.5 text-sm leading-relaxed text-amber-900">
+              <Info size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+              {explainOjtBlockers(sharedBlockers)}
+            </p>
           )}
-          <ol
-            aria-label="Bảng xếp hạng vị trí phù hợp"
-            className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 xl:grid-cols-3"
-          >
-            {result.matches.map((match) => (
-              <li
-                key={`${match.postId}:${match.positionId}`}
-                className="h-full min-w-0"
-              >
-                <JobMatchCard
-                  match={match}
-                  opportunity={opportunities.find(
-                    (o) =>
-                      o.id === match.positionId && o.postId === match.postId,
-                  )}
-                  onApply={onApply}
-                  explanationsPending={explaining}
-                />
-              </li>
-            ))}
-          </ol>
+          {matches.length > 0 && (
+            <ol aria-label="Bảng xếp hạng vị trí phù hợp" className="space-y-2.5">
+              {matches.map((match) => (
+                <li key={`${match.postId}:${match.positionId}`}>
+                  <JobMatchCard
+                    match={match}
+                    opportunity={opportunities.find(
+                      (o) => o.id === match.positionId && o.postId === match.postId,
+                    )}
+                    onApply={onApply}
+                    explanationsPending={explaining}
+                    sharedBlockers={sharedBlockers}
+                  />
+                </li>
+              ))}
+            </ol>
+          )}
+          {result.scoreMeaning && (
+            <p className="text-xs leading-relaxed text-slate-600">
+              {result.scoreMeaning.replace("(0–1)", "(0–100)")}
+            </p>
+          )}
         </div>
       )}
     </section>
