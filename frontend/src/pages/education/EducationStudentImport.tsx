@@ -1,10 +1,10 @@
 import { PageBanner } from "@/components/common/PageBanner";
-import { educationTableScrollClass, educationTableClass, educationTableHeaderCellClass, educationTableCellClass, educationTableCodeClass, educationTableActionClass } from '@/components/education/EducationTableUi';
+import { educationTableScrollClass, educationTableClass, educationTableHeaderCellClass, educationTableCellClass, educationTableCodeClass, educationTableActionClass } from '@/utils/education/educationTableUi';
 import { ImportedStudents } from '@/components/education/ImportedStudents';
 import { StudentImportResults } from '@/components/education/StudentImportResults';
 import { EducationNotice, EmptyState, ErrorNotice, LoadingState } from '@/components/education/EducationUi';
-import { educationPanelBodyClass, educationFilterClass, educationInputClass, educationPanelClass, educationPrimaryButtonClass, educationSecondaryButtonClass, educationSectionHeaderClass, educationTableHeadClass, educationTableRowClass } from '@/components/education/EducationWorkspaceUi';
-import { educationLabelClass, educationFormErrorClass, educationFormHintClass } from '@/components/education/EducationFormUi';
+import { educationPanelBodyClass, educationFilterClass, educationInputClass, educationPanelClass, educationPrimaryButtonClass, educationSecondaryButtonClass, educationSectionHeaderClass, educationTableHeadClass, educationTableRowClass } from '@/utils/education/educationWorkspaceUi';
+import { educationLabelClass, educationFormErrorClass, educationFormHintClass } from '@/utils/education/educationFormUi';
 import { loadAcademicCatalogs } from '@/services/educationService';
 import { importService } from '@/services/educationService';
 import type { AcademicCatalogs, ImportCommitResponse, ImportPreviewResponse, StudentImportRow } from '@/types/education/import.types';

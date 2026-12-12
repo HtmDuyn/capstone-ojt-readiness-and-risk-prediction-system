@@ -113,13 +113,20 @@ export function PartnerNotificationsPage({
   const enterpriseView = bannerVariant === 'enterprise';
   const qhdnView = bannerVariant === 'qhdn';
   const compactInbox = enterpriseView || qhdnView;
+  const secondaryButtonClass = qhdnView ? 'qhdn-page-button' : buttonClass;
   const departmentLabel = 'uppercase tracking-wide';
-  return <div className={qhdnView ? 'qhdn-page' : enterpriseView ? 'enterprise-screen enterprise-notifications space-y-5 pb-12' : 'space-y-5 pb-12'}>
+  return <div className={qhdnView ? 'qhdn-page qhdn-page--warm' : enterpriseView ? 'enterprise-screen enterprise-notifications space-y-5 pb-12' : 'space-y-5 pb-12'}>
     {banner ?? <PageBanner title="Thông báo" description={description} badge={badge} variant={bannerVariant} />}
-    {!compactInbox && (<section className="grid gap-3 sm:grid-cols-2" aria-label="Tổng quan thông báo">
-      <div className="flex items-center gap-4 rounded-2xl border border-orange-100 bg-gradient-to-r from-orange-50 to-white p-4 shadow-sm sm:p-5"><span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-white text-orange-600 shadow-sm ring-1 ring-orange-100"><Bell size={22}/></span><div><p className={`text-xs font-semibold text-orange-700 ${departmentLabel}`}>Chưa đọc</p><p className="mt-0.5 text-2xl font-extrabold tabular-nums text-slate-900">{data?.unreadCount ?? '—'}</p></div><span className="ml-auto hidden text-sm text-slate-500 sm:block">Thông báo cần bạn xem</span></div>
-      <div className="flex items-center gap-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5"><span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-blue-50 text-blue-700"><MailOpen size={22}/></span><div><p className={`text-xs font-semibold text-slate-500 ${departmentLabel}`}>Tổng thông báo</p><p className="mt-0.5 text-2xl font-extrabold tabular-nums text-slate-900">{data?.total ?? '—'}</p></div><span className="ml-auto hidden text-sm text-slate-500 sm:block">Toàn bộ hộp thư</span></div>
-    </section>)}
+    <dl aria-label="Tổng quan thông báo" className="partner-stat-grid grid-cols-1 min-[380px]:grid-cols-2">
+      <div className="partner-stat-card" data-priority="true">
+        <dt className="text-xs font-semibold text-[var(--ojt-menu-accent-ink)]">Chưa đọc</dt>
+        <dd className="enterprise-metric-value mt-0.5 text-[var(--ojt-menu-accent-ink)]">{data?.unreadCount ?? '—'}</dd>
+      </div>
+      <div className="partner-stat-card">
+        <dt className="text-xs font-medium text-[var(--ojt-muted)]">Tổng thông báo</dt>
+        <dd className="enterprise-metric-value mt-0.5 text-[var(--ojt-accent)]">{data?.total ?? '—'}</dd>
+      </div>
+    </dl>
     <section aria-label="Danh sách thông báo" className={qhdnView ? 'qhdn-page-panel' : enterpriseView ? 'enterprise-screen-panel overflow-clip' : 'overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-sm'}>
       <div className={qhdnView ? 'qhdn-page-toolbar' : enterpriseView ? 'border-b border-[var(--ojt-line)] p-4 sm:p-5' : 'border-b border-slate-100 bg-gradient-to-r from-slate-50 via-white to-orange-50/40 px-5 py-5 sm:px-6'}>
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -128,16 +135,12 @@ export function PartnerNotificationsPage({
             {!compactInbox && <p className={`order-first text-xs font-bold text-orange-700 ${departmentLabel}`}>Hộp thư {badge}</p>}
             <p className="mt-1 text-sm text-slate-600">Theo dõi các cập nhật gửi đến tài khoản của bạn.</p>
           </div>
-          {compactInbox ? <dl className={`flex flex-wrap gap-x-4 gap-y-1 rounded-lg border px-3 py-2 text-xs tabular-nums ${qhdnView ? 'border-[var(--qhdn-panel-accent)] bg-[var(--ojt-surface)]' : 'border-[var(--enterprise-warm-line)] bg-[var(--enterprise-warm)]'}`}>
-            <div className="flex items-baseline gap-1 text-[var(--ojt-menu-accent-ink)]"><dt className="order-2">chưa đọc</dt><dd className="text-base font-extrabold">{data?.unreadCount ?? '—'}</dd></div>
-            <div className="flex items-baseline gap-1 text-[var(--ojt-muted)]"><dt className="order-2">tổng thông báo</dt><dd className="text-base font-extrabold text-[var(--ojt-accent)]">{data?.total ?? '—'}</dd></div>
-          </dl> : <span className="inline-flex items-center gap-1.5 rounded-full border border-orange-100 bg-white px-3 py-1.5 text-xs font-semibold text-orange-700"><span className="size-2 rounded-full bg-orange-500" aria-hidden="true"/>{data?.unreadCount ?? '—'} chưa đọc</span>}
         </div>
         <div className={qhdnView ? 'mt-4 grid grid-cols-2 gap-2 md:flex md:flex-wrap md:items-center' : enterpriseView ? 'mt-4 grid grid-cols-2 gap-2 sm:flex sm:items-center' : 'mt-4 flex flex-col gap-3 sm:flex-row sm:items-center'}>
           <div className="relative col-span-2 min-w-0 flex-1"><Search size={17} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"/><input aria-label="Tìm thông báo" placeholder="Tìm trong thông báo của trang này..." value={search} onChange={event => setSearch(event.target.value)} className={qhdnView ? 'qhdn-page-field qhdn-page-search' : 'w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3 text-sm text-slate-800 outline-none placeholder:text-slate-400 focus:border-orange-400 focus:ring-2 focus:ring-orange-100'}/></div>
           <label className={`inline-flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border px-3.5 text-sm font-semibold transition ${onlyUnread ? 'border-orange-200 bg-orange-50 text-orange-800' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}`}><input type="checkbox" className="size-4 accent-orange-600" checked={onlyUnread} onChange={event => setOnlyUnread(event.target.checked)}/>Chỉ chưa đọc</label>
           <button type="button" disabled={loading || savingId !== null || savingAll || !data?.items.some(item => !item.isRead)} onClick={() => void markAll()} className={'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold active:opacity-85 disabled:cursor-not-allowed disabled:opacity-50 ' + (qhdnView ? 'qhdn-page-button qhdn-page-primary col-span-2 row-start-3' : enterpriseView ? 'enterprise-screen-primary col-span-2 row-start-3' : 'bg-orange-600 text-white hover:bg-orange-700') }><CheckCheck size={17}/>{savingAll ? 'Đang lưu...' : 'Đọc tất cả trang này'}</button>
-          {showRefreshAction && <button type="button" className={buttonClass + ' min-h-11' + (compactInbox ? ' col-start-2 row-start-2' : '')} disabled={loading || savingId !== null || savingAll} onClick={reload}><RefreshCw size={16}/>Tải lại</button>}
+          {showRefreshAction && <button type="button" className={secondaryButtonClass + ' min-h-11' + (compactInbox ? ' col-start-2 row-start-2' : '')} disabled={loading || savingId !== null || savingAll} onClick={reload}><RefreshCw size={16}/>Tải lại</button>}
         </div>
       </div>
       {(error || actionError) && <div role="alert" className="border-b border-rose-100 bg-rose-50 p-4 text-sm text-rose-700">{error || actionError}{error && showRefreshAction && <button type="button" onClick={reload} className="ml-2 underline">Thử lại</button>}</div>}
@@ -148,7 +151,7 @@ export function PartnerNotificationsPage({
           <button type="button" className="min-w-0 flex-1 space-y-1.5 text-left" onClick={() => { setSelected(item); if (!item.isRead) void read(item); }}><h3 className={'flex flex-wrap items-center gap-2 text-sm text-slate-900 ' + (item.isRead ? 'font-semibold' : 'font-bold')}><span className="break-words">{item.title}</span>{!item.isRead && <span className={qhdnView ? 'rounded-md bg-[var(--ojt-surface)] px-2 py-0.5 text-xs font-semibold text-[var(--ojt-accent)]' : enterpriseView ? 'rounded-md bg-orange-100 px-2 py-0.5 text-xs font-semibold text-orange-800' : `rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-bold text-orange-700 ${departmentLabel}`}>Mới</span>}</h3><p className="line-clamp-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-600">{item.content}</p><p className="pt-1 text-xs font-medium text-slate-400">{item.sentAt ? new Date(item.sentAt).toLocaleString('vi-VN') : '—'}</p></button>
           {item.isRead ? <span className={'inline-flex shrink-0 items-center gap-1.5 rounded-lg py-2 text-xs font-semibold text-slate-600 ' + (compactInbox ? 'col-start-2 sm:col-start-auto' : 'px-2.5')}><Check size={14}/>Đã đọc</span> : <button type="button" aria-label={`Đánh dấu đã đọc: ${item.title}`} onClick={() => void read(item)} disabled={savingId !== null || savingAll} className={'min-h-10 shrink-0 rounded-lg text-left text-xs font-semibold text-orange-800 hover:bg-orange-100 active:opacity-85 disabled:opacity-50 ' + (compactInbox ? 'col-start-2 justify-self-start px-2 sm:col-start-auto sm:justify-self-end' : 'px-2.5')}>{savingId === item.id ? 'Đang lưu...' : 'Đánh dấu đã đọc'}</button>}
         </article>)}</div>}
-      {data && totalPages > 1 && <div className="flex items-center justify-between gap-3 border-t border-slate-100 p-4 sm:px-5"><span className="text-xs text-slate-500">Trang {page}/{totalPages}</span><div className="flex gap-2"><button type="button" aria-label="Trang trước" className={buttonClass} disabled={page <= 1 || loading || savingId !== null || savingAll} onClick={() => setPage(value => value - 1)}><ChevronLeft size={16}/>Trước</button><button type="button" aria-label="Trang sau" className={buttonClass} disabled={page >= totalPages || loading || savingId !== null || savingAll} onClick={() => setPage(value => value + 1)}>Sau<ChevronRight size={16}/></button></div></div>}
+      {data && totalPages > 1 && <div className="flex items-center justify-between gap-3 border-t border-slate-100 p-4 sm:px-5"><span className="text-xs text-slate-500">Trang {page}/{totalPages}</span><div className="flex gap-2"><button type="button" aria-label="Trang trước" className={secondaryButtonClass} disabled={page <= 1 || loading || savingId !== null || savingAll} onClick={() => setPage(value => value - 1)}><ChevronLeft size={16}/>Trước</button><button type="button" aria-label="Trang sau" className={secondaryButtonClass} disabled={page >= totalPages || loading || savingId !== null || savingAll} onClick={() => setPage(value => value + 1)}>Sau<ChevronRight size={16}/></button></div></div>}
     </section>
     {selected && compactInbox && createPortal(
       <div className="enterprise-dialog-overlay">

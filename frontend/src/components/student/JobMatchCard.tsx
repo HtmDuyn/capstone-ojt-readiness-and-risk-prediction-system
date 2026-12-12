@@ -1,178 +1,162 @@
 import { matchingCriteria } from "@/utils/shared/matchingCriteria";
 import {
   ArrowUpRight,
-  Building2,
+  CalendarDays,
   ChevronDown,
   MapPin,
-  Trophy,
   Users,
 } from "lucide-react";
 import type { JobMatch } from "@/services/studentService";
-import { explainOjtBlockers, workModeText, type Opportunity } from "./ojt";
+import { explainOjtBlockers, workModeText, type Opportunity } from "@/utils/student/ojt";
+import { dateText } from "./PortalUI";
 
-const criteria = matchingCriteria;
 export function JobMatchCard({
   match,
   opportunity,
   onApply,
   explanationsPending = false,
+  sharedBlockers,
 }: {
   match: JobMatch;
   opportunity?: Opportunity;
   onApply: (opportunity: Opportunity) => void;
   explanationsPending?: boolean;
+  sharedBlockers: readonly string[];
 }) {
   const first = match.rank === 1;
   const score = Math.max(0, Math.min(100, match.relevanceScore * 100));
   const canApply = match.canApply && opportunity?.canApply;
+  const blockers = match.blockers.filter((blocker) => !sharedBlockers.includes(blocker));
+  const blockMessage = blockers.length
+    ? explainOjtBlockers(blockers)
+    : match.blockers.length === 0
+      ? "Chưa thể ứng tuyển từ danh sách hiện tại."
+      : "";
+
   return (
     <article
       aria-label={`Top ${match.rank}: ${match.title}`}
-      className={`flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border bg-white shadow-sm transition-shadow hover:shadow-md ${first ? "border-orange-300 ring-1 ring-orange-100" : "border-slate-200"}`}
+      className={`student-panel min-w-0 p-3.5 sm:p-4 ${first ? "border-orange-300!" : ""}`}
     >
-      <div
-        className={`flex items-center justify-between gap-2 border-b px-5 py-3 ${first ? "border-orange-100 bg-orange-50" : "border-slate-100 bg-slate-50/80"}`}
-      >
-        <span
-          className={`inline-flex items-center gap-2 text-sm font-bold ${first ? "text-orange-700" : "text-slate-600"}`}
-        >
-          {first && <Trophy size={16} aria-hidden="true" />}Top {match.rank}
-        </span>
-        <span
-          className={`text-xs font-medium ${first ? "text-orange-700" : "text-slate-500"}`}
-        >
-          {first ? "Gợi ý hàng đầu" : "Gợi ý theo CV"}
-        </span>
-      </div>
-      <div className="flex flex-1 flex-col gap-5 p-5">
-        <div className="flex items-start gap-3">
-          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-slate-100 bg-slate-50 text-slate-500">
-            <Building2 size={20} aria-hidden="true" />
-          </div>
+      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start">
+        <div className="flex min-w-0 items-start gap-3">
+          <span
+            className={`mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg text-sm font-bold tabular-nums ${first ? "student-panel-warm text-orange-800" : "student-panel-subtle text-slate-600"}`}
+            aria-hidden="true"
+          >
+            {match.rank}
+          </span>
           <div className="min-w-0">
-            <p className="break-words text-xs font-medium text-slate-500">
+            <p className="break-words text-sm font-medium text-slate-600">
               {match.company.name}
             </p>
-            <h4 className="mt-1 break-words text-base font-bold leading-snug text-slate-900">
+            <h4 className="break-words text-base font-bold leading-snug text-slate-900">
               {match.title}
             </h4>
+            <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1.5 text-xs leading-relaxed text-slate-600">
+              <li className="inline-flex min-w-0 items-center gap-1 break-words">
+                <MapPin size={14} className="shrink-0" aria-hidden="true" />
+                <span className="min-w-0">{match.location || "Chưa cập nhật địa điểm"}</span>
+              </li>
+              <li>{workModeText(match.workMode)}</li>
+              <li className="inline-flex items-center gap-1 font-medium text-emerald-700">
+                <Users size={14} aria-hidden="true" />
+                Còn {match.remainingSlots} chỗ
+              </li>
+              {match.deadlineAt && (
+                <li className="inline-flex items-center gap-1">
+                  <CalendarDays size={14} className="shrink-0" aria-hidden="true" />
+                  Hạn {dateText(match.deadlineAt)}
+                </li>
+              )}
+            </ul>
+            {match.matchedSkills.length > 0 && (
+              <ul aria-label="Kỹ năng phù hợp" className="mt-2 flex flex-wrap gap-1.5 text-xs">
+                {match.matchedSkills.slice(0, 3).map((skill) => (
+                  <li key={skill} className="max-w-full break-words rounded-md bg-emerald-50 px-2 py-1 font-medium text-emerald-800">
+                    {skill}
+                  </li>
+                ))}
+                {match.matchedSkills.length > 3 && (
+                  <li className="rounded-md bg-slate-100 px-2 py-1 text-slate-600">
+                    +{match.matchedSkills.length - 3} kỹ năng
+                  </li>
+                )}
+              </ul>
+            )}
           </div>
         </div>
-        <div className="flex items-center gap-4 rounded-xl bg-slate-50 p-3">
-          <div
-            role="meter"
-            aria-label="Tổng điểm matching"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={score}
-            className="flex size-20 shrink-0 items-center justify-center rounded-full p-1.5"
-            style={{
-              background: `conic-gradient(${first ? "#f97316" : "#64748b"} ${score}%, #e2e8f0 0)`,
-            }}
-          >
-            <div className="flex h-full w-full flex-col items-center justify-center rounded-full bg-white">
-              <span className="text-xl font-extrabold tracking-tight text-slate-900">
-                {score.toFixed(1)}
-              </span>
-              <span className="text-[10px] font-medium text-slate-500">
-                / 100 điểm
-              </span>
+        <div className="flex flex-wrap items-center justify-between gap-3 lg:justify-end">
+          <div className="min-w-[7rem]">
+            <p className="text-xs font-medium text-slate-600">Điểm phù hợp</p>
+            <p className="mt-0.5 text-xl font-bold leading-tight tabular-nums text-slate-900">
+              {score.toFixed(1)}<span className="ml-1 text-xs font-medium text-slate-600">/ 100</span>
+            </p>
+            <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-slate-200" aria-hidden="true">
+              <div className={`h-full rounded-full ${first ? "bg-orange-600" : "bg-slate-500"}`} style={{ width: `${score}%` }} />
             </div>
           </div>
-          <div>
-            <p className="text-sm font-semibold text-slate-800">Điểm phù hợp</p>
-            <p className="mt-1 text-xs leading-relaxed text-slate-500">
-              Theo các nhóm yêu cầu có khai báo
-            </p>
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-x-3 gap-y-2 text-xs text-slate-500">
-          <span className="inline-flex min-w-0 items-center gap-1">
-            <MapPin size={13} className="shrink-0" aria-hidden="true" />
-            {match.location || "Chưa cập nhật địa điểm"}
-          </span>
-          <span>{workModeText(match.workMode)}</span>
-          <span className="inline-flex items-center gap-1 text-emerald-700">
-            <Users size={13} aria-hidden="true" />
-            Còn {match.remainingSlots} chỗ
-          </span>
-        </div>
-        {match.matchedSkills.length > 0 && (
-          <div
-            className="flex flex-wrap gap-1.5"
-            aria-label="Kỹ năng trùng với yêu cầu"
-          >
-            {match.matchedSkills.slice(0, 3).map((skill) => (
-              <span
-                key={skill}
-                className="rounded-md bg-emerald-50 px-2 py-1 text-[11px] font-medium text-emerald-700"
-              >
-                {skill}
-              </span>
-            ))}
-            {match.matchedSkills.length > 3 && (
-              <span className="rounded-md bg-slate-100 px-2 py-1 text-[11px] text-slate-500">
-                +{match.matchedSkills.length - 3} kỹ năng
-              </span>
-            )}
-          </div>
-        )}
-        <details className="group rounded-xl border border-slate-100">
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-600 outline-none focus-visible:ring-2 focus-visible:ring-orange-500 [&::-webkit-details-marker]:hidden">
-            Chi tiết điểm phù hợp
-            <ChevronDown
-              size={14}
-              className="shrink-0 transition-transform group-open:rotate-180"
-              aria-hidden="true"
-            />
-          </summary>
-          <div className="space-y-3 border-t border-slate-100 px-3 py-3 text-xs leading-relaxed text-slate-600">
-            {criteria.map(({ key, label }) => (
-              <div key={key}>
-                <p className="font-semibold text-slate-800">
-                  {label} ·{" "}
-                  {match.applicableCriteria[key]
-                    ? `${match.criteriaScores[key]}/100`
-                    : "Không áp dụng"}
-                </p>
-                {match.criteriaReasons[key]?.trim() && (
-                  <p className="mt-1">{match.criteriaReasons[key]}</p>
-                )}
-                {match.applicableCriteria[key] && !match.criteriaReasons[key]?.trim() && explanationsPending && (
-                  <p className="mt-1 text-slate-400">Đang bổ sung diễn giải…</p>
-                )}
-              </div>
-            ))}
-            {match.blockers.length > 0 && (
-              <p className="text-amber-800">
-                {explainOjtBlockers(match.blockers)}
-              </p>
-            )}
-          </div>
-        </details>
-        <p className="text-xs leading-relaxed text-slate-500">
-          Đây là đề xuất tham khảo dựa trên CV và yêu cầu vị trí, không phải kết
-          quả tuyển dụng.
-        </p>
-        <div className="mt-auto border-t border-slate-100 pt-4">
-          {!canApply && (
-            <p className="mb-2 text-xs text-amber-800">
-              {match.blockers.length
-                ? explainOjtBlockers(match.blockers)
-                : "Chưa thể ứng tuyển từ danh sách hiện tại."}
-            </p>
-          )}
           <button
             type="button"
             disabled={!canApply}
             onClick={() => opportunity && onApply(opportunity)}
-            className={`inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400 ${first ? "bg-orange-600 text-white hover:bg-orange-700" : "bg-slate-900 text-white hover:bg-slate-800"}`}
+            className="student-primary inline-flex shrink-0 items-center justify-center gap-1.5 text-sm"
           >
             Ứng tuyển
-            <ArrowUpRight size={16} aria-hidden="true" />
+            <ArrowUpRight size={15} aria-hidden="true" />
           </button>
         </div>
       </div>
+      {!canApply && blockMessage && (
+        <p className="mt-2 text-xs leading-relaxed text-amber-800">{blockMessage}</p>
+      )}
+      <details className="group mt-3 border-t border-slate-200">
+        <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-2 rounded-md pt-1 text-sm font-semibold text-slate-700 hover:text-orange-800 focus-visible:outline-2 focus-visible:outline-orange-600 [&::-webkit-details-marker]:hidden">
+          Chi tiết điểm phù hợp
+          <ChevronDown
+            size={16}
+            className="shrink-0 transition-transform group-open:rotate-180"
+            aria-hidden="true"
+          />
+        </summary>
+        <div className="student-panel-subtle space-y-3 p-3 text-sm leading-relaxed text-slate-600">
+          <dl className="grid gap-x-5 gap-y-3 md:grid-cols-2">
+            {matchingCriteria.map(({ key, label }) => {
+              const reason = match.criteriaReasons[key]?.trim();
+              const applicable = match.applicableCriteria[key];
+              return (
+                <div key={key} className="min-w-0 break-words">
+                  <dt className="flex flex-wrap items-baseline gap-x-2 font-semibold text-slate-900">
+                    {label}
+                    <span className="text-xs font-medium tabular-nums text-slate-600">
+                      {applicable ? `${match.criteriaScores[key]}/100` : "Không áp dụng"}
+                    </span>
+                  </dt>
+                  {reason && <dd className="mt-1">{reason}</dd>}
+                  {!reason && applicable && explanationsPending && (
+                    <dd className="mt-1">Đang bổ sung diễn giải…</dd>
+                  )}
+                </div>
+              );
+            })}
+          </dl>
+          {match.matchedSkills.length > 3 && (
+            <p className="break-words border-t border-slate-200 pt-3">
+              <span className="font-semibold text-slate-900">Kỹ năng phù hợp</span>{" "}
+              {match.matchedSkills.join(", ")}
+            </p>
+          )}
+          {match.requirementsNotEvidenced.length > 0 && (
+            <div className="break-words border-t border-slate-200 pt-3">
+              <p>
+                <span className="font-semibold text-slate-900">Yêu cầu cần đối chiếu trong CV</span>{" "}
+                {match.requirementsNotEvidenced.join(", ")}
+              </p>
+              {match.reviewNote && <p className="mt-1 text-xs">{match.reviewNote}</p>}
+            </div>
+          )}
+        </div>
+      </details>
     </article>
   );
 }

@@ -88,7 +88,7 @@ export const opportunityStudentScope = async (c:PoolClient,id:number) => (await 
 export const scopedOpportunities = async (c:PoolClient,semesterId:number,studentId:number,roundId:number|null,historical:boolean,limit:number,offset:number) => {
  const sql=opportunityListSql(historical),args=[semesterId,studentId,roundId];
  const total=(await c.query(`SELECT count(*)::int AS n FROM (${sql}) x`,args)).rows[0].n;
- const rows=(await c.query(sql+' ORDER BY p."PositionID",post."PostID" LIMIT $4 OFFSET $5',[...args,limit,offset])).rows;
+ const rows=(await c.query(sql+' ORDER BY post."PublishedAt" DESC NULLS LAST,post."PostID" DESC,p."PositionID" LIMIT $4 OFFSET $5',[...args,limit,offset])).rows;
  return {rows,total};
 };
 

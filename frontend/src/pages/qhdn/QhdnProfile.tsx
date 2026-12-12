@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CheckCircle2, Eye, EyeOff, KeyRound, Loader2, RefreshCw, Save, ShieldCheck, UserRound } from 'lucide-react';
-import { PageBanner } from '@/components/common/PageBanner';
+import { QhdnPageHeader } from '@/components/qhdn/QhdnPageHeader';
 import { useAuth } from '@/hooks/shared/useAuth';
 import { apiRequest } from '@/services/apiService';
 import type { CurrentUserResponse } from '@/services/authService';
@@ -95,7 +95,7 @@ export default function QhdnProfile() {
   const changed = !!account && (profile.fullName.trim() !== account.fullName || profile.phone.trim() !== (account.phone ?? ''));
 
   return <div className="space-y-5 pb-6">
-    <PageBanner variant="qhdn" title="Hồ sơ cá nhân" description="Thông tin liên hệ, tài khoản và bảo mật của bạn." badge="Phòng QHDN" className="[&_.qhdn-hero-flow]:hidden" />
+    <QhdnPageHeader title="Hồ sơ cá nhân" description="Thông tin liên hệ, tài khoản và bảo mật của bạn." badge="Phòng QHDN" />
 
     {loadError && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
       <p>{loadError}</p>

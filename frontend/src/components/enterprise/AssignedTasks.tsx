@@ -74,8 +74,8 @@ export function TaskSummary({groups,ready}:{groups:ReturnType<typeof useAssigned
     {label:'Lượt giao',value:groups.reduce((sum,[,items])=>sum+items.length,0)},
     {label:'Đã hoàn thành',value:groups.reduce((sum,[,items])=>sum+items.filter(t=>t.status==='DONE').length,0)},
   ];
-  return <dl aria-label="Tổng quan nhiệm vụ" className="enterprise-screen-metrics grid-cols-3 rounded-t-2xl !border-t-0">{metrics.map(({label,value}) =>
-    <div key={label} data-priority={label === 'Đã hoàn thành'}>
+  return <dl aria-label="Tổng quan nhiệm vụ" className="partner-stat-grid grid-cols-1 min-[380px]:grid-cols-3">{metrics.map(({label,value}) =>
+    <div key={label} className="partner-stat-card" data-priority={label === 'Đã hoàn thành'}>
       <dt className="text-xs font-medium text-[var(--ojt-muted)]">{label}</dt>
       <dd className={`enterprise-metric-value mt-0.5 ${label === 'Đã hoàn thành' ? 'text-emerald-700' : 'text-[var(--ojt-accent)]'}`}>{ready ? value : '—'}</dd>
     </div>)}</dl>;

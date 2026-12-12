@@ -79,7 +79,7 @@ export default function QhdnRegistrationWindows() {
   };
   const safePage = Math.min(page, Math.max(1, Math.ceil(windows.length / 10)));
 
-  return <div className="qhdn-page">
+  return <div className="qhdn-page qhdn-page--warm">
     <QhdnPageHeader title="Quản lý các đợt OJT" description="Mỗi học kỳ đang diễn ra được tạo một đợt OJT, quản lý lịch tuyển dụng và chốt tổng hợp kết quả." />
     <section className="qhdn-page-panel qhdn-page-toolbar">
       <div className="grid max-w-2xl gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
@@ -104,8 +104,8 @@ export default function QhdnRegistrationWindows() {
                 <td className={cell + ' whitespace-nowrap text-[var(--ojt-muted)]'}>{localDate(window.endsAt)}</td>
                 <td className={cell}><span className={'whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ' + (window.status === 'OPEN' ? 'bg-emerald-50 text-emerald-700' : 'bg-[var(--ojt-paper)] text-[var(--ojt-muted)]')}>{windowLabels[window.status] || window.status}</span></td>
                 <td className={cell}><div className="flex justify-end gap-2">
-                  <button type="button" className={workflowSecondary + ' !rounded-lg !px-3 !py-2 !text-xs'} disabled={busy} onClick={() => openTask('extend', window)}>Gia hạn</button>
-                  <button type="button" className={(window.status === 'OPEN' ? workflowSecondary : workflowPrimary) + ' whitespace-nowrap !rounded-lg !px-3 !py-2 !text-xs'} disabled={busy || cannotOpen(window)} title={cannotOpen(window) ? openPeriodMessage : undefined} onClick={() => openTask('toggle', window)}>{window.status === 'OPEN' ? 'Đóng đợt' : 'Mở đợt'}</button>
+                  <button type="button" className="qhdn-page-button !px-3 !text-xs" disabled={busy} onClick={() => openTask('extend', window)}>Gia hạn</button>
+                  <button type="button" className={'qhdn-page-button whitespace-nowrap !px-3 !text-xs' + (window.status === 'OPEN' ? '' : ' qhdn-page-primary')} disabled={busy || cannotOpen(window)} title={cannotOpen(window) ? openPeriodMessage : undefined} onClick={() => openTask('toggle', window)}>{window.status === 'OPEN' ? 'Đóng đợt' : 'Mở đợt'}</button>
                 </div></td>
               </tr>)}</tbody>
             </table></div>

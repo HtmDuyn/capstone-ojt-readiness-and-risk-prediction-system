@@ -16,9 +16,9 @@ export function RecruitmentSemesterNotice({ semesterName }: { semesterName?: str
         <p className="mt-2 text-sm font-semibold text-slate-900">{semesterName || 'Học kỳ hiện tại'}</p>
       </div>
       <ArrowRight size={18} className="hidden text-slate-400 sm:block" aria-hidden="true" />
-      <div className="rounded-xl border border-blue-100 bg-blue-50/50 p-4">
-        <p className="flex items-center gap-2 text-xs font-medium text-slate-500"><GraduationCap size={17} className="text-blue-600" />Học kỳ bắt đầu thực tập OJT</p>
-        <p className="mt-2 text-sm font-semibold text-blue-800">Học kỳ kế tiếp</p>
+      <div className="rounded-xl border border-[var(--enterprise-warm-line)] bg-[var(--enterprise-warm)] p-4">
+        <p className="flex items-center gap-2 text-xs font-medium text-slate-500"><GraduationCap size={17} className="text-[var(--enterprise-action)]" />Học kỳ bắt đầu thực tập OJT</p>
+        <p className="mt-2 text-sm font-semibold text-[var(--ojt-menu-accent-ink)]">Học kỳ kế tiếp</p>
       </div>
     </div>
   </div>;
@@ -44,10 +44,10 @@ export function RecruitmentConfirmationContent({ action, semesterName, roundName
   // Tạo đợt chỉ lưu lịch ở trạng thái chưa mở; mở đợt mới kích hoạt các giai đoạn theo lịch.
   return <div className="space-y-5" aria-busy={busy}>
     {action === 'save' ? <p className="break-words text-base font-semibold text-slate-900">{roundName}</p> :
-      <div className={'flex items-start gap-3 rounded-2xl border p-4 sm:gap-4 sm:p-5 ' + (isOpening ? 'border-emerald-200 bg-emerald-50/70' : 'border-blue-100 bg-blue-50/70')}>
-        <span className={'grid size-11 shrink-0 place-items-center rounded-xl bg-white ' + (isOpening ? 'text-emerald-600 ring-1 ring-emerald-100' : 'text-blue-600 ring-1 ring-blue-100')}><Icon size={22} aria-hidden="true" /></span>
+      <div className={'flex items-start gap-3 rounded-2xl border p-4 sm:gap-4 sm:p-5 ' + (isOpening ? 'border-emerald-200 bg-emerald-50/70' : 'border-[var(--enterprise-warm-line)] bg-[var(--enterprise-warm)]')}>
+        <span className={'grid size-11 shrink-0 place-items-center rounded-xl bg-white ' + (isOpening ? 'text-emerald-600 ring-1 ring-emerald-100' : 'text-[var(--enterprise-action)] ring-1 ring-[var(--enterprise-warm-line)]')}><Icon size={22} aria-hidden="true" /></span>
         <div className="min-w-0 space-y-2">
-          <p className={'text-xs font-bold uppercase tracking-wide ' + (isOpening ? 'text-emerald-700' : 'text-blue-700')}>{isOpening ? 'Kích hoạt đợt tuyển dụng' : 'Tạo mới đợt tuyển dụng'}</p>
+          <p className={'text-xs font-bold uppercase tracking-wide ' + (isOpening ? 'text-emerald-700' : 'text-[var(--ojt-menu-accent-ink)]')}>{isOpening ? 'Kích hoạt đợt tuyển dụng' : 'Tạo mới đợt tuyển dụng'}</p>
           <p className="break-words text-base font-bold leading-relaxed text-slate-900">{roundName}</p>
           <p className="text-sm leading-6 text-slate-600">{isOpening
             ? 'Mở đợt đã tạo để doanh nghiệp và sinh viên tham gia theo các mốc thời gian đã thiết lập.'
@@ -78,7 +78,7 @@ export function RecruitmentConfirmationContent({ action, semesterName, roundName
     </>}
     <div className="flex flex-col-reverse gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end">
       <button ref={backButton} type="button" className={workflowSecondary} disabled={busy} onClick={onBack}>{action === 'open' ? 'Hủy' : 'Quay lại chỉnh sửa'}</button>
-      <button type="button" className={workflowPrimary + (isOpening ? ' !bg-emerald-600 hover:!bg-emerald-700 focus-visible:!outline-emerald-600' : '')} disabled={busy || disabled} onClick={onConfirm}>{busy ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : action !== 'save' && <Icon size={16} aria-hidden="true" />}{busy ? busyLabel : label}</button>
+      <button type="button" className={workflowPrimary} disabled={busy || disabled} onClick={onConfirm}>{busy ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : action !== 'save' && <Icon size={16} aria-hidden="true" />}{busy ? busyLabel : label}</button>
     </div>
   </div>;
 }

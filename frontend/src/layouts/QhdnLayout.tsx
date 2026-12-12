@@ -2,7 +2,6 @@ import { ActionToastContainer } from '@/components/common/ActionToastContainer';
 import { getMenuByRole } from '@/config';
 import { qhdnToastContainerId } from '@/utils/qhdn/qhdnToast';
 import { PartnerLayout } from './PartnerLayout';
-import '@/components/enterprise/enterpriseDialogs.css';
 
 export default function QhdnLayout() {
   return (

@@ -50,7 +50,6 @@ export default function QhdnEnterpriseEvaluations(){
   setBusy(true);
   try{await work();notifyQhdn(success);}catch(e){notifyQhdn(errorMessage(e),'error');}finally{setBusy(false);}
  };
- const exportResults=(format:'csv'|'pdf')=>run(()=>downloadFile(()=>exportOjtResults(Number(semesterId),format),`ojt-results-${semesterId}.${format}`),'Đã tải kết quả OJT.');
  const exportScoreReport=()=>run(()=>downloadFile(()=>exportOjtResults(Number(semesterId),'csv'),`ojt-score-report-${semesterId}.csv`),'Đã tải báo cáo điểm sinh viên.');
  useEffect(()=>{setPublishTarget(null);setCertificateTarget(null);},[semesterId,canPublish]);
  const openPublishAll=()=>setPublishTarget({semesterId});
@@ -71,7 +70,7 @@ export default function QhdnEnterpriseEvaluations(){
    results.reload();
   }catch(e){notifyQhdn(errorMessage(e),'error');setPublishTarget(null);}finally{setPublishBusy(false);}
  };
- return <div className="qhdn-page">
+ return <div className="qhdn-page qhdn-page--warm">
   <QhdnPageHeader title="Báo cáo OJT" description="Theo dõi điểm đánh giá doanh nghiệp, công bố trực tiếp cho sinh viên và xuất báo cáo điểm sinh viên theo học kỳ."/>
   <section className="qhdn-page-panel">
    <div role="tablist" aria-label="Nội dung báo cáo" className="qhdn-page-tabs">
@@ -92,7 +91,15 @@ export default function QhdnEnterpriseEvaluations(){
    {catalog.error&&<div className="px-5 pt-4"><Notice>{catalog.error}</Notice></div>}
    <div id={`report-panel-${tab}`} role="tabpanel" aria-labelledby={`report-tab-${tab}`}>
     {tab==='results'?<>
-     <div className="qhdn-page-section-heading"><div><h2 className="font-semibold text-[var(--ojt-ink)]">Kết quả OJT</h2><p className="mt-1 text-xs text-[var(--ojt-muted)]">{results.busy?'Đang tải dữ liệu…':`${results.data.total} kết quả trong học kỳ đã chọn`}</p></div><div className="flex flex-wrap gap-2"><button type="button" className="qhdn-page-button qhdn-page-primary" disabled={busy||publishBusy||results.busy||!canPublish||!results.data.total} onClick={openPublishAll}><Send size={14}/>{publishBusy?'Đang công bố…':'Công bố hàng loạt'}</button>{(['csv','pdf'] as const).map(format=><button key={format} type="button" className="qhdn-page-button" disabled={busy||publishBusy||results.busy||!semesterId} onClick={()=>exportResults(format)}><Download size={14}/>{format.toUpperCase()}</button>)}</div></div>
+     <div className="qhdn-page-section-heading">
+      <div>
+       <h2 className="font-semibold text-[var(--ojt-ink)]">Kết quả OJT</h2>
+       <p className="mt-1 text-xs text-[var(--ojt-muted)]">{results.busy?'Đang tải dữ liệu…':`${results.data.total} kết quả trong học kỳ đã chọn`}</p>
+      </div>
+      <button type="button" className="qhdn-page-button qhdn-page-primary" disabled={busy||publishBusy||results.busy||!canPublish||!results.data.total} onClick={openPublishAll}>
+       <Send size={14} aria-hidden="true" />{publishBusy?'Đang công bố…':'Công bố hàng loạt'}
+      </button>
+     </div>
      {results.error?<div className="px-5 pb-5"><Notice>{results.error}</Notice></div>:<Table regionLabel="Bảng kết quả đánh giá OJT" align="center" leftAlignedHeaders={['Sinh viên']} headers={['STT','Sinh viên','Doanh nghiệp',...scoreColumns.map(scoreLabel),'Điểm tổng','Kết quả','Nhận xét','Trạng thái','Chứng chỉ','Thao tác']}>
       {results.busy?<tr><td colSpan={9+scoreColumns.length} className="h-40 text-center text-[var(--ojt-muted)]" role="status">Đang tải kết quả…</td></tr>:!results.data.items.length?<tr><td colSpan={9+scoreColumns.length}><div className="flex min-h-48 flex-col items-center justify-center gap-2 text-[var(--ojt-muted)]"><Inbox size={30} strokeWidth={1.5}/><p className="text-sm text-[var(--ojt-muted)]">{!semesterId?'Chưa có kỳ OJT phù hợp với bộ lọc.':'Chưa có điểm đánh giá doanh nghiệp trong học kỳ này.'}</p></div></td></tr>:results.data.items.map((result,index)=>{
        const published = result.publishedToStudent || result.status === 'PUBLISHED';
@@ -110,8 +117,8 @@ export default function QhdnEnterpriseEvaluations(){
           {published ? statusLabels.PUBLISHED : statusLabels[result.status] || result.status}
          </span>
         </td>
-        <td><button type="button" className="whitespace-nowrap rounded-lg border border-[var(--ojt-line)] px-2.5 py-1.5 text-xs font-semibold text-[var(--ojt-muted)] hover:bg-[var(--qhdn-panel-tint)] disabled:opacity-50" disabled={busy||publishBusy||!result.assignmentId} onClick={()=>setCertificateTarget({id:result.assignmentId,name:result.fullName})}>Chứng chỉ</button></td>
-        <td>{published ? <button type="button" aria-label="Khóa thao tác công bố" disabled className="inline-flex size-8 cursor-not-allowed items-center justify-center rounded-lg border border-[var(--ojt-line)] bg-[var(--ojt-paper)] text-[var(--ojt-muted)]"><LockKeyhole size={14} aria-hidden="true"/></button>:canPublish&&result.evaluationId?<button type="button" className="whitespace-nowrap rounded-lg border border-[var(--qhdn-panel-accent)] px-2.5 py-1.5 text-xs font-semibold text-[var(--ojt-accent)] transition hover:bg-[var(--qhdn-panel-tint)] disabled:opacity-50" disabled={busy||publishBusy||results.busy} onClick={()=>{const evaluationId=result.evaluationId;if(evaluationId)openPublishOne(evaluationId,result.fullName);}}>Công bố</button>:<span className="text-xs text-[var(--ojt-muted)]">Chưa có</span>}</td></tr>;
+        <td><button type="button" className="qhdn-page-button whitespace-nowrap !min-h-9 !px-2.5 !py-1.5 !text-xs" disabled={busy||publishBusy||!result.assignmentId} onClick={()=>setCertificateTarget({id:result.assignmentId,name:result.fullName})}>Chứng chỉ</button></td>
+        <td>{published ? <button type="button" aria-label="Khóa thao tác công bố" disabled className="inline-flex size-8 cursor-not-allowed items-center justify-center rounded-lg border border-[var(--ojt-line)] bg-[var(--ojt-paper)] text-[var(--ojt-muted)]"><LockKeyhole size={14} aria-hidden="true"/></button>:canPublish&&result.evaluationId?<button type="button" className="qhdn-page-button qhdn-page-primary whitespace-nowrap !min-h-9 !px-2.5 !py-1.5 !text-xs" disabled={busy||publishBusy||results.busy} onClick={()=>{const evaluationId=result.evaluationId;if(evaluationId)openPublishOne(evaluationId,result.fullName);}}>Công bố</button>:<span className="text-xs text-[var(--ojt-muted)]">Chưa có</span>}</td></tr>;
       })}
      </Table>}
      <div className="border-t border-[var(--ojt-line)] px-5 py-4"><Pager page={results.page} total={results.data.total} limit={limit} busy={busy||results.busy} onChange={results.setPage} onLimitChange={size=>{results.setPage(1);setLimit(size);}}/></div>
@@ -134,9 +141,9 @@ export default function QhdnEnterpriseEvaluations(){
   {publishTarget&&<WorkflowModal appearance="enterprise" title="Xác nhận công bố điểm OJT" subtitle="Kiểm tra thông tin trước khi công bố cho sinh viên." busy={publishBusy} onClose={()=>setPublishTarget(null)}>
    <div className="space-y-5" aria-busy={publishBusy}>
     <div className="flex items-start gap-3">
-     <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--qhdn-panel-tint)] text-[var(--ojt-accent)]">{publishBusy?<Loader2 size={21} className="motion-safe:animate-spin" aria-hidden="true"/>:<ClipboardCheck size={21} aria-hidden="true"/>}</span>
+     <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--enterprise-warm)] text-[var(--ojt-menu-accent-ink)]">{publishBusy?<Loader2 size={21} className="motion-safe:animate-spin" aria-hidden="true"/>:<ClipboardCheck size={21} aria-hidden="true"/>}</span>
      <div className="min-w-0">
-      <p role="status" className="text-sm font-semibold text-[var(--ojt-accent)]">{publishBusy?'Đang công bố kết quả':'Chuẩn bị xác nhận'}</p>
+      <p role="status" className="text-sm font-semibold text-[var(--ojt-menu-accent-ink)]">{publishBusy?'Đang công bố kết quả':'Chuẩn bị xác nhận'}</p>
       <p className="mt-1 text-sm leading-relaxed text-[var(--ojt-muted)]">{publishBusy?'Vui lòng chờ hệ thống xử lý.':'Kết quả sẽ được gửi sau khi bạn bấm Xác nhận công bố.'}</p>
      </div>
     </div>
@@ -147,9 +154,9 @@ export default function QhdnEnterpriseEvaluations(){
     <div>
      <h3 className="text-sm font-semibold text-[var(--ojt-ink)]">Sau khi công bố</h3>
      <ul className="mt-3 space-y-3 text-sm leading-relaxed text-[var(--ojt-muted)]">
-      <li className="flex items-start gap-2.5"><Eye size={17} className="mt-0.5 shrink-0 text-[var(--ojt-accent)]" aria-hidden="true"/><span>Sinh viên xem được điểm và nhận xét tại mục <strong className="font-medium text-[var(--ojt-ink)]">Kết quả đánh giá OJT</strong>.</span></li>
-      <li className="flex items-start gap-2.5"><Bell size={17} className="mt-0.5 shrink-0 text-[var(--ojt-accent)]" aria-hidden="true"/><span>Sinh viên nhận thông báo trên hệ thống.</span></li>
-      <li className="flex items-start gap-2.5"><Mail size={17} className="mt-0.5 shrink-0 text-[var(--ojt-accent)]" aria-hidden="true"/><span>Thông báo qua email sẽ được gửi đến sinh viên có địa chỉ email.</span></li>
+      <li className="flex items-start gap-2.5"><Eye size={17} className="mt-0.5 shrink-0 text-[var(--ojt-menu-accent-ink)]" aria-hidden="true"/><span>Sinh viên xem được điểm và nhận xét tại mục <strong className="font-medium text-[var(--ojt-ink)]">Kết quả đánh giá OJT</strong>.</span></li>
+      <li className="flex items-start gap-2.5"><Bell size={17} className="mt-0.5 shrink-0 text-[var(--ojt-menu-accent-ink)]" aria-hidden="true"/><span>Sinh viên nhận thông báo trên hệ thống.</span></li>
+      <li className="flex items-start gap-2.5"><Mail size={17} className="mt-0.5 shrink-0 text-[var(--ojt-menu-accent-ink)]" aria-hidden="true"/><span>Thông báo qua email sẽ được gửi đến sinh viên có địa chỉ email.</span></li>
      </ul>
     </div>
     {!publishTarget.evaluationIds&&<p className="border-l-2 border-[var(--qhdn-panel-accent)] pl-3 text-xs leading-relaxed text-[var(--ojt-muted)]">Chỉ công bố kết quả đủ điều kiện chưa được công bố trước đó.</p>}

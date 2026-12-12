@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 import { StudentBanner } from '@/components/student/StudentBanner';
 import { useStudentPortal } from '@/contexts/StudentPortalContext';
 import type {
@@ -7,7 +7,24 @@ import type {
 } from '@/types/student/portal';
 
 export const buttonClass =
-  'rounded-xl bg-orange-500 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-600 disabled:opacity-50 disabled:cursor-not-allowed';
+  'student-primary text-sm';
+
+export function handleStudentTabKey(event: KeyboardEvent<HTMLDivElement>) {
+  const tabs = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]:not(:disabled)'));
+  const index = tabs.findIndex(tab => tab === event.target);
+  if (index < 0) return;
+  const destinations: Record<string, number> = {
+    ArrowLeft: (index + tabs.length - 1) % tabs.length,
+    ArrowRight: (index + 1) % tabs.length,
+    Home: 0,
+    End: tabs.length - 1,
+  };
+  const next = destinations[event.key];
+  if (next === undefined) return;
+  event.preventDefault();
+  tabs[next].focus();
+  tabs[next].click();
+}
 export const inputClass =
   'w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400';
 export const dateText = (value?: string | null) =>
@@ -204,7 +221,7 @@ export function StudentPage({
 }) {
   const portal = useStudentPortal();
   return (
-    <div className={`${compactTopSpacing ? 'space-y-5' : 'space-y-6'} pb-12 max-w-[1400px] mx-auto font-outfit`}>
+    <div className={`${compactTopSpacing ? 'space-y-4' : 'space-y-5'} min-w-0 pb-6`}>
       {header ?? <StudentBanner
         title={title}
         description={description}

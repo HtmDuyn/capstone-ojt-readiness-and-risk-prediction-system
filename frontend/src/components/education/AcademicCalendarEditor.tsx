@@ -1,7 +1,7 @@
 import { AcademicBlockDates } from './AcademicBlockDates';
 import { AcademicDateInput } from './AcademicDateInput';
-import { educationInputClass, educationPrimaryButtonClass, educationSecondaryButtonClass } from './EducationWorkspaceUi';
-import { educationDialogBodyClass, educationDialogFooterClass, educationFormErrorClass, educationFormHintClass, educationFormSectionClass, educationLabelClass } from './EducationFormUi';
+import { educationInputClass, educationPrimaryButtonClass, educationSecondaryButtonClass } from '@/utils/education/educationWorkspaceUi';
+import { educationDialogBodyClass, educationDialogFooterClass, educationFormErrorClass, educationFormHintClass, educationFormSectionClass, educationLabelClass } from '@/utils/education/educationFormUi';
 import { useId, useState } from 'react';
 import { Save } from 'lucide-react';
 import type { AcademicCalendar, SemesterDates } from '@/types/education/academic.types';

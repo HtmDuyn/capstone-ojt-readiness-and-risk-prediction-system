@@ -23,7 +23,7 @@ export async function companyProfile(companyId: number, actor: Actor) {
 export async function list(resource:Resource,params:Row,actor:Actor){
   staff(actor);
   const exactKey=resource==='companies'?'companyId':resource==='positions'?'positionId':resource==='assignments'?'assignmentId':resource==='coordinations'?'coordinationId':'evaluationId';
-  const allowed=resource==='companies'?['search','status','companyId']:resource==='positions'?['search','status','companyId','positionId','ojtSemesterId']:['search','status','companyId','ojtSemesterId','studentId','positionId',...(resource==='coordinations'?['registrationId','decision','coordinationId']:resource==='evaluations'?['assignmentId','templateId','evaluationId']:['assignmentId'])];
+  const allowed=resource==='companies'?['search','status','companyId','activityAcademicPeriodId','activityAcademicYearId']:resource==='positions'?['search','status','companyId','positionId','ojtSemesterId']:['search','status','companyId','ojtSemesterId','studentId','positionId',...(resource==='coordinations'?['registrationId','decision','coordinationId']:resource==='evaluations'?['assignmentId','templateId','evaluationId']:['assignmentId'])];
   const p=pagination(params,[...allowed,...(exactKey?['historyPage','historyLimit']:[]),...(resource==='coordinations'?['coordinationPage','coordinationLimit']:[])]);if(p.offset>2147483647)throw invalid('Pagination exceeds allowed range.');
   const historyPaging=pagination({page:params.historyPage,limit:params.historyLimit},[]);
   if(historyPaging.offset>2147483647)throw invalid('History pagination exceeds allowed range.');
@@ -33,7 +33,7 @@ export async function list(resource:Resource,params:Row,actor:Actor){
   if(chainPaging.offset>2147483647)throw invalid('Coordination pagination exceeds allowed range.');
   if(params.status!==undefined&&params.decision!==undefined&&params.status!==params.decision)throw invalid('status conflicts with decision.');
   const validated:Row={...params};
-  for(const key of ['companyId','positionId','ojtSemesterId','studentId','registrationId','assignmentId','coordinationId','evaluationId','templateId'])if(params[key]!==undefined)validated[key]=positiveId(params[key],key);
+  for(const key of ['companyId','positionId','ojtSemesterId','studentId','registrationId','assignmentId','coordinationId','evaluationId','templateId','activityAcademicPeriodId','activityAcademicYearId'])if(params[key]!==undefined)validated[key]=positiveId(params[key],key);
   if(params.search!==undefined)validated.search=requiredText(params.search,'search',100);
   const states=resource==='companies'?['ACTIVE','INACTIVE']:resource==='positions'?['OPEN','CLOSED']:resource==='assignments'?['ASSIGNED','ACTIVE','IN_PROGRESS','COMPLETED','CANCELLED','CANCELED','FAILED']:resource==='evaluations'?['SUBMITTED']:['PENDING','ACCEPTED','REJECTED'];
   if(params.status!==undefined||params.decision!==undefined){const value=resource==='evaluations'?requiredText(params.status,'status',20):enumValue(params.decision??params.status,states,'status');validated.status=value;validated.decision=value;}

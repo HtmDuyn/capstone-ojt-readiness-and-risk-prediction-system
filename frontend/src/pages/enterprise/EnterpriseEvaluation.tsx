@@ -301,7 +301,10 @@ export function EnterpriseEvaluation() {
         </div>
         <dl className="rounded-lg border border-[var(--enterprise-warm-line)] bg-[var(--enterprise-warm)] px-3 py-2">
           <dt className="text-xs font-semibold text-[var(--ojt-menu-accent-ink)]">Đã chốt điểm</dt>
-          <dd className="enterprise-metric-value mt-0.5 text-[var(--ojt-menu-accent-ink)]">{rows.filter(row => row.status === 'SUBMITTED').length} / {rows.length} <span className="text-xs font-medium text-[var(--ojt-muted)]">sinh viên</span></dd>
+          <dd className="enterprise-metric-value mt-0.5 text-[var(--ojt-menu-accent-ink)]">
+            {rows.filter(row => row.status === 'SUBMITTED').length} / {rows.length}{' '}
+            <span className="text-xs font-medium text-[var(--ojt-muted)]">sinh viên</span>
+          </dd>
         </dl>
       </div>
       <div className="enterprise-screen-toolbar space-y-4 p-4 sm:p-5">

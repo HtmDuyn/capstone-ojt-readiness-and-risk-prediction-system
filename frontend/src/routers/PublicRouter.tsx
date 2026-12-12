@@ -1,5 +1,5 @@
-import { lazy, type FC } from "react";
-import { createBrowserRouter, Navigate, type RouteObject } from "react-router-dom";
+import { lazy, useLayoutEffect, type FC } from "react";
+import { createBrowserRouter, Navigate, Outlet, useLocation, type RouteObject } from "react-router-dom";
 import { GuestRoute, PrivateRoute } from "./PrivateRouter";
 import { getMenuByRole } from "@/config";
 import LoginPage from "@/pages/auth/LoginPage";
@@ -224,7 +224,7 @@ const educationRoutes: RouteObject = {
   ],
 };
 
-export const router = createBrowserRouter([
+const routes: RouteObject[] = [
   {
     element: <PrivateRoute />,
     children: [{ path: '/change-password', element: <FirstPasswordChangePage /> }],
@@ -375,6 +375,18 @@ export const router = createBrowserRouter([
     path: "*",
     element: <Navigate to="/login" replace />,
   },
-]);
+];
+
+function PageScrollLayout() {
+  const { pathname } = useLocation();
+
+  useLayoutEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+  }, [pathname]);
+
+  return <Outlet />;
+}
+
+export const router = createBrowserRouter([{ element: <PageScrollLayout />, children: routes }]);
 
 export default router;

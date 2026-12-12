@@ -1,4 +1,5 @@
 import { query } from '../../../config/database';
+import { calculatedEligibilitySql } from '../../eligibility/official-results/frontend-results.repository';
 
 export type OverviewGroup = {
   cohortId: number | null;
@@ -19,23 +20,23 @@ export function queryStudentOverview(majorId: number | null, cohortId: number | 
   return query<OverviewGroup>(
     `WITH student_status AS MATERIALIZED (
        SELECT p."CohortID" AS "cohortId",c."Name" AS "cohortName",c."CohortCode" AS "cohortCode",
-         saved_result."Result" AS saved
+         ${calculatedEligibilitySql('s')} AS saved
        FROM "Students" s
        JOIN "Users" u ON u."UserID"=s."UserID"
        LEFT JOIN "TrainingPrograms" program ON program."ProgramID"=s."ProgramID"
        LEFT JOIN "StudentAcademicPlacements" p ON p."StudentID"=s."StudentID"
        LEFT JOIN "Cohorts" c ON c."CohortID"=p."CohortID"
-       LEFT JOIN "StudentOJTCalculatedResults" saved_result ON saved_result."StudentID"=s."StudentID"
        WHERE s."DeletedAt" IS NULL AND s."Status"='ACTIVE' AND u."Status"='ACTIVE'
          AND ($1::int IS NULL OR program."SpecializationID"=$1)
          AND ($2::int IS NULL OR p."CohortID"=$2)
          AND ($3::int IS NULL OR p."CurrentAcademicPeriodID"=$3)
      ), categorized AS (
        SELECT *,
-         CASE WHEN saved IS NULL THEN 'AWAITING_CONFIRMATION'
+         CASE WHEN saved IS NULL OR COALESCE((saved->>'isStale')::boolean,false) THEN 'AWAITING_CONFIRMATION'
            WHEN saved->>'status'='REVIEW_REQUIRED' THEN 'INSUFFICIENT_DATA'
            ELSE saved->>'status' END AS category,
-         COALESCE(saved->>'status','NOT_CHECKED') AS evaluation_status
+         CASE WHEN saved IS NULL OR COALESCE((saved->>'isStale')::boolean,false) THEN 'NOT_CHECKED'
+           ELSE saved->>'status' END AS evaluation_status
        FROM student_status
      )
      SELECT "cohortId","cohortName","cohortCode",count(*)::int AS total,

@@ -16,8 +16,9 @@ export async function student(id: number) {
 }
 
 export async function listStudents(params: Record<string,unknown>, exporting=false):Promise<{total:number;items:Record<string,any>[];page:number;limit:number}> {
- const p=pagination(params,['search','status','programId','majorId','cohortId','groupCode','enrollmentYear','currentSemester','importedOnly','importBatchId']);
+ const p=pagination(params,['search','status','programId','majorId','cohortId','groupCode','enrollmentYear','currentSemester','importedOnly','importBatchId','order']);
  const filters:studentRepo.StudentFilters={importedOnly:params.importedOnly===undefined?false:enumValue(params.importedOnly,['true','false'],'importedOnly')==='true'};
+ if(params.order!==undefined)filters.newestFirst=enumValue(params.order,['oldest','newest'],'order')==='newest';
  if(params.importBatchId!==undefined)filters.importBatchId=batchId(params.importBatchId);
  if(params.search!==undefined)filters.search=requiredText(params.search,'search',100);
  if(params.status!==undefined)filters.status=requiredText(params.status,'status',30);

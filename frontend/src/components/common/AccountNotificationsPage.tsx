@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Bell, Check, CheckCheck, ChevronLeft, ChevronRight, Loader2, Mail, MailOpen, RefreshCw, Search, X } from 'lucide-react';
 import { PageBanner } from '@/components/common/PageBanner';
-import { educationFilterClass, educationInputClass, educationPanelClass, educationPrimaryButtonClass, educationSecondaryButtonClass, educationSectionHeaderClass } from '@/components/education/EducationWorkspaceUi';
+import { educationFilterClass, educationInputClass, educationPanelClass, educationPrimaryButtonClass, educationSecondaryButtonClass, educationSectionHeaderClass } from '@/utils/education/educationWorkspaceUi';
 import { EducationDialogPortal } from '@/components/education/EducationDialogPortal';
 import { EducationStatCard } from '@/components/education/EducationStatCard';
 import { EducationPagination } from '@/components/education/EducationPagination';
 import { EmptyState, ErrorNotice, LoadingState } from '@/components/education/EducationUi';
-import { educationDialogBackdropClass, educationDialogBodyClass, educationDialogCloseClass, educationDialogFooterClass, educationDialogHeaderClass, educationDialogPanelClass, educationDialogTitleClass } from '@/components/education/EducationFormUi';
+import { educationDialogBackdropClass, educationDialogBodyClass, educationDialogCloseClass, educationDialogFooterClass, educationDialogHeaderClass, educationDialogPanelClass, educationDialogTitleClass } from '@/utils/education/educationFormUi';
 import {
   getAccountNotifications,
   markAccountNotificationRead,

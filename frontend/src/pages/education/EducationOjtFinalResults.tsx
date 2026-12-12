@@ -1,10 +1,10 @@
 import { useEducationOjtFinalResults } from '@/hooks/education/useEducationOjtFinalResults';
 import { PageBanner } from "@/components/common/PageBanner";
-import { educationFilterClass, educationInputClass, educationPanelClass, educationSectionHeaderClass, educationTableHeadClass, educationTableRowClass } from '@/components/education/EducationWorkspaceUi';
+import { educationFilterClass, educationInputClass, educationPanelClass, educationSectionHeaderClass, educationTableHeadClass, educationTableRowClass } from '@/utils/education/educationWorkspaceUi';
 import { EducationPagination } from '@/components/education/EducationPagination';
-import { educationTableScrollClass, educationTableClass, educationTableHeaderCellClass, educationTableCellClass } from '@/components/education/EducationTableUi';
+import { educationTableScrollClass, educationTableClass, educationTableHeaderCellClass, educationTableCellClass } from '@/utils/education/educationTableUi';
 import { EmptyState, ErrorNotice, LoadingState } from '@/components/education/EducationUi';
-import { educationFormHintClass, educationFormSectionClass, educationLabelClass } from '@/components/education/EducationFormUi';
+import { educationFormHintClass, educationFormSectionClass, educationLabelClass } from '@/utils/education/educationFormUi';
 import { CheckCircle2, Search, UserRound } from 'lucide-react';
 import { StudentDialog } from '@/components/student/StudentDialog';
 

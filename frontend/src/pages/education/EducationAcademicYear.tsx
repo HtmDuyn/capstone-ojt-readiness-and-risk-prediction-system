@@ -5,8 +5,8 @@ import { EducationNotice, EmptyState, ErrorNotice, LoadingState } from '@/compon
 import { AcademicBlockDates } from '@/components/education/AcademicBlockDates';
 import { AcademicCalendarEditor } from '@/components/education/AcademicCalendarEditor';
 import { EducationDialogPortal } from '@/components/education/EducationDialogPortal';
-import { educationDialogBackdropClass, educationDialogPanelClass, educationDialogHeaderClass, educationDialogBodyClass, educationDialogFooterClass, educationDialogCloseClass, educationDialogTitleClass, educationFormSectionClass, educationLabelClass, educationFormErrorClass, educationFormHintClass } from '@/components/education/EducationFormUi';
-import { educationPanelBodyClass, educationFilterClass, educationInputClass, educationPanelClass, educationPrimaryButtonClass, educationSecondaryButtonClass, educationSectionHeaderClass } from '@/components/education/EducationWorkspaceUi';
+import { educationDialogBackdropClass, educationDialogPanelClass, educationDialogHeaderClass, educationDialogBodyClass, educationDialogFooterClass, educationDialogCloseClass, educationDialogTitleClass, educationFormSectionClass, educationLabelClass, educationFormErrorClass, educationFormHintClass } from '@/utils/education/educationFormUi';
+import { educationPanelBodyClass, educationFilterClass, educationInputClass, educationPanelClass, educationPrimaryButtonClass, educationSecondaryButtonClass, educationSectionHeaderClass } from '@/utils/education/educationWorkspaceUi';
 import { useEducationAcademicCalendar } from '@/hooks/education/useEducationAcademicCalendar';
 import { CALENDAR_TERMS, blockDateError, currentCalendarDate, defaultSemesters, formatCalendarDate, semesterDraft, semesterState, suggestedBlockDates, TERM_LABEL } from '@/utils/education/academicCalendar';
 import type { AcademicPeriod, SemesterDates } from '@/types/education/academic.types';

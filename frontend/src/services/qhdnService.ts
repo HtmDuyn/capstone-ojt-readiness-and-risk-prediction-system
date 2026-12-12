@@ -94,10 +94,12 @@ export const listCompanies = async (
     limit?: number;
     search?: string;
     status?: string;
+    activityAcademicPeriodId?: number;
+    activityAcademicYearId?: number;
   } = { page: 1, limit: 100 },
   signal?: AbortSignal,
 ): Promise<CompanyListResponse> => {
-  return qhdnRead(qhdnReadKey('/companies',params),async requestSignal=>(await API.get<CompanyListResponse>("/companies", { params, signal:requestSignal })).data,signal);
+  return qhdnRead(qhdnReadKey('/companies',params),async requestSignal=>(await API.get<CompanyListResponse>("/companies", { params, signal:requestSignal })).data,signal,0);
 };
 
 export const getCompanyProfile = async (id: number, signal?: AbortSignal): Promise<CompanyProfile> => {
@@ -127,8 +129,9 @@ export const listPositions = async (
     search?: string;
   } = { page: 1, limit: 100 },
   signal?: AbortSignal,
+  ttlMs?: number,
 ): Promise<PositionListResponse> => {
-  return qhdnRead(qhdnReadKey('/positions',params),async requestSignal=>(await API.get<PositionListResponse>("/positions", { params, signal:requestSignal })).data,signal);
+  return qhdnRead(qhdnReadKey('/positions',params),async requestSignal=>(await API.get<PositionListResponse>("/positions", { params, signal:requestSignal })).data,signal,ttlMs);
 };
 
 /**

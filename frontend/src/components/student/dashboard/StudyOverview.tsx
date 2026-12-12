@@ -6,7 +6,7 @@ import { CreditProgressChart } from './DashboardCharts';
 import { statusText } from '../PortalUI';
 import { OjtRiskSummaryCard } from '../ojt-risk/OjtRiskSummaryCard';
 
-const card = 'flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm shadow-slate-200/30';
+const card = 'student-panel flex flex-col p-4 sm:p-5';
 const title = 'flex items-center gap-2 text-sm font-semibold text-slate-900';
 
 function Criterion({ label, value, passed, noLimit = false }: { label: string; value: number | null; passed: boolean | null; noLimit?: boolean }) {
@@ -52,7 +52,7 @@ export function StudyOverview({ academic, risk, courseResults, pending, summaryP
         {!progress && <p className="mb-3 text-xs text-slate-500">{pending ? 'Đang tải tiến độ…' : 'Chưa có dữ liệu tiến độ.'}</p>}
         {progress && <p className="mb-3 text-xs text-slate-500">{statusText(progress.status)}</p>}
         <div className="flex items-center justify-between gap-3 rounded-xl border border-blue-100 bg-blue-50/60 px-3 py-2.5"><span className="text-xs font-medium text-blue-900">GPA tích lũy</span><span className="text-lg font-semibold tabular-nums text-slate-900">{progress?.gpa?.toFixed(2) ?? '—'} <span className="text-xs font-normal text-slate-500">/ {progress?.gpaScale ?? '—'}</span></span></div>
-        <Link to="/student/academic-profile" className="mt-4 rounded text-sm font-medium text-blue-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">Xem bảng điểm và chương trình →</Link>
+        <Link to="/student/academic-profile" className="mt-4 rounded text-sm font-medium text-blue-700 hover:underline">Xem bảng điểm và chương trình</Link>
       </section>
       <section className={card + ' md:col-span-2 xl:col-span-1'} aria-label="Điều kiện tham gia OJT">
         <h3 className={title}><ClipboardCheck size={18} className="text-blue-600" aria-hidden="true" />Điều kiện tham gia OJT</h3>

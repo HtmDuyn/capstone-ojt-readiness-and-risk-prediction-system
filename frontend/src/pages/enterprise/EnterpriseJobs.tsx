@@ -17,6 +17,8 @@ const recruitmentCachePrefixes = ['/enterprise/recruitment/posts:', '/enterprise
 const controlClass = 'min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600';
 const actionFocus = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600 active:bg-orange-100';
 
+const postActivityTime = (post: RecruitmentPost) => Date.parse(post.publishedAt ?? post.createdAt ?? '') || 0;
+
 // Trang Tuyển dụng gồm lịch đăng tin, bộ lọc, danh sách tin và các thao tác với tin nháp.
 export function EnterpriseJobs() {
   // Lưu bộ lọc trạng thái vào URL để mở đúng danh sách khi đi từ trang Tổng quan.
@@ -110,7 +112,8 @@ export function EnterpriseJobs() {
       && (!periodStatusFilter || periodFilteredWindowIds.has(post.windowId))
       && (!status || displayStatuses.get(post.id) === status) && (!query || [post.title, post.content, post.periodCode,
       ...(post.positions ?? []).flatMap(p => [p.title, p.description, p.requiredSkills, p.preferredSkills, p.suitableMajors, p.otherRequirements, p.location])]
-      .some(value => value?.toLocaleLowerCase('vi').includes(query))));
+      .some(value => value?.toLocaleLowerCase('vi').includes(query))))
+      .sort((a, b) => postActivityTime(b) - postActivityTime(a) || b.id - a.id);
   }, [posts, search, status, selectedWindowId, periodStatusFilter, periodFilteredWindowIds, displayStatuses]);
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
@@ -130,7 +133,7 @@ export function EnterpriseJobs() {
     notifyEnterprise(post.status === 'PUBLISHED'
       ? `Đã công bố tin “${post.title}”. Sinh viên có thể xem ngay.`
       : `Đã lưu tin “${post.title}”. Trạng thái: ${recruitmentStatusLabels[post.status]}.`);
-    setPosts(current => [...current.filter(item => item.id !== post.id), post].sort((a, b) => b.id - a.id));
+    setPosts(current => [...current.filter(item => item.id !== post.id), post]);
     setSelectedWindowId(post.windowId); setEditor(null); setPage(1); setSearch(''); selectStatus('');
     refresh(); reloadProfile();
   };
@@ -156,6 +159,8 @@ export function EnterpriseJobs() {
         const response = await enterpriseService.publishRecruitmentPost(post.id);
         if (!response.success || !response.data) throw new Error('Chưa cập nhật được trạng thái tin.');
         setPosts(current => current.map(item => item.id === post.id ? response.data : item));
+        setPage(1);
+        if (status === 'DRAFT') selectStatus('');
         refresh();
         notifyEnterprise(`Đã công bố tin “${post.title}”. Sinh viên có thể xem ngay.`);
       }
@@ -187,6 +192,21 @@ export function EnterpriseJobs() {
       <p className="text-sm text-rose-800">{error}</p>
       <button type="button" onClick={refresh} className={`mt-2 min-h-11 rounded-lg px-3 text-sm font-semibold text-orange-800 hover:bg-orange-50 ${actionFocus}`}>Thử lại</button>
     </div> : <div className="space-y-5">
+      <dl aria-label="Tổng quan kết quả tuyển dụng" className="partner-stat-grid grid-cols-2 sm:grid-cols-4">
+        {[
+          { label: 'Tin phù hợp', value: filtered.length, detail: `${recruitingCount} đang tuyển` },
+          { label: 'Vị trí tuyển', value: totals.positions },
+          { label: 'Tổng chỉ tiêu', value: totals.capacity },
+          { label: 'Chỗ còn lại', value: totals.remaining },
+        ].map(({ label, value, detail }) => <div key={label} className="partner-stat-card" data-priority={label === 'Chỗ còn lại'}>
+          <dt className="text-xs font-medium text-slate-600">{label}</dt>
+          <dd className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+            <span className={`enterprise-metric-value ${label === 'Chỗ còn lại' ? 'text-[var(--ojt-menu-accent-ink)]' : 'text-[var(--ojt-accent)]'}`}>{value}</span>
+            {detail && <span className="text-xs tabular-nums text-slate-600">{detail}</span>}
+          </dd>
+        </div>)}
+      </dl>
+
       <section aria-labelledby="recruitment-schedule-title" className="enterprise-screen-panel p-4 sm:p-5">
         <div className="flex flex-wrap items-center gap-3">
           <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-orange-100 text-orange-800"><CalendarDays size={18} aria-hidden="true" /></span>
@@ -283,21 +303,6 @@ export function EnterpriseJobs() {
             </div>
           </div>
         </div>
-
-        <dl aria-label="Tổng quan kết quả tuyển dụng" className="enterprise-screen-metrics grid-cols-2 sm:grid-cols-4">
-          {[
-            { label: 'Tin phù hợp', value: filtered.length, detail: `${recruitingCount} đang tuyển` },
-            { label: 'Vị trí tuyển', value: totals.positions },
-            { label: 'Tổng chỉ tiêu', value: totals.capacity },
-            { label: 'Chỗ còn lại', value: totals.remaining },
-          ].map(({ label, value, detail }) => <div key={label} data-priority={label === 'Chỗ còn lại'}>
-            <dt className="text-xs font-medium text-slate-600">{label}</dt>
-            <dd className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-              <span className={`enterprise-metric-value ${label === 'Chỗ còn lại' ? 'text-[var(--ojt-menu-accent-ink)]' : 'text-[var(--ojt-accent)]'}`}>{value}</span>
-              {detail && <span className="text-xs tabular-nums text-slate-600">{detail}</span>}
-            </dd>
-          </div>)}
-        </dl>
 
         {!visible.length ? <div className="px-5 py-12 text-center">
           <BriefcaseBusiness size={26} aria-hidden="true" className="mx-auto mb-3 text-slate-500" />

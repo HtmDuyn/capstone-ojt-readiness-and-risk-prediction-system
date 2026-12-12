@@ -1,8 +1,8 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ClipboardCheck, X } from 'lucide-react';
-import { educationDialogBodyClass, educationDialogCloseClass, educationDialogFooterClass, educationDialogHeaderClass, educationDialogPanelClass, educationDialogTitleClass } from '@/components/education/EducationFormUi';
-import { educationSecondaryButtonClass } from '@/components/education/EducationWorkspaceUi';
+import { educationDialogBodyClass, educationDialogCloseClass, educationDialogFooterClass, educationDialogHeaderClass, educationDialogPanelClass, educationDialogTitleClass } from '@/utils/education/educationFormUi';
+import { educationSecondaryButtonClass } from '@/utils/education/educationWorkspaceUi';
 
 export function StudentDialog({ title, children, onClose, busy = false, wide = false, variant = 'default' }: {
   title: string; children: ReactNode; onClose: () => void; busy?: boolean;

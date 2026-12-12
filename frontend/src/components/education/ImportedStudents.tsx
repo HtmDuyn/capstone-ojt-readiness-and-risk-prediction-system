@@ -5,9 +5,9 @@ import { useEducationImportedStudents } from '@/hooks/education/useEducationImpo
 import type { AcademicCatalogs, ImportedStudent, StudentAcademicStatus } from '@/types/education/import.types';
 import { STUDENT_STATUS_LABELS } from '@/utils/student/studentAcademicStatus';
 import { EducationStudentDetailDialog } from '@/pages/education/EducationStudentDetail';
-import { educationFilterClass, educationInputClass, educationPanelBodyClass, educationSecondaryButtonClass, educationSectionHeaderClass, educationTableHeadClass, educationTableRowClass } from './EducationWorkspaceUi';
+import { educationFilterClass, educationInputClass, educationPanelBodyClass, educationSecondaryButtonClass, educationSectionHeaderClass, educationTableHeadClass, educationTableRowClass } from '@/utils/education/educationWorkspaceUi';
 import { EducationPagination } from './EducationPagination';
-import { educationTableScrollClass, educationTableClass, educationTableHeaderCellClass, educationTableCellClass, educationTableSortClass, educationTableActionClass, educationTableCodeClass } from './EducationTableUi';
+import { educationTableScrollClass, educationTableClass, educationTableHeaderCellClass, educationTableCellClass, educationTableSortClass, educationTableActionClass, educationTableCodeClass } from '@/utils/education/educationTableUi';
 import { EmptyState, ErrorNotice, LoadingState } from './EducationUi';
 
 const text = (value: unknown) => value === null || value === undefined || value === '' ? '—' : String(value);

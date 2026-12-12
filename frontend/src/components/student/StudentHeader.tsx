@@ -1,9 +1,9 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Building2, User } from 'lucide-react';
+import { SidebarMobileToggle } from '@/components/partner/CollapsibleSidebar';
 import {
   SearchIcon,
-  MenuIcon,
   LogoutIcon,
 } from '@/components/common/icons/AppIcons';
 import type { StudentProfile } from '@/types/student/studentDashboardTypes';
@@ -21,20 +21,25 @@ interface HeaderProps {
   student?: StudentProfile;
   user?: HeaderUserSummary;
   onOpenMobileMenu: () => void;
+  sidebarId: string;
   onLogout?: () => void;
   showSearch?: boolean;
+  mobileMenuOpen?: boolean;
 }
 
 export const StudentHeader: React.FC<HeaderProps> = ({
   student,
   user,
   onOpenMobileMenu,
+  sidebarId,
   onLogout,
   showSearch = true,
+  mobileMenuOpen = false,
 }) => {
   const [profileOpen, setProfileOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const profileButton = useRef<HTMLButtonElement>(null);
   const navigate = useNavigate();
   const location = useLocation();
   const isEnterprise = location.pathname.startsWith('/enterprise');
@@ -64,17 +69,10 @@ export const StudentHeader: React.FC<HeaderProps> = ({
   }, []);
 
   return (
-    <header className="sticky top-0 z-30 flex items-center justify-between gap-4 px-4 sm:px-8 py-3.5 bg-white/70 backdrop-blur-xl border-b border-white/60 shadow-xs text-slate-800">
+    <header className="student-topbar">
       {/* Left: Mobile menu toggle + Search bar */}
       <div className={showSearch ? "flex flex-1 max-w-xl items-center gap-3" : "flex items-center gap-3"}>
-        <button
-          type="button"
-          onClick={onOpenMobileMenu}
-          className="p-2 rounded-xl text-slate-600 hover:bg-orange-50 lg:hidden focus:outline-none cursor-pointer"
-          aria-label="Open menu"
-        >
-          <MenuIcon size={22} />
-        </button>
+        <SidebarMobileToggle id={sidebarId} open={mobileMenuOpen} onOpen={onOpenMobileMenu} />
 
         {/* Search Input Bar */}
         {showSearch && (
@@ -87,7 +85,7 @@ export const StudentHeader: React.FC<HeaderProps> = ({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Tìm kiếm thông tin, lộ trình, OJT..."
-            className="w-full pl-10 pr-4 py-2 text-xs sm:text-sm bg-white/80 border border-orange-200/80 rounded-full placeholder-slate-400 text-slate-800 focus:outline-none focus:bg-white focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 transition-all duration-200 shadow-2xs"
+            className="w-full pl-10 pr-4 py-2 text-xs sm:text-sm bg-white/80 border border-orange-200/80 rounded-full placeholder-slate-500 text-slate-800 focus:outline-none focus:bg-white focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 transition-colors duration-200"
           />
         </div>
         )}
@@ -96,11 +94,18 @@ export const StudentHeader: React.FC<HeaderProps> = ({
       {/* Right: User profile */}
       <div className="flex items-center gap-2 sm:gap-4">
         {/* User Profile Info & Avatar */}
-        <div className="relative" ref={dropdownRef}>
+        <div className="relative" ref={dropdownRef} onKeyDown={event => {
+          if (event.key !== 'Escape' || !profileOpen) return;
+          setProfileOpen(false);
+          profileButton.current?.focus();
+        }}>
           <button
+            ref={profileButton}
             type="button"
+            aria-label="Tài khoản sinh viên"
+            aria-expanded={profileOpen}
             onClick={() => setProfileOpen(!profileOpen)}
-            className="flex items-center gap-3 p-1 sm:px-2 sm:py-1 rounded-full sm:rounded-xl hover:bg-white/60 transition-all text-left cursor-pointer"
+            className="flex min-h-11 min-w-11 items-center gap-3 rounded-lg p-1 text-left hover:bg-slate-50 sm:px-2"
           >
             <div className="hidden md:block text-right">
               <div className="text-xs sm:text-sm font-bold text-slate-900 leading-tight">
@@ -115,15 +120,14 @@ export const StudentHeader: React.FC<HeaderProps> = ({
               {currentUser.avatar ? <img
                 src={currentUser.avatar}
                 alt={currentUser.fullName}
-                className="w-9 h-9 sm:w-10 sm:h-10 rounded-full object-cover ring-2 ring-orange-500/40 shadow-xs"
+                className="size-10 rounded-full object-cover"
               /> : <span className="flex h-10 w-10 items-center justify-center rounded-full bg-orange-100 font-bold text-orange-700">{currentUser.fullName.slice(0, 1).toUpperCase()}</span>}
-              <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-emerald-500 rounded-full ring-2 ring-white" />
             </div>
           </button>
 
           {/* Profile Dropdown */}
           {profileOpen && (
-            <div className="absolute right-0 mt-2 w-64 bg-white/95 backdrop-blur-2xl rounded-2xl shadow-2xl border border-white/80 py-2 z-50 animate-in fade-in slide-in-from-top-2 duration-200">
+            <div className="student-panel absolute right-0 z-50 mt-2 w-64 py-2">
               <div className="px-4 py-3 border-b border-slate-100">
                 <div className="font-bold text-slate-900 text-sm">{currentUser.fullName}</div>
                 <div className="text-xs text-slate-500 truncate">{currentUser.email}</div>

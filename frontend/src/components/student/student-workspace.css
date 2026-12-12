@@ -1,0 +1,181 @@
+/* Hallmark · redesign: full · scope: app · shape: app screen · genre: modern-minimal · theme: FPT · posture: restrained · v2.0.0 */
+/* Critique · Put OJT tasks first, keep the existing destinations, and use density with stable hierarchy. */
+/* Hallmark · dropped "onCloseMobile={() => setMenuOpen(false)}" · The shared sidebar manages dismissal, navigation and focus. */
+/* Hallmark · dropped "onClick={() => setSelectedTaskId(task.id)}" · Selecting a task still sets its ID and now brings details into view on mobile. */
+:root {
+  --student-font: Inter, 'Segoe UI', system-ui, sans-serif;
+  --student-paper: #f7f9ff;
+  --student-surface: #ffffff;
+  --student-subtle: #f0f3f7;
+  --student-ink: #182336;
+  --student-muted: #4a5a70;
+  --student-line: #d9e1eb;
+  --student-accent: #a93910;
+  --student-accent-hover: #8d2d0c;
+  --student-accent-soft: #fff1e7;
+  --student-focus: #174c91;
+  --student-danger: #a11633;
+  --student-overlay: rgb(16 24 40 / 52%);
+  --student-shell-wash:
+    radial-gradient(ellipse at 4% 18%, #fed7aa 0%, transparent 52%),
+    radial-gradient(ellipse at 96% 8%, #bfdbfe 0%, transparent 52%),
+    radial-gradient(ellipse at 88% 94%, #bfdbfe 0%, transparent 56%),
+    radial-gradient(ellipse at 8% 98%, #ffedd5 0%, transparent 48%),
+    var(--student-paper);
+  --student-nav-surface: #111827;
+  --student-space-1: 0.25rem;
+  --student-space-2: 0.5rem;
+  --student-space-3: 0.75rem;
+  --student-space-4: 1rem;
+  --student-space-5: 1.25rem;
+  --student-space-6: 1.5rem;
+  --student-space-8: 2rem;
+  --student-panel-radius: 0.875rem;
+  --student-control-radius: 0.625rem;
+  --student-sidebar-expanded: 260px;
+  --student-sidebar-collapsed: 3.5rem;
+  --student-content-width: 90rem;
+  --student-control-height: 2.75rem;
+  --student-header-height: 3.75rem;
+  --student-duration: 150ms;
+}
+
+html:has(.student-shell), body:has(.student-shell) { overflow-x: clip; }
+.student-shell {
+  --ojt-ink: var(--student-nav-surface);
+  --ojt-surface: var(--student-surface);
+  isolation: isolate;
+  min-height: 100dvh;
+  background: var(--student-paper);
+  color: var(--student-ink);
+  font-family: var(--student-font);
+}
+.student-shell::before {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  background: var(--student-shell-wash);
+  pointer-events: none;
+  content: '';
+}
+
+.student-workspace { display: flex; min-height: 100dvh; min-width: 0; flex-direction: column; }
+.student-main {
+  display: flex;
+  width: 100%;
+  max-width: var(--student-content-width);
+  flex: 1;
+  flex-direction: column;
+  gap: var(--student-space-5);
+  margin-inline: auto;
+  padding: var(--student-space-4);
+}
+.student-main > footer { margin-block-start: auto; }
+.student-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  min-height: var(--student-header-height);
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--student-space-3);
+  border-bottom: 1px solid var(--student-line);
+  padding: var(--student-space-2) var(--student-space-4);
+  background: var(--student-surface);
+}
+.student-workspace :is(button, a, input, textarea, select, summary, [tabindex]):focus-visible,
+body:has(.student-shell) > dialog :is(button, a, input, textarea, select, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--student-focus);
+  outline-offset: 2px;
+  transition: none;
+}
+.student-shell :is(h1, h2, h3), body:has(.student-shell) > dialog :is(h2, h3) {
+  min-width: 0;
+  color: var(--student-ink);
+  overflow-wrap: break-word;
+}
+.student-shell :is(a, button), body:has(.student-shell) > dialog :is(a, button) { scroll-margin-top: var(--student-header-height); }
+
+.student-panel {
+  min-width: 0;
+  border: 1px solid var(--student-line);
+  border-radius: var(--student-panel-radius);
+  background: var(--student-surface);
+}
+.student-profile-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--student-space-2); }
+.student-profile-facts > :nth-child(3) { grid-column: 1 / -1; }
+.student-shell .student-page-banner h1 { color: inherit; }
+.student-panel-subtle { border-radius: var(--student-control-radius); background: var(--student-subtle); }
+.student-panel-warm { border-radius: var(--student-control-radius); background: var(--student-accent-soft); }
+.student-section-divider { border-block-start: 1px solid var(--student-line); }
+.student-muted { color: var(--student-muted); }
+.student-primary {
+  min-height: var(--student-control-height);
+  border-radius: var(--student-control-radius);
+  padding: var(--student-space-2) var(--student-space-4);
+  background: var(--student-accent);
+  color: var(--student-surface);
+  font-weight: 650;
+}
+.student-primary:not(:disabled):is(:hover, :active) { background: var(--student-accent-hover); }
+.student-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+.student-secondary { min-height: var(--student-control-height); border: 1px solid var(--student-line); border-radius: var(--student-control-radius); padding: var(--student-space-2) var(--student-space-4); color: var(--student-ink); font-weight: 600; }
+.student-secondary:hover { background: var(--student-subtle); }
+.student-tabs { display: flex; flex-wrap: wrap; gap: var(--student-space-1); border-block-end: 1px solid var(--student-line); }
+.student-tabs [role='tab'] {
+  min-height: var(--student-control-height);
+  border-block-end: 2px solid transparent;
+  border-radius: var(--student-control-radius) var(--student-control-radius) 0 0;
+  padding: var(--student-space-2) var(--student-space-3);
+  color: var(--student-muted);
+  font-weight: 600;
+  text-align: start;
+}
+.student-tabs [role='tab']:hover { background: var(--student-subtle); }
+.student-tabs [role='tab'][aria-selected='true'] { border-color: var(--student-accent); color: var(--student-accent); }
+.student-dashboard-next { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--student-space-4); padding: var(--student-space-4); }
+.student-dashboard-next p { margin-top: var(--student-space-1); color: var(--student-muted); }
+body:has(.student-shell) > dialog { border: 1px solid var(--student-line); border-radius: var(--student-panel-radius); color: var(--student-ink); background: var(--student-surface); }
+body:has(.student-shell) > dialog::backdrop { background: var(--student-overlay); }
+
+@media (max-width: 767px) {
+  .student-shell [role='region']:has(.student-responsive-table) { max-height: none; overflow: visible; }
+  .student-responsive-table { display: block; min-width: 0; }
+  .student-responsive-table thead,
+  .student-responsive-table tbody td:first-child {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: clip;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .student-responsive-table tbody { display: block; }
+  .student-responsive-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--student-space-2) var(--student-space-3);
+    border-color: var(--student-line);
+    padding: var(--student-space-3) 0;
+  }
+  .student-responsive-table tbody td { min-width: 0; padding: 0; white-space: normal; overflow-wrap: break-word; }
+  .student-responsive-table tbody td:nth-child(2), .student-grades-table tbody td:nth-child(3) { grid-column: 1 / -1; }
+  .student-responsive-table tbody td[data-label] { order: 2; }
+  .student-grades-table tbody td:is(:nth-child(7), :nth-child(8)) { order: 1; }
+  .student-responsive-table td[data-label]::before { display: block; color: var(--student-muted); content: attr(data-label); font-size: 0.75rem; font-weight: 500; }
+}
+
+@media (min-width: 640px) {
+  .student-main { padding: var(--student-space-6); }
+  .student-topbar { padding-inline: var(--student-space-6); }
+  .student-profile-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .student-profile-facts > :nth-child(3) { grid-column: auto; }
+}
+@media (min-width: 64rem) {
+  .student-workspace { margin-inline-start: var(--student-sidebar-collapsed); }
+  .student-shell[data-sidebar-expanded='true'] .student-workspace { margin-inline-start: var(--student-sidebar-expanded); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .student-shell *, body:has(.student-shell) > dialog * { animation: none !important; transition: none !important; }
+}

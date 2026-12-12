@@ -21,7 +21,10 @@ export async function findCatalogRows(c:PoolClient,resource:Resource,params:Row,
     if(resource==='companies'||resource==='positions')filters.push('t."DeletedAt" IS NULL');
     let from=`FROM "${configs[resource].table}" t`;
     let extras='',companyColumn='t."EnterpriseID"';
-    if(resource==='positions'){from+=' JOIN "Enterprises" e ON e."EnterpriseID"=t."EnterpriseID"';extras=`,e."Name" AS "companyName",public."RecruitmentOccupiedSlots"(t."PositionID") AS "Occupied"`;}
+    if(resource==='positions'){
+      from+=' JOIN "Enterprises" e ON e."EnterpriseID"=t."EnterpriseID"';
+      extras=`,e."Name" AS "companyName",public."RecruitmentOccupiedSlots"(t."PositionID") AS "Occupied"`;
+    }
     if(['coordinations','assignments','evaluations'].includes(resource)){
       if(resource==='coordinations')from+=' JOIN "OJTRegistrations" r ON r."RegistrationID"=t."RegistrationID"';
       else {if(resource==='evaluations')from+=' JOIN "InternshipAssignments" a ON a."AssignmentID"=t."AssignmentID"';from+=` JOIN "StudentEnterpriseCoordination" co ON co."CoordinationID"=${resource==='assignments'?'t':'a'}."CoordinationID" JOIN "OJTRegistrations" r ON r."RegistrationID"=co."RegistrationID"`;}
@@ -56,6 +59,37 @@ export async function findCatalogRows(c:PoolClient,resource:Resource,params:Row,
     }
     const where=filters.length?' WHERE '+filters.join(' AND '):'';
     const count=(await c.query(`SELECT count(*)::int AS n ${from}${where}`,args)).rows[0].n;
+    if(resource==='companies'){
+      let activityScope='';
+      if(params.activityAcademicPeriodId!==undefined){
+        args.push(params.activityAcademicPeriodId);
+        activityScope=` AND activity."OJTSemesterID" IN (
+          SELECT term."OJTSemesterID" FROM "OJTSemesters" term
+          WHERE term."AcademicPeriodID"=$${args.length})`;
+      }else if(params.activityAcademicYearId!==undefined){
+        args.push(params.activityAcademicYearId);
+        activityScope=` AND activity."OJTSemesterID" IN (
+          SELECT term."OJTSemesterID" FROM "OJTSemesters" term
+          WHERE term."AcademicYearID"=$${args.length})`;
+      }
+      // Seeded company dates are Vietnam wall-clock times. Account imports have an absolute timestamp.
+      extras=`,GREATEST(COALESCE(
+        (SELECT min(batch."CreatedAt") FROM "AccountImportRows" imported
+         JOIN "AccountImportBatches" batch ON batch."BatchID"=imported."BatchID"
+         JOIN "EnterpriseUsers" account ON account."UserID"=imported."UserID"
+         WHERE account."EnterpriseID"=t."EnterpriseID" AND imported."SourceCode"=t."EnterpriseCode"
+         AND batch."Kind"='ENTERPRISE' AND imported."Action"='CREATED'),
+        t."CreatedAt" AT TIME ZONE 'Asia/Ho_Chi_Minh'),
+        (SELECT max(activity."PublishedAt") FROM "RecruitmentPosts" activity
+         WHERE activity."EnterpriseID"=t."EnterpriseID" AND activity."ArchivedAt" IS NULL
+         AND activity."Status" IN ('PUBLISHED','CLOSED')${activityScope}),
+        (SELECT max(GREATEST(
+           CASE WHEN activity."Decision"='ACCEPTED' THEN activity."DecisionAt"::timestamptz END,
+           receipt."ReceivedAt"))
+         FROM "StudentEnterpriseCoordination" activity
+         LEFT JOIN "OJTActualReceipts" receipt ON receipt."CoordinationID"=activity."CoordinationID"
+         WHERE activity."EnterpriseID"=t."EnterpriseID"${activityScope})) AS "latestActivityAt"`;
+    }
     const rows=(await c.query(`SELECT t.*${extras} ${from}${where} ORDER BY t."${configs[resource].id}" DESC LIMIT $${args.length+1} OFFSET $${args.length+2}`,[...args,p.limit,p.offset])).rows;
     return {count,rows};
 }

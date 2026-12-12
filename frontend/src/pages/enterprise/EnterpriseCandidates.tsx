@@ -329,18 +329,19 @@ export const EnterpriseCandidates: React.FC = () => {
         </div>
       )}
 
+      <dl aria-label="Thống kê duyệt sinh viên" className="partner-stat-grid grid-cols-2 sm:grid-cols-4">
+        {candidateCards.map(({ key, label, valueColor }) => <div key={key} className="partner-stat-card" data-priority={key === 'remainingSlots'}
+          title={key === 'remainingSlots' ? 'Tính theo chỉ tiêu dùng chung của kỳ OJT' : undefined}>
+          <dt className="text-xs font-medium text-[var(--ojt-muted)]">{label}</dt>
+          <dd className={`enterprise-metric-value mt-0.5 ${valueColor}`}>{summary ? summary[key].toLocaleString('vi-VN') : '—'}</dd>
+        </div>)}
+      </dl>
+
       <section aria-labelledby="enterprise-candidate-list" className="enterprise-screen-panel overflow-clip">
         <div className="px-4 py-4 sm:px-5">
           <h2 id="enterprise-candidate-list" className="text-lg font-bold tracking-tight">Danh sách hồ sơ</h2>
           <p className="mt-1 text-sm text-[var(--ojt-muted)]">Tiếp nhận từng sinh viên hoặc xử lý nhiều hồ sơ cùng lúc.</p>
         </div>
-        <dl aria-label="Thống kê duyệt sinh viên" className="enterprise-screen-metrics grid-cols-2 sm:grid-cols-4">
-          {candidateCards.map(({ key, label, valueColor }) => <div key={key} data-priority={key === 'remainingSlots'}
-            title={key === 'remainingSlots' ? 'Tính theo chỉ tiêu dùng chung của kỳ OJT' : undefined}>
-            <dt className="text-xs font-medium text-[var(--ojt-muted)]">{label}</dt>
-            <dd className={`enterprise-metric-value mt-0.5 ${valueColor}`}>{summary ? summary[key].toLocaleString('vi-VN') : '—'}</dd>
-          </div>)}
-        </dl>
       {/* Tìm theo tên hoặc mã sinh viên, lọc theo năm học, đợt OJT và trạng thái hồ sơ. */}
       <div role="search" aria-label="Bộ lọc hồ sơ ứng tuyển" className="grid min-w-0 grid-cols-1 gap-3 enterprise-screen-toolbar p-4 min-[380px]:grid-cols-2 sm:px-5 xl:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,1.2fr)]">
         <div className="min-w-0 min-[380px]:col-span-2 xl:col-span-1">
@@ -459,7 +460,7 @@ export const EnterpriseCandidates: React.FC = () => {
             disabled={!selectedIds.size || decisionBusy || loading} onClick={() => openRejection([...selectedIds])}>
             <XCircle size={16} aria-hidden="true" />Từ chối đã chọn
           </button>
-          <button type="button" className={workflowPrimary + ' enterprise-screen-primary active:opacity-90'} disabled={!selectedIds.size || decisionBusy || loading}
+          <button type="button" className={workflowPrimary + ' active:opacity-90'} disabled={!selectedIds.size || decisionBusy || loading}
             onClick={() => previewAcceptance([...selectedIds])}>
             <CheckCircle2 size={16} aria-hidden="true" />{bulkLoading ? 'Đang kiểm tra…' : 'Nhận đã chọn'}
           </button>

@@ -6,6 +6,7 @@ import { getCurriculum } from '@/services/studentService';
 import { useStudentAcademicView } from '@/hooks/student/useStudentAcademicView';
 import {
   Empty,
+  handleStudentTabKey,
   ResourceState,
   statusText,
   StudentPage,
@@ -52,14 +53,14 @@ export const StudentAcademicProfile = () => {
     >
       {profile && (
         <>
-          <section className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-            <div className="flex flex-wrap items-center gap-4 border-b border-slate-100 bg-gradient-to-r from-orange-50 via-white to-white px-5 py-5 sm:px-6">
-              <div className="grid size-14 shrink-0 place-items-center rounded-2xl bg-orange-100 text-orange-700 ring-1 ring-orange-200"><UserRound size={26} aria-hidden="true" /></div>
-              <div className="min-w-0 flex-1"><p className="text-xs font-semibold uppercase tracking-wide text-orange-700">Hồ sơ sinh viên</p><h2 className="mt-1 break-words text-xl font-bold text-slate-900 sm:text-2xl">{profile.fullName}</h2></div>
+          <section className="student-panel overflow-hidden">
+            <div className="flex flex-wrap items-center gap-3 border-b border-slate-200 p-4 sm:p-5">
+              <div className="student-panel-warm grid size-11 shrink-0 place-items-center text-orange-800"><UserRound size={21} aria-hidden="true" /></div>
+              <div className="min-w-0 flex-1"><h2 className="break-words text-lg font-semibold sm:text-xl">{profile.fullName}</h2></div>
               <span className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600">{profile.studentCode}</span>
             </div>
-            <div className="p-5 sm:p-6">
-            <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
+            <div className="p-4 sm:p-5">
+            <dl className="student-profile-facts text-sm">
               <div className="min-w-0 rounded-xl bg-slate-50 p-3.5"><div className="flex items-start gap-3"><GraduationCap size={18} className="mt-0.5 shrink-0 text-orange-600" aria-hidden="true" /><div className="min-w-0"><dt className="text-xs font-medium text-slate-500">Chuyên ngành</dt><dd className="mt-1 break-words font-semibold text-slate-800">{majorName}</dd></div></div>
               </div>
               <div className="min-w-0 rounded-xl bg-slate-50 p-3.5"><div className="flex items-start gap-3"><BookOpen size={18} className="mt-0.5 shrink-0 text-blue-600" aria-hidden="true" /><div className="min-w-0"><dt className="text-xs font-medium text-slate-500">Chương trình</dt><dd className="mt-1 break-words font-semibold text-slate-800">{programName}</dd></div></div>
@@ -99,10 +100,10 @@ export const StudentAcademicProfile = () => {
             {!!progress?.issues.length && <div className="mt-5 border-t border-slate-200 pt-4"><h3 className="text-sm font-semibold text-slate-800">Dữ liệu cần đối soát</h3><p className="mt-1 text-sm text-amber-700">{progress.issues.join(' · ')}</p></div>}
             </div>
           </section>
-          <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-            <div role="tablist" aria-label="Dữ liệu học tập" className="flex gap-6 overflow-x-auto border-b border-slate-200">
-              <button type="button" role="tab" id="results-tab" aria-controls="results-panel" aria-selected={activeTab === 'results'} onClick={() => setActiveTab('results')} className={`shrink-0 border-b-2 px-1 pb-3 text-sm transition-colors hover:text-orange-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 ${activeTab === 'results' ? 'border-orange-500 font-semibold text-slate-900' : 'border-transparent font-medium text-slate-600'}`}>Bảng điểm học tập</button>
-              <button type="button" role="tab" id="curriculum-tab" aria-controls="curriculum-panel" aria-selected={activeTab === 'curriculum'} onClick={() => { setActiveTab('curriculum'); setCurriculumRequested(true); }} className={`shrink-0 border-b-2 px-1 pb-3 text-sm transition-colors hover:text-orange-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 ${activeTab === 'curriculum' ? 'border-orange-500 font-semibold text-slate-900' : 'border-transparent font-medium text-slate-600'}`}>Chương trình và lộ trình môn học</button>
+          <section className="student-panel p-4 sm:p-5">
+            <div role="tablist" aria-label="Dữ liệu học tập" className="student-tabs" onKeyDown={handleStudentTabKey}>
+              <button type="button" role="tab" id="results-tab" aria-controls="results-panel" aria-selected={activeTab === 'results'} tabIndex={activeTab === 'results' ? 0 : -1} onClick={() => setActiveTab('results')}>Bảng điểm học tập</button>
+              <button type="button" role="tab" id="curriculum-tab" aria-controls="curriculum-panel" aria-selected={activeTab === 'curriculum'} tabIndex={activeTab === 'curriculum' ? 0 : -1} onClick={() => { setActiveTab('curriculum'); setCurriculumRequested(true); }}>Chương trình và lộ trình môn học</button>
             </div>
           <div role="tabpanel" id="results-panel" aria-labelledby="results-tab" hidden={activeTab !== 'results'} className="space-y-4 pt-5">
             <ResourceState
@@ -129,8 +130,8 @@ export const StudentAcademicProfile = () => {
             {results.data && (
               <>
                 <div role="region" aria-label="Bảng điểm học tập có thể cuộn" tabIndex={0} className="max-h-[560px] overflow-auto rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500">
-                  <table className="w-full min-w-[760px] text-sm text-left">
-                    <thead className="sticky top-0 z-10 bg-slate-50">
+                  <table role="table" className="student-responsive-table student-grades-table w-full min-w-[760px] text-sm text-left">
+                    <thead role="rowgroup" className="sticky top-0 z-10 bg-slate-50">
                       <tr className="border-b border-slate-200 bg-slate-50 text-slate-700 [&>th]:font-semibold">
                         <th scope="col" className="w-14 p-3 text-center whitespace-nowrap">STT</th>
                         <th className="p-3 whitespace-nowrap">Mã môn</th>
@@ -142,25 +143,25 @@ export const StudentAcademicProfile = () => {
                         <th>Trạng thái</th>
                       </tr>
                     </thead>
-                    <tbody>
+                    <tbody role="rowgroup">
                       {filtered.map((item, index) => {
                         const excludedFromOjt = item.excludedFromOjtCredits === true;
                         const markedCell = excludedFromOjt ? 'border-y border-amber-400 bg-amber-50' : '';
                         return (
-                          <tr key={item.id} className={`border-b border-slate-200 transition-colors duration-150 hover:bg-slate-50 ${excludedFromOjt ? 'bg-amber-50/60' : 'bg-white'}`}>
-                            <td className="p-3 text-center tabular-nums text-slate-500">{index + 1}</td>
-                            <td className={`p-3 whitespace-nowrap ${markedCell} ${excludedFromOjt ? 'border-l-2' : ''}`}>
+                          <tr role="row" key={item.id} className={`border-b border-slate-200 transition-colors duration-150 hover:bg-slate-50 ${excludedFromOjt ? 'bg-amber-50/60' : 'bg-white'}`}>
+                            <td role="cell" className="p-3 text-center tabular-nums text-slate-500">{index + 1}</td>
+                            <td role="cell" className={`p-3 whitespace-nowrap ${markedCell} ${excludedFromOjt ? 'border-l-2' : ''}`}>
                               <strong className="text-slate-800">{item.courseCode}</strong>
                             </td>
-                            <td className={`p-3 text-slate-800 ${markedCell} ${excludedFromOjt ? 'border-r-2' : ''}`}>
+                            <td role="cell" className={`p-3 text-slate-800 ${markedCell} ${excludedFromOjt ? 'border-r-2' : ''}`}>
                               {item.courseName}
                               {excludedFromOjt && <span className="mt-1 block text-xs font-semibold text-amber-800">Không tính vào tín chỉ xét OJT</span>}
                             </td>
-                            <td className="px-3 whitespace-nowrap">{item.semesterTaken == null ? '—' : `Kỳ ${item.semesterTaken}`}</td>
-                                <td className="px-3 whitespace-nowrap">{((item.courseCode === 'OJT202' && (item.periodCode || study.data?.period?.code)) || item.periodCode || item.periodName || study.data?.period?.name)?.toUpperCase() ?? 'Chưa cập nhật'}</td>
-                            <td>{item.attemptNumber}</td>
-                            <td className={item.score == null ? 'text-slate-600' : item.status === 'PASSED' ? 'font-semibold text-emerald-600' : item.status === 'FAILED' ? 'font-semibold text-red-600' : 'text-slate-600'}>{item.score ?? '—'}</td>
-                            <td className={item.status === 'PASSED' ? 'font-semibold text-emerald-600' : item.status === 'FAILED' ? 'font-semibold text-red-600' : 'text-slate-600'}>{item.status === 'IN_PROGRESS' ? 'Đang học' : statusText(item.status)}</td>
+                            <td role="cell" data-label="Kỳ" className="px-3 whitespace-nowrap">{item.semesterTaken == null ? '—' : `Kỳ ${item.semesterTaken}`}</td>
+                            <td role="cell" data-label="Học kỳ" className="px-3 whitespace-nowrap">{((item.courseCode === 'OJT202' && (item.periodCode || study.data?.period?.code)) || item.periodCode || item.periodName || study.data?.period?.name)?.toUpperCase() ?? 'Chưa cập nhật'}</td>
+                            <td role="cell" data-label="Lần học">{item.attemptNumber}</td>
+                            <td role="cell" data-label="Điểm" className={item.score == null ? 'text-slate-600' : item.status === 'PASSED' ? 'font-semibold text-emerald-700' : item.status === 'FAILED' ? 'font-semibold text-red-700' : 'text-slate-600'}>{item.score ?? '—'}</td>
+                            <td role="cell" data-label="Trạng thái" className={item.status === 'PASSED' ? 'font-semibold text-emerald-700' : item.status === 'FAILED' ? 'font-semibold text-red-700' : 'text-slate-600'}>{item.status === 'IN_PROGRESS' ? 'Đang học' : statusText(item.status)}</td>
                           </tr>
                         );
                       })}
@@ -187,8 +188,8 @@ export const StudentAcademicProfile = () => {
                 </p>
                 <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">Môn được viền vàng không được tính vào tín chỉ xét OJT.</p>
                 <div role="region" aria-label="Chương trình môn học có thể cuộn" tabIndex={0} className="max-h-[560px] overflow-auto rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500">
-                  <table className="w-full min-w-[760px] text-left text-sm">
-                    <thead className="sticky top-0 z-10 bg-slate-50">
+                  <table role="table" className="student-responsive-table w-full min-w-[760px] text-left text-sm">
+                    <thead role="rowgroup" className="sticky top-0 z-10 bg-slate-50">
                       <tr className="border-b border-slate-200 bg-slate-50 text-slate-700 [&>th]:font-semibold">
                         <th scope="col" className="w-14 p-3 text-center whitespace-nowrap">STT</th>
                         <th className="p-3">Môn học</th>
@@ -198,26 +199,26 @@ export const StudentAcademicProfile = () => {
                         <th>Tiến độ</th>
                       </tr>
                     </thead>
-                    <tbody>
+                    <tbody role="rowgroup">
                       {courses.map((course, index) => {
                         const requirement = requirementsById.get(course.id);
                         const excludedFromOjt = requirement?.excludedFromOjtCredits === true;
                         return (
-                          <tr key={course.id} className={`border-b border-slate-200 transition-colors duration-150 hover:bg-slate-50 ${excludedFromOjt ? 'bg-amber-50/60' : 'bg-white'}`}>
-                            <td className="p-3 text-center tabular-nums text-slate-500">{index + 1}</td>
-                            <td className="p-3">
+                          <tr role="row" key={course.id} className={`border-b border-slate-200 transition-colors duration-150 hover:bg-slate-50 ${excludedFromOjt ? 'bg-amber-50/60' : 'bg-white'}`}>
+                            <td role="cell" className="p-3 text-center tabular-nums text-slate-500">{index + 1}</td>
+                            <td role="cell" className="p-3">
                               <div className={excludedFromOjt ? 'rounded-lg border border-amber-400 bg-amber-50 p-2' : ''}>
                                 <strong className="text-slate-800">{course.courseCode}</strong>
                                 <p className="mt-0.5 text-xs text-slate-500">{course.name}</p>
                                 {excludedFromOjt && <p className="mt-1 text-xs font-semibold text-amber-800">Không tính vào tín chỉ xét OJT</p>}
                               </div>
                             </td>
-                            <td>{course.semester ?? '—'}</td>
-                            <td>{course.credits ?? '—'}</td>
-                            <td className="max-w-xs">
+                            <td role="cell" data-label="Kỳ gợi ý">{course.semester ?? '—'}</td>
+                            <td role="cell" data-label="Tín chỉ">{course.credits ?? '—'}</td>
+                            <td role="cell" data-label="Tiên quyết" className="max-w-xs">
                               {course.prerequisiteText || 'Chưa ghi nhận'}
                             </td>
-                            <td>
+                            <td role="cell" data-label="Tiến độ">
                               {!progress ? academic.pending ? 'Đang tải tiến độ…' : 'Chưa có dữ liệu tiến độ' : requirement?.completed
                                 ? 'Đã hoàn thành'
                                 : 'Chưa hoàn thành'}

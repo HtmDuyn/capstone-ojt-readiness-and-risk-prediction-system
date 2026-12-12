@@ -547,8 +547,9 @@ export const EnterpriseInterns: React.FC = () => {
       <EnterpriseScreenHeader title="Quản lý nhiệm vụ thực tập"
         description="Giao nhiệm vụ và theo dõi tiến độ của sinh viên đã tiếp nhận." />
 
+      <TaskSummary groups={taskView.groups} ready={!apiLoading && !apiError} />
+
       <section className="enterprise-screen-panel overflow-clip" aria-label="Quản lý nhiệm vụ thực tập">
-        <TaskSummary groups={taskView.groups} ready={!apiLoading && !apiError}/>
       <nav aria-label="Quản lý nhiệm vụ" className="flex flex-wrap gap-1 border-b border-[var(--ojt-line)] p-2 sm:px-4">
         {(['students','assigned'] as const).map(tab => <button type="button" key={tab} aria-current={taskTab===tab?'page':undefined}
           onClick={()=>setTaskTab(tab)} className={`inline-flex min-h-11 items-center rounded-lg border px-3 text-sm font-semibold active:opacity-80 ${taskTab===tab?'border-[var(--enterprise-warm-line)] bg-[var(--enterprise-warm)] text-[var(--ojt-menu-accent-ink)]':'border-transparent text-[var(--ojt-muted)] hover:bg-[var(--enterprise-wash)]'}`}>
@@ -1149,8 +1150,8 @@ export const EnterpriseInterns: React.FC = () => {
             {/* Content */}
             <div className="enterprise-dialog__body space-y-5">
               {/* Stats Bar */}
-              <div className="enterprise-dialog__metrics">
-                <div>
+              <div className="partner-stat-grid grid-cols-1 min-[380px]:grid-cols-3">
+                <div className="partner-stat-card">
                   <span className="text-[11px] text-slate-600 font-semibold block">
                     Tiến độ hoàn thành
                   </span>
@@ -1158,7 +1159,7 @@ export const EnterpriseInterns: React.FC = () => {
                     {viewingIntern.progressPercent}%
                   </span>
                 </div>
-                <div>
+                <div className="partner-stat-card">
                   <span className="text-[11px] text-slate-600 font-semibold block">
                     Nhiệm vụ xong
                   </span>
@@ -1166,7 +1167,7 @@ export const EnterpriseInterns: React.FC = () => {
                     {viewingIntern.completedTasks} / {viewingIntern.totalTasks}
                   </span>
                 </div>
-                <div>
+                <div className="partner-stat-card">
                   <span className="text-[11px] text-slate-600 font-semibold block">
                     Điểm danh làm việc
                   </span>

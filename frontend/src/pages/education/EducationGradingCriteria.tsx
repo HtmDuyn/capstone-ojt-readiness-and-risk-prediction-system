@@ -3,9 +3,9 @@ import { AlertCircle, ClipboardCheck, History, Plus, Save, Trash2 } from 'lucide
 import { PageBanner } from '@/components/common/PageBanner';
 import { academicService } from '@/services/educationService';
 import { notifyEducation } from '@/utils/education/educationToast';
-import { educationPanelBodyClass, educationInputClass, educationPanelClass, educationPrimaryButtonClass, educationSecondaryButtonClass, educationSectionHeaderClass, educationTableHeadClass, educationTableRowClass } from '@/components/education/EducationWorkspaceUi';
-import { educationFormSectionClass, educationLabelClass, educationFormErrorClass, educationFormHintClass } from '@/components/education/EducationFormUi';
-import { educationTableScrollClass, educationTableClass, educationTableHeaderCellClass, educationTableCellClass, educationTableCodeClass } from '@/components/education/EducationTableUi';
+import { educationPanelBodyClass, educationInputClass, educationPanelClass, educationPrimaryButtonClass, educationSecondaryButtonClass, educationSectionHeaderClass, educationTableHeadClass, educationTableRowClass } from '@/utils/education/educationWorkspaceUi';
+import { educationFormSectionClass, educationLabelClass, educationFormErrorClass, educationFormHintClass } from '@/utils/education/educationFormUi';
+import { educationTableScrollClass, educationTableClass, educationTableHeaderCellClass, educationTableCellClass, educationTableCodeClass } from '@/utils/education/educationTableUi';
 import { EmptyState, ErrorNotice, LoadingState } from '@/components/education/EducationUi';
 
 type Criterion = { key: string; label: string; weight: number };
