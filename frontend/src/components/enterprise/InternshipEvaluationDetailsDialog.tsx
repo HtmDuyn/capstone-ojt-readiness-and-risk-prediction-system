@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { ClipboardCheck, GraduationCap, UserRound } from 'lucide-react';
-import { StudentDialog } from '@/components/student/StudentDialog';
+import { EnterpriseDialog } from '@/components/enterprise/EnterpriseDialog';
 import { OjtCertificatePanel } from '@/components/common/OjtCertificateDialog';
 import type { EnterpriseInternshipItem } from '@/services/enterpriseService';
 import { parseEvaluationScore } from '@/utils/enterprise/enterpriseEvaluation';
@@ -44,7 +44,7 @@ export function InternshipEvaluationDetailsDialog({ internship, semesterLabel, c
     : internshipStatuses[internship.status?.toUpperCase()] || 'Chưa cập nhật';
   const templateName = templateMatches && template ? `${template.name} · Phiên bản ${template.version}` : 'Bộ tiêu chí theo đánh giá đã lưu';
 
-  return <StudentDialog appearance="enterprise" wide title={`Chi tiết đánh giá của ${student.fullName || student.studentCode}`} onClose={onClose} busy={certificateBusy}>
+  return <EnterpriseDialog appearance="enterprise" wide title={`Chi tiết đánh giá của ${student.fullName || student.studentCode}`} onClose={onClose} busy={certificateBusy}>
     <div className="space-y-5">
       <div className="grid gap-x-8 gap-y-5 lg:grid-cols-2">
       <section aria-labelledby="evaluation-student-heading" className="min-w-0 space-y-2">
@@ -101,5 +101,5 @@ export function InternshipEvaluationDetailsDialog({ internship, semesterLabel, c
       </div>
       <div className="flex justify-end border-t border-slate-100 pt-4"><button type="button" onClick={onClose} disabled={certificateBusy} className="enterprise-dialog__button">Đóng</button></div>
     </div>
-  </StudentDialog>;
+  </EnterpriseDialog>;
 }

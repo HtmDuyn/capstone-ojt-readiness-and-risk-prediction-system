@@ -1,12 +1,11 @@
-import { AccountNotificationsPage } from '@/components/common/AccountNotificationsPage';
+import { PartnerNotificationsPage } from '@/components/partner/PartnerNotificationsPage';
 import { QhdnPageHeader } from '@/components/qhdn/QhdnPageHeader';
 import { notifyQhdn } from '@/utils/qhdn/qhdnToast';
 
 export default function QhdnNotifications() {
-  return <AccountNotificationsPage
+  return <PartnerNotificationsPage
     description="Theo dõi thông báo được gửi đến tài khoản Quan hệ Doanh nghiệp."
     badge="Phòng QHDN"
-    detailed
     bannerVariant="qhdn"
     onActionFeedback={notifyQhdn}
     banner={<QhdnPageHeader

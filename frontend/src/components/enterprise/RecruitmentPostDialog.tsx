@@ -36,7 +36,7 @@ import {
   windowAcceptsPosts,
   windowAllowsPostCreation,
 } from "@/utils/enterprise/recruitment";
-import { useRecruitmentFeedback } from "./RecruitmentNoticeDialog";
+import { useEnterpriseRecruitmentFeedback } from "./EnterpriseRecruitmentNoticeDialog";
 
 interface PositionDraft extends RequirementGroups {
   key: string;
@@ -145,7 +145,7 @@ export function RecruitmentPostDialog({
   const [saving, setSaving] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [validationAttempted, setValidationAttempted] = useState(false);
-  const feedback = useRecruitmentFeedback();
+  const feedback = useEnterpriseRecruitmentFeedback();
   const previousFocus = useRef<HTMLElement | null>(null);
   const [windowId, setWindowId] = useState(
     post?.windowId ??

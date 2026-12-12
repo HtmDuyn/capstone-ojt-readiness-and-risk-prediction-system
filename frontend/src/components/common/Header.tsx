@@ -1,11 +1,11 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { AccountNotificationBell } from './AccountNotificationBell';
-import { SidebarMobileToggle } from './Sidebar';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Building2, UserRound } from 'lucide-react';
 import {
   SearchIcon,
   GlobeIcon,
+  MenuIcon,
   LogoutIcon,
 } from './icons/AppIcons';
 import type { StudentProfile } from '@/types/student/studentDashboardTypes';
@@ -22,8 +22,6 @@ export interface HeaderUserSummary {
 interface HeaderProps {
   student?: StudentProfile;
   user?: HeaderUserSummary;
-  sidebarId: string;
-  sidebarOpen: boolean;
   onOpenMobileMenu: () => void;
   onLogout?: () => void;
   profilePath?: string;
@@ -35,8 +33,6 @@ interface HeaderProps {
 export const Header: React.FC<HeaderProps> = ({
   student,
   user,
-  sidebarId,
-  sidebarOpen,
   onOpenMobileMenu,
   onLogout,
   profilePath,
@@ -77,10 +73,17 @@ export const Header: React.FC<HeaderProps> = ({
   }, []);
 
   return (
-    <header className="ojt-app-header">
+    <header className="sticky top-0 z-30 flex items-center justify-between gap-4 px-4 sm:px-8 py-3.5 bg-white/70 backdrop-blur-xl border-b border-white/60 shadow-xs text-slate-800">
       {/* Left: Mobile menu toggle + Search bar */}
-      <div className="flex min-w-0 max-w-xl flex-1 items-center gap-3">
-        <SidebarMobileToggle id={sidebarId} open={sidebarOpen} onOpen={onOpenMobileMenu} />
+      <div className="flex items-center gap-3 flex-1 max-w-xl">
+        <button
+          type="button"
+          onClick={onOpenMobileMenu}
+          className="p-2 rounded-xl text-slate-600 hover:bg-orange-50 lg:hidden focus:outline-none cursor-pointer"
+          aria-label="Open menu"
+        >
+          <MenuIcon size={22} />
+        </button>
 
         {/* Search Input Bar */}
         {showSearch && (
@@ -122,26 +125,26 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={() => setProfileOpen(!profileOpen)}
-            className="ojt-app-header-profile"
+            className="flex items-center gap-3 p-1 sm:px-2 sm:py-1 rounded-full sm:rounded-xl hover:bg-white/60 transition-all text-left cursor-pointer"
           >
-            <div className="hidden min-w-0 max-w-48 text-right md:block lg:max-w-64">
-              <div className="truncate text-sm font-bold leading-tight">
+            <div className="hidden md:block text-right">
+              <div className="text-xs sm:text-sm font-bold text-slate-900 leading-tight">
                 {currentUser.fullName}
               </div>
-              <div className="truncate text-[11px] font-medium text-[var(--ojt-muted)]">
+              <div className="text-[11px] text-slate-500 font-medium">
                 {currentUser.subtitle || currentUser.code || currentUser.email}
               </div>
             </div>
 
-            <div className="relative shrink-0">
+            <div className="relative">
               {currentUser.avatar?.trim() ? (
                 <img
                   src={currentUser.avatar}
                   alt={currentUser.fullName}
-                  className="ojt-app-header-avatar"
+                  className="w-9 h-9 sm:w-10 sm:h-10 rounded-full object-cover ring-2 ring-orange-500/40 shadow-xs"
                 />
               ) : (
-                <span className="ojt-app-header-avatar" aria-label={currentUser.fullName}>
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-orange-100 text-sm font-bold text-orange-700 ring-2 ring-orange-500/40 shadow-xs sm:h-10 sm:w-10" aria-label={currentUser.fullName}>
                   {currentUser.fullName.trim().charAt(0).toUpperCase() || '?'}
                 </span>
               )}

@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import { ListChecks } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { DonutChart } from '@/components/common/DonutChart';
+import { EnterpriseDonutChart } from '@/components/enterprise/EnterpriseDonutChart';
 import type { DashboardTaskSummary } from '@/services/enterpriseService';
 
 export function EnterpriseTaskProgress({ summary, loading, error }: {
@@ -31,7 +31,7 @@ export function EnterpriseTaskProgress({ summary, loading, error }: {
     {loading ? <p role="status" className="ojt-dashboard-message">Đang tải tiến độ nhiệm vụ…</p> : error ? <p role="alert" className="ojt-dashboard-message">{error}</p> : <div className="p-4">
       <div className="flex items-center gap-4">
         <div className="h-28 w-28 shrink-0 sm:h-32 sm:w-32">
-          <DonutChart
+          <EnterpriseDonutChart
             segments={summary.total > 0 ? [
               { label: 'Đã hoàn thành', value: summary.completed, color: 'var(--ojt-chart-strong)', gradientTo: 'var(--ojt-chart-mid)' },
               { label: 'Chưa hoàn thành', value: Math.max(0, summary.total - summary.completed), color: 'var(--ojt-chart-track)' },
@@ -42,7 +42,7 @@ export function EnterpriseTaskProgress({ summary, loading, error }: {
           >
             <span className="text-xl font-extrabold tracking-tight tabular-nums text-[var(--ojt-accent)] sm:text-2xl">{percentage}%</span>
             <span className="mt-0.5 text-xs font-medium text-[var(--ojt-muted)]">hoàn thành</span>
-          </DonutChart>
+          </EnterpriseDonutChart>
         </div>
 
         <div className="min-w-0 flex-1">

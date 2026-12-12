@@ -1,9 +1,9 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Building2, User } from 'lucide-react';
-import { SidebarMobileToggle } from '@/components/common/Sidebar';
 import {
   SearchIcon,
+  MenuIcon,
   LogoutIcon,
 } from '@/components/common/icons/AppIcons';
 import type { StudentProfile } from '@/types/student/studentDashboardTypes';
@@ -20,8 +20,6 @@ export interface HeaderUserSummary {
 interface HeaderProps {
   student?: StudentProfile;
   user?: HeaderUserSummary;
-  sidebarId: string;
-  sidebarOpen: boolean;
   onOpenMobileMenu: () => void;
   onLogout?: () => void;
   showSearch?: boolean;
@@ -30,8 +28,6 @@ interface HeaderProps {
 export const StudentHeader: React.FC<HeaderProps> = ({
   student,
   user,
-  sidebarId,
-  sidebarOpen,
   onOpenMobileMenu,
   onLogout,
   showSearch = true,
@@ -68,10 +64,17 @@ export const StudentHeader: React.FC<HeaderProps> = ({
   }, []);
 
   return (
-    <header className="ojt-app-header">
+    <header className="sticky top-0 z-30 flex items-center justify-between gap-4 px-4 sm:px-8 py-3.5 bg-white/70 backdrop-blur-xl border-b border-white/60 shadow-xs text-slate-800">
       {/* Left: Mobile menu toggle + Search bar */}
-      <div className="flex min-w-0 max-w-xl flex-1 items-center gap-3">
-        <SidebarMobileToggle id={sidebarId} open={sidebarOpen} onOpen={onOpenMobileMenu} />
+      <div className={showSearch ? "flex flex-1 max-w-xl items-center gap-3" : "flex items-center gap-3"}>
+        <button
+          type="button"
+          onClick={onOpenMobileMenu}
+          className="p-2 rounded-xl text-slate-600 hover:bg-orange-50 lg:hidden focus:outline-none cursor-pointer"
+          aria-label="Open menu"
+        >
+          <MenuIcon size={22} />
+        </button>
 
         {/* Search Input Bar */}
         {showSearch && (
@@ -97,23 +100,23 @@ export const StudentHeader: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={() => setProfileOpen(!profileOpen)}
-            className="ojt-app-header-profile"
+            className="flex items-center gap-3 p-1 sm:px-2 sm:py-1 rounded-full sm:rounded-xl hover:bg-white/60 transition-all text-left cursor-pointer"
           >
-            <div className="hidden min-w-0 max-w-48 text-right md:block lg:max-w-64">
-              <div className="truncate text-sm font-bold leading-tight">
+            <div className="hidden md:block text-right">
+              <div className="text-xs sm:text-sm font-bold text-slate-900 leading-tight">
                 {currentUser.fullName}
               </div>
-              <div className="truncate text-[11px] font-medium text-[var(--ojt-muted)]">
+              <div className="text-[11px] text-slate-500 font-medium">
                 {currentUser.subtitle || currentUser.code || currentUser.email}
               </div>
             </div>
 
-            <div className="relative shrink-0">
+            <div className="relative">
               {currentUser.avatar ? <img
                 src={currentUser.avatar}
                 alt={currentUser.fullName}
-                className="ojt-app-header-avatar"
-              /> : <span className="ojt-app-header-avatar" aria-label={currentUser.fullName}>{currentUser.fullName.trim().charAt(0).toUpperCase() || '?'}</span>}
+                className="w-9 h-9 sm:w-10 sm:h-10 rounded-full object-cover ring-2 ring-orange-500/40 shadow-xs"
+              /> : <span className="flex h-10 w-10 items-center justify-center rounded-full bg-orange-100 font-bold text-orange-700">{currentUser.fullName.slice(0, 1).toUpperCase()}</span>}
               <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-emerald-500 rounded-full ring-2 ring-white" />
             </div>
           </button>

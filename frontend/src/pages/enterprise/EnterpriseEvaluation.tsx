@@ -3,7 +3,7 @@ import { AlertCircle, ChevronLeft, ChevronRight, ClipboardCheck, Eye, FilePenLin
 import { notifyEnterprise } from '@/utils/enterprise/enterpriseToast';
 import { OjtCertificatePanel } from '@/components/common/OjtCertificateDialog';
 import { EnterpriseScreenHeader } from '@/components/enterprise/EnterpriseScreenHeader';
-import { StudentDialog } from '@/components/student/StudentDialog';
+import { EnterpriseDialog } from '@/components/enterprise/EnterpriseDialog';
 import { InternshipEvaluationDetailsDialog } from '@/components/enterprise/InternshipEvaluationDetailsDialog';
 import { enterpriseService, type EnterpriseInternshipItem, type EnterpriseInternshipTask } from '@/services/enterpriseService';
 import { useEnterprise } from '@/contexts/EnterpriseContext';
@@ -400,7 +400,7 @@ export function EnterpriseEvaluation() {
       </div>
     </section>
     {evaluationDetail && <InternshipEvaluationDetailsDialog internship={evaluationDetail.internship} semesterLabel={evaluationDetail.semester} companyName={profile?.name} onClose={() => setEvaluationDetailId(null)} />}
-    {editor && editingRow && <StudentDialog appearance="enterprise" wide title={`${editingRow.criteria.some(field => (editingRow.scoreDetails[field.key] ?? '').trim() !== '') ? 'Chỉnh sửa điểm' : 'Chấm điểm'} cho ${editingRow.fullName}`} busy={busy||certificateBusy} onClose={() => setEditor(null)}>
+    {editor && editingRow && <EnterpriseDialog appearance="enterprise" wide title={`${editingRow.criteria.some(field => (editingRow.scoreDetails[field.key] ?? '').trim() !== '') ? 'Chỉnh sửa điểm' : 'Chấm điểm'} cho ${editingRow.fullName}`} busy={busy||certificateBusy} onClose={() => setEditor(null)}>
       <form onSubmit={event => { event.preventDefault(); void saveEditor(); }} className="space-y-4">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
           <span><strong className="font-semibold text-slate-800">MSSV:</strong> {editingRow.studentCode}</span>
@@ -442,8 +442,8 @@ export function EnterpriseEvaluation() {
           </div>
         </div>
       </form>
-    </StudentDialog>}
-    {confirming && <StudentDialog appearance="enterprise" title="Xác nhận đánh giá" busy={busy} onClose={() => setConfirming(false)}
+    </EnterpriseDialog>}
+    {confirming && <EnterpriseDialog appearance="enterprise" title="Xác nhận đánh giá" busy={busy} onClose={() => setConfirming(false)}
       footer={<>
         <button type="button" disabled={busy} className="enterprise-dialog__button" onClick={() => setConfirming(false)}>Quay lại chỉnh sửa</button>
         <button type="button" disabled={busy} className="enterprise-dialog__button enterprise-dialog__button--primary" onClick={() => void confirmEvaluations()}>{busy ? <Loader2 size={16} className="motion-safe:animate-spin" /> : <Send size={16} />}{busy ? 'Đang gửi…' : 'Gửi QHDN'}</button>
@@ -461,13 +461,13 @@ export function EnterpriseEvaluation() {
         </li>)}
       </ol>
       {confirmationError && <p role="alert" className="mt-4 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{confirmationError}</p>}
-    </StudentDialog>}
-    {detail && <StudentDialog appearance="enterprise" title={`Chi tiết nhiệm vụ của ${detail.fullName}`} busy={busy} onClose={() => setDetailId(null)}
+    </EnterpriseDialog>}
+    {detail && <EnterpriseDialog appearance="enterprise" title={`Chi tiết nhiệm vụ của ${detail.fullName}`} busy={busy} onClose={() => setDetailId(null)}
       footer={<button type="button" className="enterprise-dialog__button" onClick={() => setDetailId(null)}>Đóng</button>}>
       <p className="mb-4 text-sm text-slate-500">{detail.studentCode} / {detail.position}</p>
       {taskError ? <p className="text-sm text-amber-700">{taskError}</p> : !detail.tasks.length ? <p className="text-sm text-slate-500">Sinh viên chưa có task được giao.</p> : <ul className="divide-y divide-slate-100 border-y border-[var(--ojt-line)]">{detail.tasks.map(task => <li key={task.id} className="flex items-start justify-between gap-3 py-3 text-sm"><div><p className="font-medium text-slate-800">{task.name}</p>{task.description && <p className="mt-1 whitespace-pre-wrap text-xs text-slate-500">{task.description}</p>}</div><span className="shrink-0 text-xs text-emerald-700">{task.enterpriseStatus === 'DONE' ? 'Đã xong' : task.enterpriseStatus === 'OVERDUE' ? 'Quá hạn' : 'Chưa làm'}</span></li>)}</ul>}
       <div className="mt-5"><h3 className="text-sm font-semibold text-slate-700">Nhận xét</h3><p className="mt-2 whitespace-pre-wrap text-sm text-slate-600">{detail.comments || 'Chưa có nhận xét.'}</p></div>
-    </StudentDialog>}
+    </EnterpriseDialog>}
   </div>;
 }
 

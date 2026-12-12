@@ -3,7 +3,7 @@ import { AlertCircle, BriefcaseBusiness, CalendarDays, ChevronLeft, ChevronRight
 import { useSearchParams } from 'react-router-dom';
 import { RecruitmentPostDialog } from '@/components/enterprise/RecruitmentPostDialog';
 import { RecruitmentPostDetailsDialog } from '@/components/enterprise/RecruitmentPostDetailsDialog';
-import { useRecruitmentFeedback } from '@/components/enterprise/RecruitmentNoticeDialog';
+import { useEnterpriseRecruitmentFeedback } from '@/components/enterprise/EnterpriseRecruitmentNoticeDialog';
 import { notifyEnterprise } from '@/utils/enterprise/enterpriseToast';
 import { RecruitmentPostCard } from '@/components/enterprise/RecruitmentPostCard';
 import { enterprisePeriodLabels, formatRecruitmentDateTime, loadRecruitmentData, postDeleteLockReason, postEditLockReason, postPublishLockReason, recruitmentDisplayStatus, recruitmentDisplayStatusLabels, recruitmentError, recruitmentStatusLabels, recruitmentTotals, windowAcceptsPosts, windowAllowsPostCreation } from '@/utils/enterprise/recruitment';
@@ -32,7 +32,7 @@ export function EnterpriseJobs() {
   const [windows, setWindows] = useState<RecruitmentWindow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const feedback = useRecruitmentFeedback();
+  const feedback = useEnterpriseRecruitmentFeedback();
   const [revision, setRevision] = useState(0);
   const refresh = useCallback(() => setRevision(value => value + 1), []);
   useEnterpriseCacheRefresh(recruitmentCachePrefixes, refresh);

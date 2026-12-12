@@ -1,7 +1,7 @@
 /* Hallmark · v2.0.0 · built: enterprise workspace · redesign: full · scope: app · genre: modern-minimal · theme: enterprise dashboard and recruitment */
 /* Critique · Keep the work list and its controls together, with a quieter summary and visible action states. */
 
-:root {
+:root:has(.ojt-app-shell) {
   --enterprise-action: #c2410c;
   --enterprise-action-hover: #9a3412;
   --enterprise-wash: var(--ojt-paper);

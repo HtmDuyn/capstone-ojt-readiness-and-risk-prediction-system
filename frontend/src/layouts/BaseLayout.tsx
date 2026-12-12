@@ -1,8 +1,8 @@
-import React, { Suspense } from "react";
+import React, { Suspense, useCallback, useState } from "react";
 import { useLocation, useNavigate, Outlet } from "react-router-dom";
 import { useAuth } from "@/hooks/shared/useAuth";
+import { EducationSidebar } from "@/components/education/EducationSidebar";
 import { Sidebar } from "@/components/common/Sidebar";
-import { useSidebar } from "@/hooks/shared/useSidebar";
 import { Header, type HeaderUserSummary } from "@/components/common/Header";
 import { Footer } from "@/components/common/Footer";
 import type { NavItem } from "@/types/common.types";
@@ -27,14 +27,15 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const { onOpenMobile, ...sidebar } = useSidebar(user?.role ?? 'student');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const closeMobileMenu = useCallback(() => setMobileMenuOpen(false), []);
   const isEducation = user?.role === 'education';
   const isEnterprise = user?.role === 'enterprise';
-  const isEnterpriseDashboard = isEnterprise && location.pathname.replace(/\/$/, '') === homePath;
   const isQhdn = user?.role === 'qhdn';
   const isAdmin = user?.role === 'admin' || user?.roleCode === 'ADMIN';
   const hideHeaderTools = user?.role === 'enterprise' || user?.role === 'qhdn';
   const showNotifications = !isEducation && !isEnterprise && !isQhdn && user?.roleCode !== 'ADMIN' && user?.role !== 'admin';
+  const RoleSidebar = isEducation ? EducationSidebar : Sidebar;
 
   const handleLogout = () => {
     logout();
@@ -51,20 +52,22 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
 
   return (
     <>
-      <div className={`ojt-app-shell relative flex min-h-screen flex-col text-[var(--ojt-ink)] antialiased selection:text-white ${isEnterpriseDashboard ? 'enterprise-dashboard-shell selection:bg-[var(--ojt-accent)]' : 'selection:bg-orange-500'}`}>
+      <div className="min-h-screen bg-[#f7f9ff] text-slate-800 flex flex-col antialiased selection:bg-orange-500 selection:text-white relative overflow-x-hidden">
+        <div className="app-background" aria-hidden="true" />
 
         {/* Điều hướng Sidebar */}
-        <Sidebar
-          {...sidebar}
+        <RoleSidebar
           navItems={navItems}
           title={brandTitle}
           subtitle={brandSubtitle}
           homePath={homePath}
+          isOpenMobile={mobileMenuOpen}
+          onCloseMobile={closeMobileMenu}
           onLogout={handleLogout}
         />
 
         {/* Khu vực nội dung chính */}
-        <div className={`relative z-10 flex min-h-screen min-w-0 flex-1 flex-col ${sidebar.desktopOpen ? 'lg:pl-[260px]' : 'lg:pl-14'}`}>
+        <div className={`relative z-10 lg:pl-[260px] flex flex-col min-h-screen flex-1 transition-all duration-300 ${isEducation ? 'min-w-0' : ''}`}>
           {/* Header trên cùng */}
           <Header
             user={resolvedUserSummary}
@@ -74,9 +77,7 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
             }
             showNotifications={showNotifications}
             showLanguage={!isAdmin && !isEducation && !hideHeaderTools}
-            sidebarId={sidebar.id}
-            sidebarOpen={sidebar.isOpenMobile}
-            onOpenMobileMenu={onOpenMobile}
+            onOpenMobileMenu={() => setMobileMenuOpen(true)}
             onLogout={handleLogout}
             showSearch={
               !hideHeaderTools &&
@@ -86,9 +87,9 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
           />
 
           {/* Container chính thống nhất qua Dashboard & Modules */}
-          <main className={`relative z-10 flex-1 px-4 sm:px-6 lg:px-8 py-6 w-full max-w-[1520px] mx-auto space-y-6 ${isEnterprise ? 'enterprise-workspace' : isQhdn ? 'qhdn-workspace' : ''}`}>
+          <main className={`relative z-10 flex-1 px-4 sm:px-6 lg:px-8 py-6 w-full max-w-[1520px] mx-auto space-y-6 ${isEnterprise ? 'enterprise-workspace' : isQhdn ? 'qhdn-workspace' : isEducation ? 'education-workspace min-w-0' : ''}`}>
             {isEnterprise || isQhdn
-              ? <div key={location.pathname} className={isQhdn ? 'qhdn-page-transition' : isEnterpriseDashboard ? undefined : 'enterprise-page-transition'}>{children || <Suspense fallback={<p role="status" className="py-8 text-center text-sm text-slate-500">Đang tải trang…</p>}><Outlet /></Suspense>}</div>
+              ? <div key={location.pathname} className={isQhdn ? 'qhdn-page-transition' : 'enterprise-page-transition'}>{children || <Suspense fallback={<p role="status" className="py-8 text-center text-sm text-slate-500">Đang tải trang…</p>}><Outlet /></Suspense>}</div>
               : children || <Suspense fallback={<p role="status" className="py-8 text-center text-sm text-slate-500">Đang tải trang…</p>}><Outlet /></Suspense>}
 
             {/* Footer của Dashboard */}

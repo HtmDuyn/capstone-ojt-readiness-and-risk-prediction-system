@@ -3,7 +3,7 @@ import { displayTaskTime, vietnamTaskMinute } from '@/utils/shared/taskTime';
 import { createPortal } from 'react-dom';
 import { AssignedTasks, TaskSummary, taskStatusLabels, useAssignedTasks } from '@/components/enterprise/AssignedTasks';
 import { EnterpriseScreenHeader } from '@/components/enterprise/EnterpriseScreenHeader';
-import { useRecruitmentFeedback } from '@/components/enterprise/RecruitmentNoticeDialog';
+import { useEnterpriseRecruitmentFeedback } from '@/components/enterprise/EnterpriseRecruitmentNoticeDialog';
 import {
   CheckSquare,
   ClipboardPlus,
@@ -175,7 +175,7 @@ export const EnterpriseInterns: React.FC = () => {
 
   // Selected intern for task detail modal
   const [viewingId, setViewingId] = useState<string | null>(null);
-  const taskDeleteFeedback = useRecruitmentFeedback();
+  const taskDeleteFeedback = useEnterpriseRecruitmentFeedback();
   const viewingIntern = interns.find(intern => intern.id === viewingId);
   const [taskTab,setTaskTab] = useState<'students'|'assigned'>('students');
 

@@ -1,7 +1,7 @@
 /* Hallmark · v2.0.0 · redesign: component · scope: app · genre: modern-minimal · theme: enterprise workspace */
 /* Critique · Use one defined edge and keep the decision visible while long content scrolls. */
 
-:root {
+:root:has(.ojt-app-shell) {
   --enterprise-dialog-backdrop: rgb(15 23 42 / 0.58);
   --enterprise-dialog-shadow: 0 18px 45px -28px rgb(15 23 42 / 0.52);
   --enterprise-dialog-field-edge: #8291a6;

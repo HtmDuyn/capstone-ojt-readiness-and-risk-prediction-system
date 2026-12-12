@@ -15,7 +15,6 @@ import { candidateFilterMetadata } from '@/utils/enterprise/candidateFilterMetad
 const candidateFilterInput = 'h-11 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 outline-none transition focus:border-orange-400 focus:ring-2 focus:ring-orange-100 disabled:bg-slate-50 disabled:text-slate-400';
 const candidateFilterLabel = 'mb-1.5 block text-xs font-semibold text-slate-600';
 const candidateIconAction = 'inline-flex size-10 shrink-0 items-center justify-center bg-transparent transition-opacity enabled:hover:opacity-75 active:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ojt-focus)] disabled:cursor-not-allowed disabled:opacity-40';
-const defaultRejectionReason = 'Doanh nghiệp chưa thể tiếp nhận hồ sơ ứng tuyển trong đợt tuyển dụng hiện tại. Cảm ơn bạn đã quan tâm và ứng tuyển.';
 const emptySummary: EnterpriseCandidateSummary = { totalStudents: 0, accepted: 0, rejected: 0, remainingSlots: 0 };
 const candidateCards = [
   { key: 'totalStudents', label: 'Tổng số sinh viên', valueColor: 'text-[var(--ojt-accent)]' },
@@ -263,7 +262,7 @@ export const EnterpriseCandidates: React.FC = () => {
       const candidate = candidatesById.get(id);
       return candidate ? [candidate] : [];
     }).slice(0, 4);
-    setRejectionReason(defaultRejectionReason);
+    setRejectionReason('');
     setRejectionError('');
     setSelectedCandidate(null);
     setRejection({ candidateIds, profiles });
@@ -734,7 +733,7 @@ export const EnterpriseCandidates: React.FC = () => {
             <textarea className={workflowInput} rows={4} required maxLength={300} disabled={rejectionBusy} aria-describedby="enterprise-rejection-reason-help"
               placeholder="Nhập lý do từ chối…" value={rejectionReason} onChange={event => setRejectionReason(event.target.value)} />
             <span className="flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs font-normal text-[var(--ojt-muted)]">
-              <span id="enterprise-rejection-reason-help">Bạn có thể chỉnh sửa lý do mẫu trước khi xác nhận.</span>
+              <span id="enterprise-rejection-reason-help">Lý do sẽ được gửi cho ứng viên.</span>
               <span className="ml-auto tabular-nums">{rejectionReason.length}/300</span>
             </span>
           </label>

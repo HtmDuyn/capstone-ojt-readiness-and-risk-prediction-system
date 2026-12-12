@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { DonutChart } from "@/components/common/DonutChart";
+import { EnterpriseDonutChart } from "@/components/enterprise/EnterpriseDonutChart";
 import { BriefcaseBusiness } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { RecruitmentPost } from '@/services/enterpriseService';
@@ -51,13 +51,13 @@ export function RecruitmentSlotsChart({ posts, loading, error }: {
           <>
             <div className="grid grid-cols-[5.75rem_minmax(0,1fr)] items-center gap-3 sm:grid-cols-[6.5rem_minmax(0,1fr)]">
               <div className="aspect-square w-full">
-                <DonutChart segments={segments.map((segment, index) => ({ label: segment.title, value: segment.remaining, color: palette[index] }))}
+                <EnterpriseDonutChart segments={segments.map((segment, index) => ({ label: segment.title, value: segment.remaining, color: palette[index] }))}
                   tooltipPortal={tooltipPortal} tooltipClassName="ojt-dashboard-chart-tooltip"
                   innerRadius="66%" appearance="continuous"
                   label={total > 0 ? `Số chỗ còn tuyển theo tin tuyển dụng: ${segments.map(segment => `${segment.title}: ${segment.remaining}`).join(', ')}` : 'Chưa có chỗ còn tuyển'} unit="chỗ">
                   <span className="text-xl font-extrabold tracking-tight tabular-nums text-[var(--ojt-accent)] sm:text-2xl">{total.toLocaleString('vi-VN')}</span>
                   <span className="text-xs font-medium text-[var(--ojt-muted)]">chỗ còn</span>
-                </DonutChart>
+                </EnterpriseDonutChart>
               </div>
               {total > 0 ? (
                 <ul className="min-w-0 divide-y divide-[var(--ojt-line)]">
