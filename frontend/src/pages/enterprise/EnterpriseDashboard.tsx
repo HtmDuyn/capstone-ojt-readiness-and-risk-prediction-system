@@ -17,6 +17,7 @@ import { describeApiError } from '@/services/apiService';
 import { loadRecruitmentOverview, recruitmentTotals } from '@/utils/enterprise/recruitment';
 import { RecruitmentSlotsChart } from '@/components/enterprise/RecruitmentSlotsChart';
 import { EnterpriseTaskProgress } from '@/components/enterprise/EnterpriseTaskProgress';
+import { EnterpriseScreenHeader } from '@/components/enterprise/EnterpriseScreenHeader';
 import { Link } from 'react-router-dom';
 import { useEnterprise } from '@/contexts/EnterpriseContext';
 import { useEnterpriseCacheRefresh } from '@/hooks/enterprise/useEnterpriseCacheRefresh';
@@ -188,17 +189,8 @@ export const EnterpriseDashboard: React.FC = () => {
 
   return (
     <div className="enterprise-dashboard min-w-0 space-y-6 pb-4 tabular-nums sm:space-y-7">
-      <header className="rounded-2xl bg-[var(--ojt-banner)] px-5 py-6 text-[var(--ojt-surface)] [background-image:var(--ojt-banner-wash)] sm:px-8 sm:py-8">
-        <h1 className="text-balance break-words text-[1.75rem] font-semibold leading-tight tracking-tight sm:text-4xl">
-          Tổng quan doanh nghiệp
-        </h1>
-        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-          <p className="min-w-0 break-words text-sm font-medium text-[var(--ojt-banner-text)] sm:text-base">{companyName}</p>
-          <span className="rounded-full border border-[var(--ojt-banner-badge-line)] bg-[var(--ojt-banner-badge)] px-2.5 py-1 text-xs text-[var(--ojt-banner-text)]">
-            {profile?.status === 'ACTIVE' ? 'Đối tác chính thức' : 'Doanh nghiệp đối tác'}
-          </span>
-        </div>
-      </header>
+      <EnterpriseScreenHeader title="Tổng quan doanh nghiệp" description={companyName}
+        badge={profile?.status === 'ACTIVE' ? 'Đối tác chính thức' : 'Doanh nghiệp đối tác'} />
 
       <section aria-label="Chỉ số OJT">
         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">

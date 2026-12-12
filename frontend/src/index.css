@@ -653,8 +653,8 @@ body {
 }
 .qhdn-workspace button:not(:disabled):active { transform: translateY(0) scale(.98); }
 @keyframes qhdn-page-enter {
-  from { opacity: 0; transform: translateY(16px) scale(.995); }
-  to { opacity: 1; transform: none; }
+  from { transform: translateY(16px) scale(.995); }
+  to { transform: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .qhdn-page-transition { animation: none; }
@@ -838,6 +838,7 @@ body {
 
 /* Partner and QHDN workspace styles. */
 .ojt-app-shell .enterprise-hero.recruitment-hero { background: var(--ojt-banner-wash); }
+.qhdn-workspace .enterprise-hero.recruitment-hero { animation: none; }
 
 /* Enterprise dashboard */
 :root:has(.ojt-app-shell) {
@@ -1160,30 +1161,6 @@ button.qhdn-page-stat:hover { border-color: var(--ojt-focus); }
   @apply min-w-0 tabular-nums text-[var(--ojt-ink)];
 }
 
-.qhdn-overview-banner {
-  border-radius: 1rem;
-  padding: 1.5rem 1.25rem;
-  background-color: var(--ojt-banner);
-  background-image: var(--ojt-banner-wash);
-  color: var(--ojt-surface);
-}
-
-.qhdn-overview-banner h1 {
-  min-width: 0;
-  overflow-wrap: break-word;
-  text-wrap: balance;
-  font-size: 1.75rem;
-  font-weight: 600;
-  line-height: 1.15;
-  letter-spacing: -.025em;
-}
-
-.qhdn-overview-banner p {
-  margin-top: .625rem;
-  color: var(--ojt-banner-text);
-  line-height: 1.5;
-}
-
 .qhdn-overview-toolbar {
   display: grid;
   align-items: center;
@@ -1358,8 +1335,6 @@ button.qhdn-page-stat:hover { border-color: var(--ojt-focus); }
 }
 
 @media (min-width: 640px) {
-  .qhdn-overview-banner { padding: 2rem; }
-  .qhdn-overview-banner h1 { font-size: 2.25rem; }
   .qhdn-overview-metric { padding: 1rem 1.25rem; }
   .qhdn-overview-metrics { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .qhdn-overview-metric { grid-column: span 2; }

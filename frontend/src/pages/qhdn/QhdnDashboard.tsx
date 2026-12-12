@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Search, CalendarDays, ChartArea, List, RefreshCw } from "lucide-react";
 import { AcademicPeriodFilter } from "@/components/qhdn/StudentWorkflowUi";
+import { QhdnPageHeader } from "@/components/qhdn/QhdnPageHeader";
 import { useQhdnAcademicPeriods } from "@/hooks/qhdn/useQhdnAcademicPeriods";
 import { useNearViewport } from "@/hooks/shared/useNearViewport";
 import { missingRecruitmentRounds } from "@/utils/shared/recruitmentSchedule";
@@ -238,10 +239,8 @@ export const QhdnDashboard: React.FC = () => {
 
   return (
     <div className="qhdn-overview space-y-6 pb-12">
-      <header className="qhdn-overview-banner">
-        <h1>Tổng quan Quan hệ Doanh nghiệp</h1>
-        <p>Điều phối sinh viên, theo dõi chỉ tiêu và kết quả OJT.</p>
-      </header>
+      <QhdnPageHeader title="Tổng quan Quan hệ Doanh nghiệp"
+        description="Điều phối sinh viên, theo dõi chỉ tiêu và kết quả OJT." />
 
       <section aria-label="Chỉ số OJT" aria-busy={dashboardLoading}>
         <dl className="qhdn-overview-metrics">
