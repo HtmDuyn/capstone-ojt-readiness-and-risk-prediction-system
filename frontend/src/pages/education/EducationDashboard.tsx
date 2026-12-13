@@ -1,6 +1,6 @@
 import { EducationNotice, EmptyState, ErrorNotice, LoadingState, SectionTitle } from '@/components/education/EducationUi';
 import { CohortResultsChart } from '@/components/education/CohortResultsChart';
-import { OjtResultDonut } from '@/components/education/OjtResultDonut';
+import { OjtResultSummary } from '@/components/education/OjtResultSummary';
 import { EducationStatCard } from '@/components/education/EducationStatCard';
 import { PageBanner } from '@/components/common/PageBanner';
 import { useEducationDashboard } from '@/hooks/education/useEducationDashboard';
@@ -13,8 +13,8 @@ export const EducationDashboard: React.FC = () => {
   const { academicYears, selectedYear, selectedPeriod, setSelectedPeriod, majors, selectedMajor, setSelectedMajor, exporting, filtersLoading, dashboardLoading, supportProposalLoading, supportProposalError, supportProposalData, supportPeriod, supportPeriods, setSupportPeriodId, handleRefresh, dashboardWarning, filtersError, dashboardError, filteredPeriods, totalStudents, eligibleStudents, ineligibleStudents, assessedStudents, periodStatistics, handleYearChange, handleExport } = useEducationDashboard();
   const cohortResults = periodStatistics.filter(period => period.label !== 'Chưa phân khóa' && period.eligible + period.ineligible > 0);
   const ojtGroups = [
-    { label: 'Đủ điều kiện', count: eligibleStudents ?? 0, color: 'var(--education-chart-eligible)', dotClass: 'bg-[var(--education-chart-eligible)]' },
-    { label: 'Chưa đủ điều kiện', count: ineligibleStudents ?? 0, color: 'var(--education-chart-ineligible)', dotClass: 'bg-[var(--education-chart-ineligible)]' },
+    { label: 'Đủ điều kiện', count: eligibleStudents ?? 0, color: 'var(--education-chart-eligible)', gradientTo: 'var(--education-chart-eligible-light)' },
+    { label: 'Chưa đủ điều kiện', count: ineligibleStudents ?? 0, color: 'var(--education-chart-ineligible)', gradientTo: 'var(--education-chart-ineligible-light)' },
   ];
   return (
     <div className="min-w-0 space-y-5">
@@ -88,7 +88,7 @@ export const EducationDashboard: React.FC = () => {
         </div>
       </section>
 
-      <section aria-labelledby="dashboard-ojt-title" className="space-y-2.5">
+      <section aria-labelledby="dashboard-ojt-title" className="ojt-dashboard-charts space-y-2.5">
         <h2 id="dashboard-ojt-title" className="text-base font-semibold text-slate-900">Thống kê điều kiện OJT</h2>
         <div className="grid gap-4 xl:grid-cols-[minmax(0,4fr)_minmax(0,5fr)]">
           <div className={`${educationPanelClass} flex flex-col`}>
@@ -96,7 +96,7 @@ export const EducationDashboard: React.FC = () => {
             <div className={`${educationPanelBodyClass} flex flex-1 flex-col justify-center`}>
               {dashboardLoading ? <LoadingState title="Đang tải kết quả xét điều kiện OJT…" /> : dashboardError ? <ErrorNotice message={dashboardError} /> : assessedStudents === null || assessedStudents === 0 ? (
                 <EmptyState title="Chưa có kết quả xét điều kiện OJT" description="Chưa có kết quả xét đã lưu trong phạm vi đang xem." />
-              ) : <OjtResultDonut groups={ojtGroups} />}
+              ) : <OjtResultSummary groups={ojtGroups} />}
             </div>
             <p className="border-t border-slate-100 bg-slate-50/60 px-5 py-3 text-xs leading-5 text-slate-500 sm:px-6">Kết quả xét đã lưu của sinh viên trong phạm vi thống kê; không phải tỷ lệ của một kỳ OJT cụ thể.</p>
           </div>
@@ -107,7 +107,7 @@ export const EducationDashboard: React.FC = () => {
                 <EmptyState title="Chưa có thống kê theo khóa" description="Chưa có kết quả xét đã lưu theo khóa trong phạm vi đang xem." />
               ) : <div>
                 <div className="mb-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-slate-600">
-                  {ojtGroups.map(group => <span key={group.label} className="flex items-center gap-2"><span className={`h-1.5 w-3 rounded-sm ${group.dotClass}`} aria-hidden="true" />{group.label}</span>)}
+                  {ojtGroups.map(group => <span key={group.label} className="flex items-center gap-2"><span className="h-2 w-3 rounded-sm" style={{ backgroundColor: group.color }} aria-hidden="true" />{group.label}</span>)}
                 </div>
                 <CohortResultsChart results={cohortResults} />
               </div>}

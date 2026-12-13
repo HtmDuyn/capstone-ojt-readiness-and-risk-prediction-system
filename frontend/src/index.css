@@ -15,8 +15,6 @@
     --education-field-line: #77869a;
     --education-placeholder: color-mix(in srgb, var(--ojt-muted) 86%, var(--ojt-surface));
     --education-dialog-scrim: rgb(2 6 23 / 0.55);
-    --education-chart-eligible: #10b981;
-    --education-chart-ineligible: #fb7185;
     --education-banner-base: #111a35;
     --education-banner-cool: #23485b;
     --education-banner-warm: #3c3178;
@@ -1151,6 +1149,13 @@ body {
   --ojt-chart-track: #e6eefc;
 }
 
+.education-workspace .ojt-dashboard-charts {
+  --education-chart-eligible: theme('colors.green.700');
+  --education-chart-eligible-light: theme('colors.green.500');
+  --education-chart-ineligible: theme('colors.red.600');
+  --education-chart-ineligible-light: theme('colors.red.500');
+}
+
 .ojt-dashboard-chart-details {
   @apply mt-3 min-h-12;
 }
@@ -1998,7 +2003,7 @@ dialog.enterprise-dialog > .enterprise-dialog__frame { max-height: inherit; }
   }
 
   .student-workspace {
-    @apply flex min-h-dvh min-w-0 flex-col;
+    @apply flex min-h-dvh min-w-0 flex-col transition-[margin-inline-start] duration-300 ease-in-out motion-reduce:transition-none;
   }
 
   .student-main {

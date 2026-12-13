@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import type { UserRole } from '@/types/auth.types';
 
 export function useSidebar(role: UserRole) {
@@ -13,28 +13,47 @@ export function useSidebar(role: UserRole) {
   });
   const [isOpenMobile, setIsOpenMobile] = useState(false);
 
-  const changeDesktop = (open: boolean) => {
+  const changeDesktop = useCallback((open: boolean) => {
     setDesktopOpen(open);
     try {
       localStorage.setItem(storageKey, open ? 'open' : 'closed');
     } catch {
       // Storage is optional for the current session.
     }
-    requestAnimationFrame(() => document.getElementById(`${id}-${open ? 'close' : 'open'}-desktop`)?.focus({ preventScroll: true }));
-  };
+    requestAnimationFrame(() => {
+      const target = document.getElementById(`${id}-${open ? 'close' : 'open'}-desktop`);
+      if (target?.getClientRects().length) {
+        target.focus({ preventScroll: true });
+      } else {
+        document.getElementById(`${id}-${desktopOpen ? 'close' : 'open'}-desktop`)?.focus({ preventScroll: true });
+      }
+    });
+  }, [desktopOpen, id, storageKey]);
 
-  const changeMobile = (open: boolean) => {
+  const changeMobile = useCallback((open: boolean) => {
     setIsOpenMobile(open);
-    requestAnimationFrame(() => document.getElementById(`${id}-${open ? 'close' : 'open'}-mobile`)?.focus({ preventScroll: true }));
-  };
+    requestAnimationFrame(() => {
+      const target = document.getElementById(`${id}-${open ? 'close' : 'open'}-mobile`);
+      if (target?.getClientRects().length) {
+        target.focus({ preventScroll: true });
+      } else if (!open) {
+        document.getElementById(`${id}-${desktopOpen ? 'close' : 'open'}-desktop`)?.focus({ preventScroll: true });
+      }
+    });
+  }, [desktopOpen, id]);
+
+  const onCloseDesktop = useCallback(() => changeDesktop(false), [changeDesktop]);
+  const onOpenDesktop = useCallback(() => changeDesktop(true), [changeDesktop]);
+  const onCloseMobile = useCallback(() => changeMobile(false), [changeMobile]);
+  const onOpenMobile = useCallback(() => changeMobile(true), [changeMobile]);
 
   return {
     id,
     desktopOpen,
     isOpenMobile,
-    onCloseDesktop: () => changeDesktop(false),
-    onOpenDesktop: () => changeDesktop(true),
-    onCloseMobile: () => changeMobile(false),
-    onOpenMobile: () => changeMobile(true),
+    onCloseDesktop,
+    onOpenDesktop,
+    onCloseMobile,
+    onOpenMobile,
   };
 }
