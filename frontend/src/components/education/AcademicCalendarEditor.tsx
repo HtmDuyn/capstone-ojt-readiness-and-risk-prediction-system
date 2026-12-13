@@ -54,7 +54,7 @@ export function AcademicCalendarEditor({ calendar, busy, onSave, onCancel }: {
     if (!busy && !errors.length && changed && await onSave(rows, complete(blocks), complete(block10))) onCancel();
   }}>
     <div className={`${educationDialogBodyClass} space-y-5`}>
-    <h3 className="text-lg font-bold text-slate-900">Lịch học kỳ — {calendar.year.yearCode}</h3>
+    <h3 className="text-lg font-semibold text-slate-900">Lịch học kỳ {calendar.year.yearCode}</h3>
     <p className={educationFormHintClass}>Chỉnh ngày của ba học kỳ, Block 10 và Block 3. Các thay đổi được lưu cùng lúc.</p>
     <p className={educationFormHintClass}>Nhập ngày theo định dạng dd/mm/yyyy. Các trường có dấu <span aria-hidden="true" className="text-rose-600">*</span> là bắt buộc.</p>
     <div className="grid gap-4 lg:grid-cols-3">{rows.map((row, index) => <fieldset key={row.term} disabled={busy} className={`${educationFormSectionClass} space-y-4`}>

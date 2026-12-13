@@ -136,7 +136,7 @@ const EducationAcademicYear: React.FC = () => {
             model.setSelectedId(String(selected.id));
             setEditing(true);
           }} className={educationSecondaryButtonClass}><Pencil size={16} />Chỉnh sửa lịch học kỳ</button>}
-          <button type="button" aria-label="Tải lại lịch năm học" disabled={model.busy || creating || editing} onClick={model.reload} className="col-start-2 inline-flex size-11 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:border-orange-200 hover:bg-orange-50 hover:text-orange-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 disabled:cursor-not-allowed disabled:opacity-50 sm:col-auto"><RefreshCw size={17} /></button>
+          <button type="button" aria-label="Tải lại lịch năm học" disabled={model.busy || creating || editing} onClick={model.reload} className="education-secondary-button col-start-2 inline-flex size-11 items-center justify-center rounded-lg transition-colors active:opacity-80 disabled:cursor-not-allowed disabled:opacity-50 sm:col-auto"><RefreshCw size={17} /></button>
         </div>
       </div>
       <div className={`${educationPanelBodyClass} space-y-5 sm:space-y-6`}>
@@ -158,7 +158,7 @@ const EducationAcademicYear: React.FC = () => {
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <h4 className="font-semibold text-slate-900">{period.name}</h4>
-                    <p className="mt-1 text-xs text-slate-600">{period.periodCode} · {formatCalendarDate(period.startDate)} – {formatCalendarDate(period.endDate)}</p>
+                    <p className="mt-1 text-xs text-slate-600">{period.periodCode} ({formatCalendarDate(period.startDate)} đến {formatCalendarDate(period.endDate)})</p>
                   </div>
                   <span className={`rounded-full px-2 py-1 text-xs ${stateClass[state]}`}>{stateLabel[state]}</span>
                 </div>
@@ -194,7 +194,7 @@ const EducationAcademicYear: React.FC = () => {
           </div>
           <div className="grid gap-4 lg:grid-cols-3">{defaults.map((semester, index) => <fieldset key={semester.term} aria-describedby={blockErrors[index] && createBlocks[index]?.endDate && createBlock10[index]?.endDate ? `create-block-${semester.term}-error` : undefined} className={educationFormSectionClass}>
             <legend className="px-1 text-sm font-semibold text-orange-700">{TERM_LABEL[semester.term]} {year}</legend>
-            <p className={educationFormHintClass}>Học kỳ {formatCalendarDate(semester.startDate)} – {formatCalendarDate(semester.endDate)}</p>
+            <p className={educationFormHintClass}>Học kỳ từ {formatCalendarDate(semester.startDate)} đến {formatCalendarDate(semester.endDate)}</p>
             <AcademicBlockDates label="Block 10" semester={semester} block={createBlock10[index]} required onChange={(field, value) =>
               setCreateBlock10(rows => rows.map(row => row.term === semester.term ? { ...row, [field]: value } : row))} />
             <AcademicBlockDates label="Block 3" semester={semester} block={createBlocks[index]} required onChange={(field, value) =>

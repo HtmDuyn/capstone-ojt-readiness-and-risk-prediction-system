@@ -147,7 +147,7 @@ const EducationCurriculumPlan: React.FC = () => {
               .filter((p) => !majorId || String(p.majorId) === majorId)
               .map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.code} — {p.name}
+                  {p.code} ({p.name})
                 </option>
               ))}
           </select>
@@ -265,7 +265,7 @@ const EducationCurriculumPlan: React.FC = () => {
                 {group.items.map((combo) => (
                   <section key={combo.id} className="min-w-0 space-y-4 rounded-2xl border border-slate-200 bg-slate-50/50 p-3 sm:p-4 xl:p-5">
                     <h5 className="break-words text-sm font-semibold leading-6 text-slate-900">
-                  {combo.code} — {combo.name}
+                  {combo.code} ({combo.name})
                     </h5>
                 <p className="whitespace-pre-line break-words text-sm leading-6 text-slate-600">{combo.note}</p>
                 <div className={`${educationTableScrollClass} rounded-2xl border border-slate-200 bg-white`} role="region" tabIndex={0} aria-label={`Môn học của combo ${combo.code}`}>

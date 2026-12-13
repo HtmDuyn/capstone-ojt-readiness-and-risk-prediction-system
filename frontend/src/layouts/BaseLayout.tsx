@@ -1,6 +1,7 @@
-import React, { Suspense, useCallback, useState } from "react";
+import React, { Suspense, useCallback, useId, useState } from "react";
 import { useLocation, useNavigate, Outlet } from "react-router-dom";
 import { useAuth } from "@/hooks/shared/useAuth";
+import { useSidebar } from "@/hooks/shared/useSidebar";
 import { EducationSidebar } from "@/components/education/EducationSidebar";
 import { Sidebar } from "@/components/common/Sidebar";
 import { Header, type HeaderUserSummary } from "@/components/common/Header";
@@ -27,20 +28,35 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const defaultSidebarId = useId();
+  const { id: educationSidebarId, desktopOpen, onCloseDesktop, onOpenDesktop } = useSidebar('education');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const closeMobileMenu = useCallback(() => setMobileMenuOpen(false), []);
   const isEducation = user?.role === 'education';
+  const sidebarId = isEducation ? educationSidebarId : defaultSidebarId;
   const isEnterprise = user?.role === 'enterprise';
   const isQhdn = user?.role === 'qhdn';
   const isAdmin = user?.role === 'admin' || user?.roleCode === 'ADMIN';
   const hideHeaderTools = user?.role === 'enterprise' || user?.role === 'qhdn';
   const showNotifications = !isEducation && !isEnterprise && !isQhdn && user?.roleCode !== 'ADMIN' && user?.role !== 'admin';
-  const RoleSidebar = isEducation ? EducationSidebar : Sidebar;
 
   const handleLogout = () => {
     logout();
     navigate("/login");
   };
+
+  const sidebarProps = {
+    navItems,
+    title: brandTitle,
+    subtitle: brandSubtitle,
+    homePath,
+    isOpenMobile: mobileMenuOpen,
+    onCloseMobile: closeMobileMenu,
+    onLogout: handleLogout,
+  };
+  const contentClass = isEducation
+    ? `education-shell-content min-w-0 motion-safe:transition-[padding-left] motion-safe:duration-300 ${desktopOpen ? 'lg:pl-[260px]' : 'lg:pl-14'}`
+    : 'lg:pl-[260px] transition-all duration-300';
 
   const resolvedUserSummary: HeaderUserSummary = userSummary || {
     fullName: user?.name || (isEducation ? 'Phòng Đào tạo' : 'Người dùng'),
@@ -52,25 +68,21 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
 
   return (
     <>
-      <div className="min-h-screen bg-[#f7f9ff] text-slate-800 flex flex-col antialiased selection:bg-orange-500 selection:text-white relative overflow-x-hidden">
+      <div className={`relative flex min-h-screen flex-col antialiased selection:bg-orange-500 selection:text-white ${isEducation ? 'ojt-app-shell education-app-shell' : 'overflow-x-hidden bg-[#f7f9ff] text-slate-800'}`}>
         <div className="app-background" aria-hidden="true" />
 
         {/* Điều hướng Sidebar */}
-        <RoleSidebar
-          navItems={navItems}
-          title={brandTitle}
-          subtitle={brandSubtitle}
-          homePath={homePath}
-          isOpenMobile={mobileMenuOpen}
-          onCloseMobile={closeMobileMenu}
-          onLogout={handleLogout}
-        />
+        {isEducation
+          ? <EducationSidebar {...sidebarProps} id={sidebarId} desktopOpen={desktopOpen} onCloseDesktop={onCloseDesktop} onOpenDesktop={onOpenDesktop} />
+          : <Sidebar {...sidebarProps} id={`${sidebarId}-navigation`} />}
 
         {/* Khu vực nội dung chính */}
-        <div className={`relative z-10 lg:pl-[260px] flex flex-col min-h-screen flex-1 transition-all duration-300 ${isEducation ? 'min-w-0' : ''}`}>
+        <div className={`relative z-10 flex min-h-screen flex-1 flex-col ${contentClass}`}>
           {/* Header trên cùng */}
           <Header
             user={resolvedUserSummary}
+            sidebarId={sidebarId}
+            sidebarOpen={mobileMenuOpen}
             profilePath={
               user?.role === 'admin' ? '/admin/profile' :
               user?.role === 'qhdn' ? '/qhdn/profile' : undefined

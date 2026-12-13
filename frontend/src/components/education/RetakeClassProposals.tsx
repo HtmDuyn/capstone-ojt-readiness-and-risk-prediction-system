@@ -76,7 +76,7 @@ export function RetakeClassProposals({ periods, catalogLoading }: Props) {
             {options.map(option => <option key={option.semester.id} value={option.semester.id}>{option.semester.name || option.semester.periodCode} · {option.semester.startDate.slice(0, 10) <= today ? 'Kỳ hiện tại' : 'Kỳ sắp tới'}</option>)}
           </select>
         </label>
-        <p className="mt-3 text-xs leading-5 text-slate-500">Mặc định chọn kỳ hiện tại đến hết ngày bắt đầu Block 3; từ ngày tiếp theo chọn kỳ kế tiếp. Có thể chọn lại kỳ hiện tại khi Block 3 chưa kết thúc.</p>
+        <p className="mt-3 text-xs leading-5 text-[var(--ojt-muted)]">Mặc định chọn kỳ hiện tại đến hết ngày bắt đầu Block 3; từ ngày tiếp theo chọn kỳ kế tiếp. Có thể chọn lại kỳ hiện tại khi Block 3 chưa kết thúc.</p>
       </div>}
       {!catalogLoading && !selected && <EmptyState title={options.length ? 'Chưa có học kỳ kế tiếp' : 'Chưa có học kỳ phù hợp'} description={options.length ? 'Bạn có thể chọn kỳ hiện tại trong bộ lọc để tra cứu nhu cầu lớp hỗ trợ.' : 'Cần có học kỳ hiện tại hoặc sắp tới với lịch Block 3 hợp lệ.'} framed />}
       {!catalogLoading && loading && <LoadingState title="Đang tải đề xuất lớp hỗ trợ…" framed />}
@@ -85,12 +85,11 @@ export function RetakeClassProposals({ periods, catalogLoading }: Props) {
       {data && !loading && <>
         <div className={`${educationFilterClass} flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between`}>
           <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-orange-700">Kỳ dự kiến</p>
-            <h3 className="mt-1 text-lg font-bold tracking-tight text-slate-900">{semester?.periodCode ?? data.block.periodCode}</h3>
+            <h3 className="break-words text-base font-semibold text-slate-900">Kỳ dự kiến {semester?.periodCode ?? data.block.periodCode}</h3>
           </div>
           <div className="flex min-w-0 flex-wrap gap-x-5 gap-y-2 text-xs leading-6 text-slate-600">
-            {data.calendarPreview && <span><span className="font-semibold text-slate-700">Block 10</span> · {dateLabel(data.calendarPreview.mainSemester.startDate)} – {dateLabel(data.calendarPreview.mainSemester.endDate)}</span>}
-            <span><span className="font-semibold text-slate-700">Block 3</span> · {dateLabel(data.block.startDate)} – {dateLabel(data.block.endDate)}</span>
+            {data.calendarPreview && <span><span className="font-semibold text-slate-700">Block 10</span> ({dateLabel(data.calendarPreview.mainSemester.startDate)} đến {dateLabel(data.calendarPreview.mainSemester.endDate)})</span>}
+            <span><span className="font-semibold text-slate-700">Block 3</span> ({dateLabel(data.block.startDate)} đến {dateLabel(data.block.endDate)})</span>
           </div>
         </div>
 
@@ -99,7 +98,7 @@ export function RetakeClassProposals({ periods, catalogLoading }: Props) {
         </div>
 
         <EducationNotice tone="info">
-          <p>Mỗi môn có nhu cầu từ <strong>1–35 sinh viên</strong> được đề xuất 1 lớp; trên 35 sinh viên được đề xuất 2 lớp. Số liệu chỉ để tham khảo, chưa phải quyết định mở lớp.</p>
+          <p>Mỗi môn có nhu cầu từ <strong>1 đến 35 sinh viên</strong> được đề xuất 1 lớp; trên 35 sinh viên được đề xuất 2 lớp. Số liệu chỉ để tham khảo, chưa phải quyết định mở lớp.</p>
         </EducationNotice>
 
         {data.excludedStudentCount > 0 && <EducationNotice tone="warning">{data.excludedStudentCount} sinh viên thiếu dữ liệu học vụ. Số liệu có thể chưa đầy đủ.</EducationNotice>}

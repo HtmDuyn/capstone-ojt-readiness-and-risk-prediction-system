@@ -2,25 +2,33 @@ import React from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { FptLogoIcon, CloseIcon, SignOutIcon } from "@/components/common/icons/AppIcons";
 
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import type { NavItem } from "@/types/common.types";
 
 interface SidebarProps {
+  id: string;
   navItems: NavItem[];
   title?: string;
   subtitle?: string;
   homePath?: string;
   isOpenMobile?: boolean;
+  desktopOpen: boolean;
+  onCloseDesktop: () => void;
+  onOpenDesktop: () => void;
   onCloseMobile?: () => void;
   onLogout?: () => void;
 }
 
 export const EducationSidebar: React.FC<SidebarProps> = ({
+  id,
   navItems,
   title = "FPT University",
   subtitle = "Hệ thống quản lý",
   homePath = "/student/dashboard",
   isOpenMobile = false,
+  desktopOpen,
+  onCloseDesktop,
+  onOpenDesktop,
   onCloseMobile,
   onLogout,
 }) => {
@@ -33,6 +41,9 @@ export const EducationSidebar: React.FC<SidebarProps> = ({
   const sidebarRef = React.useRef<HTMLElement>(null);
   const closeButtonRef = React.useRef<HTMLButtonElement>(null);
   const mobileDrawerOpen = isMobile && isOpenMobile;
+  const navigationId = `${id}-navigation`;
+  const desktopToggleClass = "size-11 shrink-0 items-center justify-center rounded-lg text-slate-200 hover:bg-white/10 hover:text-white";
+  const navigationVisibility = desktopOpen ? '' : 'lg:hidden';
 
   React.useEffect(() => {
     const query = window.matchMedia('(max-width: 1023px)');
@@ -76,8 +87,6 @@ export const EducationSidebar: React.FC<SidebarProps> = ({
     };
   }, [mobileDrawerOpen, onCloseMobile]);
 
-  // Mở rộng nếu chuột đang hover (desktop) hoặc menu trên thiết bị di động được mở
-  const isExpanded = true;
   const toggleGroup = (groupId: string, isOpen: boolean) => {
     setOpenGroups((prev) => ({
       ...prev,
@@ -87,60 +96,69 @@ export const EducationSidebar: React.FC<SidebarProps> = ({
 
   return (
     <>
-      {/* Phông nền mờ trên thiết bị di động */}
+      {/* Lớp phủ trên thiết bị di động */}
       {isOpenMobile && (
         <button
           type="button"
           tabIndex={-1}
           aria-label="Đóng menu điều hướng"
-          className="fixed inset-0 z-40 bg-slate-950/70 backdrop-blur-sm lg:hidden transition-opacity"
+          className="education-dialog-backdrop fixed inset-0 z-40 lg:hidden"
           onClick={onCloseMobile}
         />
       )}
 
-      {/* Container của Sidebar với Tương tác Hover Mở rộng / Thu gọn mượt mà */}
       <aside
+        id={navigationId}
         ref={sidebarRef}
         role={mobileDrawerOpen ? 'dialog' : undefined}
         aria-modal={mobileDrawerOpen || undefined}
         aria-label="Điều hướng Phòng Đào tạo"
         aria-hidden={isMobile && !isOpenMobile || undefined}
         inert={isMobile && !isOpenMobile}
+        onKeyDown={event => {
+          if (event.key === 'Escape' && !isMobile && desktopOpen) onCloseDesktop();
+        }}
         onTransitionEnd={event => {
           if (mobileDrawerOpen && event.target === event.currentTarget && !event.currentTarget.contains(document.activeElement)) {
             closeButtonRef.current?.focus({ preventScroll: true });
           }
         }}
-        className={`peer fixed top-0 bottom-0 left-0 z-50 flex max-h-dvh flex-col bg-[#111827] text-slate-300 shadow-2xl transition-all duration-300 ease-in-out motion-reduce:transition-none lg:visible lg:translate-x-0 lg:pointer-events-auto ${
+        className={`education-sidebar peer fixed inset-y-0 left-0 z-50 flex max-h-dvh flex-col text-slate-300 shadow-xl transition-transform duration-200 ease-out motion-reduce:transition-none lg:visible lg:translate-x-0 lg:pointer-events-auto ${
           isOpenMobile
             ? "visible translate-x-0"
             : "invisible -translate-x-full pointer-events-none"
-        } w-[260px] max-w-[calc(100vw-3rem)] lg:max-w-none shadow-2xl shadow-black/70 ring-1 ring-white/10`}
+        } w-[260px] max-w-[calc(100%_-_3rem)] lg:max-w-none ${desktopOpen ? 'lg:w-[260px]' : 'lg:w-14'}`}
       >
+        {!desktopOpen && <button
+          id={`${id}-open-desktop`}
+          type="button"
+          onClick={onOpenDesktop}
+          aria-label="Mở thanh điều hướng"
+          aria-expanded={false}
+          aria-controls={navigationId}
+          className={`mx-auto mt-3 hidden lg:inline-flex ${desktopToggleClass}`}
+        >
+          <PanelLeftOpen size={21} aria-hidden="true" />
+        </button>}
         {/* Header Thương hiệu */}
-        <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-white/10 min-h-[73px] shrink-0">
-          <div
-            className="flex items-center gap-3 min-w-0 cursor-pointer"
+        <div className={`flex min-h-[60px] shrink-0 items-center justify-between gap-2 border-b border-white/10 px-3 py-2 ${navigationVisibility}`}>
+          <button
+            type="button"
+            className="flex min-w-0 items-center gap-2.5 rounded-lg text-left"
             onClick={() => { onCloseMobile?.(); navigate(homePath); }}
           >
-            <div className="w-10 h-10 rounded-xl bg-white/10 flex-shrink-0 flex items-center justify-center shadow-inner border border-white/10 transition-transform duration-300 hover:scale-105">
+            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-white/10">
               <FptLogoIcon size={28} />
-            </div>
-            <div
-              className={`min-w-0 break-words transition-all duration-300 ${
-                isExpanded
-                  ? "opacity-100 max-w-[180px] translate-x-0"
-                  : "opacity-0 max-w-0 -translate-x-4 pointer-events-none"
-              }`}
-            >
-              <div className="text-white font-bold text-base leading-tight tracking-tight font-outfit">
+            </span>
+            <span className="min-w-0 break-words">
+              <span className="block text-sm font-semibold leading-tight text-white">
                 {title}
-              </div>
-              <div className="text-[10px] uppercase font-semibold tracking-wider text-slate-400">
+              </span>
+              <span className="mt-0.5 block text-xs leading-tight text-slate-400">
                 {subtitle}
-              </div>
-            </div>
-          </div>
+              </span>
+            </span>
+          </button>
 
           {/* Nút đóng trên thiết bị di động */}
           <button
@@ -152,10 +170,21 @@ export const EducationSidebar: React.FC<SidebarProps> = ({
           >
             <CloseIcon size={20} />
           </button>
+          {desktopOpen && <button
+            id={`${id}-close-desktop`}
+            type="button"
+            onClick={onCloseDesktop}
+            aria-label="Thu gọn thanh điều hướng"
+            aria-expanded={true}
+            aria-controls={navigationId}
+            className={`hidden lg:inline-flex ${desktopToggleClass}`}
+          >
+            <PanelLeftClose size={21} aria-hidden="true" />
+          </button>}
         </div>
 
         {/* Danh sách Điều hướng */}
-        <div className="flex-1 overflow-y-auto px-2.5 py-4 space-y-1.5 custom-scrollbar overflow-x-hidden">
+        <nav aria-label="Điều hướng chính" className={`custom-scrollbar min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain px-2.5 py-3 ${navigationVisibility}`}>
           {navItems.map((item) => {
             const currentPath = location.pathname;
             const hasChildren = Boolean(item.children?.length);
@@ -178,11 +207,10 @@ export const EducationSidebar: React.FC<SidebarProps> = ({
                     type="button"
                     aria-expanded={isGroupOpen}
                     aria-controls={`education-nav-${item.id}`}
-                    title={!isExpanded ? item.label : undefined}
                     onClick={() => {
                       toggleGroup(item.id, isGroupOpen);
                     }}
-                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition-all duration-200 text-left relative overflow-hidden group/item cursor-pointer ${
+                    className={`flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors active:bg-white/15 ${
                       hasActiveChild
                         ? "text-white bg-white/10"
                         : "text-slate-300 hover:bg-white/10 hover:text-white"
@@ -196,31 +224,19 @@ export const EducationSidebar: React.FC<SidebarProps> = ({
                       {item.icon}
                     </span>
 
-                    <span
-                      className={`min-w-0 break-words leading-5 transition-all duration-300 ${
-                        isExpanded
-                          ? "opacity-100 max-w-[180px] translate-x-0"
-                          : "opacity-0 max-w-0 -translate-x-2 pointer-events-none"
-                      }`}
-                    >
+                    <span className="min-w-0 break-words leading-5">
                       {item.label}
                     </span>
 
-                    {isExpanded && (
-                      <span className="ml-auto flex-shrink-0 text-slate-400">
-                        {isGroupOpen ? (
-                          <ChevronDown size={17} />
-                        ) : (
-                          <ChevronRight size={17} />
-                        )}
-                      </span>
-                    )}
+                    <span className="ml-auto shrink-0 text-slate-400" aria-hidden="true">
+                      {isGroupOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                    </span>
                   </button>
 
                   {/* =========================
             MENU CON
         ========================= */}
-                  {isGroupOpen && isExpanded && (
+                  {isGroupOpen && (
                     <div id={`education-nav-${item.id}`} className="ml-4 mt-1 space-y-1 border-l border-white/10 pl-2">
                       {item.children?.map((child) => {
                         const isChildActive = currentPath === child.path || currentPath.startsWith(`${child.path}/`);
@@ -230,6 +246,7 @@ export const EducationSidebar: React.FC<SidebarProps> = ({
                             key={child.id}
                             type="button"
                             title={child.label}
+                            aria-current={isChildActive ? 'page' : undefined}
                             onClick={(event) => {
                               event.preventDefault();
                               event.stopPropagation();
@@ -240,9 +257,9 @@ export const EducationSidebar: React.FC<SidebarProps> = ({
                                 onCloseMobile();
                               }
                             }}
-                            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs sm:text-sm font-medium transition-all duration-200 text-left ${
+                            className={`flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors active:bg-white/15 ${
                               isChildActive
-                                ? "bg-[#ea580c] text-white shadow-lg shadow-orange-600/20 font-semibold"
+                                ? "font-semibold text-white"
                                 : "text-slate-400 hover:bg-white/10 hover:text-white"
                             }`}
                           >
@@ -275,70 +292,49 @@ export const EducationSidebar: React.FC<SidebarProps> = ({
               <button
                 key={item.id}
                 type="button"
-                title={!isExpanded ? item.label : undefined}
+                aria-current={isActive ? 'page' : undefined}
                 onClick={() => {
                   if (onCloseMobile) onCloseMobile();
                   navigate(item.path);
                 }}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition-all duration-200 text-left relative overflow-hidden group/item cursor-pointer ${
+                className={`relative flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors active:bg-white/15 ${
                   isActive
-                    ? "bg-[#ea580c] text-white shadow-lg shadow-orange-600/30 font-semibold"
-                    : "text-slate-300 hover:bg-white/10 hover:text-white hover:translate-x-1"
+                    ? "font-semibold text-white"
+                    : "text-slate-300 hover:bg-white/10 hover:text-white"
                 }`}
               >
                 <span
-                  className={`flex-shrink-0 w-6 h-6 flex items-center justify-center transition-transform duration-200 group-hover/item:scale-110 ${
+                  className={`flex-shrink-0 w-6 h-6 flex items-center justify-center ${
                     isActive ? "text-white" : "text-slate-400"
                   }`}
                 >
                   {item.icon}
                 </span>
 
-                <span
-                  className={`min-w-0 break-words leading-5 transition-all duration-300 ${
-                    isExpanded
-                      ? "opacity-100 max-w-[180px] translate-x-0"
-                      : "opacity-0 max-w-0 -translate-x-2 pointer-events-none"
-                  }`}
-                >
+                <span className="min-w-0 break-words leading-5">
                   {item.label}
                 </span>
 
                 {item.hasBadge && (
-                  <span
-                    className={`rounded-full bg-red-500 ring-2 ring-[#111827] animate-pulse transition-all duration-200 ${
-                      isExpanded
-                        ? "w-2 h-2 ml-auto relative"
-                        : "w-2 h-2 absolute top-2 right-2"
-                    }`}
-                  />
+                  <span className="ml-auto size-2 shrink-0 rounded-full bg-red-500" />
                 )}
               </button>
             );
           })}
-        </div>
+        </nav>
 
         {/* Các hành động ở dưới cùng */}
-        <div className="p-2.5 border-t border-white/10 space-y-2 overflow-hidden">
+        <div className={`space-y-2 overflow-hidden border-t border-white/10 p-2.5 ${navigationVisibility}`}>
           {/* Nút Đăng xuất */}
           <button
             type="button"
             onClick={onLogout}
-            title={!isExpanded ? "Đăng xuất" : undefined}
-            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 text-xs sm:text-sm font-semibold transition-all duration-200 group overflow-hidden cursor-pointer"
+            className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold text-rose-300 transition-colors hover:bg-rose-500/10 active:bg-rose-500/20"
           >
-            <span className="flex-shrink-0 w-6 h-6 flex items-center justify-center group-hover:-translate-x-0.5 transition-transform">
-              <SignOutIcon size={18} className="text-rose-400" />
+            <span className="grid size-6 shrink-0 place-items-center">
+              <SignOutIcon size={18} />
             </span>
-            <span
-              className={`min-w-0 break-words leading-5 transition-all duration-300 ${
-                isExpanded
-                  ? "opacity-100 max-w-[180px] translate-x-0"
-                  : "opacity-0 max-w-0 -translate-x-2 pointer-events-none"
-              }`}
-            >
-              Đăng xuất
-            </span>
+            <span className="min-w-0 break-words leading-5">Đăng xuất</span>
           </button>
         </div>
       </aside>

@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { SidebarMobileToggle } from './CollapsibleSidebar';
+import { SidebarMobileToggle } from '@/components/common/CollapsibleSidebar';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Building2, UserRound } from 'lucide-react';
 import {

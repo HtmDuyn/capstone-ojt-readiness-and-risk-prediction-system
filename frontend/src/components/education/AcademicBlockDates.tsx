@@ -18,7 +18,7 @@ export function AcademicBlockDates({ label, block, semester, required, onChange 
       <span>{field === 'startDate' ? 'Ngày bắt đầu' : 'Ngày kết thúc'} {label} {required && <span aria-hidden="true" className="text-rose-600">*</span>}</span>
       <AcademicDateInput aria-label={`${field === 'startDate' ? 'Ngày bắt đầu' : 'Ngày kết thúc'} ${label}`} required={required} {...blockDateBounds(block, semester, field)}
         value={block?.[field] ?? ''} onValueChange={value => onChange(field, value)}
-        className={`${educationInputClass} block`} />
+        className={`${educationInputClass} block active:border-[var(--ojt-focus)]`} />
     </label>)}
   </div>;
 }

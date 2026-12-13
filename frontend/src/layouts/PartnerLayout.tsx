@@ -1,7 +1,7 @@
 import React, { Suspense } from "react";
 import { useLocation, useNavigate, Outlet } from "react-router-dom";
 import { useAuth } from "@/hooks/shared/useAuth";
-import { CollapsibleSidebar } from "@/components/partner/CollapsibleSidebar";
+import { CollapsibleSidebar } from "@/components/common/CollapsibleSidebar";
 import { useSidebar } from "@/hooks/shared/useSidebar";
 import { PartnerHeader, type PartnerHeaderUserSummary } from "@/components/partner/PartnerHeader";
 import { Footer } from "@/components/common/Footer";
@@ -62,7 +62,7 @@ export const PartnerLayout: React.FC<PartnerLayoutProps> = ({
         />
 
         {/* Khu vực nội dung chính */}
-        <div className={`relative z-10 flex min-h-screen min-w-0 flex-1 flex-col ${sidebar.desktopOpen ? 'lg:pl-[260px]' : 'lg:pl-14'}`}>
+        <div inert={sidebar.isOpenMobile || undefined} className={`relative z-10 flex min-h-screen min-w-0 flex-1 flex-col transition-[padding-left] duration-300 ease-in-out motion-reduce:transition-none ${sidebar.desktopOpen ? 'lg:pl-[260px]' : 'lg:pl-14'}`}>
           {/* Header trên cùng */}
           <PartnerHeader
             user={resolvedUserSummary}

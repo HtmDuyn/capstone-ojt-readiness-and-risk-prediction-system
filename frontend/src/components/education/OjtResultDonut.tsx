@@ -20,7 +20,7 @@ export function OjtResultDonut({ groups }: { groups: OjtResultGroup[] }) {
     </DonutChart>
     <div className="w-full max-w-56 space-y-3">
       {groups.map(group => <div key={group.label} className="flex items-start gap-2.5 text-xs">
-        <span className={`mt-1 h-2.5 w-2.5 shrink-0 rounded-full ${group.dotClass}`} aria-hidden="true" />
+        <span className={`mt-1.5 h-2 w-3 shrink-0 rounded-sm ${group.dotClass}`} aria-hidden="true" />
         <div className="min-w-0">
           <p className="font-medium leading-5 text-slate-600">{group.label}</p>
           <p className="text-base font-bold leading-6 text-slate-800">{group.count.toLocaleString('vi-VN')} sinh viên</p>

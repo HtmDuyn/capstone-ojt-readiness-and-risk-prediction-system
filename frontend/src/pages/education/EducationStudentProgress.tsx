@@ -453,7 +453,7 @@ const EducationStudentProgress: React.FC = () => {
 
                     <div className="h-3 overflow-hidden rounded-full bg-slate-100">
                       <div
-                        className="h-full rounded-full bg-orange-500 transition-all"
+                        className="h-full rounded-full bg-orange-500"
                         style={{
                           width: `${completedPercentage}%`,
                         }}

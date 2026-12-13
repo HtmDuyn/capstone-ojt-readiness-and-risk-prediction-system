@@ -9,6 +9,7 @@ import {
 import type { NavItem } from '@/types/common.types';
 
 interface SidebarProps {
+  id?: string;
   navItems: NavItem[];
   title?: string;
   subtitle?: string;
@@ -19,6 +20,7 @@ interface SidebarProps {
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
+  id,
   navItems,
   title = 'FPT University',
   subtitle = 'Hệ thống quản lý',
@@ -46,6 +48,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       {/* Container của Sidebar với Tương tác Hover Mở rộng / Thu gọn mượt mà */}
       <aside
+        id={id}
         className={`peer fixed top-0 bottom-0 left-0 z-50 flex flex-col bg-[#111827] text-slate-300 shadow-2xl transition-all duration-300 ease-in-out lg:translate-x-0 ${isOpenMobile
           ? 'translate-x-0 w-[260px]'
           : 'translate-x-0 w-[260px]'
