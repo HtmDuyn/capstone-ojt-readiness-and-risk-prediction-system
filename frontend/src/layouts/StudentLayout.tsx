@@ -12,7 +12,6 @@ import { FirstPasswordChangePage } from '@/pages/auth/FirstPasswordChangePage';
 import { useStudentResource } from '@/hooks/student/useStudentResource';
 import { getStudentNotifications } from '@/services/studentService';
 import { studentToastContainerId } from '@/utils/student/studentToast';
-import '@/components/student/student-workspace.css';
 
 function StudentShell() {
   const { user, logout } = useAuth();
@@ -37,6 +36,7 @@ function StudentShell() {
   const profile = portal.profile;
   const handleLogout = () => { logout(); navigate('/login'); };
   return <div className="student-shell" data-sidebar-expanded={sidebar.desktopOpen}>
+    <div className="app-background" aria-hidden="true" />
     <StudentNavigation items={navItems} sidebar={sidebar} onLogout={handleLogout} />
     <div className="student-workspace" inert={sidebar.isOpenMobile || undefined}>
       <StudentHeader user={{

@@ -679,6 +679,10 @@ body {
     #f7f9ff;
 }
 
+.student-shell > .app-background {
+  z-index: -1;
+}
+
 .login-bubble {
   position: absolute;
   width: var(--bubble-size);
@@ -1732,4 +1736,240 @@ dialog.enterprise-dialog > .enterprise-dialog__frame { max-height: inherit; }
 @media (prefers-reduced-motion: reduce) {
   .enterprise-dialog__button:not(:disabled):active { transform: none; }
   .enterprise-dialog .animate-spin { animation: none; }
+}
+
+@layer components {
+  .student-shell {
+    --student-font: Inter, 'Segoe UI', system-ui, sans-serif;
+    --student-paper: #f7f9ff;
+    --student-surface: #fff;
+    --student-subtle: #f0f3f7;
+    --student-ink: #182336;
+    --student-muted: #4a5a70;
+    --student-line: #d9e1eb;
+    --student-accent: #a93910;
+    --student-accent-hover: #8d2d0c;
+    --student-accent-soft: #fff1e7;
+    --student-focus: #174c91;
+    --student-danger: #a11633;
+    --student-overlay: rgb(16 24 40 / 52%);
+    --student-nav-surface: #111827;
+    --student-space-1: 0.25rem;
+    --student-space-2: 0.5rem;
+    --student-space-3: 0.75rem;
+    --student-space-4: 1rem;
+    --student-space-5: 1.25rem;
+    --student-space-6: 1.5rem;
+    --student-space-8: 2rem;
+    --student-panel-radius: 0.875rem;
+    --student-control-radius: 0.625rem;
+    --student-sidebar-expanded: 260px;
+    --student-sidebar-collapsed: 3.5rem;
+    --student-content-width: 90rem;
+    --student-control-height: 2.75rem;
+    --student-header-height: 3.75rem;
+    --student-duration: 150ms;
+    --ojt-ink: var(--student-nav-surface);
+    --ojt-surface: var(--student-surface);
+    @apply isolate min-h-dvh bg-[var(--student-paper)] text-[#182336];
+  }
+
+  html:has(.student-shell),
+  body:has(.student-shell) {
+    @apply overflow-x-clip;
+  }
+
+  .student-workspace {
+    @apply flex min-h-dvh min-w-0 flex-col;
+  }
+
+  .student-main {
+    @apply mx-auto flex w-full max-w-[90rem] flex-1 flex-col gap-5 p-4;
+  }
+
+  .student-main > footer {
+    @apply mt-auto;
+  }
+
+  .student-topbar {
+    @apply sticky top-0 z-30 flex min-h-[3.75rem] items-center justify-between gap-3 border-b border-[#d9e1eb] bg-white px-4 py-2;
+  }
+
+  .student-workspace :is(button, a, input, textarea, select, summary, [tabindex]):focus-visible,
+  body:has(.student-shell) > dialog :is(button, a, input, textarea, select, summary, [tabindex]):focus-visible {
+    @apply outline outline-2 outline-offset-2 outline-[#174c91] transition-none;
+  }
+
+  .student-shell :is(h1, h2, h3),
+  body:has(.student-shell) > dialog :is(h2, h3) {
+    @apply min-w-0 break-words text-[#182336];
+  }
+
+  .student-shell :is(a, button),
+  body:has(.student-shell) > dialog :is(a, button) {
+    @apply scroll-mt-[3.75rem];
+  }
+
+  .student-panel {
+    @apply min-w-0 rounded-[0.875rem] border border-[#d9e1eb] bg-white;
+  }
+
+  .student-profile-facts {
+    @apply grid grid-cols-2 gap-2;
+  }
+
+  .student-profile-facts > :nth-child(3) {
+    @apply col-span-full;
+  }
+
+  .student-shell .student-page-banner h1 {
+    @apply text-inherit;
+  }
+
+  .student-panel-subtle {
+    @apply rounded-[0.625rem] bg-[#f0f3f7];
+  }
+
+  .student-panel-warm {
+    @apply rounded-[0.625rem] bg-[#fff1e7];
+  }
+
+  .student-section-divider {
+    @apply border-t border-[#d9e1eb];
+  }
+
+  .student-muted {
+    @apply text-[#4a5a70];
+  }
+
+  .student-primary {
+    @apply min-h-11 rounded-[0.625rem] bg-[#a93910] px-4 py-2 font-[650] text-white;
+  }
+
+  .student-primary:not(:disabled):is(:hover, :active) {
+    @apply bg-[#8d2d0c];
+  }
+
+  .student-primary:disabled {
+    @apply cursor-not-allowed opacity-[0.55];
+  }
+
+  .student-secondary {
+    @apply min-h-11 rounded-[0.625rem] border border-[#d9e1eb] px-4 py-2 font-semibold text-[#182336];
+  }
+
+  .student-secondary:hover {
+    @apply bg-[#f0f3f7];
+  }
+
+  .student-tabs {
+    @apply flex flex-wrap gap-1 border-b border-[#d9e1eb];
+  }
+
+  .student-tabs [role='tab'] {
+    @apply min-h-11 rounded-t-[0.625rem] border-b-2 border-transparent px-3 py-2 text-start font-semibold text-[#4a5a70];
+  }
+
+  .student-tabs [role='tab']:hover {
+    @apply bg-[#f0f3f7];
+  }
+
+  .student-tabs [role='tab'][aria-selected='true'] {
+    @apply border-[#a93910] text-[#a93910];
+  }
+
+  .student-dashboard-next {
+    @apply flex flex-wrap items-center justify-between gap-4 p-4;
+  }
+
+  .student-dashboard-next p {
+    @apply mt-1 text-[#4a5a70];
+  }
+
+  body:has(.student-shell) > dialog {
+    @apply rounded-[0.875rem] border border-[#d9e1eb] bg-white text-[#182336];
+  }
+
+  body:has(.student-shell) > dialog::backdrop {
+    @apply bg-[rgb(16_24_40_/_52%)];
+  }
+
+  @media (max-width: 767px) {
+    .student-shell [role='region']:has(.student-responsive-table) {
+      @apply max-h-none overflow-visible;
+    }
+
+    .student-responsive-table {
+      @apply block min-w-0;
+    }
+
+    .student-responsive-table thead,
+    .student-responsive-table tbody td:first-child {
+      @apply absolute h-px w-px overflow-clip whitespace-nowrap [clip-path:inset(50%)];
+    }
+
+    .student-responsive-table tbody {
+      @apply block;
+    }
+
+    .student-responsive-table tbody tr {
+      @apply grid grid-cols-2 gap-x-3 gap-y-2 border-[#d9e1eb] py-3;
+    }
+
+    .student-responsive-table tbody td {
+      @apply min-w-0 p-0 whitespace-normal break-words;
+    }
+
+    .student-responsive-table tbody td:nth-child(2),
+    .student-grades-table tbody td:nth-child(3) {
+      @apply col-span-full;
+    }
+
+    .student-responsive-table tbody td[data-label] {
+      @apply order-2;
+    }
+
+    .student-grades-table tbody td:is(:nth-child(7), :nth-child(8)) {
+      @apply order-1;
+    }
+
+    .student-responsive-table td[data-label]::before {
+      @apply block text-xs font-medium text-[#4a5a70] content-[attr(data-label)];
+    }
+  }
+
+  @media (min-width: 640px) {
+    .student-main {
+      @apply p-6;
+    }
+
+    .student-topbar {
+      @apply px-6;
+    }
+
+    .student-profile-facts {
+      @apply grid-cols-3;
+    }
+
+    .student-profile-facts > :nth-child(3) {
+      @apply col-auto;
+    }
+  }
+
+  @media (min-width: 64rem) {
+    .student-workspace {
+      @apply ms-14;
+    }
+
+    .student-shell[data-sidebar-expanded='true'] .student-workspace {
+      @apply ms-[260px];
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .student-shell *,
+    body:has(.student-shell) > dialog * {
+      @apply !animate-none !transition-none;
+    }
+  }
 }

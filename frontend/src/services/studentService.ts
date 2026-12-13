@@ -519,7 +519,10 @@ export interface RiskAssessment {
     items:{courseId:number;courseCode:string|null;name:string|null;requirementId?:number;credits?:number|null;recommendedSemester:number;priority:number;action:string;stage:string;
       canPlan:boolean;explanation:string;isAlternative:boolean;earliestPeriodId?:number|null;earliestSemester?:number|null;feasibility?:string;
       dependentCourses?:{courseId:number;courseCode:string|null;name:string|null;unlocksAfterPassing:boolean;mandatory:boolean}[];
-      prerequisites:{satisfied:boolean;remainingRequired:number;courses:{courseId:number;courseCode:string|null;passed:boolean}[]}[];}[]};
+      prerequisiteText?:string|null;
+      prerequisites:{groupCode?:string|null;satisfied:boolean;remainingRequired:number;minimumPassed?:number;passedCount?:number;
+        referenceCourses?:{courseCode:string;name:string|null}[];
+        courses:{courseId:number;courseCode:string|null;name?:string|null;passed:boolean}[]}[];}[]};
 }
 export async function getOjtRiskAssessment(signal:AbortSignal):Promise<RiskAssessment>{
   return studentGet<RiskAssessment>('/students/me/ojt-risk-assessment', signal);

@@ -64,7 +64,7 @@ export function TaskSubmissionsDialog({ taskId, name, assignedByName, initialCon
       </form>}
       {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
       <div className="space-y-3 border-t border-slate-100 pt-4">
-        <TaskSubmissionHistory key={`${taskId}:${historyRevision}`} taskId={taskId} load={load} />
+        <TaskSubmissionHistory key={`${taskId}:${historyRevision}`} taskId={taskId} load={load} showRefreshButton={false} />
       </div>
     </div>
   </StudentDialog>;
