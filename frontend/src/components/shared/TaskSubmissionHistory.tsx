@@ -5,10 +5,11 @@ import { dateText, Empty, Pagination, ResourceState } from '@/components/student
 import { downloadTaskSubmissionAttachment } from '@/services/taskSubmissionService';
 import type { Page, TaskSubmission } from '@/types/student/portal';
 
-export function TaskSubmissionHistory({ taskId, load, emptyAttachmentMessage }: {
+export function TaskSubmissionHistory({ taskId, load, emptyAttachmentMessage, showRefreshButton = true }: {
   taskId: number;
   load: (page: number, signal: AbortSignal) => Promise<Page<TaskSubmission>>;
   emptyAttachmentMessage?: string;
+  showRefreshButton?: boolean;
 }) {
   const [page, setPage] = useState(1);
   const [downloading, setDownloading] = useState<number | null>(null);
@@ -27,7 +28,7 @@ export function TaskSubmissionHistory({ taskId, load, emptyAttachmentMessage }: 
   return <div className="min-w-0 space-y-3 text-sm">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h3 className="font-semibold text-slate-800">Lịch sử nộp bài{history.data ? ` (${history.data.total})` : ''}</h3>
-      <button type="button" disabled={history.pending} onClick={history.reload} className="rounded-lg px-2 py-1 text-xs font-medium text-orange-700 hover:bg-orange-50 disabled:opacity-50">Cập nhật bài nộp</button>
+      {showRefreshButton && <button type="button" disabled={history.pending} onClick={history.reload} className="rounded-lg px-2 py-1 text-xs font-medium text-orange-700 hover:bg-orange-50 disabled:opacity-50">Cập nhật bài nộp</button>}
     </div>
     <ResourceState loading={history.loading} error={history.error} retry={history.reload} />
     {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
