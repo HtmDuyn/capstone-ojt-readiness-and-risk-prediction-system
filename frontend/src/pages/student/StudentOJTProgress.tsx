@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   AlertTriangle,
   CalendarDays,
@@ -7,7 +7,6 @@ import {
   Clock3,
   CheckCircle2,
   FileText,
-  RefreshCw,
   Search,
   Send,
   Upload,
@@ -60,7 +59,11 @@ function deadlineNotice(task: Task) {
   return null;
 }
 
-function ProgressContent({ semesterId }: { semesterId?: number }) {
+function ProgressContent({ semesterId, semesterFilter, portalStatus }: {
+  semesterId?: number;
+  semesterFilter: ReactNode;
+  portalStatus: ReactNode;
+}) {
   const { profile, revision } = useStudentPortal();
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
@@ -109,6 +112,9 @@ function ProgressContent({ semesterId }: { semesterId?: number }) {
           <span className="min-w-0"><span className="block text-xs font-medium text-slate-500">{item.label}</span><span className="mt-0.5 block text-xl font-bold tabular-nums text-slate-900">{item.value}</span></span>
         </div>)}
       </section>
+
+      {semesterFilter}
+      {portalStatus}
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(17rem,0.86fr)_minmax(0,1.14fr)]">
         <section className="student-panel flex flex-col lg:min-h-[30rem]" aria-label="Danh sách nhiệm vụ">
@@ -203,7 +209,7 @@ function ProgressContent({ semesterId }: { semesterId?: number }) {
           )}
 
           <div className="mt-auto border-t border-slate-100 px-4 py-3">
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center">
               <Pagination
                 page={page}
                 total={taskPage.total}
@@ -211,14 +217,6 @@ function ProgressContent({ semesterId }: { semesterId?: number }) {
                 onChange={setPage}
                 disabled={tasks.loading}
               />
-              <button
-                type="button"
-                disabled={tasks.loading}
-                onClick={tasks.reload}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <RefreshCw size={15} /> Cập nhật
-              </button>
             </div>
             <p className="mt-2 text-xs leading-relaxed text-slate-500">Danh sách tự cập nhật khi bạn quay lại trang.</p>
           </div>
@@ -332,26 +330,41 @@ export default function StudentOJTProgress() {
         title="Nhiệm vụ thực tập"
         description="Theo dõi yêu cầu, hạn nộp và bài nộp cho các nhiệm vụ OJT."
         badge={null}
-        extra={
-          <div className="flex items-center gap-3">
-            <span className="shrink-0 text-sm font-medium text-slate-600">Đợt OJT</span>
-            <select aria-label="Đợt OJT" value={semesterId??''} onChange={event=>setSemesterId(Number(event.target.value)||undefined)} className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800">
-              <option value="">Tất cả kỳ OJT</option>
-              {Array.from(semesters,([id,name])=><option key={id} value={id}>{name}</option>)}
-            </select>
-          </div>
-        }
       />
 
-      <ResourceState loading={portal.loading} refreshing={portal.refreshing} error={portal.error} retry={portal.refresh} />
-      {portal.warnings.map(warning => (
-        <div key={warning} role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
-          {warning}{' '}
-          <button type="button" className="underline" onClick={portal.refresh}>Thử lại</button>
-        </div>
-      ))}
-      {!portal.loading && !portal.error && portal.profile && (
-        <ProgressContent key={semesterId??'all'} semesterId={semesterId} />
+      {!portal.loading && !portal.error && portal.profile ? (
+        <ProgressContent
+          key={semesterId??'all'}
+          semesterId={semesterId}
+          semesterFilter={
+            <div className="student-panel flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <label htmlFor="ojt-semester-filter" className="text-sm font-medium text-slate-600">Đợt OJT</label>
+              <select id="ojt-semester-filter" value={semesterId ?? ''} onChange={event => setSemesterId(Number(event.target.value) || undefined)} className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 sm:w-auto">
+                <option value="">Tất cả kỳ OJT</option>
+                {Array.from(semesters, ([id, name]) => <option key={id} value={id}>{name}</option>)}
+              </select>
+            </div>
+          }
+          portalStatus={<>
+            <ResourceState loading={portal.loading} refreshing={portal.refreshing} error={portal.error} retry={portal.refresh} />
+            {portal.warnings.map(warning => (
+              <div key={warning} role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
+                {warning}{' '}
+                <button type="button" className="underline" onClick={portal.refresh}>Thử lại</button>
+              </div>
+            ))}
+          </>}
+        />
+      ) : (
+        <>
+          <ResourceState loading={portal.loading} refreshing={portal.refreshing} error={portal.error} retry={portal.refresh} />
+          {portal.warnings.map(warning => (
+            <div key={warning} role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
+              {warning}{' '}
+              <button type="button" className="underline" onClick={portal.refresh}>Thử lại</button>
+            </div>
+          ))}
+        </>
       )}
     </div>
   );
