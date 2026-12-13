@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ChevronDown, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { FptLogoIcon, SignOutIcon } from '@/components/common/icons/AppIcons';
@@ -27,7 +27,7 @@ const matchesPath = (current: string, path: string) => !!path && (current === pa
 export function SidebarMobileToggle({ id, open, onOpen }: { id: string; open: boolean; onOpen: () => void }) {
   return <button id={`${id}-open-mobile`} type="button" onClick={onOpen}
     aria-label="Mở thanh điều hướng" aria-expanded={open} aria-controls={`${id}-navigation`} tabIndex={open ? -1 : undefined}
-    className={`inline-flex size-11 shrink-0 items-center justify-center rounded-lg bg-[var(--ojt-ink)] text-white hover:bg-slate-700 lg:hidden ${focusClass}`}>
+    className={`inline-flex size-11 shrink-0 items-center justify-center rounded-lg bg-[#111827] text-white hover:bg-slate-700 lg:hidden ${focusClass}`}>
     <PanelLeftOpen size={21} aria-hidden="true" />
   </button>;
 }
@@ -38,41 +38,79 @@ export function CollapsibleSidebar({
 }: SidebarProps) {
   const { pathname } = useLocation();
   const [expandedMenus, setExpandedMenus] = useState<Record<string, boolean>>({});
-  const desktop = () => window.matchMedia(desktopBreakpoint).matches;
+  const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && !window.matchMedia(desktopBreakpoint).matches);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const sidebarRef = useRef<HTMLElement>(null);
+  const mobileDrawerOpen = isMobile && isOpenMobile;
+  const navigationHidden = isMobile ? !isOpenMobile : !desktopOpen;
   const closeAfterNavigation = () => {
-    if (isOpenMobile && !desktop()) onCloseMobile();
+    if (mobileDrawerOpen) onCloseMobile();
   };
+
+  useEffect(() => {
+    const query = window.matchMedia(desktopBreakpoint);
+    const updateViewport = () => {
+      const mobile = !query.matches;
+      setIsMobile(mobile);
+      if (!mobile && isOpenMobile) onCloseMobile();
+    };
+    updateViewport();
+    query.addEventListener('change', updateViewport);
+    return () => query.removeEventListener('change', updateViewport);
+  }, [isOpenMobile, onCloseMobile]);
+
+  useEffect(() => {
+    if (!mobileDrawerOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const focusFrame = requestAnimationFrame(() => closeButtonRef.current?.focus({ preventScroll: true }));
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onCloseMobile();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const controls = Array.from(sidebarRef.current?.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], [tabindex="0"]') ?? [])
+        .filter(control => control.getClientRects().length > 0);
+      const first = controls[0];
+      const last = controls[controls.length - 1];
+      if (!first || !last) return;
+      if (event.shiftKey && (document.activeElement === first || !sidebarRef.current?.contains(document.activeElement))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (document.activeElement === last || !sidebarRef.current?.contains(document.activeElement))) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      cancelAnimationFrame(focusFrame);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [mobileDrawerOpen, onCloseMobile]);
 
   return (
     <>
-      {isOpenMobile && <div aria-hidden="true"
-        className="fixed inset-0 z-40 bg-slate-950/60 lg:hidden"
-        onClick={onCloseMobile} />}
+      <button type="button" tabIndex={-1} aria-hidden={!mobileDrawerOpen || undefined}
+        aria-label="Đóng thanh điều hướng" disabled={!mobileDrawerOpen} onClick={onCloseMobile}
+        className={`fixed inset-0 z-40 bg-slate-950/60 lg:hidden motion-safe:transition-opacity motion-safe:duration-300 motion-reduce:transition-none
+          ${mobileDrawerOpen ? 'opacity-100' : 'pointer-events-none opacity-0'}`} />
 
       <aside id={id}
-        className={`fixed inset-y-0 left-0 z-50 flex h-dvh w-[260px] max-w-[calc(100%-1rem)] flex-col overflow-hidden border-r border-white/10 bg-[var(--ojt-ink)] text-slate-300
-          motion-safe:transition-transform motion-safe:duration-200 lg:visible lg:max-w-none lg:translate-x-0
-          ${isOpenMobile ? 'visible translate-x-0' : 'invisible -translate-x-full'}
+        ref={sidebarRef}
+        role={mobileDrawerOpen ? 'dialog' : undefined}
+        aria-modal={mobileDrawerOpen || undefined}
+        aria-label="Điều hướng chính"
+        aria-hidden={isMobile && !isOpenMobile || undefined}
+        inert={isMobile && !isOpenMobile || undefined}
+        className={`fixed inset-y-0 left-0 z-50 flex h-dvh w-[260px] max-w-[calc(100%-1rem)] flex-col overflow-hidden border-r border-white/10 bg-[#111827] text-slate-300
+          motion-safe:transition-[width,transform] motion-safe:duration-300 motion-safe:ease-in-out motion-reduce:transition-none lg:max-w-none lg:translate-x-0 lg:pointer-events-auto
+          ${mobileDrawerOpen ? 'translate-x-0' : '-translate-x-full pointer-events-none'}
           ${desktopOpen ? 'lg:w-[260px]' : 'lg:w-14'}`}
-        onKeyDown={event => {
-          if (event.key === 'Escape') {
-            if (desktop()) {
-              if (desktopOpen) onCloseDesktop();
-            } else if (isOpenMobile) onCloseMobile();
-          }
-          if (event.key !== 'Tab' || !isOpenMobile || desktop()) return;
-          const controls = [...event.currentTarget.querySelectorAll<HTMLElement>('a[href], button')]
-            .filter(control => control.getClientRects().length > 0);
-          const first = controls[0];
-          const last = controls[controls.length - 1];
-          if (event.shiftKey && event.target === first) {
-            event.preventDefault();
-            last?.focus();
-          } else if (!event.shiftKey && event.target === last) {
-            event.preventDefault();
-            first?.focus();
-          }
-        }}>
+        >
 
         {!desktopOpen && <button id={`${id}-open-desktop`} type="button" onClick={onOpenDesktop}
           aria-label="Mở thanh điều hướng" aria-expanded={false} aria-controls={`${id}-navigation`}
@@ -80,7 +118,8 @@ export function CollapsibleSidebar({
           <PanelLeftOpen size={21} aria-hidden="true" />
         </button>}
 
-        <div id={`${id}-navigation`} className={`flex min-h-0 flex-1 flex-col ${desktopOpen ? '' : 'lg:hidden'}`}>
+        <div id={`${id}-navigation`} aria-hidden={navigationHidden || undefined} inert={navigationHidden || undefined}
+          className={`flex min-h-0 flex-1 flex-col ${desktopOpen ? '' : 'lg:hidden'}`}>
           <div className="flex min-h-[73px] shrink-0 items-center justify-between gap-2 border-b border-white/10 px-3 py-3">
             <Link to={homePath} onClick={closeAfterNavigation}
               className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-lg ${focusClass}`}>
@@ -92,7 +131,7 @@ export function CollapsibleSidebar({
                 <span className="mt-0.5 block text-[11px] leading-tight text-slate-300">{subtitle}</span>
               </span>
             </Link>
-            <button id={`${id}-close-mobile`} type="button" onClick={onCloseMobile}
+            <button ref={closeButtonRef} id={`${id}-close-mobile`} type="button" onClick={onCloseMobile}
               aria-label="Đóng thanh điều hướng" aria-expanded={true} aria-controls={`${id}-navigation`}
               className={`inline-flex lg:hidden ${toggleClass}`}>
               <PanelLeftClose size={21} aria-hidden="true" />
