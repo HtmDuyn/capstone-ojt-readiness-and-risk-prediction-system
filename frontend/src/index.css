@@ -4,6 +4,224 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Hallmark · v2.0.0 · redesign: full · shape: app screen · genre: modern-minimal · theme: existing OJT workspace · signature: OJT eligibility across cohorts */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V3 · the shared shell establishes continuity, and the compact scope toolbar leaves room for the OJT results */
+/* Hallmark · dropped "TRUNG TÂM QUẢN LÝ ĐÀO TẠO" · redundant with the department label and page heading */
+@layer base {
+  :root {
+    --education-page-bg: #f7f9ff;
+    --education-quiet: #f8fafc;
+    --education-rule: #e2e8f0;
+    --education-field-line: #77869a;
+    --education-placeholder: color-mix(in srgb, var(--ojt-muted) 86%, var(--ojt-surface));
+    --education-dialog-scrim: rgb(2 6 23 / 0.55);
+    --education-chart-eligible: #10b981;
+    --education-chart-ineligible: #fb7185;
+    --education-banner-base: #111a35;
+    --education-banner-cool: #23485b;
+    --education-banner-warm: #3c3178;
+    --education-banner-text: #f3e8ff;
+    --education-banner-badge: rgb(255 255 255 / 0.07);
+    --education-banner-badge-line: rgb(165 180 252 / 0.25);
+    --education-panel-shadow: 0 4px 6px -5px rgb(15 23 42 / 0.08), 0 12px 32px -24px rgb(15 23 42 / 0.18);
+  }
+}
+
+@layer components {
+  html:has(.education-app-shell),
+  body:has(.education-app-shell) {
+    @apply overflow-x-clip;
+  }
+
+  .education-app-shell {
+    @apply bg-[var(--education-page-bg)] text-[var(--ojt-ink)];
+  }
+
+  .education-app-shell .education-shell-content > header {
+    @apply min-h-[60px] border-white/60 bg-white/70 py-2 backdrop-blur-xl;
+  }
+
+  .education-workspace > footer button {
+    @apply min-h-11;
+  }
+
+  .education-app-shell .education-workspace .enterprise-hero.recruitment-hero {
+    --ojt-banner-text: var(--education-banner-text);
+    --ojt-banner-badge: var(--education-banner-badge);
+    --ojt-banner-badge-line: var(--education-banner-badge-line);
+    @apply animate-none bg-[var(--education-banner-base)];
+    background-image:
+      radial-gradient(ellipse at 95% 10%, var(--education-banner-cool) 0%, transparent 55%),
+      radial-gradient(ellipse at 8% 100%, var(--education-banner-warm) 0%, transparent 60%);
+  }
+
+  .education-workspace .enterprise-hero h1 {
+    @apply min-w-0 text-balance break-words;
+  }
+
+  .education-banner-flow {
+    @apply mt-3 flex flex-wrap gap-x-4 gap-y-2 text-[0.75rem] text-[var(--ojt-banner-text)];
+  }
+
+  .education-banner-flow > li {
+    @apply inline-flex items-center gap-2;
+  }
+
+  .education-panel,
+  .education-dialog {
+    @apply rounded-xl border border-[var(--education-rule)] bg-[var(--ojt-surface)];
+  }
+
+  .education-panel {
+    @apply border-slate-200/80;
+    box-shadow: var(--education-panel-shadow);
+  }
+
+  .education-section-header {
+    @apply border-b border-slate-100 bg-gradient-to-r from-orange-50/50 via-white to-white;
+  }
+
+  .education-dialog-header {
+    @apply border-b border-slate-100 bg-gradient-to-r from-orange-50/70 via-white to-white;
+  }
+
+  .education-filter,
+  .education-dashboard-scope {
+    @apply bg-gradient-to-br from-orange-50/70 via-white to-white;
+  }
+
+  .education-filter {
+    @apply ring-1 ring-inset ring-orange-100/80;
+  }
+
+  .education-table-head {
+    @apply border-b border-slate-200/90 bg-[var(--education-quiet)] text-slate-600;
+  }
+
+  .education-form-section {
+    @apply border-slate-200/80 bg-slate-50/50;
+  }
+
+  .education-dialog-footer {
+    @apply border-slate-100 bg-slate-50/70;
+  }
+
+  .education-pagination {
+    @apply border-slate-200/80 bg-slate-50/70;
+  }
+
+  .education-table-row {
+    @apply border-b border-slate-100 even:bg-slate-50/40 hover:bg-orange-50/50 focus-within:bg-orange-50/50;
+  }
+
+  .education-input,
+  .education-secondary-button {
+    @apply bg-[var(--ojt-surface)];
+  }
+
+  .education-input {
+    @apply border border-[var(--education-field-line)] text-slate-700;
+  }
+
+  .education-input::placeholder {
+    @apply text-[var(--education-placeholder)];
+  }
+
+  .education-input:disabled {
+    @apply bg-[var(--education-quiet)];
+  }
+
+  .education-primary-button {
+    @apply bg-orange-700 text-white;
+  }
+
+  .education-primary-button:not(:disabled):is(:hover, :active) {
+    @apply bg-orange-800;
+  }
+
+  .education-secondary-button {
+    @apply border border-[var(--education-rule)] text-slate-600;
+  }
+
+  .education-secondary-button:is(:hover, :active):not(:disabled) {
+    @apply border-orange-200 bg-orange-50 text-orange-700;
+  }
+
+  .education-table-action {
+    @apply border-orange-100 bg-orange-50/70 text-orange-700;
+  }
+
+  .education-table-action:is(:hover, :active):not(:disabled) {
+    @apply bg-orange-100;
+  }
+
+  .education-tab {
+    @apply -mb-px min-h-11 shrink-0 whitespace-nowrap border-b-2 border-transparent text-xs font-semibold text-[var(--ojt-muted)] transition-colors sm:text-sm;
+  }
+
+  .education-tab:is(:hover, :active, [aria-selected='true']) {
+    @apply text-[var(--ojt-ink)];
+  }
+
+  .education-tab[aria-selected='true'] {
+    @apply border-orange-600;
+  }
+
+  .education-dialog-backdrop {
+    @apply bg-[var(--education-dialog-scrim)];
+  }
+
+  .education-dialog {
+    @apply text-slate-800 shadow-2xl shadow-slate-950/20;
+  }
+
+  .education-stat {
+    @apply bg-gradient-to-br via-white to-white text-slate-900;
+  }
+
+  .education-stat[data-tone='orange'] { @apply from-orange-50/80; }
+  .education-stat[data-tone='blue'] { @apply from-blue-50/80; }
+  .education-stat[data-tone='emerald'] { @apply from-emerald-50/80; }
+  .education-stat[data-tone='rose'] { @apply from-rose-50/80; }
+  .education-stat[data-tone='amber'] { @apply from-amber-50/80; }
+  .education-stat[data-tone='slate'] { @apply from-slate-50; }
+
+  .education-stat[data-tone='orange'] .education-stat-icon { @apply text-orange-600; }
+  .education-stat[data-tone='blue'] .education-stat-icon { @apply text-blue-600; }
+  .education-stat[data-tone='emerald'] .education-stat-icon { @apply text-emerald-600; }
+  .education-stat[data-tone='rose'] .education-stat-icon { @apply text-rose-600; }
+  .education-stat[data-tone='amber'] .education-stat-icon { @apply text-amber-700; }
+  .education-stat[data-tone='slate'] .education-stat-icon { @apply text-slate-600; }
+
+  .education-section-heading {
+    @apply min-w-0 text-balance break-words;
+  }
+
+  .education-sidebar {
+    @apply bg-[var(--ojt-ink)];
+  }
+
+  .education-sidebar [aria-current='page'] {
+    @apply bg-orange-700 text-white;
+  }
+
+  .education-app-shell :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible,
+  .education-dialog :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    @apply outline outline-2 outline-offset-2 outline-orange-700;
+  }
+
+  .education-sidebar :is(a, button):focus-visible {
+    @apply -outline-offset-2 outline-[var(--ojt-banner-text)];
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .education-app-shell *,
+    .education-dialog * {
+      @apply animate-none transition-none;
+    }
+  }
+}
+
 @layer base {
   :root {
     --background: 0 0% 100%;

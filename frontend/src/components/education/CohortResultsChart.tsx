@@ -3,8 +3,8 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/
 import { useReducedMotion } from '@/hooks/shared/useReducedMotion';
 
 const config = {
-  eligible: { label: 'Đủ điều kiện', color: '#10b981' },
-  ineligible: { label: 'Chưa đủ điều kiện', color: '#fb7185' },
+  eligible: { label: 'Đủ điều kiện', color: 'var(--education-chart-eligible)' },
+  ineligible: { label: 'Chưa đủ điều kiện', color: 'var(--education-chart-ineligible)' },
 };
 interface CohortResult {
   label: string;

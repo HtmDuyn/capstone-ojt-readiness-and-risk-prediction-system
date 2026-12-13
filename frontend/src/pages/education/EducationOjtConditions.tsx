@@ -64,7 +64,7 @@ const EducationOjtConditions: React.FC = () => {
 
     <section className={educationPanelClass}>
       <div className={`${educationSectionHeaderClass} flex flex-wrap items-center justify-between gap-5`}>
-        <div className="flex min-w-0 items-start gap-3"><span className="grid size-11 shrink-0 place-items-center rounded-xl bg-orange-50 text-orange-600"><ShieldCheck size={21}/></span><div><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Xét theo hồ sơ từng sinh viên</p><h2 className="mt-1 font-bold text-slate-900">Ngưỡng lấy theo khung chương trình đang học</h2><p className="mt-1 text-xs text-slate-500">Tín chỉ loại trừ GDTC, GDQP-AN và học phần nhạc cụ.</p></div></div>
+        <div className="flex min-w-0 items-start gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-lg bg-orange-50 text-orange-700"><ShieldCheck size={20} aria-hidden="true" /></span><div className="min-w-0"><h2 className="break-words font-semibold text-slate-900">Ngưỡng lấy theo khung chương trình đang học</h2><p className="mt-1 text-xs leading-5 text-slate-500">Xét theo hồ sơ từng sinh viên. Tín chỉ loại trừ GDTC, GDQP-AN và học phần nhạc cụ.</p></div></div>
         <div className="flex w-full flex-wrap items-center gap-2 sm:ml-auto sm:w-auto"><Link to="/education/ojt-policy" className={`${educationSecondaryButtonClass} w-full sm:w-auto`}>Xem ngưỡng các khung</Link><button type="button" onClick={() => void runAll()} disabled={loading || busy || selectionLocked} className={`${educationPrimaryButtonClass} w-full sm:w-auto`}><CheckCircle2 size={17}/>{busy ? 'Đang xét…' : 'Xét toàn bộ'}</button></div>
       </div>
       {(error || failedSources.length > 0 || creditFailures.length > 0 || hasStaleResults || (sortingCredits && loadingCredits)) && <div className={`${educationPanelBodyClass} space-y-2`}>
@@ -126,7 +126,7 @@ const EducationOjtConditions: React.FC = () => {
     {detailTarget && <EducationDialogPortal><div className={educationDialogBackdropClass} onMouseDown={event => { if (event.target === event.currentTarget) setDetailStudentId(null); }}>
       <div role="dialog" aria-modal="true" aria-labelledby="ojt-detail-title" className={`${educationDialogPanelClass} max-w-3xl`}>
         <header className={educationDialogHeaderClass}>
-          <div className="min-w-0"><p className="text-xs font-semibold text-orange-700">Phòng Đào tạo · Xét OJT</p><h2 id="ojt-detail-title" className={`${educationDialogTitleClass} mt-1`}>Chi tiết sinh viên</h2><p className="mt-1 break-words text-sm leading-5 text-slate-500">{detailTarget.student.studentCode} · {detailTarget.student.fullName}</p></div>
+          <div className="min-w-0"><h2 id="ojt-detail-title" className={educationDialogTitleClass}>Chi tiết sinh viên</h2><p className="mt-1 break-words text-sm leading-5 text-slate-500">{detailTarget.student.fullName} ({detailTarget.student.studentCode})</p><p className="mt-1 text-xs text-slate-500">Xét OJT tại Phòng Đào tạo</p></div>
           <button type="button" aria-label="Đóng chi tiết" onClick={() => setDetailStudentId(null)} className={educationDialogCloseClass}><X size={19} /></button>
         </header>
         <div className={`${educationDialogBodyClass} space-y-5`}>

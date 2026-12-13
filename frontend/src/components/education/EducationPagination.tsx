@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { educationInputClass } from '@/utils/education/educationWorkspaceUi';
 
 export interface EducationPaginationProps {
   page: number;
@@ -17,8 +18,8 @@ export interface EducationPaginationProps {
   ariaLabel?: string;
 }
 
-const navigationButtonClass = 'size-11 shrink-0 items-center justify-center rounded-xl border text-sm font-semibold tabular-nums transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 disabled:cursor-not-allowed disabled:opacity-50';
-const inactiveButtonClass = 'border-slate-200 bg-white text-slate-600 shadow-sm shadow-slate-100/60 hover:border-orange-200 hover:bg-orange-50 hover:text-orange-700';
+const navigationButtonClass = 'size-11 shrink-0 items-center justify-center rounded-lg text-sm font-semibold tabular-nums transition-colors disabled:cursor-not-allowed disabled:opacity-50';
+const inactiveButtonClass = 'education-secondary-button';
 const formatCount = (value: number) => value.toLocaleString('vi-VN');
 
 export function EducationPagination({
@@ -57,15 +58,15 @@ export function EducationPagination({
   };
 
   return (
-    <div className="flex min-w-0 flex-wrap items-center justify-between gap-4 border-t border-slate-200/80 bg-slate-50/70 px-4 py-4 sm:px-5 xl:px-6">
-      <div className="min-w-0 space-y-1 text-xs leading-5 text-slate-500">
+    <div className="education-pagination flex min-w-0 flex-wrap items-center justify-between gap-3 border-t px-4 py-3 sm:px-5">
+      <div className="min-w-0 space-y-1 text-xs leading-5 text-[var(--ojt-muted)]">
         {(summary !== undefined || defaultSummary !== null) && <div aria-live="polite" aria-atomic="true">{summary !== undefined ? summary : defaultSummary}</div>}
         <p className="tabular-nums">Trang <span className="font-semibold text-slate-700">{formatCount(currentPage)}</span> / {formatCount(pages)}</p>
       </div>
 
       <div className="flex w-full min-w-0 flex-col items-center gap-3 sm:w-auto sm:flex-row sm:flex-wrap sm:justify-end">
         {pageSize !== undefined && pageSizeOptions?.length && onPageSizeChange ? (
-          <label htmlFor={pageSizeId} className="inline-flex max-w-full flex-wrap items-center justify-center gap-2 text-xs text-slate-500">
+          <label htmlFor={pageSizeId} className="inline-flex max-w-full flex-wrap items-center justify-center gap-2 text-xs text-[var(--ojt-muted)]">
             <span>{pageSizeLabel}</span>
             <select
               id={pageSizeId}
@@ -73,7 +74,7 @@ export function EducationPagination({
               value={pageSize}
               disabled={disabled}
               onChange={event => onPageSizeChange(Number(event.target.value))}
-              className="min-h-11 min-w-20 rounded-xl border border-slate-200 bg-white px-3 text-base font-semibold text-slate-700 shadow-sm outline-none transition hover:border-slate-300 focus:border-orange-400 focus:ring-4 focus:ring-orange-100/70 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
+              className={`${educationInputClass} !w-auto min-w-20 font-semibold`}
             >
               {pageSizeOptions.map(size => <option key={size} value={size}>{formatCount(size)}</option>)}
             </select>
@@ -93,7 +94,7 @@ export function EducationPagination({
                 aria-current={number === currentPage ? 'page' : undefined}
                 disabled={disabled}
                 onClick={() => changePage(number)}
-                className={`${navigationButtonClass} ${number === currentPage ? 'inline-flex border-orange-700 bg-orange-700 text-white shadow-sm shadow-orange-900/10' : `${inactiveButtonClass} hidden lg:inline-flex`}`}
+                className={`${navigationButtonClass} ${number === currentPage ? 'education-primary-button inline-flex' : `${inactiveButtonClass} hidden lg:inline-flex`}`}
               >
                 {formatCount(number)}
               </button>

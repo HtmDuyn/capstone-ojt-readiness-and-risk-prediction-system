@@ -11,10 +11,31 @@ import type { AcademicCatalogs, ImportCommitResponse, ImportPreviewResponse, Stu
 import { STUDENT_STATUS_LABELS } from '@/utils/student/studentAcademicStatus';
 import { notifyEducation } from '@/utils/education/educationToast';
 import { friendlyErrorMessage } from '@/utils/shared/friendlyError';
+import { cn } from '@/utils/cn';
 import React from "react";
 import { Link } from 'react-router-dom';
 import { FileSpreadsheet, Download } from 'lucide-react';
 import { useRecruitmentFeedback } from '@/components/enterprise/RecruitmentNoticeDialog';
+
+const studentPreviewColumns = [
+  ['STT', 56],
+  ['Mã sinh viên', 160],
+  ['Họ tên', 208],
+  ['Email', 288],
+  ['Số điện thoại', 132],
+  ['Chương trình', 244],
+  ['Chuyên ngành', 128],
+  ['Trạng thái học vụ', 216],
+  ['Khóa', 88],
+  ['Nhóm', 76],
+  ['Kết quả học tập', 160],
+  ['Trạng thái kiểm tra', 152],
+  ['Chi tiết lỗi', 208],
+  ['Bỏ qua', 80],
+  ['Bảng điểm', 156],
+] as const;
+const studentPreviewWidth = studentPreviewColumns.reduce((width, [, columnWidth]) => width + columnWidth, 0);
+
 const EducationStudentImport: React.FC = () => {
   const feedback = useRecruitmentFeedback('education');
   const [activeTab, setActiveTab] = React.useState<'import' | 'students'>(() =>
@@ -206,9 +227,9 @@ const EducationStudentImport: React.FC = () => {
         badge="Phòng Đào tạo"
       />
       <div className={educationPanelClass}>
-        <div role="tablist" aria-label="Chức năng Import dữ liệu sinh viên" className="grid grid-cols-2 gap-3 border-b border-slate-200 px-4 sm:flex sm:gap-6 sm:px-5 xl:px-6">
-          <button type="button" role="tab" id="student-import-tab" aria-controls="student-import-panel" aria-selected={activeTab === 'import'} onClick={() => setActiveTab('import')} className={`-mb-px min-h-14 min-w-0 border-b-2 py-3 text-center text-xs leading-5 sm:shrink-0 sm:whitespace-nowrap sm:py-4 sm:text-left sm:text-sm transition-colors focus-visible:rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 ${activeTab === 'import' ? 'border-orange-600 font-semibold text-slate-900' : 'border-transparent font-medium text-slate-600 hover:text-slate-900'}`}>Nhập dữ liệu từ Excel</button>
-          <button type="button" role="tab" id="student-list-tab" aria-controls="student-list-panel" aria-selected={activeTab === 'students'} onClick={() => setActiveTab('students')} className={`-mb-px min-h-14 min-w-0 border-b-2 py-3 text-center text-xs leading-5 sm:shrink-0 sm:whitespace-nowrap sm:py-4 sm:text-left sm:text-sm transition-colors focus-visible:rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500 ${activeTab === 'students' ? 'border-orange-600 font-semibold text-slate-900' : 'border-transparent font-medium text-slate-600 hover:text-slate-900'}`}>Danh sách sinh viên</button>
+        <div role="tablist" aria-label="Chức năng Import dữ liệu sinh viên" className="flex flex-wrap gap-x-4 border-b border-[var(--education-rule)] px-3 sm:gap-x-6 sm:px-5">
+          <button type="button" role="tab" id="student-import-tab" aria-controls="student-import-panel" aria-selected={activeTab === 'import'} onClick={() => setActiveTab('import')} className="education-tab">Nhập dữ liệu từ Excel</button>
+          <button type="button" role="tab" id="student-list-tab" aria-controls="student-list-panel" aria-selected={activeTab === 'students'} onClick={() => setActiveTab('students')} className="education-tab">Danh sách sinh viên</button>
         </div>
       <div role="tabpanel" id="student-import-panel" aria-labelledby="student-import-tab" hidden={activeTab !== 'import'} className={activeTab !== 'import' ? 'hidden' : ''}>
       <section>
@@ -281,7 +302,7 @@ const EducationStudentImport: React.FC = () => {
               <h2 className="text-lg font-bold text-slate-900">Xem trước dữ liệu Import</h2>
               <p className="mt-1 break-words text-sm leading-6 text-slate-500">Kiểm tra danh sách từ {fileName}. Sinh viên bị bỏ qua cùng toàn bộ kết quả học tập của họ sẽ không được gửi để lưu.</p>
             </div>
-            <div className={`${educationFilterClass} grid gap-4 md:grid-cols-2`}>
+            <div className={`${educationFilterClass} grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-4`}>
             <label className={educationLabelClass}><span>Tìm sinh viên</span>
             <input
               aria-label="Tìm sinh viên trong tệp"
@@ -296,53 +317,41 @@ const EducationStudentImport: React.FC = () => {
               <option value="all">Tất cả</option><option value="valid">Hợp lệ</option><option value="error">Có lỗi</option><option value="skipped">Bị bỏ qua</option>
             </select>
             </label>
-            <label className="flex min-h-11 items-center gap-2.5 rounded-xl border border-orange-100/80 bg-white/70 px-3 text-sm text-slate-700 md:col-span-2"><input type="checkbox" className="size-4 shrink-0 accent-orange-600" checked={errorCount > 0 && errorRows.every(row => skipped.has(row.code))} disabled={!errorCount || !!busy} onChange={e => { const next = new Set(skipped); errorRows.forEach(row => e.target.checked ? next.add(row.code) : next.delete(row.code)); setSkipped(next); setPreview(null); setPreviewSignature(''); setError(''); }} />Bỏ qua tất cả dòng lỗi</label>
+            <label className="col-span-full flex min-h-11 min-w-0 items-center gap-2.5 rounded-xl border border-orange-100/80 bg-white/70 px-3 text-sm text-slate-700"><input type="checkbox" className="size-4 shrink-0 accent-orange-600" checked={errorCount > 0 && errorRows.every(row => skipped.has(row.code))} disabled={!errorCount || !!busy} onChange={e => { const next = new Set(skipped); errorRows.forEach(row => e.target.checked ? next.add(row.code) : next.delete(row.code)); setSkipped(next); setPreview(null); setPreviewSignature(''); setError(''); }} />Bỏ qua tất cả dòng lỗi</label>
             </div>
-            <p className="text-sm text-slate-500">Hiển thị {visible.length}/{rows.length} sinh viên trong tệp. Cuộn ngang để xem đầy đủ thông tin; mở bảng điểm ngay tại từng sinh viên.</p>
+            <p className="text-sm text-slate-600">Hiển thị {visible.length}/{rows.length} sinh viên trong tệp. Cuộn ngang để xem đầy đủ thông tin; mở bảng điểm ngay tại từng sinh viên.</p>
             <div className={`${educationTableScrollClass} max-h-[70dvh] w-full overflow-y-auto rounded-2xl border border-slate-200`} role="region" tabIndex={0} aria-label="Bảng xem trước sinh viên và bảng điểm">
               <div className="[container-type:inline-size]">
-                <table className={`${educationTableClass} min-w-[2200px]`}>
+                <table className={cn(educationTableClass, 'table-fixed text-slate-800')} style={{ minWidth: studentPreviewWidth }}>
+                  <colgroup>
+                    {studentPreviewColumns.map(([label, width]) => <col key={label} style={{ width }} />)}
+                  </colgroup>
                   <thead className={`${educationTableHeadClass} sticky top-0 z-10`}>
                     <tr>
-                      {[
-                        "STT",
-                        "Mã sinh viên",
-                        "Họ tên",
-                        "Email",
-                        "Số điện thoại",
-                        "Chương trình",
-                        "Chuyên ngành",
-                        "Trạng thái học vụ",
-                        "Khóa",
-                        "Nhóm",
-                        "Kết quả học tập",
-                        "Trạng thái kiểm tra",
-                        "Chi tiết lỗi",
-                        "Bỏ qua",
-                        "Bảng điểm",
-                      ].map((h) => (
-                        <th key={h} scope="col" className={`${educationTableHeaderCellClass} whitespace-nowrap`}>
+                      {studentPreviewColumns.map(([h]) => (
+                        <th key={h} scope="col" className={cn(educationTableHeaderCellClass, 'whitespace-nowrap text-slate-800', h === 'Chi tiết lỗi' && 'text-center')}>
                           {h}
                         </th>
                       ))}
                     </tr>
                   </thead>
                   <tbody>
-                    {visible.map((row) => (
+                    {visible.map((row) => {
+                      const program = catalogs?.programs.find(item => item.id === row.academic.programId);
+                      const programLabel = program?.label ?? `ID ${row.academic.programId}`;
+                      const issues = rowErrors(row);
+                      return (
                       <React.Fragment key={row.code}>
-                      <tr key={row.code} className={`${educationTableRowClass} ${rowErrors(row).length ? '!bg-red-50/70 hover:!bg-red-50' : ''} ${skipped.has(row.code) ? 'opacity-60' : ''}`}>
-                        <td className={`${educationTableCellClass} text-slate-500`}>{rows.indexOf(row) + 1}</td>
-                        <td className={`${educationTableCellClass} font-semibold text-slate-900`}><span className={educationTableCodeClass}>{row.code}</span></td>
-                        <td className={educationTableCellClass}>{row.fullName}</td>
-                        <td className={educationTableCellClass}>{row.email}</td>
+                      <tr key={row.code} className={`${educationTableRowClass} ${issues.length ? '!bg-red-50/70 hover:!bg-red-50' : ''} ${skipped.has(row.code) ? 'opacity-60' : ''}`}>
+                        <td className={educationTableCellClass}>{rows.indexOf(row) + 1}</td>
+                        <td className={educationTableCellClass}><span title={row.code} className={cn(educationTableCodeClass, 'truncate text-slate-800')}>{row.code}</span></td>
+                        <td className={educationTableCellClass}><span className="block truncate" title={row.fullName}>{row.fullName}</span></td>
+                        <td className={educationTableCellClass}><span className="block truncate" title={row.email}>{row.email}</span></td>
                         <td className={`${educationTableCellClass} whitespace-nowrap`}>{row.academic.phone ?? '—'}</td>
                         <td className={educationTableCellClass}>
-                          <p className="font-medium">{catalogs?.programs.find(p => p.id === row.academic.programId)?.aliases.find(alias => !alias.includes(' ') && /[A-Za-z]/.test(alias)) ?? `ID ${row.academic.programId}`}</p>
-                          {catalogs?.programs.find(
-                            (p) => p.id === row.academic.programId,
-                          )?.label ?? row.academic.programId}
+                          <span className="line-clamp-2" title={programLabel}>{programLabel}</span>
                         </td>
-                        <td className={`${educationTableCellClass} whitespace-nowrap`}>{catalogs?.programs.find(p => p.id === row.academic.programId)?.majorCode || '—'}</td>
+                        <td className={`${educationTableCellClass} whitespace-nowrap`}>{program?.majorCode || '—'}</td>
                         <td className={educationTableCellClass}>{row.academic.status ? STUDENT_STATUS_LABELS[row.academic.status] : 'Mặc định khi tạo mới; giữ nguyên khi cập nhật'}</td>
                         <td className={educationTableCellClass}>
                           {catalogs?.cohorts.find(
@@ -357,8 +366,14 @@ const EducationStudentImport: React.FC = () => {
                             <p>Kỳ thực tế: {semesterPreview(row.code)?.actualSemester ?? 'Chưa xác định'}</p>
                           </div>}
                         </td>
-                        <td className={educationTableCellClass}><span className={`inline-block rounded-full px-2.5 py-1 align-middle text-xs font-semibold leading-5 ${rowErrors(row).length ? 'bg-red-100 text-red-700' : previewSignature ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-800'}`}>{rowErrors(row).length ? 'Có lỗi' : previewSignature ? 'Hợp lệ' : 'Chờ kiểm tra'}</span></td>
-                        <td className={`${educationTableCellClass} max-w-64 text-red-700`}>{rowErrors(row).join('; ') || '—'}</td>
+                        <td className={educationTableCellClass}><span className={`inline-block rounded-full px-2.5 py-1 align-middle text-xs font-semibold leading-5 ${issues.length ? 'bg-red-100 text-red-700' : previewSignature ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-800'}`}>{issues.length ? 'Có lỗi' : previewSignature ? 'Hợp lệ' : 'Chờ kiểm tra'}</span></td>
+                        <td className={`${educationTableCellClass} text-center`}>
+                          {issues.length ? (
+                            <span className="inline-block max-w-full text-left text-red-700">{issues.join('; ')}</span>
+                          ) : (
+                            <><span className="text-slate-500" aria-hidden="true">—</span><span className="sr-only">Không có lỗi</span></>
+                          )}
+                        </td>
                         <td className={educationTableCellClass}><label className={`inline-flex size-11 items-center justify-center rounded-xl transition hover:bg-orange-50 focus-within:outline focus-within:outline-2 focus-within:outline-orange-500 ${busy ? 'cursor-not-allowed' : 'cursor-pointer'}`}><input type="checkbox" aria-label={`Bỏ qua ${row.code}`} className="h-4 w-4 accent-orange-600" checked={skipped.has(row.code)} disabled={!!busy} onChange={() => toggleSkip(row.code)} /></label></td>
                         <td className={educationTableCellClass}>
                           <button
@@ -372,7 +387,7 @@ const EducationStudentImport: React.FC = () => {
                       </tr>
                       {selected?.code === row.code && (
                         <tr className="border-t border-orange-100 bg-orange-50/30">
-                          <td colSpan={15} className="p-0">
+                          <td colSpan={studentPreviewColumns.length} className="p-0">
                             <div className="sticky left-0 w-[100cqw] p-3 sm:p-4">
                               <StudentImportCourseResults student={row} catalogs={catalogs} />
                             </div>
@@ -380,7 +395,8 @@ const EducationStudentImport: React.FC = () => {
                         </tr>
                       )}
                       </React.Fragment>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -420,7 +436,7 @@ const EducationStudentImport: React.FC = () => {
 function StudentImportCourseResults({ student, catalogs }: { student: StudentImportRow; catalogs: AcademicCatalogs | null }) {
   const resultStatusLabels: Record<string, string> = { PASSED: 'Đạt', FAILED: 'Không đạt' };
   return <div className="space-y-3">
-    <h3 className="font-semibold text-slate-900">Bảng điểm trong tệp: {student.code} — {student.fullName}</h3>
+    <h3 className="break-words font-semibold text-slate-900">Bảng điểm trong tệp của {student.fullName} ({student.code})</h3>
     {!student.academic.courseResults.length ? <EmptyState compact title="Chưa có kết quả học tập trong tệp." /> : <div className={`${educationTableScrollClass} rounded-2xl border border-slate-200 bg-white`} role="region" tabIndex={0} aria-label={`Bảng điểm trong tệp của ${student.code}`}><table className={`${educationTableClass} min-w-[600px] table-fixed`}>
       <colgroup><col className="w-[20%]" /><col className="w-[32%]" /><col className="w-[14%]" /><col className="w-[20%]" /><col className="w-[14%]" /></colgroup>
       <thead className={educationTableHeadClass}><tr>{['Mã môn', 'Học kỳ ghi nhận', 'Lần học', 'Trạng thái', 'Điểm số'].map(label => <th key={label} scope="col" className={educationTableHeaderCellClass}>{label}</th>)}</tr></thead>

@@ -1,8 +1,9 @@
 import React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Building2, Sparkles, Users, Handshake, Award, ArrowRight, BookOpen, ClipboardCheck } from 'lucide-react';
+import { Building2, Sparkles, Users, Handshake, Award, ArrowRight } from 'lucide-react';
 import type { StudentProfile } from '@/types/student/studentDashboardTypes';
 import { getStudentMenuItemById, getStudentMenuItemByPath } from '@/config/menus/studentMenu';
+import { EnterpriseScreenHeader } from '@/components/enterprise/EnterpriseScreenHeader';
 
 export interface BannerAction {
   label: string;
@@ -66,9 +67,7 @@ export const PageBanner: React.FC<PageBannerProps> = ({
   const isAdmin = variant === 'admin';
   const isDepartment = isQhdn || isEducation;
   const isWorkspaceHero = isEnterprise || isDepartment || isAdmin;
-  const renderedBreadcrumb = breadcrumb ?? (isEducation ? (
-    <span className="qhdn-hero-eyebrow"><Sparkles size={13} /> TRUNG TÂM QUẢN LÝ ĐÀO TẠO</span>
-  ) : null);
+  const renderedBreadcrumb = breadcrumb;
 
   // Lấy cấu hình theo menuId hoặc tự xác định từ đường dẫn hiện tại.
   const preset = menuId
@@ -134,6 +133,18 @@ export const PageBanner: React.FC<PageBannerProps> = ({
       label: 'Xem lộ trình',
       onClick: onViewRoadmap,
     };
+  }
+
+  if (isEducation && !resolvedPrimary && !resolvedSecondary && !extra) {
+    return <EnterpriseScreenHeader
+      title={renderedTitle}
+      description={renderedDescription}
+      badge={roleBadge}
+      breadcrumb={renderedBreadcrumb}
+      className={className}
+    >
+      {children}
+    </EnterpriseScreenHeader>;
   }
 
   const bannerClassName = isEnterprise
@@ -210,13 +221,6 @@ export const PageBanner: React.FC<PageBannerProps> = ({
           )}
 
           {children}
-          {isEducation && (
-            <div className="qhdn-hero-flow" aria-label="Luồng quản lý đào tạo và OJT">
-              <span><BookOpen size={14} /> Quản lý học vụ</span><ArrowRight size={12} aria-hidden="true" />
-              <span><ClipboardCheck size={14} /> Xét điều kiện OJT</span><ArrowRight size={12} aria-hidden="true" />
-              <span><Users size={14} /> Bàn giao sinh viên</span>
-            </div>
-          )}
           {isQhdn && (
             <div className="qhdn-hero-flow" aria-label="Luồng điều phối OJT">
               <span><Users size={14} /> Bàn giao sinh viên</span><ArrowRight size={12} aria-hidden="true" />
