@@ -1,7 +1,8 @@
 import { evaluateEligibility } from '../../eligibility/checks/eligibility.service';
 import { progressFromData,type AcademicProgressData } from '../../students/progress/academic-progress';
-import { OJT_ROADMAP_TARGET_SEMESTER,countPassedPrerequisites } from '../planning/course-plan.policy';
+import { countsForOjtRoadmap,countPassedPrerequisites,isOjtRoadmapSemester } from '../planning/course-plan.policy';
 import type { Row } from '../student-context.service';
+import { latestInProgressCourses } from './academic-warning.policy';
 import type { RiskContext } from './ojt-risk-context.service';
 
 export function projectOjtHorizon(source:AcademicProgressData,context:RiskContext,groups:Row[]) {
@@ -10,14 +11,18 @@ export function projectOjtHorizon(source:AcademicProgressData,context:RiskContex
   const canonical=(id:number)=>{const seen=new Set<number>();while(aliases.has(id)){if(seen.has(id))return -1;seen.add(id);id=aliases.get(id)!;}return id;};
   if(!progress.credits.completeConfiguration)issues.push('ACADEMIC_DATA_INVALID');
   if(!source.program?.PrerequisitesReviewed)issues.push('PREREQUISITES_NOT_REVIEWED');
-  const requirements:Row[]=progress.requirements.map(r=>({...r,semester:source.courses.find(c=>c.ProgramCourseID===r.id)?.RecommendedSemester}));
-  if(requirements.some(r=>!Number.isInteger(r.semester)))issues.push('PATHWAY_SEMESTER_MISSING');
-  if(groups.some(g=>!Number.isInteger(g.minimumPassed)||g.minimumPassed<1
+  const creditRequirements=progress.requirements.filter(countsForOjtRoadmap)
+    .map(r=>({...r,semester:source.courses.find(c=>c.ProgramCourseID===r.id)?.RecommendedSemester}));
+  if(creditRequirements.some(r=>!Number.isInteger(r.semester)||r.semester<0))issues.push('PATHWAY_SEMESTER_MISSING');
+  const requirements:Row[]=creditRequirements.filter(r=>isOjtRoadmapSemester(r.semester));
+  const requirementIds=new Set(requirements.map(r=>r.id));
+  const roadmapGroups=groups.filter(g=>requirementIds.has(g.requirementId));
+  if(roadmapGroups.some(g=>!Number.isInteger(g.minimumPassed)||g.minimumPassed<1
     ||new Set<number>(g.courseIds.map(canonical)).size<g.minimumPassed))issues.push('PREREQUISITE_GROUP_INVALID');
   // Mandatory cycles are invalid configuration rather than student failure.
   const edges=new Map<number,number[]>();
   for(const r of requirements)for(const choice of r.choices){
-    const dependencies=groups.filter(g=>g.requirementId===r.id&&g.minimumPassed===new Set(g.courseIds.map(canonical)).size)
+    const dependencies=roadmapGroups.filter(g=>g.requirementId===r.id&&g.minimumPassed===new Set(g.courseIds.map(canonical)).size)
       .flatMap(g=>g.courseIds.map(canonical));
     edges.set(canonical(choice),dependencies);
   }
@@ -33,7 +38,10 @@ export function projectOjtHorizon(source:AcademicProgressData,context:RiskContex
     semester:{OJTSemesterID:context.ojtSemesterId},rule:context.rule,progress,attempts:source.attempts,aliases:source.aliases});
   const failed=new Set<number>(actual.unpassedCourses.map(c=>c.courseId));
   const passed=new Set(source.attempts.filter(a=>['PASSED','RECOGNIZED'].includes(a.status)).map(a=>canonical(a.courseId)));
-  const inProgress=source.attempts.filter(a=>a.status==='IN_PROGRESS');
+  const roadmapCourseIds=new Set(requirements.flatMap(r=>r.choices.map(canonical)));
+  const roadmapAttempts=source.attempts.filter(a=>roadmapCourseIds.has(canonical(a.courseId)));
+  const inProgress=latestInProgressCourses(roadmapAttempts).filter(a=>!passed.has(canonical(a.courseId)));
+  const enrolledSet=new Set(inProgress);
   const deadline=context.deadline?Date.parse(context.deadline):null;
   const date=(value:unknown)=>value?new Date(value as string).getTime():NaN;
   const endDate=(attempt:Row)=>attempt.periodEndDate?date(attempt.periodEndDate):NaN;
@@ -51,9 +59,9 @@ export function projectOjtHorizon(source:AcademicProgressData,context:RiskContex
     return {status:result.status,earnedCredits:result.earnedCredits,missingCredits:result.missingCredits,
       failedCourseCount:result.unpassedCourseCount};
   };
-  const enrolledAttempts=source.attempts.map(a=>a.status==='IN_PROGRESS'&&!lateCourses.includes(canonical(a.courseId))?{...a,status:'RECOGNIZED'}:a);
+  const enrolledAttempts=source.attempts.map(a=>enrolledSet.has(a)&&!lateCourses.includes(canonical(a.courseId))?{...a,status:'RECOGNIZED'}:a);
   const enrolled=projection(enrolledAttempts,false);
-  const includingLate=projection(source.attempts.map(a=>a.status==='IN_PROGRESS'?{...a,status:'RECOGNIZED'}:a),false);
+  const includingLate=projection(source.attempts.map(a=>enrolledSet.has(a)?{...a,status:'RECOGNIZED'}:a),false);
   const simulate=(recovery:boolean)=>{
     const achieved=new Set(passed),attempts=[...source.attempts];
     const scheduled=new Set<number>();
@@ -61,6 +69,7 @@ export function projectOjtHorizon(source:AcademicProgressData,context:RiskContex
     const canStudy=(id:number)=>!achieved.has(id)&&(!failed.has(id)||recovery)
       && !inProgress.some(a=>canonical(a.courseId)===id);
     for(const period of context.periods){
+      if(!isOjtRoadmapSemester(period.semester))continue;
       if(deadline!==null&&date(period.endDate+'T00:00:00+07:00')>deadline)continue;
       const pending=new Set<number>();
       // Enrolled subjects are counted only in their recorded result period.
@@ -70,11 +79,11 @@ export function projectOjtHorizon(source:AcademicProgressData,context:RiskContex
         if((Number.isFinite(end)||recovery)&&(!Number.isFinite(end)||end<=date(period.endDate+'T23:59:59+07:00'))&&!achieved.has(id))pending.add(id);
       }
       for(const r of requirements){
-        if(r.semester>OJT_ROADMAP_TARGET_SEMESTER||r.completed)continue;
+        if(r.completed)continue;
         // The recovery bound allows earlier extra study; it is never reported as an enrollment.
         if(!recovery&&r.semester>period.semester)continue;
         if(!recovery&&date(period.startDate+'T00:00:00+07:00')<=Date.parse(context.referenceDate))continue;
-        const prerequisites=groups.filter(g=>g.requirementId===r.id);
+        const prerequisites=roadmapGroups.filter(g=>g.requirementId===r.id);
         if(!prerequisites.every(g=>countPassedPrerequisites(g,achieved,canonical)>=g.minimumPassed))continue;
         for(const choice of r.choices){
           const id=canonical(choice);
@@ -92,13 +101,13 @@ export function projectOjtHorizon(source:AcademicProgressData,context:RiskContex
     return {...projection(attempts),items};
   };
   const scheduled=simulate(false),recovery=simulate(true);
-  const blocked=requirements.filter(r=>!r.completed&&r.semester<=OJT_ROADMAP_TARGET_SEMESTER
+  const blocked=requirements.filter(r=>!r.completed
     && !recovery.items.some(i=>i.requirementId===r.id)&&!r.choices.some((id:number)=>passed.has(canonical(id))))
     .map(r=>({requirementId:r.id,courseCode:r.courseCode,credits:r.credits}));
   return {available:issues.length===0,issues,actual:{status:actual.status,earnedCredits:actual.earnedCredits,
     missingCredits:actual.missingCredits,failedCourseCount:actual.unpassedCourseCount},enrolled,scheduled,
     recovery:{...recovery,kind:'OPTIMISTIC_BOUND' as const,feasibility:issues.length?'UNKNOWN':recovery.status==='ELIGIBLE'?'CONDITIONAL':'IMPOSSIBLE'},
-    lateCourses,timingUnknown,blocked,includingLate,
+    lateCourses,timingUnknown,blocked,includingLate,inProgressCourseCount:new Set(inProgress.map(a=>canonical(a.courseId))).size,
     limitations:['Kịch bản dự kiến giả định đạt môn đang học và môn theo lộ trình; chưa phải kết quả thực tế.',
       'Phương án bù là giới hạn lạc quan theo chuỗi tiên quyết, chưa xác nhận lớp mở, tải tín chỉ hoặc ngày công bố điểm; không phải đăng ký học lại.',
       'Ngày kết thúc học kỳ chỉ là mốc sớm nhất có thể hoàn thành, không thay thế ngày chốt điểm.']};

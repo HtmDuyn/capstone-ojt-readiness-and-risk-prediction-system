@@ -56,11 +56,11 @@ export function OjtRiskPanel({showRefreshAction=true,compactTop=false,compactLay
       <section id="risk-insights" className={`${cardClass} min-w-0 scroll-mt-24 p-3 sm:p-4`} aria-label="Nguyên nhân rủi ro"><RiskInsights data={data} embedded profileStyle /></section>
       <section id="risk-roadmap" className={`${cardClass} min-w-0 scroll-mt-24 p-3 sm:p-4`} aria-label="Lộ trình học tập đề xuất">
         <LearningRoadmap key={`${user?.id??''}:${data.risk.computedAt}`} roadmap={data.roadmap} academicProgress={currentAcademic?.academicProgress} embedded />
-        <RoadmapNotes roadmap={data.roadmap} />
+        <RoadmapNotes roadmap={data.roadmap} academicProgress={currentAcademic?.academicProgress} />
       </section>
-      <section id="risk-actions" className="relative isolate min-w-0 scroll-mt-24 overflow-hidden rounded-2xl border border-orange-200 bg-gradient-to-r from-orange-50 via-amber-50 to-orange-100/80 p-3 sm:p-4" aria-label="Hướng hành động tiếp theo">
+      {data.roadmap.status !== 'OUT_OF_SCOPE' && <div id="risk-actions" className="relative isolate min-w-0 scroll-mt-24 overflow-hidden rounded-2xl border border-orange-200 bg-gradient-to-r from-orange-50 via-amber-50 to-orange-100/80 p-3 sm:p-4">
         <span aria-hidden="true" className="absolute -right-8 -top-10 -z-10 size-40 rounded-full bg-orange-200/40"/><RecommendationSummary data={data} embedded />
-      </section>
+      </div>}
     </>:data?<>
       <RiskOverview data={data} refreshing={loading} onRefresh={refresh} showRefreshAction={showRefreshAction}/>
       <AcademicMetrics data={data} academicProgress={currentAcademic?.academicProgress}/>

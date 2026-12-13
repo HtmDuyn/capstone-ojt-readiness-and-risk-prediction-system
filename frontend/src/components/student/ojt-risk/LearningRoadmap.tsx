@@ -6,6 +6,20 @@ import { focusClass } from './risk-ui';
 
 type RoadmapCourse = RiskAssessment['roadmap']['items'][number];
 
+function ojtRoadmapCourses(roadmap: RiskAssessment['roadmap'], academicProgress?: AcademicProgress) {
+  return roadmap.items.flatMap(course => {
+    const semester = course.recommendedSemester;
+    if (!Number.isInteger(semester) || semester < 1 || semester > Math.min(5, roadmap.targetSemester)) return [];
+
+    const requirement = academicProgress?.requirements.find(item => course.requirementId != null
+      ? item.id === course.requirementId
+      : item.courseId === course.courseId || item.matchedCourseId === course.courseId || item.choices.includes(course.courseId));
+    const credits = course.credits ?? requirement?.credits;
+    const countsForOjt = course.countsForOjt ?? (requirement?.excludedFromOjtCredits === false);
+    return countsForOjt && credits != null && credits > 0 ? [{ course, credits }] : [];
+  });
+}
+
 function PrerequisiteDetails({ course }: { course: RoadmapCourse }) {
   const missing = course.prerequisites
     .map((group, index) => ({ group, number: index + 1 }))
@@ -62,14 +76,11 @@ export function LearningRoadmap({ roadmap, embedded = false, timeline = false, a
 }) {
   const [expanded, setExpanded] = useState(false);
   const listId = useId();
-  const ordered = roadmap.items.map(course => {
-    const requirement = academicProgress?.requirements.find(item => course.requirementId != null
-      ? item.id === course.requirementId
-      : item.courseId === course.courseId || item.matchedCourseId === course.courseId || item.choices.includes(course.courseId));
-    const countsForOjt = requirement?.excludedFromOjtCredits === false && requirement.credits != null && requirement.credits > 0;
-    return { course, requirement, countsForOjt };
-  }).sort((a, b) => Number(b.countsForOjt) - Number(a.countsForOjt)
-    || (timeline ? a.course.priority - b.course.priority : 0));
+  const closed = roadmap.status === 'OUT_OF_SCOPE';
+  const deadline = Date.parse(roadmap.assessmentDeadline ?? '');
+  const ordered = roadmap.status === 'READY'
+    ? ojtRoadmapCourses(roadmap, academicProgress).sort((a, b) => a.course.priority - b.course.priority)
+    : [];
   const visible = expanded ? ordered : ordered.slice(0, 4);
 
   return <section aria-label="Lộ trình học tập đề xuất" className="min-w-0">
@@ -81,37 +92,52 @@ export function LearningRoadmap({ roadmap, embedded = false, timeline = false, a
           <p className="mt-1 text-sm leading-relaxed text-slate-500">{roadmap.status === 'READY' ? roadmap.objective : roadmap.message}</p>
         </div>
       </div>
-      <span className={timeline ? 'rounded-md border border-blue-100 bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700' : 'text-xs font-medium leading-6 text-slate-400'}>Đến hết kỳ {roadmap.targetSemester}{timeline && ' · Không gồm OJT202'}</span>
+      {!closed && <span className={timeline ? 'rounded-md border border-blue-100 bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700' : 'text-xs font-medium leading-6 text-slate-500'}>Tư vấn đến hết kỳ 5</span>}
     </div>
 
-    {roadmap.status !== 'READY' ? <div className="mt-4 flex items-start gap-2.5 text-sm leading-relaxed text-slate-500">
+    {!closed && roadmap.status !== 'COMPLETED' && Number.isFinite(deadline) && <p className="mt-3 text-sm text-slate-600">
+      Hạn xét OJT <time className="font-semibold text-slate-800" dateTime={roadmap.assessmentDeadline ?? undefined}>
+        {new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' }).format(deadline)}
+      </time>
+    </p>}
+
+    {!closed && !!roadmap.actions.length && <div className="mt-4 text-sm text-slate-700">
+      <h4 className="font-semibold text-slate-900">Việc bạn nên làm tiếp theo</h4>
+      <ul className="mt-1 list-disc space-y-1 pl-5 leading-relaxed">
+        {roadmap.actions.map((action, index) => <li key={index}>{action}</li>)}
+      </ul>
+    </div>}
+
+    {closed || roadmap.status === 'COMPLETED' ? null : roadmap.status !== 'READY' ? <div className="mt-4 flex items-start gap-2.5 text-sm leading-relaxed text-slate-500">
       <Info size={17} className="mt-0.5 shrink-0 text-slate-400" aria-hidden="true" />
       <div><p className="font-medium text-slate-700">{roadmap.status === 'NOT_AVAILABLE' ? 'Lộ trình chưa sẵn sàng' : 'Cần đối soát chương trình đào tạo'}</p>
-        <p className="mt-1">Chưa đủ dữ liệu hợp lệ để đề xuất môn học. Bạn có thể xem các hướng xử lý bên dưới.</p></div>
-    </div> : roadmap.items.length === 0 ? <div className="mt-4 flex items-start gap-2.5 text-sm leading-relaxed text-slate-500">
+        {roadmap.status === 'DATA_INCOMPLETE' && <p className="mt-1">Kiểm tra thông tin kỳ học, số tín chỉ và điều kiện tiên quyết với Phòng Đào tạo.</p>}</div>
+    </div> : ordered.length === 0 ? <div className="mt-4 flex items-start gap-2.5 text-sm leading-relaxed text-slate-500">
       <CheckCircle2 size={17} className="mt-0.5 shrink-0 text-emerald-600" aria-hidden="true" />
-      <p>Chưa có môn cần bổ sung. Tiếp tục hoàn thành các môn đang học và theo dõi kết quả xét OJT.</p>
+      <p>Hiện chưa có môn để đề xuất thêm trong phạm vi kỳ 1–5. Hãy theo dõi bảng điểm và kết quả xét OJT.</p>
     </div> : <div className={timeline ? 'mt-4' : 'mt-4 sm:pl-7'}>
-      <p className="text-sm leading-relaxed text-slate-600">Các môn được tính tín chỉ xét OJT được hiển thị trước:</p>
       <ol id={listId} className={timeline ? 'mt-4 space-y-3' : 'mt-3 list-decimal space-y-3.5 pl-5 marker:font-semibold marker:text-slate-400'}>
-        {visible.map(({ course, requirement, countsForOjt }, index) => (
+        {visible.map(({ course, credits }, index) => (
           <li key={course.courseId} value={index + 1} className={timeline ? 'relative min-w-0 pl-10 sm:pl-12' : 'min-w-0 pl-1'}>
             {timeline && <><span aria-hidden="true" className="absolute left-0 top-4 grid size-7 place-items-center rounded-full border border-blue-200 bg-blue-50 text-xs font-semibold tabular-nums text-blue-700">{index + 1}</span>{index < visible.length - 1 && <span aria-hidden="true" className="absolute bottom-[-28px] left-[13px] top-11 w-px bg-slate-200" />}</>}
-            <div className={timeline ? `rounded-xl border px-4 py-3 ${countsForOjt ? 'border-emerald-200 bg-emerald-50/60' : 'border-slate-200 bg-white'}` : countsForOjt ? 'rounded-xl border border-emerald-200 bg-emerald-50/60 px-3 py-2' : ''}>
+            <div className={timeline ? 'rounded-xl border border-emerald-200 bg-emerald-50/60 px-4 py-3' : 'rounded-xl border border-emerald-200 bg-emerald-50/60 px-3 py-2'}>
             <div className={timeline ? 'flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4' : ''}>
             <div className="min-w-0 flex-1">
             <p className="break-words text-sm leading-7 text-slate-600">
               <strong className="font-semibold text-slate-900">{course.action === 'RETAKE' ? 'Học lại' : 'Học mới'} {course.courseCode ?? course.name ?? 'môn trong chương trình'}</strong>
               {course.courseCode && course.name && <> — {course.name}</>}
             </p>
-            {countsForOjt && <p className="my-1 inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-white px-2 py-1 text-xs font-semibold text-emerald-700"><CheckCircle2 size={14} aria-hidden="true" />Tính {requirement?.credits} tín chỉ xét OJT khi đạt</p>}
-            {requirement?.excludedFromOjtCredits === true && <p className="my-1 text-xs text-slate-500">Không tính vào tín chỉ xét OJT</p>}
-            {timeline && <p className="mt-1 text-sm leading-6 text-slate-600">{course.explanation}</p>}
+            <p className="mt-0.5 text-xs text-slate-600">Kỳ {course.recommendedSemester} trong chương trình đào tạo</p>
+            <p className="my-1 inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-white px-2 py-1 text-xs font-semibold text-emerald-700"><CheckCircle2 size={14} aria-hidden="true" />Đạt môn này sẽ được tính {credits} tín chỉ xét OJT</p>
             <PrerequisiteDetails course={course} />
-            {course.feasibility&&<p className="mt-1 text-xs text-slate-500">{course.feasibility==='CONDITIONAL'?`Có thể học bù sớm nhất vào kỳ ${course.earliestSemester}. Hãy kiểm tra lịch mở lớp, số tín chỉ được đăng ký và ngày có điểm.`:'Theo lịch hiện tại, chưa tìm được cách học môn này kịp đợt xét OJT.'}</p>}
+            {course.feasibility&&<p className="mt-1 text-xs text-slate-600">{course.feasibility==='CONDITIONAL' && course.earliestSemester != null && course.earliestSemester >= 1 && course.earliestSemester <= 5
+              ? `Theo lịch dự kiến, kỳ ${course.earliestSemester} là thời điểm sớm nhất có thể học môn này. Hãy kiểm tra lớp mở và ngày có điểm trước khi đăng ký.`
+              : course.feasibility==='NOT_SCHEDULED_BEFORE_DEADLINE'
+                ? 'Lộ trình hiện tại chưa xếp được môn này kịp đợt xét OJT.'
+                : 'Chưa đủ thông tin về lịch học để xác định môn này có thể hoàn thành trước hạn xét OJT.'}</p>}
             {(course.canPlan || !!course.dependentCourses?.length) && <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs leading-6">
               {course.canPlan && <span className="inline-flex items-center gap-1.5 text-emerald-700">
-                <CheckCircle2 size={12} aria-hidden="true" /> Có thể lên kế hoạch học
+                <CheckCircle2 size={12} aria-hidden="true" /> Đã đáp ứng điều kiện tiên quyết theo dữ liệu hiện tại
               </span>}
               {!!course.dependentCourses?.length && <span className="text-slate-500">Đạt môn này có thể giúp bạn đủ điều kiện học {course.dependentCourses.map(c => c.courseCode ?? c.name ?? 'môn trong chương trình').join(', ')}.</span>}
             </div>}
@@ -121,17 +147,19 @@ export function LearningRoadmap({ roadmap, embedded = false, timeline = false, a
           </li>
         ))}
       </ol>
-      {roadmap.items.length > 4 && <button type="button" aria-expanded={expanded} aria-controls={listId} onClick={() => setExpanded(value => !value)} className={`mt-4 inline-flex items-center gap-1.5 rounded py-1 text-sm font-medium ${timeline ? 'text-blue-600 hover:text-blue-800' : 'text-indigo-600 hover:text-indigo-800'} ${focusClass}`}>
-        {expanded ? 'Thu gọn lộ trình' : `Xem thêm ${roadmap.items.length - 4} môn`}
+      {ordered.length > 4 && <button type="button" aria-expanded={expanded} aria-controls={listId} onClick={() => setExpanded(value => !value)} className={`mt-4 inline-flex items-center gap-1.5 rounded py-1 text-sm font-medium ${timeline ? 'text-blue-600 hover:text-blue-800' : 'text-indigo-600 hover:text-indigo-800'} ${focusClass}`}>
+        {expanded ? 'Thu gọn lộ trình' : `Xem thêm ${ordered.length - 4} môn`}
         <ChevronDown size={15} className={expanded ? 'rotate-180' : ''} aria-hidden="true" />
       </button>}
-      <p className="mt-4 text-xs leading-relaxed text-slate-400">Chỉ gồm môn đến hết kỳ {roadmap.targetSemester}, không bao gồm OJT202. Thứ tự hiển thị không mặc định là quan hệ tiên quyết hoặc thứ tự đăng ký bắt buộc; cần kiểm tra điều kiện từng môn và lịch mở lớp trước khi đăng ký.</p>
+      <p className="mt-4 text-xs leading-relaxed text-slate-500">Lộ trình chỉ gồm các môn kỳ 1–5 có tín chỉ xét OJT. Hãy kiểm tra môn cần đạt trước và lịch mở lớp trước khi đăng ký.</p>
     </div>}
-    {!embedded && <RoadmapNotes roadmap={roadmap} />}
+    {!embedded && <RoadmapNotes roadmap={roadmap} academicProgress={academicProgress} />}
   </section>;
 }
 
-export function RoadmapNotes({roadmap,accordion=false}:{roadmap:RiskAssessment['roadmap'];accordion?:boolean}){
+export function RoadmapNotes({roadmap,academicProgress,accordion=false}:{roadmap:RiskAssessment['roadmap'];academicProgress?:AcademicProgress;accordion?:boolean}){
+  if (roadmap.status === 'OUT_OF_SCOPE') return null;
+  const explainedCourses = ojtRoadmapCourses(roadmap, academicProgress).map(({ course }) => course).filter(course => course.explanation);
   return <details className={accordion ? 'group mt-5 rounded-xl border border-slate-200 bg-white px-4 py-2' : 'group mt-4 border-t border-slate-200/80 pt-3'} onToggle={event => event.currentTarget.querySelector('summary')?.setAttribute('aria-expanded', String(event.currentTarget.open))}>
     <summary aria-expanded={false} className={`flex cursor-pointer list-none items-center justify-between gap-3 rounded py-1.5 text-xs font-medium text-slate-500 hover:text-slate-800 [&::-webkit-details-marker]:hidden ${focusClass}`}>
       <span>Giải thích &amp; lưu ý về lộ trình</span>
@@ -142,7 +170,7 @@ export function RoadmapNotes({roadmap,accordion=false}:{roadmap:RiskAssessment['
     </summary>
     <div className="pt-3 text-sm leading-relaxed text-slate-600">
       <p>{roadmap.message}</p>
-      {roadmap.status === 'READY' && roadmap.items.some(course => course.explanation) && <ul className="mt-3 list-disc space-y-2 pl-4">{roadmap.items.filter(course => course.explanation).map(course => <li key={course.courseId}><strong className="font-medium text-slate-800">{course.courseCode ?? course.name ?? 'Môn học'}</strong>: {course.explanation}</li>)}</ul>}
+      {roadmap.status === 'READY' && !!explainedCourses.length && <ul className="mt-3 list-disc space-y-2 pl-4">{explainedCourses.map(course => <li key={course.courseId}><strong className="font-medium text-slate-800">{course.courseCode ?? course.name ?? 'Môn học'}</strong>: {course.explanation}</li>)}</ul>}
       <ul className="mt-3 list-disc space-y-2 pl-4">{roadmap.limitations.map((limitation, index) => <li key={index}>{limitation}</li>)}</ul>
     </div>
   </details>;

@@ -9,7 +9,8 @@ import { detail as curriculumDetail } from '../../curriculum/catalog/catalog.ser
 import { eligibility,evaluateEligibility } from '../../eligibility/checks/eligibility.service';
 import { enrichListRows } from '../../list-context/list-context.repository';
 import { loadAcademicProgress,progressFromData,type AcademicProgressData } from '../../students/progress/academic-progress';
-import { assessAcademicWarning,countInProgressCourses } from '../risk/academic-warning.policy';
+import { countsForOjtRoadmap,isOjtRoadmapSemester } from '../planning/course-plan.policy';
+import { assessAcademicWarning } from '../risk/academic-warning.policy';
 import { earlyWarning } from '../risk/early-warning.policy';
 import { projectOjtHorizon } from '../risk/ojt-horizon.policy';
 import { loadRiskContext,type RiskContext } from '../risk/ojt-risk-context.service';
@@ -42,8 +43,16 @@ export async function summaryWithClient(c:PoolClient,studentId:number,semesterId
   const outstanding=progress.requirements.filter((r:Row)=>!r.completed).map((r:Row)=>({...r,learningStatus:current.unpassedCourses.some((u:Row)=>r.choices.includes(u.courseId))?'FAILED':results.some(a=>r.choices.includes(a.courseId)&&a.status==='IN_PROGRESS')?'IN_PROGRESS':'NOT_STUDIED'}));
   const deadline=semesterId ? await academicRepo.assessmentDeadline(c,semesterId) : null;
   const stage=riskContext.curriculumSemester;
-  const due=progress.requirements.filter(r=>stage!==null&&r.required&&!r.completed&&source.courses.some(p=>p.ProgramCourseID===r.id&&p.RecommendedSemester!==null&&p.RecommendedSemester<stage));
-  const baselineComplete=stage!==null&&source.courses.filter(p=>p.IsRequired).every(p=>p.RecommendedSemester!==null&&Number.isInteger(p.RecommendedSemester));
+  const semesterByRequirement=new Map(source.courses.map(p=>[p.ProgramCourseID,p.RecommendedSemester]));
+  const creditRequirements=progress.requirements.filter(countsForOjtRoadmap);
+  const due=creditRequirements.filter(r=>{
+    const semester=semesterByRequirement.get(r.id);
+    return stage!==null&&r.required&&!r.completed&&isOjtRoadmapSemester(semester)&&semester<stage;
+  });
+  const baselineComplete=stage!==null&&creditRequirements.filter(r=>r.required).every(r=>{
+    const semester=semesterByRequirement.get(r.id);
+    return Number.isInteger(semester)&&semester>=0;
+  });
   const groups=await academicRepo.prerequisiteGroups(c,source.program?.ProgramID);
   if(assessmentReads)assessmentReads.prerequisiteGroups=groups;
   const aliasMap=new Map<number,number>(source.aliases.map(a=>[a.SourceCourseID,a.TargetCourseID]));
@@ -56,7 +65,7 @@ export async function summaryWithClient(c:PoolClient,studentId:number,semesterId
   const potential=progress.credits.completeConfiguration?Math.max(0,horizon.enrolled.earnedCredits-current.earnedCredits):null;
   if(assessmentReads)assessmentReads.horizon=horizon;
   const assessment=assessAcademicWarning({context:riskContext,horizon,available:warning.available,gateReasons:warning.reasons,semester:stage,status:current.status,
-    inProgressCourseCount:countInProgressCourses(source.attempts),
+    inProgressCourseCount:horizon.inProgressCourseCount,
     earnedCredits:current.earnedCredits,missingCredits:current.missingCredits,debt:current.unpassedCourseCount,
     maxDebt:current.rule?.maxUnpassedCourses??null,
     overdueCredits:baselineComplete?due.reduce((sum,r)=>sum+(r.credits??0),0):null,overdueCourses:due.map(r=>r.courseCode??r.name),

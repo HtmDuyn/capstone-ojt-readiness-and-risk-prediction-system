@@ -1,5 +1,5 @@
 import type { PoolClient } from 'pg';
-import { OJT_ROADMAP_TARGET_SEMESTER } from '../planning/course-plan.policy';
+import { isOjtRoadmapSemester, OJT_ROADMAP_TARGET_SEMESTER } from '../planning/course-plan.policy';
 import type { Row } from '../student-context.service';
 import * as riskRepo from './ojt-risk.repository';
 import { OJT_TARGET_SEMESTER } from './academic-warning.policy';
@@ -34,13 +34,13 @@ export async function loadRiskContext(c:PoolClient,studentId:number,target:numbe
     Version:0,Name:'Ngưỡng OJT theo khung chương trình',
     MinCredits:Number(condition.Credits),MaxUnpassedCourses:condition.MaxUnpassedCourses??null,DebtBasis:'FAILED_ATTEMPTS',Status:'PUBLISHED',
   }:null;
-  const eligiblePeriods=periods.filter(p=>p.semester<=OJT_ROADMAP_TARGET_SEMESTER
+  const eligiblePeriods=periods.filter(p=>isOjtRoadmapSemester(p.semester)
     && Date.parse(p.endDate+'T23:59:59+07:00')>=now.getTime()
     && (!deadline||Date.parse(p.startDate+'T00:00:00+07:00')<Date.parse(deadline))
     && (!window?.ojtStartDate||Date.parse(p.startDate)<new Date(window.ojtStartDate).getTime()));
   if(!periods.length)issues.push('CALENDAR_PATHWAY_UNAVAILABLE');
   if(stage!==null&&stage<=OJT_ROADMAP_TARGET_SEMESTER){
-    for(let semester=stage;semester<=OJT_ROADMAP_TARGET_SEMESTER;semester++){
+    for(let semester=Math.max(1,stage);semester<=OJT_ROADMAP_TARGET_SEMESTER;semester++){
       if(periods.filter(p=>p.semester===semester).length!==1)issues.push('CALENDAR_PATHWAY_INCOMPLETE');
     }
   }

@@ -7,6 +7,7 @@ import { positiveId } from '../../../shared/validation/primitives';
 import { activeRule,evaluateEligibility } from '../../eligibility/checks/eligibility.service';
 import { loadAcademicProgress,progressFromData } from '../../students/progress/academic-progress';
 import { coursePlanWithClient } from '../planning/course-plan.service';
+import { isOjtRoadmapClosed } from '../planning/course-plan.policy';
 import { buildRiskAndRoadmap } from '../risk/ojt-risk.service';
 import { ownStudent,type Row } from '../student-context.service';
 import { summaryWithClient } from './academic.service';
@@ -58,7 +59,9 @@ export async function studyOverview(params: Row, actor: Actor) {
     // Risk and the personal roadmap are evaluated only for the ongoing semester.
     let assessment: ReturnType<typeof buildRiskAndRoadmap> | null = null;
     if (!historical) {
-      const canPlan = !academic.academicWarning.completed && academic.earlyWarning.available && academic.academicWarning.level !== 'INSUFFICIENT_DATA';
+      const roadmapSemester = academic.academicWarning.evidence.currentSemester ?? currentSemester;
+      const canPlan = !isOjtRoadmapClosed(roadmapSemester) && !academic.academicWarning.completed
+        && academic.earlyWarning.available && academic.academicWarning.level !== 'INSUFFICIENT_DATA';
       const plan = canPlan ? await coursePlanWithClient(c, student.StudentID, reads) : null;
       const identity = (await findPeriodStaffName(c, [actor.userId])).rows[0];
       assessment = buildRiskAndRoadmap({ id: student.StudentID, fullName: identity.FullName, studentCode: student.StudentCode,

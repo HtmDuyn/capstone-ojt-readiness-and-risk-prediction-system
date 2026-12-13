@@ -88,7 +88,7 @@ export const StudentDashboard = () => {
             <div className="min-w-0">{risk ? <RiskInsights data={risk} embedded rows /> : <><h3 className={heading}>Phân tích nguyên nhân rủi ro</h3><p className="mt-3 text-sm text-slate-500">{assessment.pending ? 'Đang tải phân tích rủi ro…' : 'Chưa có dữ liệu phân tích. Các yếu tố rủi ro sẽ hiển thị khi có đánh giá.'}</p></>}</div>
             <div className="min-w-0 border-t border-slate-200 pt-5">{risk ? <LearningRoadmap key={profile?.id + ':' + risk.risk.computedAt} roadmap={risk.roadmap} academicProgress={assessment.currentAcademic?.academicProgress} embedded timeline /> : <><h3 className={heading}>Lộ trình học tập đề xuất</h3><p className="mt-3 text-sm text-slate-500">{assessment.pending ? 'Đang tải lộ trình học tập…' : 'Chưa có lộ trình đề xuất. Bạn vẫn có thể xem bảng điểm và chương trình đào tạo.'}</p></>}</div>
           </div>
-          {risk && <RoadmapNotes roadmap={risk.roadmap} accordion />}
+          {risk && <RoadmapNotes roadmap={risk.roadmap} academicProgress={assessment.currentAcademic?.academicProgress} accordion />}
         </section>
 
         <section className={card} aria-labelledby="student-actions">
@@ -99,9 +99,9 @@ export const StudentDashboard = () => {
               {notifications.data?.items.length ? <div className="mt-3 text-sm"><p className={notifications.data.items[0].isRead ? 'text-slate-700' : 'font-semibold text-slate-900'}>{notifications.data.items[0].title}</p><p className="mt-1 text-xs text-slate-500">{dateText(notifications.data.items[0].sentAt)}</p></div> : <Empty>{notifications.pending ? 'Đang tải thông báo…' : 'Chưa có thông báo.'}</Empty>}
               <div className="mt-auto pt-3"><Link className={link} to="/student/notifications">Xem tất cả thông báo</Link></div></div>
             <div className="flex h-full min-w-0 flex-col border-t border-slate-200 pt-5 md:border-l md:border-t-0 md:px-5 md:pt-0"><h3 className={heading}>Nhiệm vụ thực tập</h3><p className="mt-3 text-sm leading-relaxed text-slate-600">Xem nhiệm vụ được doanh nghiệp giao và gửi bài làm của bạn.</p><div className="mt-auto pt-3"><Link className={link} to="/student/internship-progress">Xem nhiệm vụ</Link></div></div>
-            <div className="flex h-full min-w-0 flex-col border-t border-slate-200 pt-5 md:border-l md:border-t-0 md:pl-5 md:pt-0"><h3 className={heading}>Tư vấn lộ trình</h3><p className="mt-3 text-sm leading-relaxed text-slate-600">Xem các môn cần hoàn thành và yêu cầu tư vấn từ dịch vụ AI.</p><div className="mt-auto pt-3"><Link className={link} to="/student/risk-prediction">Xem rủi ro và lộ trình OJT</Link></div></div>
+            <div className="flex h-full min-w-0 flex-col border-t border-slate-200 pt-5 md:border-l md:border-t-0 md:pl-5 md:pt-0"><h3 className={heading}>Theo dõi điều kiện OJT</h3><p className="mt-3 text-sm leading-relaxed text-slate-600">Xem mức độ sẵn sàng và lộ trình học tập đề xuất đến hết kỳ 5.</p><div className="mt-auto pt-3"><Link className={link} to="/student/risk-prediction">Xem rủi ro và lộ trình OJT</Link></div></div>
           </div>
-          {risk && !risk.risk.completed && <div className="mt-5 border-t border-slate-200 pt-5"><RecommendationSummary data={risk} embedded /></div>}
+          {risk && !risk.risk.completed && risk.roadmap.status !== 'OUT_OF_SCOPE' && <div className="mt-5 border-t border-slate-200 pt-5"><RecommendationSummary data={risk} embedded /></div>}
         </section>
       </div>} />
   </StudentPage>;

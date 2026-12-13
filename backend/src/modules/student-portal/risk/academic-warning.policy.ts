@@ -7,8 +7,8 @@ export type WarningLevel='LOW'|'MEDIUM'|'HIGH'|'INSUFFICIENT_DATA';
 type ProgressAttempt={courseId?:unknown;status?:unknown;attemptNumber?:unknown;periodStartDate?:unknown;id?:unknown};
 
 // Old unfinished attempts must not make a completed or withdrawn course look active.
-export function countInProgressCourses(attempts:readonly ProgressAttempt[]):number {
- const latest=new Map<number,ProgressAttempt>();
+export function latestInProgressCourses<T extends ProgressAttempt>(attempts:readonly T[]):T[] {
+ const latest=new Map<number,T>();
  const time=(attempt:ProgressAttempt)=>{const value=Date.parse(String(attempt.periodStartDate??''));return Number.isFinite(value)?value:-Infinity;};
  const compare=(a:ProgressAttempt,b:ProgressAttempt)=>Number(a.attemptNumber??1)-Number(b.attemptNumber??1)||time(a)-time(b)||Number(a.id??0)-Number(b.id??0);
  for(const attempt of attempts){
@@ -16,7 +16,11 @@ export function countInProgressCourses(attempts:readonly ProgressAttempt[]):numb
    const previous=latest.get(attempt.courseId);
    if(!previous||compare(attempt,previous)>0)latest.set(attempt.courseId,attempt);
  }
- return [...latest.values()].filter(attempt=>attempt.status==='IN_PROGRESS').length;
+ return [...latest.values()].filter(attempt=>attempt.status==='IN_PROGRESS');
+}
+
+export function countInProgressCourses(attempts:readonly ProgressAttempt[]):number {
+ return latestInProgressCourses(attempts).length;
 }
 
 type Input={available:boolean;gateReasons:string[];semester:number|null;status:string;
@@ -53,9 +57,9 @@ export function assessAcademicWarning(input:Input){
    if((delay??0)>0)reason('L06','Sinh viên chậm kỳ nhưng đã đáp ứng điều kiện OJT; không tăng rủi ro chỉ vì chậm tiến độ.');
  // Specific semester-5 rules take priority over general deadline/projection rules.
  }else if(stage===5&&shortfall&&(input.inProgressCourseCount??0)>0){
-   level='MEDIUM';reason('M07',`Kỳ 5 còn ${input.inProgressCourseCount} môn đang học (IN_PROGRESS), cần chờ kết quả và theo dõi mức tín chỉ OJT.`);
+   level='MEDIUM';reason('M07',`Kỳ 5 còn ${input.inProgressCourseCount} môn đang học có tính tín chỉ xét OJT. Cần chờ kết quả các môn này.`);
  }else if(stage===5&&input.inProgressCourseCount===0&&(input.missingCredits??0)>=SEMESTER_FIVE_HIGH_RISK_CREDIT_GAP){
-   level='HIGH';reason('H08',`Kỳ 5 không còn môn đang học và còn thiếu ${input.missingCredits} tín chỉ, từ ${SEMESTER_FIVE_HIGH_RISK_CREDIT_GAP} tín chỉ trở lên so với ngưỡng OJT.`);
+   level='HIGH';reason('H08',`Kỳ 5 không còn môn đang học có tính tín chỉ xét OJT và còn thiếu ${input.missingCredits} tín chỉ, từ ${SEMESTER_FIVE_HIGH_RISK_CREDIT_GAP} tín chỉ trở lên so với ngưỡng OJT.`);
  }else if(validDeadline&&Date.parse(deadline!)<=now.getTime()){
    level='HIGH';reason('H01','Đã hết hạn xét nhưng kết quả thực tế chưa đáp ứng điều kiện OJT.');
  }else if(stage>=OJT_TARGET_SEMESTER){

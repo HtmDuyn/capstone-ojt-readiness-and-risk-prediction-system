@@ -159,16 +159,18 @@ export function describeStudentRest(spec: Schema): Schema {
 
   spec.paths['/api/students/me/ojt-risk-assessment']={get:{tags:['Sinh viên'],'x-roles':['STUDENT'],security:[{bearerAuth:[]}],
     summary:'Đánh giá rủi ro OJT và đề xuất lộ trình tương ứng',
-    description:'Luồng mới: đánh giá rủi ro theo quy tắc học vụ trước, sau đó đề xuất môn học từ chương trình đã đối soát. Không nhận body hoặc query; tự lấy sinh viên và kỳ OJT từ JWT. So sánh kỳ thực tế, kỳ chương trình dự kiến và mốc kỳ 6 OJT theo nhóm H01–H10, M01–M09, L01–L06. Thiếu dữ liệu: INSUFFICIENT_DATA. OJT202 lần mới nhất PASSED: completed=true, status và roadmap.status=COMPLETED. Thiếu dữ liệu tiên quyết: roadmap DATA_INCOMPLETE. Không gọi Gemini, không tính xác suất hoặc ghi kết quả chính thức. Lộ trình là thứ tự ưu tiên, chưa phải lịch mở lớp hay đăng ký môn. Các API cảnh báo, tư vấn, hỏi đáp và mô phỏng cũ đã được bỏ.',
+    description:'Đánh giá rủi ro theo quy tắc học vụ và đề xuất các môn kỳ 1–5 có tính tín chỉ xét OJT. Từ kỳ chương trình 6, roadmap.status=OUT_OF_SCOPE và danh sách môn, bước tư vấn đều rỗng. Sinh viên đã hoàn thành OJT202 có trạng thái COMPLETED. Lộ trình giúp xem thứ tự ưu tiên. Lịch mở lớp, quyền đăng ký và kết quả xét OJT chính thức do nhà trường xác nhận.',
     responses:{200:envelope(object({status:{type:'string',enum:['ASSESSED','INSUFFICIENT_DATA','COMPLETED']},
       student:object({id,fullName:text,studentCode:text,currentSemester:number,actualSemester:{type:"integer",minimum:0,nullable:true}}),ojtSemesterId:nullable(id),
-      risk:reference('AcademicRuleWarning'),roadmap:object({status:{type:'string',enum:['READY','NOT_AVAILABLE','DATA_INCOMPLETE','COMPLETED']},
-        basedOnRiskLevel:warningLevel,targetSemester:{type:'integer',enum:[5]},objective:text,message:text,actions:array(text),limitations:array(text),
+      risk:reference('AcademicRuleWarning'),roadmap:object({status:{type:'string',enum:['READY','NOT_AVAILABLE','DATA_INCOMPLETE','COMPLETED','OUT_OF_SCOPE']},
+        basedOnRiskLevel:warningLevel,targetSemester:{type:'integer',enum:[5]},assessmentDeadline:nullable({type:'string',format:'date-time'}),objective:text,message:text,actions:array(text),limitations:array(text),
         items:array(object({courseId:id,courseCode:nullableText,name:nullableText,priority:id,
           action:{type:'string',enum:['RETAKE','STUDY']},stage:{type:'string',enum:['PRIORITIZE_NOW','AFTER_PREREQUISITES']},
           canPlan:{type:'boolean'},explanation:text,prerequisites:array({type:'object',additionalProperties:true}),
           dependentCourses:array({type:'object',additionalProperties:true}),downstreamCourses:array({type:'object',additionalProperties:true}),
-          requirementId:id,recommendedSemester:{type:'integer',minimum:0,maximum:5},credits:number,isAlternative:{type:'boolean'},availability:{type:'string',enum:['NOT_MANAGED']}}))})})),
+          requirementId:id,recommendedSemester:{type:'integer',minimum:1,maximum:5},credits:number,countsForOjt:{type:'boolean'},
+          feasibility:{type:'string',enum:['CONDITIONAL','NOT_SCHEDULED_BEFORE_DEADLINE','UNCONFIRMED']},
+          isAlternative:{type:'boolean'},availability:{type:'string',enum:['NOT_MANAGED']}}))})})),
       400:{description:'Không nhận query hoặc body'},401:{description:'Chưa đăng nhập'},403:{description:'Chỉ dành cho sinh viên'},404:{description:'Không có hồ sơ sinh viên'}}}};
   const studyPeriod=object({id,code:text,name:text,startDate:{type:'string',format:'date'},endDate:{type:'string',format:'date'},
     curriculumSemester:{type:'integer',minimum:0,maximum:9,nullable:true},isCurrent:{type:'boolean'}});

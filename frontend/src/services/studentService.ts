@@ -118,6 +118,7 @@ export async function studentGet<T>(
   signal?: AbortSignal,
 ): Promise<T> {
   const live = /^\/(job-applications|ojt-registration-windows|students\/me\/(tasks|opportunities|recruitment-assignment|matching-profile|ojt-risk-assessment))(\?|$)/.test(path)
+    || path === '/students/me/study-overview?view=current'
     || /^\/students\/\d+\?include=ojtRegistrations&ojtSemesterId=/.test(path);
   return studentRead(path, async sharedSignal => {
     const response = await apiRequest<{ data: T }>(path, { signal: sharedSignal });
@@ -247,8 +248,20 @@ export interface CurrentStudyOverview extends Omit<StudyOverview, 'period' | 'cu
   period: StudyPeriod | null;
   cutoff: null;
 }
-export const getCurrentStudyOverview = (signal?: AbortSignal) =>
-  studentGet<CurrentStudyOverview>('/students/me/study-overview?view=current', signal);
+export const getCurrentStudyOverview = async (signal?: AbortSignal): Promise<CurrentStudyOverview> => {
+  const overview = await studentGet<CurrentStudyOverview>('/students/me/study-overview?view=current', signal);
+  const assessment = overview.assessment;
+  const semester = assessment?.risk.evidence.currentSemester ?? assessment?.student.currentSemester ?? overview.currentSemester;
+  if (!assessment || semester == null || semester <= 5 || assessment.risk.completed
+    || assessment.roadmap.status === 'OUT_OF_SCOPE') return overview;
+
+  // Apply the cutoff to responses from older servers as well.
+  return { ...overview, assessment: { ...assessment, roadmap: {
+    ...assessment.roadmap, status: 'OUT_OF_SCOPE', assessmentDeadline: null, items: [], actions: [], limitations: [],
+    objective: 'Đã qua giai đoạn tư vấn lộ trình chuẩn bị OJT.',
+    message: `Bạn đang ở kỳ ${semester}. Hệ thống tư vấn môn học đến hết kỳ 5. Hãy theo dõi kết quả xét OJT và thông báo thực tập của nhà trường.`,
+  } } };
+};
 export const getStudentDashboard = (semester: number, signal?: AbortSignal) =>
   studentGet<Dashboard>(
     '/students/me/dashboard' + studentQuery({ ojtSemesterId: semester }),
@@ -515,8 +528,8 @@ export interface RiskAssessment {
       horizon?:{available:boolean;timingUnknown:boolean;issues:string[];actual:{earnedCredits:number;failedCourseCount:number};
         enrolled:{earnedCredits:number;failedCourseCount:number};scheduled:{earnedCredits:number;failedCourseCount:number};
         recovery:{kind:'OPTIMISTIC_BOUND';feasibility:string};lateCourses:number[]}|null}};
-  roadmap:{status:'READY'|'NOT_AVAILABLE'|'DATA_INCOMPLETE'|'COMPLETED';targetSemester:number;objective:string;message:string;actions:string[];limitations:string[];
-    items:{courseId:number;courseCode:string|null;name:string|null;requirementId?:number;credits?:number|null;recommendedSemester:number;priority:number;action:string;stage:string;
+  roadmap:{status:'READY'|'NOT_AVAILABLE'|'DATA_INCOMPLETE'|'COMPLETED'|'OUT_OF_SCOPE';targetSemester:number;assessmentDeadline?:string|null;objective:string;message:string;actions:string[];limitations:string[];
+    items:{courseId:number;courseCode:string|null;name:string|null;requirementId?:number;credits?:number|null;countsForOjt?:boolean;recommendedSemester:number;priority:number;action:string;stage:string;
       canPlan:boolean;explanation:string;isAlternative:boolean;earliestPeriodId?:number|null;earliestSemester?:number|null;feasibility?:string;
       dependentCourses?:{courseId:number;courseCode:string|null;name:string|null;unlocksAfterPassing:boolean;mandatory:boolean}[];
       prerequisiteText?:string|null;
