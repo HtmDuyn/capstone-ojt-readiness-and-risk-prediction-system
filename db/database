@@ -10496,6 +10496,54 @@ ORDER BY student."StudentID",course."RecommendedSemester",course."CourseID";
 SELECT setval(pg_get_serial_sequence('public."Students"','StudentID'), (SELECT max("StudentID") FROM public."Students"), true);
 
 
+-- Seed entry-period grades for OJT-eligible students and transcripts that reached stage 5.
+-- Use the recorded seed stages with at least two distinct courses in the same stage.
+WITH stage_zero_grades AS (
+  SELECT student."StudentID",course."CourseID",entry."AcademicYearID",entry."AcademicPeriodID",
+    academic."UserID",entry."EndDate",(50 + floor(random() * 49)::integer) / 10.0 AS "Score"
+  FROM public."Students" student
+  JOIN public."StudentAcademicPlacements" placement ON placement."StudentID"=student."StudentID"
+  JOIN public."AcademicPeriods" entry ON entry."AcademicPeriodID"=placement."EntryAcademicPeriodID"
+  JOIN public."ProgramCourses" program_course ON program_course."ProgramID"=student."ProgramID"
+    AND program_course."RecommendedSemester"=0 AND program_course."EntryKind"='COURSE'
+  JOIN public."Courses" course ON course."CourseID"=program_course."CourseID"
+  JOIN public."Users" academic ON academic."Username"='academic01'
+  WHERE course."CourseCode" IN ('PEN','OTP101')
+    AND (
+      EXISTS (
+        SELECT 1 FROM public."StudentOJTCalculatedResults" saved
+        JOIN public."OJTEligibilityResultBatches" batch ON batch."BatchID"=saved."BatchID"
+        WHERE saved."StudentID"=student."StudentID" AND saved."Status"='ELIGIBLE'
+          AND batch."IdempotencyKey"='qhdn-seed-ojt-eligibility-30-v1'
+      )
+      OR EXISTS (
+        SELECT 1 FROM public."StudentCourseResults" history
+        WHERE history."StudentID"=student."StudentID" AND history."SemesterTaken" BETWEEN 5 AND 9
+        GROUP BY history."SemesterTaken"
+        HAVING count(DISTINCT history."CourseID")>=2
+      )
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM public."StudentCourseResults" existing
+      WHERE existing."StudentID"=student."StudentID" AND existing."CourseID"=course."CourseID"
+    )
+)
+INSERT INTO public."StudentCourseResults"
+  ("StudentID","CourseID","SemesterTaken","AcademicYearID","Score","Grade","Status","AcademicPeriodID",
+   "GradePoints","SourceReference","RecordedBy","CreatedAt","UpdatedAt")
+SELECT grade."StudentID",grade."CourseID",0,grade."AcademicYearID",grade."Score",band."Grade",'PASSED',
+  grade."AcademicPeriodID",band."GradePoints",'SEED_QHDN_STAGE_0',grade."UserID",grade."EndDate",grade."EndDate"
+FROM stage_zero_grades grade
+CROSS JOIN LATERAL (
+  SELECT "Grade","GradePoints"
+  FROM (VALUES (5.0,'D',1.00),(6.0,'C',2.00),(7.0,'B',3.00),(8.5,'A',4.00))
+    AS seed_bands("MinScore","Grade","GradePoints")
+  WHERE "MinScore"<=grade."Score"
+  ORDER BY "MinScore" DESC
+  LIMIT 1
+) band
+ORDER BY grade."StudentID",grade."CourseID";
+
 COMMENT ON COLUMN public."Students"."CurrentSemester" IS 'Derived by backend from recorded stage 0, fallback stage 1; count regular semesters to assigned period, cap 9. Missing both anchors is NULL.';
 COMMENT ON COLUMN public."StudentAcademicPlacements"."ActualSemester" IS 'Derived by backend: highest curriculum course stage with at least two distinct CourseIDs in recorded history; retakes count once, unknown is NULL.';
 
