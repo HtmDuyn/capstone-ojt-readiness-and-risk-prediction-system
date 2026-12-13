@@ -2,10 +2,10 @@ import type { PoolClient } from 'pg';
 
 export const assessmentDeadline = async (c: PoolClient, semesterId: number) => (await c.query(`SELECT "ClosesAt" AS "assessmentDeadline","AssessmentAcademicPeriodID" AS "assessmentAcademicPeriodId" FROM "OJTAssessmentWindows" WHERE "OJTSemesterID"=$1 AND "Status" IN ('OPEN','CLOSED')`,[semesterId])).rows[0]??null;
 
-export const prerequisiteGroups = async (c: PoolClient, programId: number) => (await c.query(`SELECT g."ProgramCourseID" AS "requirementId",g."MinimumPassed" AS "minimumPassed",
-  COALESCE(jsonb_agg(m."CourseID") FILTER(WHERE m."CourseID" IS NOT NULL),'[]'::jsonb) AS "courseIds"
+export const prerequisiteGroups = async (c: PoolClient, programId: number) => (await c.query(`SELECT g."ProgramCourseID" AS "requirementId",g."GroupCode" AS "groupCode",g."MinimumPassed" AS "minimumPassed",
+  COALESCE(jsonb_agg(m."CourseID" ORDER BY m."CourseID") FILTER(WHERE m."CourseID" IS NOT NULL),'[]'::jsonb) AS "courseIds"
   FROM "ProgramPrerequisiteGroups" g LEFT JOIN "ProgramPrerequisiteMembers" m ON m."GroupID"=g."GroupID"
-  WHERE g."ProgramID"=$1 GROUP BY g."GroupID"`,[programId])).rows;
+  WHERE g."ProgramID"=$1 GROUP BY g."GroupID" ORDER BY g."GroupID"`,[programId])).rows;
 
 export const coursePrerequisites = async (c: PoolClient, programId: number) => (await c.query('SELECT pc."CourseID" AS "courseId",g."MinimumPassed" AS "minimumPassed",COALESCE(jsonb_agg(m."CourseID") FILTER(WHERE m."CourseID" IS NOT NULL),\'[]\'::jsonb) AS "courseIds" FROM "ProgramPrerequisiteGroups" g JOIN "ProgramCourses" pc ON pc."ProgramCourseID"=g."ProgramCourseID" LEFT JOIN "ProgramPrerequisiteMembers" m ON m."GroupID"=g."GroupID" WHERE g."ProgramID"=$1 GROUP BY pc."CourseID",g."GroupID"',[programId])).rows;
 
