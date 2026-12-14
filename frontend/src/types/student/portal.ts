@@ -76,6 +76,7 @@ export interface AdmissionEligibility extends Eligibility {
   handedOffAt?: string;
 }
 export interface CourseResult {
+  inCurriculum?: boolean;
   academicPeriodId?: number;
   periodStartDate?: string;
   excludedFromOjtCredits?: boolean;

@@ -39,7 +39,7 @@ export const StudentAcademicProfile = () => {
     : fullProgramName || 'Chưa cập nhật';
   const query = courseSearch.trim().toLocaleLowerCase();
   const filtered = useMemo(() => (results.data ?? []).filter(item =>
-    (item.courseCode + ' ' + item.courseName).toLocaleLowerCase().includes(query)
+    item.inCurriculum && (item.courseCode + ' ' + item.courseName).toLocaleLowerCase().includes(query)
   ), [results.data, query]);
   const requirementsById = useMemo(() => new Map(progress?.requirements.map(item => [item.id, item])), [progress?.requirements]);
   const ojtEligibleCredits = progress?.credits.historyOjtEarned ?? progress?.credits.ojtEarned;
@@ -71,7 +71,7 @@ export const StudentAcademicProfile = () => {
               <div className="min-w-0 rounded-xl bg-slate-50 p-3.5"><dt className="text-xs font-medium text-slate-500">Kỳ chương trình hiện tại</dt><dd className="mt-1 font-semibold text-slate-800">{profile.currentSemester == null ? "Chưa xác định" : `Kỳ ${profile.currentSemester}`}</dd></div>
               <div className="min-w-0 rounded-xl bg-slate-50 p-3.5"><dt className="text-xs font-medium text-slate-500">Kỳ thực tế</dt><dd className="mt-1 font-semibold text-slate-800">{profile.actualSemester == null ? "Chưa xác định" : `Kỳ ${profile.actualSemester}`}</dd></div>
             </dl>
-            <p className="mt-4 text-xs leading-6 text-slate-500">Chỉ số tích lũy tính theo dữ liệu học vụ mới nhất. Bảng điểm bên dưới hiển thị lịch sử tất cả học kỳ; chương trình đào tạo là phiên bản hiện hành.</p>
+            <p className="mt-4 text-xs leading-6 text-slate-500">Chỉ số tích lũy tính theo dữ liệu học vụ mới nhất. Bảng điểm gồm kết quả các môn thuộc khung chương trình hiện hành của bạn qua tất cả học kỳ.</p>
             {study.data?.historical && <p className="mt-3 rounded-xl bg-blue-50 px-3 py-2 text-xs leading-6 text-blue-900">{study.data.note}</p>}
             <ResourceState loading={academic.loading} refreshing={academic.refreshing} error={academic.error} retry={academic.reload} />
             {progress && <><div className="mt-6 flex items-center gap-2 border-t border-slate-200 pt-5"><BookOpen size={18} className="text-orange-600" aria-hidden="true" /><h3 className="text-base font-bold text-slate-900">Tổng quan học tập</h3></div><div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
