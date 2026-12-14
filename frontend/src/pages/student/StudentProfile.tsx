@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { curriculumPrerequisiteText } from '@/utils/education/curriculumDisplay';
 import { BookOpen, GraduationCap, Mail, Search, UserRound } from 'lucide-react';
 import { useStudentPortal } from '@/contexts/StudentPortalContext';
 import { useStudentResource } from '@/hooks/student/useStudentResource';
@@ -216,7 +217,7 @@ export const StudentAcademicProfile = () => {
                             <td role="cell" data-label="Kỳ gợi ý">{course.semester ?? '—'}</td>
                             <td role="cell" data-label="Tín chỉ">{course.credits ?? '—'}</td>
                             <td role="cell" data-label="Tiên quyết" className="max-w-xs">
-                              {course.prerequisiteText || 'Chưa ghi nhận'}
+                              {curriculumPrerequisiteText(course.prerequisiteText)}
                             </td>
                             <td role="cell" data-label="Tiến độ">
                               {!progress ? academic.pending ? 'Đang tải tiến độ…' : 'Chưa có dữ liệu tiến độ' : requirement?.completed

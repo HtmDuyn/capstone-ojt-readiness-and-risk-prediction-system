@@ -1,3 +1,8 @@
+export const curriculumPrerequisiteText = (value?: string | null) => {
+  const text = value?.trim() ?? '';
+  return /^(?:none|no|n\s*\/\s*a|na|không(?: có)?|[-–—])?$/iu.test(text) ? '' : text;
+};
+
 export const groupCurriculumCombos = <T extends { code: string }>(combos: T[]) => {
   const groups = new Map<string, T[]>();
   for (const combo of combos) {
