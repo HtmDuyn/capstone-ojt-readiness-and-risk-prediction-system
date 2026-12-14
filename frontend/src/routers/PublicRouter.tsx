@@ -1,6 +1,7 @@
 import { lazy, useLayoutEffect, type FC } from "react";
 import { createBrowserRouter, Navigate, Outlet, useLocation, type RouteObject } from "react-router-dom";
 import { GuestRoute, PrivateRoute } from "./PrivateRouter";
+import { RouteErrorPage } from "./RouteErrorPage";
 import { getMenuByRole } from "@/config";
 import LoginPage from "@/pages/auth/LoginPage";
 import { FirstPasswordChangePage } from '@/pages/auth/FirstPasswordChangePage';
@@ -386,6 +387,8 @@ function PageScrollLayout() {
   return <Outlet />;
 }
 
-export const router = createBrowserRouter([{ element: <PageScrollLayout />, children: routes }]);
+export const router = createBrowserRouter([
+  { element: <PageScrollLayout />, errorElement: <RouteErrorPage />, children: routes },
+]);
 
 export default router;
