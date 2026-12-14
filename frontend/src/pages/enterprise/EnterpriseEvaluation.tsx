@@ -4,7 +4,7 @@ import { notifyEnterprise } from '@/utils/enterprise/enterpriseToast';
 import { EnterpriseScreenHeader } from '@/components/enterprise/EnterpriseScreenHeader';
 import { EnterpriseDialog } from '@/components/enterprise/EnterpriseDialog';
 import { InternshipEvaluationDetailsDialog } from '@/components/enterprise/InternshipEvaluationDetailsDialog';
-import { enterpriseService, type EnterpriseInternshipItem, type EnterpriseInternshipTask } from '@/services/enterpriseService';
+import { enterpriseService, type EnterpriseGradingPeriod, type EnterpriseInternshipItem, type EnterpriseInternshipTask } from '@/services/enterpriseService';
 import { displayTaskTime, vietnamTaskMinute } from '@/utils/shared/taskTime';
 import { useEnterprise } from '@/contexts/EnterpriseContext';
 import { enterprisePeriodLabels } from '@/utils/enterprise/recruitment';
@@ -92,6 +92,8 @@ const emptyCriteria: EvaluationScores['criteria'] = [];
 export function EnterpriseEvaluation() {
   const { companyId, profile } = useEnterprise();
   const [rows, setRows] = useState<EvaluationRow[]>([]);
+  const [gradingPeriods, setGradingPeriods] = useState<EnterpriseGradingPeriod[]>([]);
+  const [gradingPeriodsError, setGradingPeriodsError] = useState(false);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -127,13 +129,16 @@ export function EnterpriseEvaluation() {
     setError('');
     try {
       // Khi API nhiệm vụ lỗi, vẫn hiển thị danh sách và cho nhập điểm thủ công.
-      const [rosterResult, taskResult] = await Promise.allSettled([
+      const [rosterResult, taskResult, periodsResult] = await Promise.allSettled([
         loadEnterprisePages(
           page => enterpriseService.listInternships({ page, limit: 100 }, controller.signal), controller.signal, 'sinh viên thực tập'),
         companyId ? loadInternshipTasks(companyId, controller.signal)
           : Promise.reject(new Error('Không tìm thấy doanh nghiệp để tải task.')),
+        enterpriseService.listGradingPeriods(controller.signal),
       ] as const);
       if (controller.signal.aborted) return;
+      setGradingPeriodsError(periodsResult.status === 'rejected');
+      setGradingPeriods(periodsResult.status === 'fulfilled' ? periodsResult.value : []);
       if (rosterResult.status === 'rejected') throw rosterResult.reason;
       const byAssignment = new Map<number, EnterpriseInternshipTask[]>();
       if (taskResult.status === 'fulfilled') {
@@ -160,23 +165,35 @@ export function EnterpriseEvaluation() {
     queueMicrotask(() => { if (mounted) void fetchRows(); });
     return () => { mounted = false; requestRef.current?.abort(); };
   }, [fetchRows, cacheRevision]);
-  const semesters = useMemo(() => [...new Map(rows.map(row => [
-    String(row.internship.ojtSemesterId),
-    row.internship.periodStatus === 'PLANNED' ? `${row.semester} · Dự kiến` : row.semester,
-  ]))], [rows]);
+  const semesters = useMemo(() => {
+    const options = new Map(rows.map(row => [
+      String(row.internship.ojtSemesterId),
+      row.internship.periodStatus === 'PLANNED' ? `${row.semester} · Dự kiến` : row.semester,
+    ]));
+    for (const period of gradingPeriods) {
+      options.set(String(period.id), period.status === 'PLANNED' ? `${period.name} · Dự kiến` : period.name);
+    }
+    return [...options];
+  }, [rows, gradingPeriods]);
+  const springPeriod = gradingPeriods.find(period => period.code === 'SPRING2027');
   const springSemester = rows.find(row => ['spring 2027', 'spring2027'].includes(row.semester.trim().toLowerCase()));
-  const defaultSemesterId = springSemester ? String(springSemester.internship.ojtSemesterId) : 'all';
+  const defaultSemesterId = String(springPeriod?.id ?? springSemester?.internship.ojtSemesterId ?? 'all');
   const semesterId = chosenSemesterId === null ? defaultSemesterId
-    : chosenSemesterId === 'planned' || semesters.some(([id]) => id === chosenSemesterId) ? chosenSemesterId : 'all';
+    : semesters.some(([id]) => id === chosenSemesterId) ? chosenSemesterId : 'all';
   const semesterRows = useMemo(() => {
     if (semesterId === 'all') return rows;
-    if (semesterId === 'planned') return rows.filter(row => row.internship.periodStatus === 'PLANNED');
     return rows.filter(row => String(row.internship.ojtSemesterId) === semesterId);
   }, [rows, semesterId]);
-  const semesterDeadlines = useMemo(() => [...new Map(semesterRows.map(row => {
-    const closesAt = row.internship.gradingClosesAt ?? '';
-    return [`${row.internship.ojtSemesterId}:${closesAt}`, { semester: row.semester, closesAt }] as const;
-  })).values()], [semesterRows]);
+  const semesterDeadlines = useMemo(() => {
+    const items = new Map(gradingPeriods.filter(period => semesterId === String(period.id)).map(period => [
+      `${period.id}:${period.closesAt ?? ''}`, { semester: period.name, closesAt: period.closesAt },
+    ]));
+    for (const row of semesterRows) {
+      const closesAt = row.internship.gradingClosesAt ?? null;
+      items.set(`${row.internship.ojtSemesterId}:${closesAt ?? ''}`, { semester: row.semester, closesAt });
+    }
+    return [...items.values()];
+  }, [gradingPeriods, semesterId, semesterRows]);
   const filtered = useMemo(() => {
     const query = search.trim().toLocaleLowerCase('vi');
     return semesterRows.filter(row => (!query || `${row.fullName} ${row.studentCode} ${row.position}`.toLocaleLowerCase('vi').includes(query))
@@ -309,6 +326,10 @@ export function EnterpriseEvaluation() {
     <EnterpriseScreenHeader title="Đánh giá kết quả OJT"
       description="Chấm điểm, lưu đánh giá và gửi kết quả đến Phòng QHDN." />
     {error && <div role="alert" className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700"><AlertCircle size={18} />{error}</div>}
+    {gradingPeriodsError && <div role="status" className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+      <span>Không tải được lịch và hạn chấm điểm của các kỳ chưa có sinh viên.</span>
+      <button type="button" className="font-semibold underline" disabled={loading || busy} onClick={() => void fetchRows()}>Tải lại</button>
+    </div>}
     {taskError && <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">{taskError}</div>}
     {rows.some(row => !row.templateId && row.status !== 'SUBMITTED') && <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">Một số kỳ OJT chưa có quy ước chấm điểm do Phòng Đào tạo ban hành. Sinh viên thuộc các kỳ này sẽ được mở chấm điểm sau khi có bộ tiêu chí áp dụng.</div>}
     {rows.some(row => row.gradingChanged && !row.locked) && <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">Bộ tiêu chí áp dụng đã thay đổi so với đánh giá đã lưu. Vui lòng nhập lại điểm theo các cột và tỷ lệ mới trước khi lưu.</div>}
@@ -338,7 +359,6 @@ export function EnterpriseEvaluation() {
                 setRound('all');
               }}>
               <option value="all">Tất cả kỳ thực tập</option>
-              <option value="planned">Tất cả kỳ dự kiến</option>
               {semesters.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
             </select>
           </label>
@@ -366,7 +386,7 @@ export function EnterpriseEvaluation() {
         <p className="text-xs leading-relaxed text-slate-500">Nhập điểm cho đúng các tiêu chí được ban hành. Khi chọn sinh viên thuộc nhiều bộ tiêu chí, áp dụng hàng loạt sẽ điền điểm vào tất cả tiêu chí của từng sinh viên.</p>
       </div>
       {loading ? <div role="status" className="flex items-center justify-center gap-2 py-20 text-sm text-slate-500"><Loader2 size={22} className="motion-safe:animate-spin text-orange-500" />Đang tải sinh viên và tiến độ task…</div>
-        : !rows.length ? <div className="space-y-3 p-12 text-center text-sm text-slate-500"><ClipboardCheck className="mx-auto text-slate-300" size={32} /><p>{error ? 'Không thể tải danh sách đánh giá.' : 'Chưa có sinh viên trong danh sách thực tập.'}</p>{error && <button type="button" className={secondaryClass} onClick={() => void fetchRows()}>Thử lại</button>}</div>
+        : !semesterRows.length ? <div className="space-y-3 p-12 text-center text-sm text-slate-500"><ClipboardCheck className="mx-auto text-slate-300" size={32} /><p>{error ? 'Không thể tải danh sách đánh giá.' : 'Chưa có sinh viên thực tập trong kỳ đã chọn.'}</p>{error && <button type="button" className={secondaryClass} onClick={() => void fetchRows()}>Thử lại</button>}</div>
         : <>
           <p className="px-4 py-2 text-xs text-[var(--ojt-muted)] max-md:hidden xl:hidden">Vuốt ngang bảng để xem các cột điểm và thao tác.</p>
           <div role="region" aria-label="Bảng điểm thực tập sinh" tabIndex={0} className="overflow-x-auto">

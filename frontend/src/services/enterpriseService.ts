@@ -321,6 +321,14 @@ export interface EnterpriseInternshipItem {
   jobApplication?: Record<string, unknown> | null;
 }
 
+export interface EnterpriseGradingPeriod {
+  id: number;
+  code: string;
+  name: string;
+  status: 'ACTIVE' | 'PLANNED';
+  closesAt: string | null;
+}
+
 export interface InternshipEvaluationData {
   id?: number;
   templateId?: number | null;
@@ -572,6 +580,10 @@ export const enterpriseService = {
   // Khi không truyền page và limit, API trả toàn bộ danh sách.
   listInternships: async (params: PaginatedRequest = {}, signal?: AbortSignal): Promise<PaginatedResponse<EnterpriseInternshipItem>> => {
     return readEnterpriseEndpoint<PaginatedResponse<EnterpriseInternshipItem>>('/enterprise/internships', params, signal, 0);
+  },
+  listGradingPeriods: async (signal?: AbortSignal) => {
+    const { data } = await API.get<{ data: EnterpriseGradingPeriod[] }>('/enterprise/internships/grading-periods', { signal });
+    return data.data;
   },
   getOjtGradingCriteria: async (assignmentId:number, signal?:AbortSignal) => {
     return enterpriseRead(enterpriseReadKey('/enterprise/internships/grading-criteria',{assignmentId}),async requestSignal=>(await API.get<{success:boolean;data:{id:number|null;criteria:Array<{key:string;label:string;weight:number}>;name:string;version?:number}}>('/enterprise/internships/grading-criteria',{params:{assignmentId},signal:requestSignal})).data.data,signal,5*60_000);

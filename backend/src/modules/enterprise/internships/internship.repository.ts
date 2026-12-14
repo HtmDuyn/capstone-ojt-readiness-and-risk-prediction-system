@@ -13,6 +13,20 @@ export type InternshipFilters = {
  status?:'ASSIGNED'|'ACTIVE'|'IN_PROGRESS'|'COMPLETED'|'CANCELLED'|'CANCELED'|'FAILED'; search?:string;
 };
 
+export async function gradingPeriods(c: PoolClient, companyId: number) {
+  const status = academicPeriodStatusSql('period');
+  const { rows } = await c.query(`
+    SELECT term."OJTSemesterID" AS id,period."PeriodCode" AS code,period."Name" AS name,
+      (${status}) AS status,
+      ${gradingCloseSql('GREATEST(grading."ClosesAt",extension."ClosesAt")', 'term."EndDate"')} AS "closesAt"
+    FROM "OJTSemesters" term JOIN "AcademicPeriods" period USING ("AcademicPeriodID")
+    LEFT JOIN "OJTGradingWindows" grading ON grading."OJTSemesterID"=term."OJTSemesterID"
+    LEFT JOIN "OJTGradingExtensions" extension ON extension."OJTSemesterID"=term."OJTSemesterID" AND extension."EnterpriseID"=$1
+    WHERE period."Kind"='SEMESTER' AND (${status}) IN ('ACTIVE','PLANNED')
+    ORDER BY period."StartDate",term."OJTSemesterID"`, [companyId]);
+  return rows;
+}
+
 export async function internshipPage(c:PoolClient,companyId:number,filters:InternshipFilters,page?:Page){
     const args:unknown[]=[companyId],where=['a."EnterpriseID"=$1',visibleEnterpriseSemester('r."OJTSemesterID"')];
     const add=(sql:string,value:unknown)=>{args.push(value);where.push(sql.replace('?', '$'+args.length));};

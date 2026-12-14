@@ -153,6 +153,7 @@ const accessGroups: { roles: RoleCode[]; operations: string[] }[] = [
     "POST /api/enterprise/candidates/reject-bulk",
     "GET /api/enterprise/internships",
     "GET /api/enterprise/internships/grading-criteria",
+    "GET /api/enterprise/internships/grading-periods",
     "POST /api/enterprise/internships/evaluations/bulk",
     "GET /api/enterprise/profile",
     "PATCH /api/enterprise/profile",
