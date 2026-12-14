@@ -66,7 +66,8 @@ export async function list(params:Row,semesterId?:number,exportAll=false,student
       // Preserve the existing read contract of the Education screen without requiring its confirmation action.
       if (academicView) return {...result,status:'CONFIRMED',confirmedAt:result.publishedAt,confirmedBy:null};
       if (studentUserId !== undefined || exportAll) return result;
-      return {...result,ojtPassScore:row.OjtPassScore??null,outcome:row.CurriculumOutcome??null};
+      return {...result,ojtPassScore:row.OjtPassScore??null,outcome:row.CurriculumOutcome??null,
+        failureReasons:row.CurriculumOutcome==='FAILED'?row.FailureReasons:[]};
     });
     return {items:await enrichListRows(c,items),total,...(exportAll?{ojtSemesterId:semesterId}:{page:p.page,limit:p.limit})};
   },existingClient);

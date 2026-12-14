@@ -11,18 +11,27 @@ import { errorMessage, Notice, Pager, Table, usePaged } from '@/components/qhdn/
 import { linkedOjtSemesterId, preferredAcademicPeriod } from '@/utils/qhdn/qhdnAcademicPeriods';
 import { useQhdnCacheRefresh } from '@/hooks/qhdn/useQhdnCacheRefresh';
 import { notifyQhdn } from '@/utils/qhdn/qhdnToast';
+import type { OjtResultItem } from '@/types/qhdn/qhdnTypes';
 
 const statusLabels:Record<string,string>={SUBMITTED:'Chờ công bố',PUBLISHED:'Đã công bố'};
 
-function OutcomeCell({ outcome, threshold }: { outcome?: string | null; threshold?: number | null }) {
+function OutcomeCell({ result, published }: { result: OjtResultItem; published: boolean }) {
+ const { outcome, ojtPassScore: threshold, failureReasons = [] } = result;
  const passed = outcome === 'PASSED';
  const failed = outcome === 'FAILED';
+ const belowThreshold = failed && failureReasons.includes('BELOW_THRESHOLD');
+ const zeroCriterion = failed && failureReasons.includes('ZERO_WEIGHTED_CRITERION');
  const tone = passed ? 'bg-[var(--qhdn-page-success-tint)] text-[var(--qhdn-page-success)]' : failed ? 'bg-[var(--qhdn-page-danger-tint)] text-[var(--ojt-danger)]' : 'bg-[var(--ojt-paper)] text-[var(--ojt-muted)]';
  return <td>
   <span className={`whitespace-nowrap rounded-md px-2 py-1 text-xs font-semibold ${tone}`}>
    {passed ? 'Đạt' : failed ? 'Không đạt' : 'Chưa cấu hình ngưỡng'}
   </span>
-  {threshold != null && <p className="mt-1 whitespace-nowrap text-xs text-[var(--ojt-muted)]">Ngưỡng {threshold}/10</p>}
+  <div className="mt-1 space-y-0.5 text-[10px] leading-tight text-[color-mix(in_srgb,var(--ojt-muted)_82%,var(--ojt-surface))]">
+   {zeroCriterion && <p className="whitespace-nowrap">Có tiêu chí 0 điểm</p>}
+   {belowThreshold
+    ? <p>Điểm tổng dưới ngưỡng {published ? 'hiện tại ' : ''}{threshold}/10</p>
+    : threshold != null && <p className="whitespace-nowrap">Ngưỡng {threshold}/10</p>}
+  </div>
  </td>;
 }
 
@@ -104,7 +113,7 @@ export default function QhdnEnterpriseEvaluations(){
       {results.busy?<tr><td colSpan={9+scoreColumns.length} className="h-40 text-center text-[var(--ojt-muted)]" role="status">Đang tải kết quả…</td></tr>:!results.data.items.length?<tr><td colSpan={9+scoreColumns.length}><div className="flex min-h-48 flex-col items-center justify-center gap-2 text-[var(--ojt-muted)]"><Inbox size={30} strokeWidth={1.5}/><p className="text-sm text-[var(--ojt-muted)]">{!semesterId?'Chưa có kỳ OJT phù hợp với bộ lọc.':'Chưa có điểm đánh giá doanh nghiệp trong học kỳ này.'}</p></div></td></tr>:results.data.items.map((result,index)=>{
        const published = result.publishedToStudent || result.status === 'PUBLISHED';
        const comment = result.comments?.trim();
-       return <tr key={result.evaluationId??result.id} className="hover:bg-[var(--ojt-paper)]"><td className="text-center tabular-nums text-[var(--ojt-muted)]">{(results.page-1)*results.data.limit+index+1}</td><td className="text-left"><p className="whitespace-nowrap font-medium text-[var(--ojt-ink)]">{result.fullName||'—'}</p><p className="mt-0.5 text-xs text-[var(--ojt-muted)]">{result.studentCode}</p></td><td className="text-[var(--ojt-muted)]">{result.enterpriseName||result.company?.name||'—'}</td>{scoreColumns.map(column=><td key={column.id} className='tabular-nums font-semibold'>{resultScore(result,column.id)??'—'}</td>)}<td className='tabular-nums font-bold text-[var(--ojt-accent)]'>{result.overallScore??'—'}</td><OutcomeCell outcome={result.outcome} threshold={result.ojtPassScore}/><td>
+       return <tr key={result.evaluationId??result.id} className="hover:bg-[var(--ojt-paper)]"><td className="text-center tabular-nums text-[var(--ojt-muted)]">{(results.page-1)*results.data.limit+index+1}</td><td className="text-left"><p className="whitespace-nowrap font-medium text-[var(--ojt-ink)]">{result.fullName||'—'}</p><p className="mt-0.5 text-xs text-[var(--ojt-muted)]">{result.studentCode}</p></td><td className="text-[var(--ojt-muted)]">{result.enterpriseName||result.company?.name||'—'}</td>{scoreColumns.map(column=><td key={column.id} className='tabular-nums font-semibold'>{resultScore(result,column.id)??'—'}</td>)}<td className='tabular-nums font-bold text-[var(--ojt-accent)]'>{result.overallScore??'—'}</td><OutcomeCell result={result} published={published}/><td>
          {comment ? <button type="button" aria-haspopup="dialog"
            className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 whitespace-nowrap font-medium text-[var(--ojt-accent)] hover:underline"
            onClick={() => setCommentTarget({ name: result.fullName, studentCode: result.studentCode, text: comment })}>

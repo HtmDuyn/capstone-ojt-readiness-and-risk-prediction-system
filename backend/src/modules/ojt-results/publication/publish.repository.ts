@@ -43,6 +43,7 @@ export const lockPublishableEvaluations = async (client: PoolClient, semesterId:
     ${scoringSemesterJoin()}
     JOIN "Students" s ON s."StudentID"=a."StudentID"
     LEFT JOIN "TrainingPrograms" program ON program."ProgramID"=s."ProgramID"
+    LEFT JOIN "AssessmentTemplates" template ON template."TemplateID"=ev."TemplateID"
     LEFT JOIN "AcademicPeriods" scoring_period ON scoring_period."AcademicPeriodID"=scoring_term."AcademicPeriodID"
     LEFT JOIN "OJTSemesters" enrollment_term ON enrollment_term."OJTSemesterID"=co."OJTSemesterID"
     LEFT JOIN "AcademicPeriods" enrollment_period ON enrollment_period."AcademicPeriodID"=enrollment_term."AcademicPeriodID"
