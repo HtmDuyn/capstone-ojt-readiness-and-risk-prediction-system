@@ -79,11 +79,16 @@ export async function studyOverview(params: Row, actor: Actor) {
       .flatMap((requirement: Row) => [requirement.courseId, requirement.matchedCourseId, ...requirement.choices])
       .filter((courseId: unknown): courseId is number => typeof courseId === 'number')
       .map(canonicalCourseId));
-    const courseResults = source.attempts.map(item => ({ ...item,
-      excludedFromOjtCredits: excludedOjtCourseIds.has(canonicalCourseId(item.courseId)),
-      periodStartDate: item.periodStartDate instanceof Date
-      ? `${item.periodStartDate.getFullYear()}-${String(item.periodStartDate.getMonth()+1).padStart(2,'0')}-${String(item.periodStartDate.getDate()).padStart(2,'0')}`
-      : item.periodStartDate }));
+    const curriculumCourseIds = new Set<number>(progress.requirements.flatMap(requirement => requirement.choices));
+    const courseResults = source.attempts.map(item => {
+      const courseId = canonicalCourseId(item.courseId);
+      return { ...item,
+        inCurriculum: curriculumCourseIds.has(courseId),
+        excludedFromOjtCredits: excludedOjtCourseIds.has(courseId),
+        periodStartDate: item.periodStartDate instanceof Date
+          ? `${item.periodStartDate.getFullYear()}-${String(item.periodStartDate.getMonth()+1).padStart(2,'0')}-${String(item.periodStartDate.getDate()).padStart(2,'0')}`
+          : item.periodStartDate };
+    });
     // The student transcript displays a weighted average of stored ten-point scores.
     const displayProgress = progressFromData({ ...source, policy: { GpaScale: 10 } }, false, false);
     return { period, currentSemester, actualSemester, historical, cutoff,
