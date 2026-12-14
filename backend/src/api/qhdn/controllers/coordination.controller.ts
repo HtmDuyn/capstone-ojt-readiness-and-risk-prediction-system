@@ -1,5 +1,6 @@
 import { type RequestHandler } from 'express';
 import { companyProfile,list } from '../../../modules/ojt-catalog/catalog-read.service';
+import { setCompanyClassification } from '../../../modules/ojt-catalog/company-classification.service';
 import { coordinate } from '../../../modules/ojt-coordination/workflow.service';
 import { setCompanyAccess } from '../../../modules/qhdn/company-access/company-access.service';
 import { placementBoard,placementDashboardSummary,supplementPlacement,supplementPlacements } from '../../../modules/qhdn/placements/placement.service';
@@ -30,6 +31,7 @@ export const getQhdnStudentsId = handle(req=>studentDossier(positiveId(req.param
 export const getQhdnCompaniesIdProfile = handle(req=>companyProfile(positiveId(req.params.id),req.user));
 
 export const patchQhdnCompaniesIdAccess = handle(req=>setCompanyAccess(positiveId(req.params.id),req.body,req.user));
+export const patchQhdnCompaniesIdClassification = handle(req=>setCompanyClassification(positiveId(req.params.id),req.body,req.user));
 
 export const postOjtCoordinations = handle(req=>coordinate(req.body,req.user),201);
 

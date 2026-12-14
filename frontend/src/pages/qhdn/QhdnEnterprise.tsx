@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import {
   ArrowUpRight,
   BriefcaseBusiness,
@@ -10,6 +10,7 @@ import {
   UnlockKeyhole,
   Search,
   FileSpreadsheet,
+  Tags,
   UserPlus,
   Users,
 } from "lucide-react";
@@ -31,6 +32,7 @@ import {
   listCompanies,
   listPositions,
   setCompanyAccess,
+  setCompanyClassification,
 } from "@/services/qhdnService";
 import { loadAllPages } from "@/utils/shared/loadAllPages";
 import { emailDeliveryMessage } from '@/utils/shared/emailDelivery';
@@ -87,6 +89,56 @@ function StatCard({
     <div className={classes}>{content}</div>
   );
 }
+
+function CompanyClassificationDialog({ company, onClose, onSaved }: {
+  company: CompanyListItem;
+  onClose: () => void;
+  onSaved: (classification: Pick<CompanyListItem, 'id' | 'isPriorityPartner'>) => void;
+}) {
+  const [isPriorityPartner, setIsPriorityPartner] = useState(company.isPriorityPartner);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const changed = isPriorityPartner !== company.isPriorityPartner;
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (busy || !changed) return;
+    setBusy(true);
+    setError('');
+    try {
+      onSaved(await setCompanyClassification(company.id, isPriorityPartner));
+    } catch (error) {
+      setError(errorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return <WorkflowModal appearance="enterprise"
+    title="Phân loại lại doanh nghiệp"
+    subtitle={`${company.name} · ${company.code}`}
+    busy={busy}
+    onClose={onClose}
+  >
+    <form className="space-y-4" onSubmit={submit}>
+      <Field label="Phân loại doanh nghiệp">
+        <select className="qhdn-page-field" value={isPriorityPartner ? 'PRIORITY' : 'STANDARD'} disabled={busy}
+          onChange={event => setIsPriorityPartner(event.target.value === 'PRIORITY')}>
+          <option value="PRIORITY">Ưu tiên</option>
+          <option value="STANDARD">Tiêu chuẩn</option>
+        </select>
+      </Field>
+      {error && <p role="alert" className="text-sm text-[var(--ojt-danger)]">{error}</p>}
+      <div className="flex flex-wrap justify-end gap-2">
+        <button type="button" className={workflowSecondary} disabled={busy} onClick={onClose}>Hủy</button>
+        <button type="submit" className={workflowPrimary} disabled={busy || !changed}>
+          {busy ? 'Đang lưu…' : 'Lưu phân loại'}
+        </button>
+      </div>
+    </form>
+  </WorkflowModal>;
+}
+
 export default function QhdnEnterpriseManagement() {
   const catalog = useQhdnAcademicPeriods("", true, true);
   const { periods, semesterId: semester } = catalog;
@@ -121,6 +173,7 @@ export default function QhdnEnterpriseManagement() {
   const [accessTask, setAccessTask] = useState<{ company: CompanyListItem; status: 'ACTIVE' | 'INACTIVE' } | null>(null);
   const [accessBusy, setAccessBusy] = useState(false);
   const [accessError, setAccessError] = useState('');
+  const [classificationTarget, setClassificationTarget] = useState<CompanyListItem | null>(null);
 
   const submitAccess = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -417,12 +470,12 @@ export default function QhdnEnterpriseManagement() {
               <colgroup>
                 <col className="w-12" />
                 <col className="w-[18%]" />
-                <col className="w-[16%]" />
+                <col className="w-[14%]" />
                 <col className="w-[13%]" />
                 <col className="w-[14%]" />
                 <col className="w-[12%]" />
-                <col className="w-[11%]" />
-                <col className="w-28" />
+                <col className="w-[10%]" />
+                <col className="w-40" />
               </colgroup>
               <thead role="rowgroup" className="border-b border-[var(--ojt-line)] text-xs">
                 <tr role="row">
@@ -436,7 +489,7 @@ export default function QhdnEnterpriseManagement() {
                     "Trạng thái",
                     "Thao tác",
                   ].map((h, index) => (
-                    <th role="columnheader" scope="col" className={'px-3 py-3 font-semibold last:text-right xl:px-4 ' + (index === 0 || h === 'Phân loại doanh nghiệp' ? 'text-center' : '')} key={h}>
+                    <th role="columnheader" scope="col" className={'px-3 py-3 font-semibold xl:px-4 ' + (index === 0 || h === 'Phân loại doanh nghiệp' || h === 'Thao tác' ? 'text-center' : '')} key={h}>
                       {h}
                     </th>
                   ))}
@@ -544,8 +597,8 @@ export default function QhdnEnterpriseManagement() {
                           <td role="cell" data-label="Trạng thái" className={cell}>
                             <EnterpriseStatus status={c.status} />
                           </td>
-                          <td role="cell" data-label="Thao tác" className={cell + " text-right"}>
-                            <div className="flex items-center justify-end gap-1.5">
+                          <td role="cell" data-label="Thao tác" className={cell + " text-center"}>
+                            <div className="flex flex-wrap items-center justify-center gap-1">
                             <button
                               className="qhdn-page-button !size-9 !min-h-0 !p-0"
                               aria-label={"Xem chi tiết doanh nghiệp " + c.name}
@@ -555,6 +608,16 @@ export default function QhdnEnterpriseManagement() {
                               }
                             >
                               <Eye size={17} />
+                            </button>
+                            <button
+                              type="button"
+                              className="qhdn-page-button !size-9 !min-h-0 !p-0"
+                              aria-haspopup="dialog"
+                              aria-label={"Phân loại lại doanh nghiệp " + c.name}
+                              title="Phân loại lại doanh nghiệp"
+                              onClick={() => setClassificationTarget(c)}
+                            >
+                              <Tags size={16} aria-hidden="true" />
                             </button>
                             <button
                               type="button"
@@ -600,6 +663,18 @@ export default function QhdnEnterpriseManagement() {
             />
           </div>
       </section>
+      {classificationTarget && (
+        <CompanyClassificationDialog
+          company={classificationTarget}
+          onClose={() => setClassificationTarget(null)}
+          onSaved={({ id, isPriorityPartner }) => {
+            setCompanies(current => current.map(company => company.id === id ? { ...company, isPriorityPartner } : company));
+            setClassificationTarget(null);
+            setRevision(value => value + 1);
+            notifyQhdn(`Đã chuyển ${classificationTarget.name} sang ${isPriorityPartner ? 'Ưu tiên' : 'Tiêu chuẩn'}.`);
+          }}
+        />
+      )}
       {accessTask && (
         <WorkflowModal appearance="enterprise"
           title={accessTask.status === 'INACTIVE' ? 'Khóa tài khoản doanh nghiệp' : 'Mở khóa tài khoản doanh nghiệp'}

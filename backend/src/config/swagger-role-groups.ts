@@ -109,6 +109,7 @@ const accessGroups: { roles: RoleCode[]; operations: string[] }[] = [
     "GET /api/qhdn/eligible-students",
     "GET /api/qhdn/students/{id}",
     "PATCH /api/qhdn/companies/{id}/access",
+    "PATCH /api/qhdn/companies/{id}/classification",
     "GET /api/qhdn/reports",
     "GET /api/qhdn/reports/export",
     "PATCH /api/companies/{id}",
@@ -172,6 +173,7 @@ export function groupSwaggerByRole(spec: Spec): Spec {
   for(const key of ['POST /api/ojt-coordinations','POST /api/ojt-coordinations/{id}/reassign'])access.set(key,['ADMIN','OJT_COORD']);
   access.set('PATCH /api/companies/{id}', ['ADMIN']);
   access.set('PATCH /api/qhdn/companies/{id}/access', ['ADMIN', 'OJT_COORD']);
+  access.set('PATCH /api/qhdn/companies/{id}/classification', ['ADMIN', 'OJT_COORD']);
   access.set('GET /api/qhdn/companies/{id}/profile', ['ADMIN', 'OJT_COORD']);
   access.set('GET /api/qhdn/coordination-students', ['ADMIN', 'OJT_COORD']);
   access.set('GET /api/students/me/recruitment-assignment', ['STUDENT']);
