@@ -1,6 +1,6 @@
 import {RecruitmentRequirements} from '@/components/common/RecruitmentRequirements';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Building2, ChevronRight, MapPin, Search, Send, BriefcaseBusiness, Inbox, AlertCircle, RefreshCw, Mail, Phone, UserRound, Clock3, Gift } from 'lucide-react';
+import { Building2, ChevronRight, MapPin, Search, Send, BriefcaseBusiness, Inbox, AlertCircle, RefreshCw, Mail, Phone, UserRound, Clock3, Gift, Sparkles } from 'lucide-react';
 import { useStudentPortal } from '@/contexts/StudentPortalContext';
 import { useStudentResource } from '@/hooks/student/useStudentResource';
 import { ApiError, allStudentPages, getStudentOjtRegistration, studentGet, studentQuery } from '@/services/studentService';
@@ -61,6 +61,7 @@ function RegistrationContent() {
   const [savedCv, setSavedCv] = useState<CV | null>(null);
   const [cvBusy, setCvBusy] = useState(false);
   const [matchingBusy, setMatchingBusy] = useState(false);
+  const [matchesOpen, setMatchesOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'apply' | 'records'>('apply');
   const [recordsRequested, setRecordsRequested] = useState(false);
   const [submissionRefresh, setSubmissionRefresh] = useState(false);
@@ -141,6 +142,7 @@ function RegistrationContent() {
   }), [scope]);
   const openApplication = (position?: Opportunity) => {
     if (!canApply) return;
+    setMatchesOpen(false);
     setInitialPosition(position); setDetailCompany(null); setApplying(true);
   };
   useEffect(() => { if (applicationLocked) setApplying(false); }, [applicationLocked]);
@@ -149,6 +151,11 @@ function RegistrationContent() {
     setActiveTab('apply');
     requestAnimationFrame(() => document.getElementById('apply-panel')?.scrollIntoView({ block: 'start' }));
   };
+  const viewMatchesButton = (
+    <button type="button" aria-haspopup="dialog" disabled={!chosenWindow} onClick={() => setMatchesOpen(true)} className="student-secondary inline-flex items-center justify-center gap-2 text-sm disabled:opacity-50">
+      <Sparkles size={17} aria-hidden="true" />Xem top 5
+    </button>
+  );
   return (
     <div className="space-y-4">
       <ResourceState loading={currentStatus.loading} refreshing={false} error={currentStatus.error} retry={currentStatus.reload} />
@@ -177,7 +184,10 @@ function RegistrationContent() {
             <p className={`inline-flex items-center rounded-lg px-3 py-1 text-xs font-semibold ${chosenWindowIsOpen ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>{chosenWindowIsOpen ? 'Đang nhận hồ sơ' : 'Đã đóng nhận hồ sơ'}</p>
             <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs sm:text-sm"><p>Bắt đầu <strong className="text-slate-800">{dateText(displayedSchedule.startsAt)}</strong></p><p>Hạn nộp <strong className="text-orange-700">{dateText(displayedSchedule.endsAt)}</strong></p></div>
           </div>}
-          <button type="button" onClick={() => openApplication()} disabled={!canApply} title={currentState === 'pending' ? 'Hồ sơ đang đợi duyệt, chưa thể đăng ký thêm' : currentState === 'accepted' ? `Đã được ${current?.company.name} tiếp nhận` : !canApply ? 'Chỉ vị trí thuộc đợt OJT đủ điều kiện mới nhận đơn' : undefined} className={buttonClass + ' inline-flex shrink-0 items-center justify-center gap-2 sm:ml-auto'}><Send size={17} aria-hidden="true" />Nộp đơn đăng ký OJT</button>
+          <div className="flex flex-wrap items-center gap-2 sm:ml-auto sm:justify-end">
+            <button type="button" onClick={() => openApplication()} disabled={!canApply} title={currentState === 'pending' ? 'Hồ sơ đang đợi duyệt, chưa thể đăng ký thêm' : currentState === 'accepted' ? `Đã được ${current?.company.name} tiếp nhận` : !canApply ? 'Chỉ vị trí thuộc đợt OJT đủ điều kiện mới nhận đơn' : undefined} className={buttonClass + ' inline-flex items-center justify-center gap-2'}><Send size={17} aria-hidden="true" />Nộp đơn đăng ký OJT</button>
+            {viewMatchesButton}
+          </div>
         </div>
         {canApply && <p role="status" className="text-sm font-medium text-emerald-700">Bạn đủ điều kiện nộp đơn ứng tuyển trong {chosenWindow?.name || 'các đợt đang nhận hồ sơ'}.</p>}
         {!chosenWindow && <p role="status" className="rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-sm text-blue-900">Chưa có đợt tuyển dụng đã mở phù hợp.</p>}
@@ -203,16 +213,18 @@ function RegistrationContent() {
         </div>
         {filteredCompanies.length > 20 && <Pagination page={currentCompanyPage} total={filteredCompanies.length} onChange={setCompanyPage} />}
       </div>
-        {chosenWindow && <StudentJobMatches key={`${scope}:${chosenWindow.id}:${cv?.id??'no-cv'}`} windowId={chosenWindow.id} cvFileId={cv?.id??null} opportunities={opportunities.data?.items??[]} onApply={openApplication} onBusyChange={setMatchingBusy}/>}
         </div>
 
         <div role="tabpanel" id="records-panel" aria-labelledby="records-tab" hidden={activeTab !== 'records'} className="min-w-0 space-y-5 pt-5">
           <section aria-labelledby="submitted-applications-title" className="space-y-4">
-            <header className="flex items-center gap-3">
-              <span className="student-panel-warm grid size-10 shrink-0 place-items-center text-[var(--student-accent)]">
-                <BriefcaseBusiness size={20} aria-hidden="true" />
-              </span>
-              <h2 id="submitted-applications-title" className="text-lg font-semibold">Hồ sơ đã nộp</h2>
+            <header className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="student-panel-warm grid size-10 shrink-0 place-items-center text-[var(--student-accent)]">
+                  <BriefcaseBusiness size={20} aria-hidden="true" />
+                </span>
+                <h2 id="submitted-applications-title" className="text-lg font-semibold">Hồ sơ đã nộp</h2>
+              </div>
+              {viewMatchesButton}
             </header>
             {current && activeTab === 'records' && (
               <div aria-live="polite"><ApplicationStatusNotice application={current} /></div>
@@ -261,6 +273,18 @@ function RegistrationContent() {
         </div>
       </section>
 
+      {matchesOpen && chosenWindow && (
+        <StudentDialog title="Gợi ý vị trí thực tập" onClose={() => setMatchesOpen(false)} busy={matchingBusy} wide>
+          <StudentJobMatches
+            key={`${scope}:${chosenWindow.id}:${cv?.id ?? 'no-cv'}`}
+            windowId={chosenWindow.id}
+            cvFileId={cv?.id ?? null}
+            opportunities={opportunities.data?.items ?? []}
+            onApply={openApplication}
+            onBusyChange={setMatchingBusy}
+          />
+        </StudentDialog>
+      )}
       {detailCompany && <StudentDialog title={detailCompany.name} onClose={() => setDetailCompany(null)} wide>
         <div className="space-y-6">
           <section className="student-panel-subtle relative isolate overflow-hidden p-4 sm:p-5" aria-label="Thông tin doanh nghiệp">

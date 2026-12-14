@@ -2,17 +2,19 @@ import { useEffect, useState, useRef, type FormEvent } from 'react';
 import { useStudentPortal } from '@/contexts/StudentPortalContext';
 import { uploadStudentCv, downloadStudentCv } from '@/services/studentService';
 import { buttonClass, dateText } from './PortalUI';
-import { FileText, CloudUpload, Download, LoaderCircle } from 'lucide-react';
+import { FileText, CloudUpload, Download, LoaderCircle, Sparkles } from 'lucide-react';
 import type { CV } from '@/types/student/portal';
 import { CvExtractionCard } from './CvExtractionCard';
 import { notifyStudent } from '@/utils/student/studentToast';
 import { StudentCvPreview } from './StudentCvPreview';
+import { StudentDialog } from './StudentDialog';
 
 export function StudentCvCard({ cv: providedCv, onUploaded, onBusyChange, onProfileUpdated, embedded = false }: { cv?: CV | null; onUploaded?: (cv: CV) => void; onBusyChange?: (busy: boolean) => void; onProfileUpdated?: () => void; embedded?: boolean } = {}) {
   const { profile, refresh } = useStudentPortal();
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [analysisBusy, setAnalysisBusy] = useState(false);
+  const [analysisOpen, setAnalysisOpen] = useState(false);
   const working = busy || analysisBusy;
   useEffect(() => {
     onBusyChange?.(working);
@@ -38,7 +40,24 @@ export function StudentCvCard({ cv: providedCv, onUploaded, onBusyChange, onProf
   };
   const cvContent = (
     <section aria-label="CV của tôi" className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-      <header className="flex items-start gap-3"><span className="rounded-xl bg-orange-50 p-2.5 text-orange-600"><FileText size={22}/></span><div><h2 className="text-lg font-semibold text-slate-800">CV của tôi</h2><p className="mt-1 text-sm text-slate-500">Quản lý CV sử dụng cho quá trình ứng tuyển thực tập.</p></div></header>
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-0 items-start gap-3">
+          <span className="rounded-xl bg-orange-50 p-2.5 text-orange-600"><FileText size={22} /></span>
+          <div>
+            <h2 className="text-lg font-semibold text-slate-800">CV của tôi</h2>
+            <p className="mt-1 text-sm text-slate-500">Quản lý CV sử dụng cho quá trình ứng tuyển thực tập.</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          disabled={!cv || working}
+          onClick={() => setAnalysisOpen(true)}
+          className={buttonClass + ' inline-flex items-center justify-center gap-2'}
+        >
+          <Sparkles size={17} aria-hidden="true" /> Phân tích CV
+        </button>
+      </header>
       <div className="grid min-w-0 grid-cols-1 gap-5 lg:grid-cols-2">
       {cv ? (
         <div className="flex min-w-0 flex-col items-start gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-5 text-sm">
@@ -104,5 +123,14 @@ export function StudentCvCard({ cv: providedCv, onUploaded, onBusyChange, onProf
       )}
     </section>
   );
-  return <div className="min-w-0 space-y-5" data-embedded={embedded}>{cvContent}{cv&&<CvExtractionCard key={cv.id} cvFileId={cv.id} onBusyChange={setAnalysisBusy} onProfileUpdated={onProfileUpdated}/>}</div>;
+  return (
+    <div className="min-w-0 space-y-5" data-embedded={embedded}>
+      {cvContent}
+      {analysisOpen && cv && (
+        <StudentDialog title="Phân tích CV" onClose={() => setAnalysisOpen(false)} busy={analysisBusy} wide>
+          <CvExtractionCard key={cv.id} cvFileId={cv.id} onBusyChange={setAnalysisBusy} onProfileUpdated={onProfileUpdated} />
+        </StudentDialog>
+      )}
+    </div>
+  );
 }
