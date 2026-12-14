@@ -106,7 +106,7 @@ const EducationAcademicYear: React.FC = () => {
     .filter(period => !historyYear || String(period.academicYearId) === historyYear)
     .filter(period => historyState === 'ALL' || displayState(period) === historyState)
     .filter(period => `${period.periodCode} ${period.name} ${yearNames.get(period.academicYearId) ?? ''}`.toLowerCase().includes(search.trim().toLowerCase()))
-    .sort((a, b) => (yearStarts.get(a.academicYearId) ?? a.startDate).localeCompare(yearStarts.get(b.academicYearId) ?? b.startDate)
+    .sort((a, b) => (yearStarts.get(b.academicYearId) ?? b.startDate).localeCompare(yearStarts.get(a.academicYearId) ?? a.startDate)
       || a.startDate.localeCompare(b.startDate)
       || CALENDAR_TERMS.findIndex(term => a.periodCode.startsWith(term)) - CALENDAR_TERMS.findIndex(term => b.periodCode.startsWith(term))
       || a.id - b.id),
