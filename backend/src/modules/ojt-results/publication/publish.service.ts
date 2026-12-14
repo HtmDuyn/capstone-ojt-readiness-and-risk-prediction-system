@@ -80,7 +80,7 @@ export async function publishResults(body: unknown, actor: PublishActor) {
       throw invalid('OJT semester not found.', 404);
     }
     if (actor.roleCode === 'OJT_COORD') {
-      if (!(await eligibleOjtSemesterForPublication(client, semesterId))) throw invalid('Kỳ OJT chưa diễn ra hoặc đã lưu trữ.', 409);
+      if (!(await eligibleOjtSemesterForPublication(client, semesterId))) throw invalid('Kỳ OJT đã lưu trữ hoặc chưa liên kết với học kỳ hợp lệ.', 409);
     }
     const rows = await lockPublishableEvaluations(client, semesterId, evaluationIds, publicationType);
     if (evaluationIds && rows.length !== evaluationIds.length) {

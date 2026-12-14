@@ -1,6 +1,6 @@
 import { resultScoreColumns, resultScore, scoreLabel } from '@/utils/shared/ojtResultScores';
 import { useEffect, useState } from 'react';
-import { Bell, ClipboardCheck, Download, Eye, Inbox, Loader2, LockKeyhole, Mail, MessageSquareText, Send } from 'lucide-react';
+import { Bell, ClipboardCheck, Download, Eye, Inbox, Loader2, Mail, MessageSquareText, Send } from 'lucide-react';
 import { QhdnPageHeader } from '@/components/qhdn/QhdnPageHeader';
 import { OjtCertificateDialog } from '@/components/common/OjtCertificateDialog';
 import { listOjtResults, exportOjtResults, publishOjtResults } from '@/services/qhdnService';
@@ -51,7 +51,7 @@ export default function QhdnEnterpriseEvaluations(){
  const linkedSemesterId=linkedOjtSemesterId(selectedPeriod);
  const periodSelection={...catalog,filteredPeriods,selectedPeriod,periodId:selectedPeriod?String(selectedPeriod.id):'',semesterId:linkedSemesterId===null?'':String(linkedSemesterId)};
  const {semesterId}=periodSelection;
- const canPublish=!!semesterId&&(selectedPeriod?.status==='ACTIVE'||selectedPeriod?.status==='CLOSED');
+ const canPublish=!!semesterId;
  const [busy,setBusy]=useState(false);
  const [publishBusy,setPublishBusy]=useState(false);
  const [limit,setLimit]=useState(10);
@@ -109,9 +109,8 @@ export default function QhdnEnterpriseEvaluations(){
       <div>
        <h2 className="font-semibold text-[var(--ojt-ink)]">Kết quả OJT</h2>
        <p className="mt-1 text-xs text-[var(--ojt-muted)]">{results.busy?'Đang tải dữ liệu…':`${results.data.total} kết quả trong học kỳ đã chọn`}</p>
-       {semesterId&&selectedPeriod?.status==='PLANNED'&&<p className="mt-1 text-xs text-[var(--ojt-muted)]">Có thể công bố điểm khi kỳ OJT bắt đầu.</p>}
       </div>
-      <button type="button" className="qhdn-page-button qhdn-page-primary" disabled={busy||publishBusy||results.busy||!canPublish||!results.data.total} onClick={openPublishAll}>
+      <button type="button" className="qhdn-page-button qhdn-page-primary" disabled={busy||publishBusy||results.busy||!canPublish} onClick={openPublishAll}>
        <Send size={14} aria-hidden="true" />{publishBusy?'Đang công bố…':'Công bố hàng loạt'}
       </button>
      </div>
@@ -133,7 +132,7 @@ export default function QhdnEnterpriseEvaluations(){
          </span>
         </td>
         <td><button type="button" className="qhdn-page-button whitespace-nowrap !min-h-9 !px-2.5 !py-1.5 !text-xs" disabled={busy||publishBusy||!result.assignmentId} onClick={()=>setCertificateTarget({id:result.assignmentId,name:result.fullName})}>Chứng chỉ</button></td>
-        <td>{published ? <button type="button" aria-label="Khóa thao tác công bố" disabled className="inline-flex size-8 cursor-not-allowed items-center justify-center rounded-lg border border-[var(--ojt-line)] bg-[var(--ojt-paper)] text-[var(--ojt-muted)]"><LockKeyhole size={14} aria-hidden="true"/></button>:canPublish&&result.evaluationId?<button type="button" className="qhdn-page-button qhdn-page-primary whitespace-nowrap !min-h-9 !px-2.5 !py-1.5 !text-xs" disabled={busy||publishBusy||results.busy} onClick={()=>{const evaluationId=result.evaluationId;if(evaluationId)openPublishOne(evaluationId,result.fullName);}}>Công bố</button>:<span className="text-xs text-[var(--ojt-muted)]">Chưa có</span>}</td></tr>;
+        <td>{!published&&canPublish&&result.evaluationId?<button type="button" className="qhdn-page-button qhdn-page-primary whitespace-nowrap !min-h-9 !px-2.5 !py-1.5 !text-xs" disabled={busy||publishBusy||results.busy} onClick={()=>{const evaluationId=result.evaluationId;if(evaluationId)openPublishOne(evaluationId,result.fullName);}}>Công bố</button>:<span className="text-xs text-[var(--ojt-muted)]">—</span>}</td></tr>;
       })}
      </Table>}
      <div className="border-t border-[var(--ojt-line)] px-5 py-4"><Pager page={results.page} total={results.data.total} limit={limit} busy={busy||results.busy} onChange={results.setPage} onLimitChange={size=>{results.setPage(1);setLimit(size);}}/></div>

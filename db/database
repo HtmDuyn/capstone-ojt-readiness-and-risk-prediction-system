@@ -10402,7 +10402,7 @@ WHERE post."SubmissionKey"='SEED-FALL2026-COORDINATION' AND co."Decision"='ACCEP
 
 
 
--- Give Phạm Gia Bảo one pending task in his accepted TechViet Fall 2026 internship assignment.
+-- Give Phạm Gia Bảo one pending task from his TechViet recruitment round in Fall 2026.
 INSERT INTO public."InternshipTasks"
   ("AssignmentID","TaskName","Description","AssignedDate","DueDate","Status","AssignedAt","DueAt","AssignedByName")
 SELECT assignment."AssignmentID",'Hoàn thiện báo cáo thực tập','Hoàn thiện báo cáo tiến độ thực tập và nộp minh chứng cho người hướng dẫn.',
@@ -10667,6 +10667,25 @@ JOIN public."AcademicPeriods" period USING ("AcademicPeriodID")
 WHERE period."PeriodCode" = 'FALL2026'
 ON CONFLICT ("OJTSemesterID") DO NOTHING;
 -- END OJT GRADING DEADLINE SCHEMA
+
+-- Bảo's demo recruitment is in Fall 2026 and his official TechViet internship is in Spring 2027.
+UPDATE public."InternshipAssignments" assignment
+SET "OfficialOJTSemesterID"=official."OJTSemesterID",
+    "StartDate"=official."StartDate",
+    "EndDate"=official."EndDate"
+FROM public."StudentEnterpriseCoordination" coordination
+JOIN public."JobApplications" application ON application."ApplicationID"=coordination."ApplicationID"
+JOIN public."RecruitmentPosts" post ON post."PostID"=application."PostID"
+JOIN public."Students" student ON student."StudentID"=application."StudentID"
+JOIN public."Enterprises" enterprise ON enterprise."EnterpriseID"=coordination."EnterpriseID"
+CROSS JOIN public."AcademicPeriods" period
+JOIN public."OJTSemesters" official ON official."AcademicPeriodID"=period."AcademicPeriodID"
+WHERE assignment."CoordinationID"=coordination."CoordinationID"
+  AND assignment."StudentID"=student."StudentID"
+  AND assignment."OfficialOJTSemesterID" IS NULL AND assignment."Status"='ASSIGNED'
+  AND post."SubmissionKey"='SEED-FALL2026-COORDINATION'
+  AND student."StudentCode"='IS211621' AND enterprise."EnterpriseCode"='TECHVIET'
+  AND period."PeriodCode"='SPRING2027';
 
 COMMIT;
 -- END OJT202 ELIGIBILITY GATE V1

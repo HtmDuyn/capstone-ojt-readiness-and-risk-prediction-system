@@ -22,8 +22,8 @@ function ResultsContent() {
   const [downloadingCertificate, setDownloadingCertificate] = useState<number|null>(null);
   const [viewingCertificate, setViewingCertificate] = useState<OjtCertificate|null>(null);
   const key = profile!.id + ':' + semesterId + ':' + revision;
-  const list = useStudentResource(semesterId ? 'ojt-results:' + key + ':' + page : null, (signal) =>
-    getOjtResults(semesterId!, page, signal),
+  const list = useStudentResource('ojt-results:' + profile!.id + ':' + revision + ':' + page, (signal) =>
+    getOjtResults(undefined, page, signal),
   );
   const items = list.data?.items ?? [];
   const certificates = useStudentResource(semesterId ? 'ojt-certificates:' + key : null,
@@ -54,7 +54,7 @@ function ResultsContent() {
         <>
             {items.map(result => <PublishedOjtEvaluation key={result.id} result={result}/>)}
             {!list.loading && !list.error && !items.length && (
-              <Empty>{semesterId ? 'Chưa có kết quả OJT được công bố trong đợt này.' : 'Chưa có điểm và nhận xét. Kết quả sẽ được cập nhật sau khi bạn tham gia OJT và được công bố đánh giá.'}</Empty>
+              <Empty>Chưa có kết quả OJT được công bố.</Empty>
             )}
             {(list.data?.total ?? 0) > 20 && <Pagination
               page={page}
@@ -62,7 +62,7 @@ function ResultsContent() {
               onChange={(value) => {
                 setPage(value);
               }}
-              disabled={list.loading || !semesterId}
+              disabled={list.loading}
             />}
           </>
         </div>
