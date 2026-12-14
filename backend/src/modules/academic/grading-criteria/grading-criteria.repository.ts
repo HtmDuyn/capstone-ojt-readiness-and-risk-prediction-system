@@ -21,7 +21,7 @@ export const assignmentTemplate = async (c: PoolClient, assignmentId: number) =>
     LEFT JOIN "OJTRegistrationWindows" intake ON intake."WindowID"=registration."WindowID"
     LEFT JOIN "RecruitmentWindows" recruitment ON recruitment."WindowID"=COALESCE(post."WindowID",intake."RecruitmentRoundID")
       AND recruitment."OJTSemesterID"=registration."OJTSemesterID"
-    JOIN LATERAL (${roundGradingCriteriaSelection('registration."OJTSemesterID"','assignment."EnterpriseID"','recruitment."WindowID"')}) selected ON true
+    JOIN LATERAL (${roundGradingCriteriaSelection('COALESCE(assignment."OfficialOJTSemesterID",registration."OJTSemesterID")','assignment."EnterpriseID"','recruitment."WindowID"')}) selected ON true
     WHERE assignment."AssignmentID"=$1`, [assignmentId])).rows[0];
 
 export const lockTemplateVersion = async (c: PoolClient) => c.query('SELECT pg_advisory_xact_lock(hashtext(\'ojt-grading-criteria\'))');
@@ -71,7 +71,8 @@ export function roundGradingCriteriaSelection(semesterSql: string, enterpriseSql
         LEFT JOIN "OJTRegistrationWindows" cohort_intake ON cohort_intake."WindowID"=cohort_registration."WindowID"
         LEFT JOIN "RecruitmentWindows" cohort_round ON cohort_round."WindowID"=COALESCE(cohort_post."WindowID",cohort_intake."RecruitmentRoundID")
           AND cohort_round."OJTSemesterID"=cohort_registration."OJTSemesterID"
-        WHERE cohort_assignment."EnterpriseID"=${enterpriseSql} AND cohort_registration."OJTSemesterID"=${semesterSql}
+        WHERE cohort_assignment."EnterpriseID"=${enterpriseSql}
+          AND COALESCE(cohort_assignment."OfficialOJTSemesterID",cohort_registration."OJTSemesterID")=${semesterSql}
           AND cohort_round."WindowID" IS NOT DISTINCT FROM ${roundSql}
           AND cohort_evaluation."Status"='SUBMITTED' AND cohort_evaluation."TemplateID" IS NOT NULL
         ORDER BY cohort_evaluation."EvaluatedAt" ASC NULLS LAST,cohort_evaluation."EvaluationID" ASC

@@ -1,9 +1,12 @@
 import type { PoolClient } from 'pg';
+import { officialInternshipPeriodSql } from '../../ojt-coordination/official-internship-period.repository';
 
 export const findBulkCandidates = (c:PoolClient, params:any[]) => c.query(`SELECT co.*,r."StudentID",application."PostID" AS "ApplicationPostID",
+  official."AcademicPeriodID" AS "OfficialAcademicPeriodID",
   EXISTS(SELECT 1 FROM "StudentEnterpriseCoordination" newer WHERE newer."RegistrationID"=co."RegistrationID" AND newer."CoordinationID">co."CoordinationID") AS "IsSuperseded"
   FROM "StudentEnterpriseCoordination" co JOIN "OJTRegistrations" r USING("RegistrationID")
   LEFT JOIN "JobApplications" application ON application."ApplicationID"=co."ApplicationID"
+  LEFT JOIN LATERAL (${officialInternshipPeriodSql('r."StudentID"','r."OJTSemesterID"','co."CoordinationID"')}) official ON true
   WHERE co."CoordinationID"=ANY($1::int[]) AND co."EnterpriseID"=$2 ORDER BY co."CoordinationID" FOR UPDATE OF co`, params);
 
 // Chỉ tiêu và số thực nhận dùng chung cho mọi đợt trong cùng kỳ OJT.

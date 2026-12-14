@@ -135,13 +135,16 @@ export function AcademicPeriodFilter({
   controlClassName = workflowInput,
   layout = "inline",
   showPeriodStatus = true,
+  periodLabel,
 }: {
   selection: ReturnType<typeof useQhdnAcademicPeriods>;
   disabled?: boolean;
   controlClassName?: string;
   layout?: "inline" | "grid";
   showPeriodStatus?: boolean;
+  periodLabel?: string;
 }) {
+  const label = periodLabel ?? (selection.semestersOnly ? 'Học kỳ chính' : 'Học kỳ / Block 3');
   return (
     <div className={layout === "grid" ? "contents" : "flex min-w-0 max-w-full flex-wrap items-end gap-3"}>
       <label className={layout === "grid" ? "flex min-w-0 flex-col gap-1 text-sm font-medium text-slate-700" : "flex flex-col gap-1.5 text-xs font-semibold text-slate-500"}>
@@ -153,8 +156,8 @@ export function AcademicPeriodFilter({
         </select>
       </label>
       <label className={layout === "grid" ? "flex min-w-0 flex-col gap-1 text-sm font-medium text-slate-700" : "flex min-w-0 flex-col gap-1.5 text-xs font-semibold text-slate-500"}>
-        {selection.semestersOnly ? 'Học kỳ chính' : 'Học kỳ / Block 3'}
-        <select aria-label={selection.semestersOnly ? 'Học kỳ chính' : 'Học kỳ / Block 3'} className={controlClassName + (layout === "grid" ? " max-w-full" : " max-w-full sm:max-w-md")}
+        {label}
+        <select aria-label={label} className={controlClassName + (layout === "grid" ? " max-w-full" : " max-w-full sm:max-w-md")}
           value={selection.periodId} disabled={disabled || selection.loading || !selection.filteredPeriods.length}
           onChange={(e) => selection.selectPeriod(e.target.value)}>
           {selection.allowAll && <option value="ALL">{selection.semestersOnly ? 'Tất cả học kỳ chính' : 'Tất cả học kỳ / Block 3'}</option>}

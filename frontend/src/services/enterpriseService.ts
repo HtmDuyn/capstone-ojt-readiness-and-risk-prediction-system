@@ -235,9 +235,12 @@ export interface EnterpriseCandidateItem {
   rejectReason?: string | null;
   isLatestCoordination: boolean;
   canRespond?: boolean;
+  officialSemesterName?: string | null;
+  officialSemesterStatus?: string;
   recruitmentRound?: {
     id: number;
     name: string;
+    officialSemesterName?: string | null;
     resultsStartsAt: string | null;
     resultsEndsAt: string | null;
   } | null;
@@ -290,7 +293,9 @@ export interface EnterpriseInternshipItem {
   id: number; // AssignmentID
   studentId: number;
   ojtSemesterId: number;
-  periodStatus?: 'ACTIVE' | 'CLOSED';
+  officialSemesterName?: string;
+  gradingClosesAt?: string | null;
+  periodStatus?: 'ACTIVE' | 'CLOSED' | 'PLANNED' | 'ARCHIVED';
   recruitmentRound?: {
     id: number;
     name: string;
@@ -375,7 +380,7 @@ export interface EnterpriseInternshipTask {
   companyName?: string;
   positionTitle?: string;
   semesterCode?: string;
-  periodStatus?: 'ACTIVE' | 'CLOSED';
+  periodStatus?: 'ACTIVE' | 'CLOSED' | 'PLANNED' | 'ARCHIVED';
   assignment?: {
     id: number;
     status: string;

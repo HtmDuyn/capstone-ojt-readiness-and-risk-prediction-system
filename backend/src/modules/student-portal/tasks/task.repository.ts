@@ -44,7 +44,7 @@ export const studentTaskProgress = async (c:PoolClient,assignmentId:number|null,
  JOIN "StudentEnterpriseCoordination" co USING ("CoordinationID")
  WHERE a."StudentID"=$2 AND ($1::int IS NULL OR a."AssignmentID"=$1)
  AND ($1::int IS NOT NULL OR coalesce(upper(a."Status"),'') NOT IN ('CANCELLED','CANCELED'))
- AND ($3::int IS NULL OR co."OJTSemesterID"=$3)`,[assignmentId,studentId,semesterId??null])).rows[0];
+ AND ($3::int IS NULL OR COALESCE(a."OfficialOJTSemesterID",co."OJTSemesterID")=$3)`,[assignmentId,studentId,semesterId??null])).rows[0];
 
 export const submissionCount = async (c:PoolClient,taskId:number,studentId:number) => (await c.query(`SELECT count(*)::int AS total FROM "TaskProgressUpdates" WHERE "TaskID"=$1 AND "UpdatedByStudentID"=$2`,[taskId,studentId])).rows[0].total;
 

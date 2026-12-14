@@ -7,7 +7,7 @@ import { audit } from '../../system/audit.repository';
 import type { PoolClient } from 'pg';
 import { refreshStudentSemesters } from '../../students/profiles/student-semester.repository';
 import * as publicationRepo from './publish.repository';
-import { activeOjtSemesterForPublication,insertResultNotification,lockPublishableEvaluations,ojtSemesterExists,queueResultEmail } from './publish.repository';
+import { eligibleOjtSemesterForPublication,insertResultNotification,lockPublishableEvaluations,ojtSemesterExists,queueResultEmail } from './publish.repository';
 
 type PublishActor = { userId: number; roleCode: string };
 
@@ -80,7 +80,7 @@ export async function publishResults(body: unknown, actor: PublishActor) {
       throw invalid('OJT semester not found.', 404);
     }
     if (actor.roleCode === 'OJT_COORD') {
-      if (!(await activeOjtSemesterForPublication(client, semesterId))) throw invalid('Chỉ có thể công bố điểm cho học kỳ đang diễn ra.', 409);
+      if (!(await eligibleOjtSemesterForPublication(client, semesterId))) throw invalid('Kỳ OJT chưa diễn ra hoặc đã lưu trữ.', 409);
     }
     const rows = await lockPublishableEvaluations(client, semesterId, evaluationIds, publicationType);
     if (evaluationIds && rows.length !== evaluationIds.length) {

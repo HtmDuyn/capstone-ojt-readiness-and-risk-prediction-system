@@ -91,6 +91,8 @@ DECLARE table_name text;
     'OJTConditions',
     'OJTCreditThresholds',
     'OJTEligibilityResultBatches',
+    'OJTGradingExtensions',
+    'OJTGradingWindows',
     'OJTRegistrationEvents',
     'OJTRegistrationExceptions',
     'OJTRegistrations',
@@ -10546,6 +10548,86 @@ ORDER BY grade."StudentID",grade."CourseID";
 
 COMMENT ON COLUMN public."Students"."CurrentSemester" IS 'Derived by backend from recorded stage 0, fallback stage 1; count regular semesters to assigned period, cap 9. Missing both anchors is NULL.';
 COMMENT ON COLUMN public."StudentAcademicPlacements"."ActualSemester" IS 'Derived by backend: highest curriculum course stage with at least two distinct CourseIDs in recorded history; retakes count once, unknown is NULL.';
+
+-- BEGIN OJT GRADING DEADLINE SCHEMA
+ALTER TABLE public."RecruitmentWindows"
+  ADD COLUMN IF NOT EXISTS "OfficialOJTSemesterID" integer REFERENCES public."OJTSemesters" ("OJTSemesterID");
+
+-- Tag rounds already in the current recruiting term. Existing assignments keep their term.
+UPDATE public."RecruitmentWindows" round
+SET "OfficialOJTSemesterID"=official."OJTSemesterID"
+FROM public."AcademicPeriods" recruiting
+JOIN LATERAL (
+  SELECT period."AcademicPeriodID" FROM public."AcademicPeriods" period
+  WHERE period."Kind"='SEMESTER' AND period."Status" NOT IN ('CLOSED','ARCHIVED')
+    AND period."StartDate">recruiting."EndDate"
+  ORDER BY period."StartDate",period."AcademicPeriodID" LIMIT 1
+) upcoming ON true
+JOIN public."OJTSemesters" official ON official."AcademicPeriodID"=upcoming."AcademicPeriodID"
+WHERE round."AcademicPeriodID"=recruiting."AcademicPeriodID" AND round."OfficialOJTSemesterID" IS NULL
+  AND round."Status" IN ('DRAFT','OPEN') AND recruiting."Kind"='SEMESTER'
+  AND recruiting."Status" NOT IN ('CLOSED','ARCHIVED')
+  AND (statement_timestamp() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date BETWEEN recruiting."StartDate" AND recruiting."EndDate";
+
+ALTER TABLE public."OJTRegistrationWindows"
+  ADD COLUMN IF NOT EXISTS "OfficialOJTSemesterID" integer REFERENCES public."OJTSemesters" ("OJTSemesterID");
+
+UPDATE public."OJTRegistrationWindows" intake
+SET "OfficialOJTSemesterID"=target."OJTSemesterID"
+FROM public."AcademicPeriods" recruiting
+JOIN LATERAL (
+  SELECT period."AcademicPeriodID" FROM public."AcademicPeriods" period
+  WHERE period."Kind"='SEMESTER' AND period."Status" NOT IN ('CLOSED','ARCHIVED')
+    AND period."StartDate">recruiting."EndDate"
+  ORDER BY period."StartDate",period."AcademicPeriodID" LIMIT 1
+) upcoming ON true
+JOIN public."OJTSemesters" target ON target."AcademicPeriodID"=upcoming."AcademicPeriodID"
+WHERE intake."AcademicPeriodID"=recruiting."AcademicPeriodID" AND intake."OfficialOJTSemesterID" IS NULL
+  AND intake."RecruitmentRoundID" IS NULL AND intake."Status" IN ('DRAFT','OPEN') AND recruiting."Kind"='SEMESTER'
+  AND recruiting."Status" NOT IN ('CLOSED','ARCHIVED')
+  AND (statement_timestamp() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date BETWEEN recruiting."StartDate" AND recruiting."EndDate";
+
+ALTER TABLE public."InternshipAssignments"
+  ADD COLUMN IF NOT EXISTS "OfficialOJTSemesterID" integer REFERENCES public."OJTSemesters" ("OJTSemesterID");
+
+CREATE INDEX IF NOT EXISTS "IX_InternshipAssignments_OfficialOJTSemesterID"
+  ON public."InternshipAssignments" ("OfficialOJTSemesterID") WHERE "OfficialOJTSemesterID" IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS public."OJTGradingWindows" (
+  "OJTSemesterID" integer PRIMARY KEY REFERENCES public."OJTSemesters" ("OJTSemesterID") ON DELETE CASCADE,
+  "ClosesAt" timestamptz NOT NULL
+);
+
+-- Older installations retain the former opening value for reference.
+ALTER TABLE public."OJTGradingWindows" ADD COLUMN IF NOT EXISTS "OpensAt" timestamptz;
+ALTER TABLE public."OJTGradingWindows" ALTER COLUMN "OpensAt" DROP NOT NULL;
+ALTER TABLE public."OJTGradingWindows" DROP CONSTRAINT IF EXISTS "OJTGradingWindows_check";
+
+CREATE TABLE IF NOT EXISTS public."OJTGradingExtensions" (
+  "OJTSemesterID" integer REFERENCES public."OJTGradingWindows" ("OJTSemesterID") ON DELETE CASCADE,
+  "EnterpriseID" integer REFERENCES public."Enterprises" ("EnterpriseID") ON DELETE CASCADE,
+  "ClosesAt" timestamptz NOT NULL,
+  PRIMARY KEY ("OJTSemesterID", "EnterpriseID")
+);
+
+ALTER TABLE public."OJTGradingWindows" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public."OJTGradingExtensions" ENABLE ROW LEVEL SECURITY;
+
+DO $grading_permissions$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN
+    GRANT SELECT, INSERT, UPDATE ON public."OJTGradingWindows", public."OJTGradingExtensions" TO service_role;
+  END IF;
+END $grading_permissions$;
+
+-- Default grading deadline for the Fall 2026 demo. Spring 2027 starts unconfigured.
+INSERT INTO public."OJTGradingWindows" ("OJTSemesterID", "ClosesAt")
+SELECT term."OJTSemesterID", TIMESTAMPTZ '2026-12-31 23:59:00+07'
+FROM public."OJTSemesters" term
+JOIN public."AcademicPeriods" period USING ("AcademicPeriodID")
+WHERE period."PeriodCode" = 'FALL2026'
+ON CONFLICT ("OJTSemesterID") DO NOTHING;
+-- END OJT GRADING DEADLINE SCHEMA
 
 COMMIT;
 -- END OJT202 ELIGIBILITY GATE V1

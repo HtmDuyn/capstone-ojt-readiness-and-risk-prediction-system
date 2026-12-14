@@ -63,6 +63,9 @@ const accessGroups: { roles: RoleCode[]; operations: string[] }[] = [
   ] },
   { roles: ["ADMIN"], operations: [
     "GET /api/accounts",
+    "GET /api/admin/ai-config/provider",
+    "GET /api/admin/ai-config/job-matching",
+    "PUT /api/admin/ai-config/job-matching",
     "POST /api/admin/audit-logs/list",
     "POST /api/admin/dashboard",
 
@@ -95,6 +98,11 @@ const accessGroups: { roles: RoleCode[]; operations: string[] }[] = [
   ] },
   { roles: ["ADMIN","OJT_COORD"], operations: [
     "POST /api/ojt-results/publish",
+    "GET /api/qhdn/grading-deadlines/{id}",
+    "PUT /api/qhdn/grading-deadlines/{id}",
+    "PUT /api/qhdn/grading-deadlines/{id}/companies/{companyId}",
+    "GET /api/qhdn/grading-deadlines/{id}/companies/{companyId}/assignments",
+    "PUT /api/qhdn/grading-assignments/{id}/semester",
     "GET /api/assignments",
     "GET /api/companies",
     "GET /api/internship-evaluations",

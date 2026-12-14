@@ -80,7 +80,7 @@ export default function QhdnRegistrationWindows() {
   const safePage = Math.min(page, Math.max(1, Math.ceil(windows.length / 10)));
 
   return <div className="qhdn-page qhdn-page--warm">
-    <QhdnPageHeader title="Quản lý các đợt OJT" description="Mỗi học kỳ đang diễn ra được tạo một đợt OJT, quản lý lịch tuyển dụng và chốt tổng hợp kết quả." />
+    <QhdnPageHeader title="Quản lý các đợt OJT" description="Mở đăng ký trong học kỳ đang diễn ra. Sinh viên được tiếp nhận sẽ thực tập chính thức trong học kỳ kế tiếp." />
     <section className="qhdn-page-panel qhdn-page-toolbar">
       <div className="grid max-w-2xl gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
         <AcademicPeriodFilter selection={semester} disabled={busy} layout="grid" controlClassName="qhdn-page-field" />
@@ -99,7 +99,10 @@ export default function QhdnRegistrationWindows() {
               <thead className="bg-[var(--ojt-paper)] text-xs text-[var(--ojt-muted)]"><tr>{['STT', 'Đợt đăng ký', 'Bắt đầu', 'Kết thúc', 'Trạng thái', 'Thao tác'].map((label, index) => <th scope="col" key={label} className={'px-4 py-3 font-semibold ' + (index === 0 ? 'w-16 text-center' : index === 5 ? 'text-right' : '')}>{label}</th>)}</tr></thead>
               <tbody className="divide-y divide-[var(--ojt-line)]">{windows.slice((safePage - 1) * 10, safePage * 10).map((window, index) => <tr key={window.id}>
                 <td className={cell + ' text-center tabular-nums text-[var(--ojt-muted)]'}>{(safePage - 1) * 10 + index + 1}</td>
-                <td className={cell + ' font-medium text-[var(--ojt-ink)]'}>{window.name}</td>
+                <td className={cell + ' font-medium text-[var(--ojt-ink)]'}>
+                  {window.name}
+                  {window.officialSemesterName && <p className="mt-1 text-xs text-[var(--ojt-muted)]">Kỳ thực tập chính thức {window.officialSemesterName}</p>}
+                </td>
                 <td className={cell + ' whitespace-nowrap text-[var(--ojt-muted)]'}>{localDate(window.startsAt)}</td>
                 <td className={cell + ' whitespace-nowrap text-[var(--ojt-muted)]'}>{localDate(window.endsAt)}</td>
                 <td className={cell}><span className={'whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ' + (window.status === 'OPEN' ? 'bg-emerald-50 text-emerald-700' : 'bg-[var(--ojt-paper)] text-[var(--ojt-muted)]')}>{windowLabels[window.status] || window.status}</span></td>

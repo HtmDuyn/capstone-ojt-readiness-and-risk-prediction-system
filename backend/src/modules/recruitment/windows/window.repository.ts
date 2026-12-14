@@ -3,11 +3,12 @@ import { academicPeriodStatusSql } from '../../academic/calendar/period-status';
 
 export const windowRows = async (c:PoolClient,periodId:number|null,openingId:number|null) => (await c.query(`SELECT w.*,p."PeriodCode",p."Name" AS "PeriodName",p."Status" AS "PeriodStatus",
  ${academicPeriodStatusSql('p')} AS "CalendarStatus",p."Kind",o."AcademicPeriodID" AS "LinkedPeriodID",
- clock_timestamp() AS "DatabaseNow",campaign."Name" AS "CampaignName",
+ clock_timestamp() AS "DatabaseNow",campaign."Name" AS "CampaignName",official."Name" AS "OfficialSemesterName",
  (SELECT count(*)::int FROM "JobApplications" a JOIN "RecruitmentPosts" post ON post."PostID"=a."PostID"
  WHERE post."WindowID"=w."WindowID" AND a."Status" NOT IN ('ACCEPTED','REJECTED','WITHDRAWN')) AS "PendingCount"
  FROM "RecruitmentWindows" w JOIN "AcademicPeriods" p USING("AcademicPeriodID")
  JOIN "OJTSemesters" o ON o."OJTSemesterID"=w."OJTSemesterID" LEFT JOIN "RecruitmentCampaigns" campaign USING("CampaignID")
+ LEFT JOIN "OJTSemesters" official ON official."OJTSemesterID"=w."OfficialOJTSemesterID"
  WHERE ($1::int IS NULL OR w."AcademicPeriodID"=$1)
  AND ($2::int IS NULL OR EXISTS (SELECT 1 FROM "AcademicPeriods" opening WHERE opening."AcademicPeriodID"=$2 AND opening."Kind"='SEMESTER'
  AND (w."StartsAt" AT TIME ZONE 'Asia/Ho_Chi_Minh')::date BETWEEN opening."StartDate" AND opening."EndDate"))
@@ -46,9 +47,12 @@ export const nextRoundNumber = async (c:PoolClient,campaignId:number,periodId:nu
 
 export const qhdnActor = async (c:PoolClient,actorId:number) => (await c.query(`SELECT 1 FROM "Users" u JOIN "Roles" r USING("RoleID") WHERE u."UserID"=$1 AND u."Status"='ACTIVE' AND r."RoleCode"='OJT_COORD'`,[actorId])).rowCount;
 
+export const setRoundOfficialSemester = (c:PoolClient,id:number,semesterId:number) =>
+ c.query('UPDATE "RecruitmentWindows" SET "OfficialOJTSemesterID"=$2 WHERE "WindowID"=$1',[id,semesterId]);
+
 export type Round={name:string;start:Date;end:Date;postingStartsAt:Date;postingEndsAt:Date;applicationStartsAt:Date;applicationEndsAt:Date;resultsStartsAt:Date;resultsEndsAt:Date};
 
-export const createWindow = async (c:PoolClient,periodId:number,semesterId:number,round:Round,actorId:number,campaignId:number,number:number) => (await c.query(`INSERT INTO "RecruitmentWindows" ("AcademicPeriodID","OJTSemesterID","Name","StartsAt","EndsAt","CreatedBy","CampaignID","RoundNumber","PostingStartsAt","PostingEndsAt","ApplicationStartsAt","ApplicationEndsAt","ResultsStartsAt","ResultsEndsAt") VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING "WindowID"`,[periodId,semesterId,round.name,round.start,round.end,actorId,campaignId,number,round.postingStartsAt,round.postingEndsAt,round.applicationStartsAt,round.applicationEndsAt,round.resultsStartsAt,round.resultsEndsAt])).rows[0];
+export const createWindow = async (c:PoolClient,periodId:number,semesterId:number,round:Round,actorId:number,campaignId:number,number:number,officialSemesterId:number) => (await c.query(`INSERT INTO "RecruitmentWindows" ("AcademicPeriodID","OJTSemesterID","Name","StartsAt","EndsAt","CreatedBy","CampaignID","RoundNumber","PostingStartsAt","PostingEndsAt","ApplicationStartsAt","ApplicationEndsAt","ResultsStartsAt","ResultsEndsAt","OfficialOJTSemesterID") VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING "WindowID"`,[periodId,semesterId,round.name,round.start,round.end,actorId,campaignId,number,round.postingStartsAt,round.postingEndsAt,round.applicationStartsAt,round.applicationEndsAt,round.resultsStartsAt,round.resultsEndsAt,officialSemesterId])).rows[0];
 
 export const createIntakeWindow = (c:PoolClient,periodId:number,semesterId:number,round:Round,actorId:number,windowId:number) => c.query(`INSERT INTO "OJTRegistrationWindows" ("OJTSemesterID","AcademicPeriodID","Name","Scope","StartsAt","EndsAt","CreatedBy","RecruitmentRoundID") VALUES ($1,$2,$3,'{}'::jsonb,$4,$5,$6,$7)`,[semesterId,periodId,round.name,round.applicationStartsAt,round.applicationEndsAt,actorId,windowId]);
 

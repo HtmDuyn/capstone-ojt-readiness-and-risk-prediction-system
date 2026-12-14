@@ -14,6 +14,8 @@ import { notifyQhdn } from '@/utils/qhdn/qhdnToast';
 import type { OjtResultItem } from '@/types/qhdn/qhdnTypes';
 
 const statusLabels:Record<string,string>={SUBMITTED:'Chờ công bố',PUBLISHED:'Đã công bố'};
+type PeriodStatusFilter = 'ALL' | 'PLANNED' | 'ACTIVE' | 'CLOSED';
+const defaultReportPeriodCode = 'SPRING2027';
 
 function OutcomeCell({ result, published }: { result: OjtResultItem; published: boolean }) {
  const { outcome, ojtPassScore: threshold, failureReasons = [] } = result;
@@ -40,14 +42,16 @@ export default function QhdnEnterpriseEvaluations(){
  const [certificateTarget,setCertificateTarget]=useState<{id:number;name:string}|null>(null);
  const [publishTarget,setPublishTarget]=useState<{semesterId:string;evaluationIds?:number[];studentName?:string}|null>(null);
  const [tab,setTab]=useState<'results'|'reports'>('results');
- const catalog=useQhdnAcademicPeriods('',false,true);
- const [periodStatusFilter,setPeriodStatusFilter]=useState<'ALL'|'ACTIVE'|'CLOSED'>('ALL');
+ const catalog=useQhdnAcademicPeriods('',false,true,true);
+ const [periodStatusFilter,setPeriodStatusFilter]=useState<PeriodStatusFilter>('ALL');
  const filteredPeriods=catalog.filteredPeriods.filter(period=>periodStatusFilter==='ALL'||period.status===periodStatusFilter);
- const selectedPeriod=filteredPeriods.find(period=>String(period.id)===catalog.periodId)||preferredAcademicPeriod(filteredPeriods);
+ const selectedPeriod = filteredPeriods.find(period => String(period.id) === catalog.requestedPeriodId)
+  ?? filteredPeriods.find(period => period.periodCode === defaultReportPeriodCode)
+  ?? preferredAcademicPeriod(filteredPeriods);
  const linkedSemesterId=linkedOjtSemesterId(selectedPeriod);
  const periodSelection={...catalog,filteredPeriods,selectedPeriod,periodId:selectedPeriod?String(selectedPeriod.id):'',semesterId:linkedSemesterId===null?'':String(linkedSemesterId)};
  const {semesterId}=periodSelection;
- const canPublish=!!semesterId&&selectedPeriod?.status==='ACTIVE';
+ const canPublish=!!semesterId&&(selectedPeriod?.status==='ACTIVE'||selectedPeriod?.status==='CLOSED');
  const [busy,setBusy]=useState(false);
  const [publishBusy,setPublishBusy]=useState(false);
  const [limit,setLimit]=useState(10);
@@ -89,9 +93,10 @@ export default function QhdnEnterpriseEvaluations(){
     <div className="grid max-w-3xl items-end gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,1fr)]">
     <AcademicPeriodFilter selection={periodSelection} disabled={busy||publishBusy||!!publishTarget} layout="grid" controlClassName="qhdn-page-field" />
     <label className="flex flex-col gap-1.5 text-xs font-semibold text-[var(--ojt-muted)]">Trạng thái kỳ OJT
-     <select aria-label="Lọc trạng thái kỳ OJT" className="qhdn-page-field" value={periodStatusFilter} disabled={busy||publishBusy||catalog.loading||!!publishTarget} onChange={event=>setPeriodStatusFilter(event.target.value as 'ALL'|'ACTIVE'|'CLOSED')}>
+     <select aria-label="Lọc trạng thái kỳ OJT" className="qhdn-page-field" value={periodStatusFilter} disabled={busy||publishBusy||catalog.loading||!!publishTarget} onChange={event=>setPeriodStatusFilter(event.target.value as PeriodStatusFilter)}>
       <option value="ALL">Tất cả trạng thái</option>
       <option value="ACTIVE">Đang diễn ra</option>
+      <option value="PLANNED">Dự kiến</option>
       <option value="CLOSED">Đã đóng</option>
      </select>
     </label>
@@ -104,6 +109,7 @@ export default function QhdnEnterpriseEvaluations(){
       <div>
        <h2 className="font-semibold text-[var(--ojt-ink)]">Kết quả OJT</h2>
        <p className="mt-1 text-xs text-[var(--ojt-muted)]">{results.busy?'Đang tải dữ liệu…':`${results.data.total} kết quả trong học kỳ đã chọn`}</p>
+       {semesterId&&selectedPeriod?.status==='PLANNED'&&<p className="mt-1 text-xs text-[var(--ojt-muted)]">Có thể công bố điểm khi kỳ OJT bắt đầu.</p>}
       </div>
       <button type="button" className="qhdn-page-button qhdn-page-primary" disabled={busy||publishBusy||results.busy||!canPublish||!results.data.total} onClick={openPublishAll}>
        <Send size={14} aria-hidden="true" />{publishBusy?'Đang công bố…':'Công bố hàng loạt'}

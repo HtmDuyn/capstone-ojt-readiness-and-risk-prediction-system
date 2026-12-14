@@ -5,12 +5,13 @@ import { noticeFingerprint } from '../../../shared/notification.service';
 import { pagination } from '../../../shared/validation/pagination';
 import { enumValue,inputObject,optionalText,positiveId,requiredText } from '../../../shared/validation/primitives';
 import { academicTransaction } from '../../academic/academic-transaction.service';
+import { ensureNextOjtSemester } from '../../academic/calendar/ojt-semester-link';
 import { actualPeriod,registrationPeriod } from '../../academic/calendar/pathway.service';
 import { ids,timestamp } from '../../combo-registration/combo.validation';
 import { enrichListRows } from '../../list-context/list-context.repository';
 import { notifyRegistrationSchedule } from '../../recruitment/notifications/notification.service';
 import { audit } from '../../system/audit.repository';
-import { countScopeIds,countWindows,databaseNow,findOjtSemester,findWindowForUpdate,findWindows,handoffRosterExists,saveWindowRecord,setWindowStatus } from './window.repository';
+import { countScopeIds,countWindows,databaseNow,findOjtSemester,findWindowForUpdate,findWindows,handoffRosterExists,saveWindowRecord,setOfficialSemester,setWindowStatus } from './window.repository';
 import type { Row } from './window.types';
 
 export function registrationScope(value:unknown) {
@@ -26,7 +27,7 @@ export async function semester(c:PoolClient,id:number) {const row=await findOjtS
 
 export async function windowRecord(c:PoolClient,id:number) {const row=await findWindowForUpdate(c,id);if(!row)throw invalid('Registration window not found.',404,'REGISTRATION_WINDOW_NOT_FOUND');return row;}
 
-export const windowApi=(r:Row)=>({id:r.WindowID,recruitmentRoundId:r.RecruitmentRoundID??null,period:r.period??null,semester:r.semester??null,ojtSemesterId:r.OJTSemesterID,academicPeriodId:r.AcademicPeriodID,requiredRelativeSemester:r.RequiredRelativeSemester,name:r.Name,scope:r.Scope,startsAt:r.StartsAt,endsAt:r.EndsAt,status:r.Status,createdBy:r.CreatedBy,createdAt:r.CreatedAt,updatedAt:r.UpdatedAt,openedBy:r.OpenedBy,openedAt:r.OpenedAt,closedBy:r.ClosedBy,closedAt:r.ClosedAt});
+export const windowApi=(r:Row)=>({id:r.WindowID,recruitmentRoundId:r.RecruitmentRoundID??null,period:r.period??null,semester:r.semester??null,ojtSemesterId:r.OJTSemesterID,academicPeriodId:r.AcademicPeriodID,officialOjtSemesterId:r.TargetSemesterID??null,officialSemesterName:r.TargetSemesterName??null,requiredRelativeSemester:r.RequiredRelativeSemester,name:r.Name,scope:r.Scope,startsAt:r.StartsAt,endsAt:r.EndsAt,status:r.Status,createdBy:r.CreatedBy,createdAt:r.CreatedAt,updatedAt:r.UpdatedAt,openedBy:r.OpenedBy,openedAt:r.OpenedAt,closedBy:r.ClosedBy,closedAt:r.ClosedAt});
 
 export async function listWindows(params:Row) {const p=pagination(params,['ojtSemesterId','status']);const sid=params.ojtSemesterId===undefined?null:positiveId(params.ojtSemesterId,'ojtSemesterId'),status=params.status===undefined?null:enumValue(params.status,['DRAFT','OPEN','CLOSED'],'status');return academicTransaction(async c=>{const total=await countWindows(c,sid,status);const items=(await findWindows(c,sid,status,p.limit,p.offset)).map(windowApi);return {items:await enrichListRows(c,items),total,page:p.page,limit:p.limit};});}
 
@@ -48,21 +49,31 @@ async function saveWindowFields(body:unknown,actor:number,id:number|undefined,cl
  }
  if(new Date(w.EndsAt)<=new Date(w.StartsAt))throw invalid('endsAt must be after startsAt.');await semester(c,w.OJTSemesterID);await validateScope(c,w.Scope);
  if(w.Status==='OPEN'&&new Date(w.EndsAt)<=await databaseNow(c))throw invalid('An open window deadline must be in the future.',409);
- const after=await saveWindowRecord(c,w,actor,id);await audit(c,actor,'OJTRegistrationWindows',after.WindowID,id?'UPDATE':'CREATE',before,after,optionalText(b.reason,'reason',2000)??undefined);return windowApi(await windowRecord(c,after.WindowID));
+ const saved=await saveWindowRecord(c,w,actor,id);
+ if(!saved.RecruitmentRoundID&&(!before||before.AcademicPeriodID!==saved.AcademicPeriodID))
+  await setOfficialSemester(c,saved.WindowID,await ensureNextOjtSemester(c,saved.AcademicPeriodID));
+ const after=await windowRecord(c,saved.WindowID);
+ await audit(c,actor,'OJTRegistrationWindows',after.WindowID,id?'UPDATE':'CREATE',before,after,optionalText(b.reason,'reason',2000)??undefined);
+ return windowApi(after);
 
 }
 
 async function changeWindow(id:number,action:'open'|'close',body:unknown,actor:number,client:PoolClient) {
  const b=inputObject(body,['reason']),reason=requiredText(b.reason,'reason',2000),c=client;
  const before=await windowRecord(c,id),status=action==='open'?'OPEN':'CLOSED';
+ let officialSemesterId=before.TargetSemesterID??null;
  if(action==='open'){
  const period=await registrationPeriod(c,before);
  if(period.CalendarStatus!=='ACTIVE')throw invalid('Chỉ mở đợt đăng ký OJT trong học kỳ đang diễn ra.',409,'REGISTRATION_PERIOD_NOT_ACTIVE');
+ if(!before.RecruitmentRoundID&&!officialSemesterId){
+  officialSemesterId=await ensureNextOjtSemester(c,before.AcademicPeriodID);
+  await setOfficialSemester(c,id,officialSemesterId);
+ }
  }
  if(before.Status===status)return {...windowApi(before),replayed:true};
  if(action==='close'&&before.Status!=='OPEN')throw invalid('Only an open window can be closed.',409,'REGISTRATION_WINDOW_NOT_OPEN');
  if(action==='open'){
- if(!(await handoffRosterExists(c,before.OJTSemesterID,before.Scope)))throw invalid('Không có sinh viên đủ điều kiện trong phạm vi đợt.',409,'HANDOFF_ROSTER_EMPTY');
+ if(!(await handoffRosterExists(c,before.OJTSemesterID,before.Scope,officialSemesterId)))throw invalid('Không có sinh viên đủ điều kiện trong phạm vi đợt.',409,'HANDOFF_ROSTER_EMPTY');
  await validateScope(c,before.Scope);if(new Date(before.EndsAt)<=await databaseNow(c))throw invalid('Extend the deadline before opening an expired window.',409,'REGISTRATION_WINDOW_EXPIRED');}
  const after=await setWindowStatus(c,id,action,actor);await audit(c,actor,'OJTRegistrationWindows',id,action==='open'?'OPEN':'CLOSE',before,after,reason);return {...windowApi(await windowRecord(c,after.WindowID)),replayed:false};}
 

@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { CalendarClock, Clock3, Download, Settings2 } from 'lucide-react';
-import { useAuth } from '@/hooks/shared/useAuth';
 import { useQhdnCacheRefresh } from '@/hooks/qhdn/useQhdnCacheRefresh';
-import { getQhdnInternshipReport, type QhdnInternshipReportRow } from '@/services/qhdnService';
+import { extendQhdnGradingWindow, getQhdnGradingWindow, getQhdnInternshipReport, saveQhdnGradingWindow,
+  type QhdnGradingWindow, type QhdnInternshipReportRow } from '@/services/qhdnService';
 import { displayTaskTime, vietnamTaskMinute } from '@/utils/shared/taskTime';
 import { formatScheduleTimeInput, parseScheduleDate } from '@/utils/qhdn/qhdnRecruitmentSchedule';
 import { notifyQhdn } from '@/utils/qhdn/qhdnToast';
 import { errorMessage, Notice, Table } from './QhdnUi';
 import { WorkflowModal, workflowPrimary, workflowSecondary } from './StudentWorkflowUi';
+import { QhdnGradingAssignments } from './QhdnGradingAssignments';
 
-type DeadlineConfig = { startsAt?: string; semester?: string; extensions?: Record<number, string> };
 type Dialog = { kind: 'semester' } | { kind: 'details' | 'extend'; company: QhdnInternshipReportRow };
 type MomentDraft = { date: string; time: string };
 
@@ -22,7 +22,8 @@ const statusStyles = {
 };
 const companyHeaders = ['Doanh nghiệp', 'Tổng SV', 'Đã chấm', 'Chưa chấm', 'Hạn chấm điểm', 'Trạng thái', 'Thao tác'];
 const remaining = (row: QhdnInternshipReportRow) => Math.max(0, row.assignedStudents - row.totalResults);
-const readDeadlines = (key: string): DeadlineConfig => JSON.parse(localStorage.getItem(key) ?? '{}') ?? {};
+const asLocalMinute = (value?: string | null) => value ? vietnamTaskMinute(new Date(value)) : undefined;
+const asTimestamp = (value: string) => `${value}:00+07:00`;
 
 function momentDraft(value: string | undefined, defaultTime: string): MomentDraft {
   const [date = '', time = defaultTime] = value?.split('T') ?? [];
@@ -36,12 +37,13 @@ function parseMoment({ date, time }: MomentDraft) {
   return parseScheduleDate(displayTaskTime(value)) ? value : null;
 }
 
-function MomentFields({ label, id, value, onChange, minDate }: {
+function MomentFields({ label, id, value, onChange, minDate, maxDate }: {
   label: string;
   id: string;
   value: MomentDraft;
   onChange: (value: MomentDraft) => void;
   minDate?: string;
+  maxDate?: string;
 }) {
   return <fieldset className="min-w-0" aria-describedby="grading-deadline-zone">
     <legend className="text-sm font-semibold text-[var(--ojt-ink)]">{label}</legend>
@@ -49,7 +51,7 @@ function MomentFields({ label, id, value, onChange, minDate }: {
       <label className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-[var(--ojt-muted)]">
         Ngày
         <input className="qhdn-page-field" name={`${id}Date`} type="date" lang="vi" required
-          min={minDate} value={value.date} onChange={event => onChange({ ...value, date: event.target.value })} />
+          min={minDate} max={maxDate} value={value.date} onChange={event => onChange({ ...value, date: event.target.value })} />
       </label>
       <label className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-[var(--ojt-muted)]">
         Giờ
@@ -68,6 +70,26 @@ function Status({ label, tone }: { label: string; tone: keyof typeof statusStyle
   </span>;
 }
 
+function gradingStatus(end: string | undefined, now: string) {
+  if (!end) return { label: 'Chưa thiết lập', tone: 'neutral' } as const;
+  if (end < now) return { label: 'Đã hết hạn', tone: 'danger' } as const;
+  return { label: 'Đang mở', tone: 'success' } as const;
+}
+
+function QhdnGradingWindowSummary({ window, now }: { window: QhdnGradingWindow; now: string }) {
+  const end = asLocalMinute(window.closesAt);
+  return <dl className="grid grid-cols-2 gap-3 rounded-lg border border-[var(--ojt-line)] bg-[var(--ojt-paper)] px-4 py-3">
+    <div>
+      <dt className="text-xs font-medium text-[var(--ojt-muted)]">Đóng chấm điểm</dt>
+      <dd className="mt-1 text-sm font-semibold tabular-nums text-[var(--ojt-ink)]">{displayTaskTime(end)}</dd>
+    </div>
+    <div>
+      <dt className="text-xs font-medium text-[var(--ojt-muted)]">Trạng thái</dt>
+      <dd className="mt-1"><Status {...gradingStatus(end, now)} /></dd>
+    </div>
+  </dl>;
+}
+
 function Stat({ label, value }: { label: string; value?: number }) {
   return <div className="min-w-0 rounded-lg border border-[var(--ojt-line)] bg-[var(--ojt-surface)] px-3 py-2.5 sm:px-4">
     <dt className="text-xs font-medium text-[var(--ojt-muted)]">{label}</dt>
@@ -77,19 +99,19 @@ function Stat({ label, value }: { label: string; value?: number }) {
   </div>;
 }
 
-export function QhdnGradingDeadlines({ semesterId, semesterName, loadingSemester }: {
+export function QhdnGradingDeadlines({ semesterId, semesterName, loadingSemester, transferPeriods, onTransfer, now,
+  semesterEndDate }: {
   semesterId: string;
   semesterName?: string;
+  semesterEndDate?: string;
   loadingSemester: boolean;
+  transferPeriods: { id: number; name: string; ojtSemesterId: number | null }[];
+  onTransfer: () => void;
+  now: string;
 }) {
-  const { user } = useAuth();
-  const storageKey = `ojt:qhdn:grading-deadlines:${user?.id}:${semesterId}`;
-  const [deadlines, setDeadlines] = useState<DeadlineConfig>(() => {
-    try { return readDeadlines(storageKey); } catch { return {}; }
-  });
-  const [now, setNow] = useState(vietnamTaskMinute);
+  const [deadlines, setDeadlines] = useState<QhdnGradingWindow | null>(null);
+  const [saving, setSaving] = useState(false);
   const [dialog, setDialog] = useState<Dialog | null>(null);
-  const [startDraft, setStartDraft] = useState(() => momentDraft(undefined, '00:00'));
   const [endDraft, setEndDraft] = useState(() => momentDraft(undefined, '23:59'));
   const [formError, setFormError] = useState('');
   const [rows, setRows] = useState<QhdnInternshipReportRow[]>([]);
@@ -101,23 +123,15 @@ export function QhdnGradingDeadlines({ semesterId, semesterName, loadingSemester
 
   useQhdnCacheRefresh(['/ojt-results:', '/qhdn/reports/export:'], reload, 300);
   useEffect(() => {
-    const refreshTime = () => setNow(vietnamTaskMinute());
-    const timer = window.setInterval(refreshTime, 1000);
-    window.addEventListener('focus', refreshTime);
-    return () => {
-      window.clearInterval(timer);
-      window.removeEventListener('focus', refreshTime);
-    };
-  }, []);
-
-  useEffect(() => {
     if (!semesterId) return;
     const controller = new AbortController();
     setLoading(true);
     setReportError('');
-    void getQhdnInternshipReport(Number(semesterId), controller.signal)
-      .then(items => {
-        if (!controller.signal.aborted) setRows(items.filter(row => row.assignedStudents > 0));
+    void Promise.all([getQhdnInternshipReport(Number(semesterId), controller.signal), getQhdnGradingWindow(semesterId, controller.signal)])
+      .then(([items, window]) => {
+        if (controller.signal.aborted) return;
+        setRows(items.filter(row => row.assignedStudents > 0));
+        setDeadlines(window);
       })
       .catch(error => {
         if (!controller.signal.aborted) setReportError(errorMessage(error));
@@ -128,21 +142,15 @@ export function QhdnGradingDeadlines({ semesterId, semesterName, loadingSemester
     return () => controller.abort();
   }, [semesterId, revision]);
 
-  const semesterStart = deadlines.startsAt;
-  const semesterDeadline = deadlines.semester;
-  const beforeStart = !!semesterStart && now < semesterStart;
-  const upcomingStatus = { label: 'Chưa đến ngày mở', tone: 'neutral' } as const;
-  const semesterStatus = !semesterDeadline ? { label: 'Chưa thiết lập', tone: 'neutral' } as const
-    : beforeStart ? upcomingStatus
-      : semesterDeadline < now ? { label: 'Đã hết hạn', tone: 'danger' } as const
-      : { label: 'Đang mở', tone: 'success' } as const;
+  const semesterDeadline = asLocalMinute(deadlines?.closesAt);
+  const maxDate = semesterEndDate?.slice(0, 10);
+  const semesterStatus = gradingStatus(semesterDeadline, now);
   const effectiveDeadline = (row: QhdnInternshipReportRow) => {
-    const extension = deadlines.extensions?.[row.companyId];
+    const extension = asLocalMinute(deadlines?.extensions[row.companyId]);
     return extension && (!semesterDeadline || extension > semesterDeadline) ? extension : semesterDeadline;
   };
   const companyStatus = (row: QhdnInternshipReportRow) => {
     if (!remaining(row)) return { label: 'Hoàn thành', tone: 'success' } as const;
-    if (beforeStart) return upcomingStatus;
     const deadline = effectiveDeadline(row);
     if (deadline && deadline < now) return { label: 'Quá hạn', tone: 'danger' } as const;
     return { label: 'Chưa hoàn thành', tone: 'warning' } as const;
@@ -159,34 +167,28 @@ export function QhdnGradingDeadlines({ semesterId, semesterName, loadingSemester
   const currentStatus = selectedCompany ? companyStatus(selectedCompany) : semesterStatus;
   const companyProgress = selectedCompany
     ? Math.round((1 - remaining(selectedCompany) / selectedCompany.assignedStudents) * 100) : 0;
-  const proposedStart = dialog?.kind === 'semester' ? parseMoment(startDraft) : semesterStart;
   const proposedDeadline = parseMoment(endDraft);
-  const preview = proposedDeadline && proposedDeadline > now
-    && (dialog?.kind !== 'semester' || (proposedStart && proposedStart < proposedDeadline))
+  const preview = proposedDeadline && proposedDeadline >= now && (!maxDate || endDraft.date <= maxDate)
     && (dialog?.kind !== 'extend' || !currentDeadline || proposedDeadline > currentDeadline);
 
   function openDialog(next: Dialog) {
-    setStartDraft(momentDraft(semesterStart, '00:00'));
     setEndDraft(momentDraft(next.kind === 'semester' ? semesterDeadline : undefined, '23:59'));
     setFormError('');
     setDialog(next);
   }
 
-  function saveDeadline(event: FormEvent<HTMLFormElement>) {
+  async function saveDeadline(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (dialog?.kind === 'semester' && !proposedStart) {
-      setFormError('Nhập ngày và giờ mở chấm điểm hợp lệ.');
-      return;
-    }
+    if (saving) return;
     if (!proposedDeadline) {
       setFormError('Nhập ngày và giờ đóng chấm điểm hợp lệ.');
       return;
     }
-    if (proposedStart && proposedDeadline <= proposedStart) {
-      setFormError('Mốc đóng chấm điểm phải sau mốc mở chấm điểm.');
+    if (maxDate && endDraft.date > maxDate) {
+      setFormError('Hạn chấm điểm không được vượt ngày kết thúc kỳ OJT chính thức.');
       return;
     }
-    if (proposedDeadline <= vietnamTaskMinute()) {
+    if (proposedDeadline < vietnamTaskMinute()) {
       setFormError('Chọn hạn chấm điểm sau thời điểm hiện tại.');
       return;
     }
@@ -194,17 +196,25 @@ export function QhdnGradingDeadlines({ semesterId, semesterName, loadingSemester
       setFormError('Hạn gia hạn phải sau hạn chấm điểm hiện tại.');
       return;
     }
+    const reason = String(new FormData(event.currentTarget).get('reason') ?? '').trim();
+    if (selectedCompany && !reason) {
+      setFormError('Nhập lý do gia hạn.');
+      return;
+    }
+    setSaving(true);
     try {
-      const saved = readDeadlines(storageKey);
-      const next = selectedCompany
-        ? { ...saved, extensions: { ...saved.extensions, [selectedCompany.companyId]: proposedDeadline } }
-        : { ...saved, startsAt: proposedStart ?? undefined, semester: proposedDeadline };
-      localStorage.setItem(storageKey, JSON.stringify(next));
-      setDeadlines(next);
+      if (selectedCompany) {
+        setDeadlines(await extendQhdnGradingWindow(semesterId, selectedCompany.companyId, asTimestamp(proposedDeadline), reason));
+      } else {
+        const savedWindow = await saveQhdnGradingWindow(semesterId, asTimestamp(proposedDeadline));
+        setDeadlines(savedWindow);
+      }
       setDialog(null);
-      notifyQhdn(selectedCompany ? 'Đã lưu gia hạn trên trình duyệt này.' : 'Đã lưu hạn chấm điểm trên trình duyệt này.');
-    } catch {
-      setFormError('Không lưu được hạn chấm điểm trên trình duyệt này.');
+      notifyQhdn(selectedCompany ? 'Đã gia hạn chấm điểm cho doanh nghiệp.' : 'Đã lưu hạn chấm điểm của kỳ OJT.');
+    } catch (error) {
+      setFormError(errorMessage(error));
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -214,7 +224,6 @@ export function QhdnGradingDeadlines({ semesterId, semesterName, loadingSemester
       const xlsx = await import('xlsx');
       const sheet = xlsx.utils.aoa_to_sheet([
         ['Học kỳ', semesterName ?? semesterId],
-        ['Mở chấm điểm', displayTaskTime(semesterStart)],
         ['Đóng chấm điểm', displayTaskTime(semesterDeadline)],
         ['Tổng sinh viên', 'Đã chấm điểm', 'Chưa chấm điểm', 'Đã công bố'],
         [totals.students, totals.graded, totals.pending, totals.published],
@@ -239,37 +248,18 @@ export function QhdnGradingDeadlines({ semesterId, semesterName, loadingSemester
       <div>
         <h2 id="grading-deadlines-title" className="flex items-center gap-2 text-[var(--ojt-ink)]">
           <CalendarClock size={19} className="text-[var(--ojt-accent)]" aria-hidden="true" />
-          Hạn chấm điểm của học kỳ
+          {semesterName ? `Hạn chấm điểm ${semesterName}` : 'Hạn chấm điểm theo kỳ thực tập'}
         </h2>
-        <p className="mt-1 text-xs text-[var(--ojt-muted)]">Hạn chấm điểm thử nghiệm được lưu trên trình duyệt này.</p>
+        {deadlines && !deadlines.canConfigure && <p className="mt-1 text-xs text-[var(--ojt-muted)]">Có thể thiết lập hạn chung khi kỳ điều phối liên quan đang diễn ra.</p>}
       </div>
       <button type="button" className="qhdn-page-button qhdn-page-primary" aria-haspopup="dialog"
-        disabled={!semesterId || loadingSemester} onClick={() => openDialog({ kind: 'semester' })}>
+        disabled={!semesterId || loadingSemester || loading || !!reportError || !deadlines?.canConfigure} onClick={() => openDialog({ kind: 'semester' })}>
         <Settings2 size={16} aria-hidden="true" /> Thiết lập hạn chấm điểm
       </button>
     </div>
 
     <div className="space-y-4 px-4 pb-4 sm:px-5">
-      <dl className="flex flex-wrap items-center gap-x-10 gap-y-3 rounded-lg border border-[var(--ojt-line)] bg-[var(--ojt-paper)] px-4 py-3">
-        <div>
-          <dt className="text-xs font-medium text-[var(--ojt-muted)]">Mở chấm điểm</dt>
-          <dd className="mt-1 text-sm font-semibold tabular-nums text-[var(--ojt-ink)]">
-            {semesterStart ? displayTaskTime(semesterStart) : 'Chưa thiết lập'}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-xs font-medium text-[var(--ojt-muted)]">Đóng chấm điểm</dt>
-          <dd className="mt-1 text-sm font-semibold tabular-nums text-[var(--ojt-ink)]">
-            {semesterDeadline ? displayTaskTime(semesterDeadline) : 'Chưa thiết lập'}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-xs font-medium text-[var(--ojt-muted)]">Trạng thái</dt>
-          <dd className="mt-1">
-            <Status {...semesterStatus} />
-          </dd>
-        </div>
-      </dl>
+      {deadlines && <QhdnGradingWindowSummary window={deadlines} now={now} />}
       <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
         <Stat label="Tổng sinh viên" value={showTotals ? totals.students : undefined} />
         <Stat label="Đã chấm điểm" value={showTotals ? totals.graded : undefined} />
@@ -307,16 +297,20 @@ export function QhdnGradingDeadlines({ semesterId, semesterName, loadingSemester
           <td><Status {...status} /></td>
           <td>
             <button type="button" className="qhdn-page-button whitespace-nowrap !min-h-9 !px-2.5 !py-1.5 !text-xs"
-              aria-haspopup="dialog" aria-label={`${status.tone === 'danger' ? 'Gia hạn' : 'Chi tiết'} cho ${row.companyName}`}
-              onClick={() => openDialog({ kind: status.tone === 'danger' ? 'extend' : 'details', company: row })}>
-              {status.tone === 'danger' ? 'Gia hạn' : 'Chi tiết'}
+              aria-haspopup="dialog" aria-label={`Chi tiết cho ${row.companyName}`}
+              onClick={() => openDialog({ kind: 'details', company: row })}>
+              Chi tiết
             </button>
+            {semesterDeadline && remaining(row) > 0 && (!maxDate || now < `${maxDate}T23:59`)
+              && (!maxDate || (effectiveDeadline(row) ?? '') < `${maxDate}T23:59`) && <button type="button" className="qhdn-page-button ml-2 whitespace-nowrap !min-h-9 !px-2.5 !py-1.5 !text-xs"
+              aria-haspopup="dialog" aria-label={`Gia hạn cho ${row.companyName}`}
+              onClick={() => openDialog({ kind: 'extend', company: row })}>Gia hạn</button>}
           </td>
         </tr>;
       })}
     </Table>}
 
-    {dialog && <WorkflowModal appearance="enterprise" compact
+    {dialog && <WorkflowModal appearance="enterprise" compact={dialog.kind !== 'details'} busy={saving}
       title={dialog.kind === 'semester' ? 'Thiết lập hạn chấm điểm'
         : dialog.kind === 'extend' ? 'Gia hạn chấm điểm' : 'Chi tiết tiến độ chấm điểm'}
       subtitle={[dialog.kind === 'details' ? selectedCompany?.companyName : undefined, semesterName].filter(Boolean).join(' · ')}
@@ -326,10 +320,6 @@ export function QhdnGradingDeadlines({ semesterId, semesterName, loadingSemester
           <div className="flex items-center gap-3">
             <Clock3 size={18} className="shrink-0 text-[var(--ojt-accent)]" aria-hidden="true" />
             <dl className="flex flex-wrap gap-x-4 gap-y-2">
-              <div>
-                <dt className="text-xs font-medium text-[var(--ojt-muted)]">Mở chấm điểm</dt>
-                <dd className="mt-0.5 text-sm font-semibold tabular-nums text-[var(--ojt-ink)]">{displayTaskTime(semesterStart)}</dd>
-              </div>
               <div>
                 <dt className="text-xs font-medium text-[var(--ojt-muted)]">Đóng chấm điểm</dt>
                 <dd className="mt-0.5 text-sm font-semibold tabular-nums text-[var(--ojt-ink)]">{displayTaskTime(currentDeadline)}</dd>
@@ -357,8 +347,14 @@ export function QhdnGradingDeadlines({ semesterId, semesterName, loadingSemester
           <Stat label="Chưa chấm điểm" value={remaining(selectedCompany)} />
           <Stat label="Đã công bố" value={selectedCompany.publishedResults} />
         </dl>
+        <QhdnGradingAssignments semesterId={semesterId} companyId={selectedCompany.companyId} periods={transferPeriods}
+          onSaved={() => { setDialog(null); reload(); onTransfer(); }} />
         <div className="flex justify-end"><button type="button" className={workflowSecondary} onClick={() => setDialog(null)}>Đóng</button></div>
-      </div> : <form noValidate onSubmit={saveDeadline} onChange={() => setFormError('')} className="space-y-4">
+      </div> : <form noValidate onSubmit={event => void saveDeadline(event)} onChange={() => setFormError('')} className="space-y-4">
+        {maxDate && <dl className="flex flex-wrap justify-between gap-2 text-sm">
+          <dt className="text-[var(--ojt-muted)]">Ngày kết thúc học kỳ</dt>
+          <dd className="font-semibold tabular-nums text-[var(--ojt-ink)]">{displayTaskTime(maxDate)}</dd>
+        </dl>}
         <dl className="text-sm">
           <dt className="text-xs font-medium text-[var(--ojt-muted)]">Phạm vi áp dụng</dt>
           <dd className="mt-1 font-semibold text-[var(--ojt-ink)]">
@@ -371,23 +367,26 @@ export function QhdnGradingDeadlines({ semesterId, semesterName, loadingSemester
           </dd>
         </dl>
         <div className="space-y-3">
-          {dialog.kind === 'semester' && <MomentFields label="Mở chấm điểm từ" id="start"
-            value={startDraft} onChange={setStartDraft} />}
           <MomentFields label={dialog.kind === 'extend' ? 'Gia hạn đến' : 'Đóng chấm điểm vào'} id="deadline"
-            value={endDraft} onChange={setEndDraft} minDate={now.slice(0, 10)} />
+            value={endDraft} onChange={setEndDraft} minDate={now.slice(0, 10)} maxDate={maxDate} />
           <p id="grading-deadline-zone" className="text-xs text-[var(--ojt-muted)]">Giờ Việt Nam (UTC+7), định dạng 24 giờ.</p>
           {formError && <p role="alert" className="text-sm text-[var(--ojt-danger)]">{formError}</p>}
         </div>
+        {dialog.kind === 'extend' && <label className="flex flex-col gap-1.5 text-sm font-medium">
+          Lý do gia hạn
+          <textarea name="reason" className="qhdn-page-field" rows={2} maxLength={2000} required />
+        </label>}
         {preview && proposedDeadline && <dl className="space-y-1 rounded-lg border border-[var(--ojt-line)] bg-[var(--ojt-paper)] px-3 py-2.5">
-          <dt className="text-xs font-medium text-[var(--ojt-muted)]">Thời gian áp dụng sau khi lưu</dt>
+          <dt className="text-xs font-medium text-[var(--ojt-muted)]">Hạn chấm điểm sau khi lưu</dt>
           <dd className="text-sm font-semibold tabular-nums text-[var(--ojt-ink)]">
-            {proposedStart && <><time dateTime={`${proposedStart}+07:00`}>{displayTaskTime(proposedStart)}</time> đến </>}
             <time dateTime={`${proposedDeadline}+07:00`}>{displayTaskTime(proposedDeadline)}</time>
           </dd>
         </dl>}
         <div className="flex flex-wrap justify-end gap-2 border-t border-[var(--ojt-line)] pt-4">
-          <button type="button" className={workflowSecondary} onClick={() => setDialog(null)}>Hủy</button>
-          <button type="submit" className={workflowPrimary}>{dialog.kind === 'extend' ? 'Lưu gia hạn' : 'Lưu hạn chấm điểm'}</button>
+          <button type="button" className={workflowSecondary} disabled={saving} onClick={() => setDialog(null)}>Hủy</button>
+          <button type="submit" className={workflowPrimary} disabled={saving}>
+            {saving ? 'Đang lưu…' : dialog.kind === 'extend' ? 'Lưu gia hạn' : 'Lưu hạn chấm điểm'}
+          </button>
         </div>
       </form>}
     </WorkflowModal>}

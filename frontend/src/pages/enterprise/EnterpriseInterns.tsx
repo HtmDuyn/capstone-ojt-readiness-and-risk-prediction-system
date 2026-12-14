@@ -206,7 +206,7 @@ export const EnterpriseInterns: React.FC = () => {
   // Filter & Search states for the main table (Using dropdowns instead of tabs)
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedOjtSemesterId, setSelectedOjtSemesterId] = useState('');
-  const [selectedPeriodStatus, setSelectedPeriodStatus] = useState<'' | 'ACTIVE' | 'CLOSED'>('ACTIVE');
+  const [selectedPeriodStatus, setSelectedPeriodStatus] = useState<'' | 'ACTIVE' | 'CLOSED' | 'PLANNED'>('');
   const [statusFilter, setStatusFilter] = useState<TaskStatusFilter>('ALL');
   const [taskStatusFilter, setTaskStatusFilter] = useState<TaskStatusFilter>('ALL');
 
@@ -604,26 +604,27 @@ export const EnterpriseInterns: React.FC = () => {
             </label>
 
             <label className="min-w-0 space-y-1.5">
-              <span className="block text-xs font-semibold text-slate-600">Trạng thái đợt</span>
+              <span className="block text-xs font-semibold text-slate-600">Trạng thái kỳ thực tập</span>
             <select
-              aria-label="Lọc trạng thái đợt OJT"
+              aria-label="Lọc trạng thái kỳ thực tập"
               value={selectedPeriodStatus}
               onChange={e => {
                 const value = e.target.value;
-                setSelectedPeriodStatus(value === 'ACTIVE' || value === 'CLOSED' ? value : '');
+                setSelectedPeriodStatus(value === 'ACTIVE' || value === 'CLOSED' || value === 'PLANNED' ? value : '');
                 handleOjtSemesterChange('');
               }}
               className="h-10 w-full min-w-0 px-3 bg-white border border-slate-200 rounded-xl text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-orange-500"
             >
-              <option value="">Tất cả trạng thái đợt</option>
+              <option value="">Tất cả trạng thái</option>
               <option value="ACTIVE">{enterprisePeriodLabels.ACTIVE}</option>
+              <option value="PLANNED">Dự kiến</option>
               <option value="CLOSED">{enterprisePeriodLabels.CLOSED}</option>
             </select>
             </label>
             <label className="min-w-0 space-y-1.5">
-              <span className="block text-xs font-semibold text-slate-600">Đợt OJT</span>
+              <span className="block text-xs font-semibold text-slate-600">Kỳ thực tập</span>
             <select
-              aria-label="Lọc đợt OJT"
+              aria-label="Lọc kỳ thực tập"
               value={selectedOjtSemesterId}
               onChange={e => handleOjtSemesterChange(e.target.value)}
               className="h-10 w-full min-w-0 px-3 bg-white border border-slate-200 rounded-xl text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-orange-500"

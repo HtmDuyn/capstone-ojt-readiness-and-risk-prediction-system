@@ -19,7 +19,8 @@ async function preview(c:PoolClient,candidateIds:number[],companyId:number,actor
  for(const candidate of candidates){
   if(candidate.Decision!=='PENDING'||candidate.IsSuperseded)
    throw invalid('Chỉ nhận hồ sơ mới nhất đang chờ duyệt. Vui lòng tải lại danh sách.',409,'CANDIDATE_NOT_PENDING');
-  const key=candidate.OJTSemesterID+':'+candidate.StudentID;
+  if (!candidate.OfficialAcademicPeriodID) throw invalid('Có sinh viên chưa xác định được kỳ OJT chính thức.',409,'OJT_OFFICIAL_SEMESTER_REQUIRED');
+  const key=candidate.OfficialAcademicPeriodID+':'+candidate.StudentID;
   if(seen.has(key))throw invalid('Một sinh viên chỉ được nhận một lần trong cùng kỳ.',409);
   seen.add(key);
   if(candidate.ApplicationPostID&&!checkedPosts.has(candidate.ApplicationPostID)){
@@ -35,7 +36,8 @@ async function preview(c:PoolClient,candidateIds:number[],companyId:number,actor
   const afterCount=row.currentCount+selectedCount;
   return {ojtSemesterId:semesterId,name:row.name,capacity:row.capacity,currentCount:row.currentCount,selectedCount,afterCount,excessCount:Math.max(0,afterCount-row.capacity)};
  });
- const confirmationToken=createHash('sha256').update(JSON.stringify({actor:actor.userId,companyId,candidateIds,semesters})).digest('hex');
+ const officialPeriods=candidates.map(candidate=>candidate.OfficialAcademicPeriodID);
+ const confirmationToken=createHash('sha256').update(JSON.stringify({actor:actor.userId,companyId,candidateIds,officialPeriods,semesters})).digest('hex');
  return {candidateIds,semesters,totalSelected:candidateIds.length,overCapacity:semesters.some(item=>item.excessCount>0),confirmationToken};
 }
 

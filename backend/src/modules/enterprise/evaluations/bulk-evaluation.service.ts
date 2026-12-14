@@ -8,7 +8,7 @@ import { assertScope } from '../../enterprise-access/enterprise-access.service';
 import { log,persist,record } from '../../ojt-catalog/catalog-record.service';
 import { api } from '../../ojt-catalog/catalog.mapper';
 import type { Row } from "../../ojt-registration/windows/window.types";
-import { scoringInstant } from '../../ojt-results/scoring/scoring-semester';
+import { gradingSubmissionTime } from '../../ojt-results/grading/grading-window.service';
 import { hasPublishedEvaluationResult,lockExistingEvaluation,notifySubmittedEvaluations } from './bulk-evaluation.repository';
 
 type EvaluationStatus = 'DRAFT' | 'SUBMITTED';
@@ -66,7 +66,7 @@ async function save(c: PoolClient, id: number, values: Row, status: EvaluationSt
   for (const key of scoreKeys) values[key[0].toUpperCase() + key.slice(1)] = Object.hasOwn(details, key) ? details[key] : null;
   const after = await persist(c, 'evaluations', {
     ...values, AssignmentID: id, EvaluatedBy: actor.userId,
-    EvaluatedAt: status === 'SUBMITTED' ? await scoringInstant(c) : null, Status: status,
+    EvaluatedAt: status === 'SUBMITTED' ? await gradingSubmissionTime(c, id) : null, Status: status,
   }, before?.EvaluationID);
   await log(c, 'evaluations', before, after, actor,
     status === 'DRAFT' ? 'SAVE_EVALUATION_DRAFT' : 'SUBMIT_EVALUATION', reason);

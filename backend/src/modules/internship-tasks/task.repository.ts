@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg';
 import { enterpriseWorkPeriodStatusSql,visibleEnterpriseSemester } from '../enterprise/candidates/enterprise-periods';
+import { academicPeriodStatusSql } from '../academic/calendar/period-status';
 
 const hasTaskHistory = `(EXISTS (SELECT 1 FROM "TaskProgressUpdates" u WHERE u."TaskID"=t."TaskID")
   OR EXISTS (SELECT 1 FROM "OJTAlertEvaluations" e WHERE e."TaskID"=t."TaskID"))`;
@@ -75,14 +76,15 @@ export const findInternshipTasks = (c:PoolClient, roleCode:string, id:number|nul
       NULLIF(btrim(to_jsonb(t)->>'AssignedByName'),'') AS "assignedByName",
       ${roleCode==='ENTERPRISE' ? `${enterpriseTaskStatus} AS "enterpriseStatus",
         NOT ${hasTaskHistory} AS "canDelete",` : ''}
-      a."StudentID" AS "studentId",a."EnterpriseID" AS "companyId",a."PositionID" AS "positionId",co."OJTSemesterID" AS "ojtSemesterId",
-      (${enterpriseWorkPeriodStatusSql('period','term')}) AS "periodStatus",
+      a."StudentID" AS "studentId",a."EnterpriseID" AS "companyId",a."PositionID" AS "positionId",term."OJTSemesterID" AS "ojtSemesterId",
+      (CASE WHEN a."OfficialOJTSemesterID" IS NOT NULL THEN ${academicPeriodStatusSql('term')}
+        ELSE ${enterpriseWorkPeriodStatusSql('period','term')} END) AS "periodStatus",
       jsonb_build_object('id',a."AssignmentID",'status',a."Status",'startDate',a."StartDate",'endDate',a."EndDate") AS assignment
       FROM "InternshipTasks" t JOIN "InternshipAssignments" a ON a."AssignmentID"=t."AssignmentID" JOIN "Students" s ON s."StudentID"=a."StudentID"
       JOIN "StudentEnterpriseCoordination" co ON co."CoordinationID"=a."CoordinationID"
-      JOIN "OJTSemesters" term ON term."OJTSemesterID"=co."OJTSemesterID"
+      JOIN "OJTSemesters" term ON term."OJTSemesterID"=COALESCE(a."OfficialOJTSemesterID",co."OJTSemesterID")
       LEFT JOIN "AcademicPeriods" period ON period."AcademicPeriodID"=term."AcademicPeriodID"
-      WHERE ($1::int IS NULL OR a."AssignmentID"=$1) AND ($2::int IS NULL OR a."EnterpriseID"=$2) AND ($3::int IS NULL OR a."StudentID"=$3) AND ($4::int IS NULL OR a."PositionID"=$4) AND ($7::int IS NULL OR co."OJTSemesterID"=$7)
+      WHERE ($1::int IS NULL OR a."AssignmentID"=$1) AND ($2::int IS NULL OR a."EnterpriseID"=$2) AND ($3::int IS NULL OR a."StudentID"=$3) AND ($4::int IS NULL OR a."PositionID"=$4) AND ($7::int IS NULL OR term."OJTSemesterID"=$7)
       ${roleCode==='ENTERPRISE' ? `AND ${visibleEnterpriseSemester('co."OJTSemesterID"')}` : ''}
       ${roleCode==='STUDENT' && !id ? `AND coalesce(upper(a."Status"),'') NOT IN ('CANCELLED','CANCELED')` : ''}
       ), paged AS (SELECT * FROM filtered ORDER BY id DESC LIMIT $5 OFFSET $6)

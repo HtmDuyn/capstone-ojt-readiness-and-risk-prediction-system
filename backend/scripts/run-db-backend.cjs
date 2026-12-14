@@ -1,5 +1,5 @@
 // Run the canonical full-build SQL through a direct PostgreSQL connection.
-// This resets and recreates the application's tables; pass --confirm-reset explicitly.
+// The default full build requires --confirm-reset. --grading-deadlines-only applies the additive schema block.
 const fs = require('node:fs');
 const path = require('node:path');
 const dotenv = require('dotenv');
@@ -24,7 +24,12 @@ function connectionSettings() {
 }
 
 async function main() {
-  if (!process.argv.includes('--confirm-reset')) {
+  const gradingDeadlinesOnly = process.argv.includes('--grading-deadlines-only');
+  const confirmReset = process.argv.includes('--confirm-reset');
+  if (gradingDeadlinesOnly && confirmReset) {
+    throw new Error('Choose either --grading-deadlines-only or --confirm-reset.');
+  }
+  if (!gradingDeadlinesOnly && !confirmReset) {
     throw new Error('This full-build script deletes application-owned tables. Rerun with --confirm-reset to continue.');
   }
 
@@ -32,6 +37,28 @@ async function main() {
   const sql = fs.readFileSync(sqlPath, 'utf8');
   if (!sql.startsWith('-- Canonical database script: db/database.')) {
     throw new Error(`Unexpected SQL file: ${sqlPath}`);
+  }
+  const { connectionString, ssl } = connectionSettings();
+  if (gradingDeadlinesOnly) {
+    const blocks = [...sql.matchAll(/^-- BEGIN OJT GRADING DEADLINE SCHEMA\r?\n([\s\S]*?)^-- END OJT GRADING DEADLINE SCHEMA\r?$/gm)];
+    if (blocks.length !== 1 || !blocks[0][1].trim()) {
+      throw new Error('Expected one grading deadline schema block in db/database.');
+    }
+    const client = new Client({ connectionString, ssl, connectionTimeoutMillis: 20_000,
+      application_name: 'ojt-db-grading-deadlines' });
+    await client.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(blocks[0][1]);
+      await client.query('COMMIT');
+      console.log('Grading deadline schema applied from db/database.');
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw error;
+    } finally {
+      await client.end();
+    }
+    return;
   }
   if (!/^BEGIN;/m.test(sql) || !/^COMMIT;/m.test(sql)) {
     throw new Error('Expected db/database to contain an atomic BEGIN/COMMIT transaction.');
@@ -42,7 +69,6 @@ async function main() {
   require('tsx/cjs');
   const { refreshStudentSemesters } = require('../src/modules/students/profiles/student-semester.repository.ts');
 
-  const { connectionString, ssl } = connectionSettings();
   const host = new URL(connectionString).hostname;
   if (!/(^|\.)supabase\.(co|com)$/i.test(host)) {
     throw new Error(`Configured host is not recognized as Supabase (${host}); refusing to reset another database.`);

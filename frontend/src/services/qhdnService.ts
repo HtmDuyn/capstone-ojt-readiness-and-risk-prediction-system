@@ -178,6 +178,16 @@ export const listRegistrationWindows = async (
   return qhdnRead(qhdnReadKey('/ojt-registration-windows',params),async requestSignal=>(await API.get<ListRegistrationWindowsResponse>("/ojt-registration-windows",{params,signal:requestSignal})).data,signal);
 };
 
+export const listRecruitmentRoundTargets = (openingAcademicPeriodId: number, signal: AbortSignal) => {
+  const params = { openingAcademicPeriodId };
+  return qhdnRead(qhdnReadKey('/recruitment/windows', params), async requestSignal => {
+    const { data } = await API.get<{ data: { items: { status: string; officialOjtSemesterId?: number | null }[] } }>(
+      '/recruitment/windows', { params, signal: requestSignal },
+    );
+    return data.data.items;
+  }, signal);
+};
+
 /**
  * POST /api/ojt-registration-windows
  * Tạo mới đợt đăng ký OJT (ở trạng thái DRAFT) với phạm vi danh sách sinh viên đủ điều kiện.
@@ -362,6 +372,47 @@ export interface QhdnInternshipReportRow {
   assignedStudents: number;
   totalResults: number;
   publishedResults: number;
+}
+
+export interface QhdnGradingWindow {
+  closesAt: string | null;
+  extensions: Record<number, string>;
+  canConfigure: boolean;
+}
+
+export interface QhdnGradingAssignment {
+  id: number;
+  studentCode: string;
+  fullName: string;
+  coordinationSemesterId: number;
+  officialSemesterId: number;
+  editable: boolean;
+}
+
+const gradingPath = (semesterId: string) => `/qhdn/grading-deadlines/${semesterId}`;
+
+export async function getQhdnGradingWindow(semesterId: string, signal: AbortSignal) {
+  return (await API.get<{ data: QhdnGradingWindow }>(gradingPath(semesterId), { signal })).data.data;
+}
+
+export async function saveQhdnGradingWindow(semesterId: string, closesAt: string) {
+  return (await API.put<{ data: QhdnGradingWindow }>(gradingPath(semesterId), { closesAt })).data.data;
+}
+
+export async function extendQhdnGradingWindow(semesterId: string, companyId: number, closesAt: string, reason: string) {
+  return (await API.put<{ data: QhdnGradingWindow }>(
+    `${gradingPath(semesterId)}/companies/${companyId}`, { closesAt, reason },
+  )).data.data;
+}
+
+export async function getQhdnGradingAssignments(semesterId: string, companyId: number, signal: AbortSignal) {
+  return (await API.get<{ data: QhdnGradingAssignment[] }>(
+    `${gradingPath(semesterId)}/companies/${companyId}/assignments`, { signal },
+  )).data.data;
+}
+
+export async function changeQhdnOfficialSemester(assignmentId: number, academicPeriodId: number, reason: string) {
+  await API.put(`/qhdn/grading-assignments/${assignmentId}/semester`, { academicPeriodId, reason });
 }
 
 export const getQhdnInternshipReport = (ojtSemesterId: number, signal: AbortSignal) => {

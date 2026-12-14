@@ -18,10 +18,10 @@ export type PublishResultRow = {
 export const ojtSemesterExists = async (client: PoolClient, semesterId: number) =>
   Boolean((await client.query('SELECT 1 FROM "OJTSemesters" WHERE "OJTSemesterID"=$1', [semesterId])).rowCount);
 
-export const activeOjtSemesterForPublication = async (client: PoolClient, semesterId: number) =>
+export const eligibleOjtSemesterForPublication = async (client: PoolClient, semesterId: number) =>
   Boolean((await client.query(`SELECT 1 FROM "OJTSemesters" term
     JOIN "AcademicPeriods" period USING ("AcademicPeriodID")
-    WHERE term."OJTSemesterID"=$1 AND period."Kind"='SEMESTER' AND (${academicPeriodStatusSql('period')})='ACTIVE'
+    WHERE term."OJTSemesterID"=$1 AND period."Kind"='SEMESTER' AND (${academicPeriodStatusSql('period')}) IN ('ACTIVE','CLOSED')
     FOR SHARE OF term, period`, [semesterId])).rowCount);
 
 export const lockPublishableEvaluations = async (client: PoolClient, semesterId: number, evaluationIds: number[] | undefined, publicationType: string) => {

@@ -2,7 +2,7 @@ import { readTransaction } from '../../../database/read-transaction';
 import { inputError as invalid } from '../../../shared/errors';
 import { enumValue,inputObject,positiveId,requiredText } from '../../../shared/validation/primitives';
 import { academicTransaction } from '../../academic/academic-transaction.service';
-import { ensureOjtSemesterForPeriod } from '../../academic/calendar/ojt-semester-link';
+import { ensureNextOjtSemester, ensureOjtSemesterForPeriod } from '../../academic/calendar/ojt-semester-link';
 import { actualPeriod } from '../../academic/calendar/pathway.service';
 import { audit } from '../../system/audit.repository';
 import { notifyRecruitmentCreated } from '../notifications/notification.service';
@@ -66,6 +66,7 @@ export async function saveWindow(body:unknown,actor:number,id?:number) {
     const period=await actualPeriod(c,old.AcademicPeriodID);
     assertRoundWithinSemester(period,new Date(old.StartsAt),new Date(old.EndsAt));
     await assertNoRoundOverlap(c,old.AcademicPeriodID,old.OJTSemesterID,new Date(old.StartsAt),new Date(old.EndsAt),id);
+    if (!old.OfficialOJTSemesterID) await windowRepo.setRoundOfficialSemester(c,id,await ensureNextOjtSemester(c,old.AcademicPeriodID));
    }
    if(status==='OPEN'&&old.Status!=='OPEN'){
     if(old.Status==='CLOSED'||new Date(old.EndsAt)<=old.DatabaseNow)throw invalid('Đợt đã đóng hoặc đã hết thời hạn.',409);
@@ -82,6 +83,7 @@ export async function saveWindow(body:unknown,actor:number,id?:number) {
   const periodId=positiveId(b.academicPeriodId,'academicPeriodId'),period=await actualPeriod(c,periodId);
   if(period.Kind!=='SEMESTER'||period.CalendarStatus!=='ACTIVE')throw invalid('Chỉ tạo đợt tuyển dụng trong học kỳ chính đang diễn ra.',409,'RECRUITMENT_PERIOD_NOT_ACTIVE');
   const semesterId=await ensureOjtSemesterForPeriod(c,periodId);
+  const officialSemesterId=await ensureNextOjtSemester(c,periodId);
   const campaignName=requiredText(b.name,'name',150);
   if(b.supplemental!==undefined&&typeof b.supplemental!=='boolean')throw invalid('supplemental must be boolean.');
   await requireMultiRoundSchema(c);
@@ -106,7 +108,7 @@ export async function saveWindow(body:unknown,actor:number,id?:number) {
   const createdByQhdn=await windowRepo.qhdnActor(c,actor);
   const children=[];
   for(const r of schedule.rounds){
-   const row=await windowRepo.createWindow(c,periodId,semesterId,r,actor,campaign.CampaignID,roundNumber);
+   const row=await windowRepo.createWindow(c,periodId,semesterId,r,actor,campaign.CampaignID,roundNumber,officialSemesterId);
    await windowRepo.createIntakeWindow(c,periodId,semesterId,r,actor,row.WindowID);
    const after=await windowRecord(c,row.WindowID);children.push(windowApi(after));
    if(createdByQhdn)await notifyRecruitmentCreated(c,after);

@@ -21,7 +21,7 @@ export interface InternTask {
   id: string;
   ojtSemesterId?: number;
   ojtSemesterName?: string;
-  ojtPeriodStatus?: 'ACTIVE' | 'CLOSED';
+  ojtPeriodStatus?: 'ACTIVE' | 'CLOSED' | 'PLANNED' | 'ARCHIVED';
   internId: string;
   internName: string;
   internStudentCode?: string;

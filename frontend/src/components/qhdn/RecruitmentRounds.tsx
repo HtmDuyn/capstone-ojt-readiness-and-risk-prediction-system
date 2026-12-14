@@ -15,6 +15,7 @@ import { emptySchedule, formatScheduleDate as formatDateTime, newRecruitmentSche
 
 type Round=Partial<PhaseSchedule>&{canEditSchedule?:boolean;canDelete?:boolean;editableScheduleFields?:string[];canPost?:boolean;canApply?:boolean;canRespond?:boolean;id:number;name:string;campaignId?:number;campaignName?:string;roundNumber?:number;status:string;currentPhase:string;startsAt:string;endsAt:string;resultsFinalizedAt?:string;pendingCount:number;canOpen:boolean;openBlockedReason?:string;canFinalize:boolean;resultsSummary?:{total:number;accepted:number;rejected:number;withdrawn:number;pending?:number}};
 type Campaign={id:number;name:string;startsAt?:string;endsAt?:string};
+type RoundWithOfficialSemester = Round & { officialSemesterName?: string | null };
 const labels:Record<string,string>={DRAFT:'Chưa mở',SCHEDULED:'Chờ bắt đầu',OPEN:'Đợt đang mở',ENDED:'Kết thúc · Chờ tổng hợp',FINALIZED:'Đã chốt tổng hợp',LEGACY:'Đợt cũ',CLOSED:'Đã đóng',POSTING:'Đợt đang mở',POSTING_AND_APPLICATION:'Đợt đang mở',POSTING_AND_APPLICATION_AND_RESULTS:'Đợt đang mở',APPLICATION:'Đợt đang mở',APPLICATION_AND_RESULTS:'Đợt đang mở',RESULTS:'Đợt đang mở',BETWEEN_PHASES:'Đợt đang mở'};
 const fmt=(v?:string)=>v?formatDateTime(new Date(v)):'—';
 const draftFromRound=(round:Round)=>Object.fromEntries(scheduleFields.map(key=>[key,round[key]?fmt(round[key]):''])) as ScheduleDraft;
@@ -23,7 +24,7 @@ function focusScheduleError(form: HTMLFormElement, errors: ScheduleErrors) {
  if (field) form.querySelector<HTMLInputElement>(`#${field}-${errors[field]?.startsWith('Nhập giờ')?'time':'date'}`)?.focus();
 }
 export function RecruitmentRounds({selection:catalog,createRequest=0,refreshKey=0,onChanged}:{selection:ReturnType<typeof useQhdnAcademicPeriods>;createRequest?:number;refreshKey?:number;onChanged?:()=>void}){
- const [items,setItems]=useState<Round[]>([]),[campaigns,setCampaigns]=useState<Campaign[]>([]);
+ const [items,setItems]=useState<RoundWithOfficialSemester[]>([]),[campaigns,setCampaigns]=useState<Campaign[]>([]);
  const [error,setError]=useState(''),[busy,setBusy]=useState(false),[loading,setLoading]=useState(false);
  const [loadError,setLoadError]=useState(''),[roundsLoaded,setRoundsLoaded]=useState(false);
  const [creating,setCreating]=useState(false),[revision,setRevision]=useState(0),[migrationRequired,setMigrationRequired]=useState(false);
@@ -37,7 +38,7 @@ export function RecruitmentRounds({selection:catalog,createRequest=0,refreshKey=
  const [apiDateErrors,setApiDateErrors]=useState<ScheduleErrors>({});
  const [nameError,setNameError]=useState(''),[reasonError,setReasonError]=useState('');
  const [pendingSave,setPendingSave]=useState<{name:string;reason:string}|null>(null);
- const [pendingOpen,setPendingOpen]=useState<Round|null>(null);
+ const [pendingOpen,setPendingOpen]=useState<RoundWithOfficialSemester|null>(null);
  const [formDetails,setFormDetails]=useState<{name:string;reason:string}|null>(null);
  const creationForm=useRef<HTMLFormElement>(null);
  const submission=useRef(false);
@@ -106,7 +107,7 @@ export function RecruitmentRounds({selection:catalog,createRequest=0,refreshKey=
   if(!catalog.selectedPeriod)return;
   let active=true;setLoading(true);setRoundsLoaded(false);setLoadError('');
   qhdnRead(qhdnReadKey('/recruitment/windows',{openingAcademicPeriodId:catalog.selectedPeriod.id}),async requestSignal=>(await API.get('/recruitment/windows',{params:{openingAcademicPeriodId:catalog.selectedPeriod!.id},signal:requestSignal})).data)
-   .then((response:any)=>{if(active){setItems(response.data.items.map((item:Round)=>({...item,...recruitmentScheduleAccess(item,!['CLOSED','ARCHIVED'].includes(catalog.selectedPeriod?.status??''))})));setCampaigns(response.data.campaigns??[]);setMigrationRequired(false);setRoundsLoaded(true);}})
+   .then((response:any)=>{if(active){setItems(response.data.items.map((item:RoundWithOfficialSemester)=>({...item,...recruitmentScheduleAccess(item,!['CLOSED','ARCHIVED'].includes(catalog.selectedPeriod?.status??''))})));setCampaigns(response.data.campaigns??[]);setMigrationRequired(false);setRoundsLoaded(true);}})
    .catch(e=>{if(active){setLoadError(errorMessage(e));setMigrationRequired(e?.response?.status===503);}}).finally(()=>{if(active)setLoading(false);});
   return()=>{active=false;};
  },[catalog.selectedPeriod?.id,catalog.selectedPeriod?.status,revision,refreshKey]);
@@ -208,6 +209,9 @@ export function RecruitmentRounds({selection:catalog,createRequest=0,refreshKey=
   {migrationRequired?<button className="qhdn-page-button m-4" onClick={()=>setRevision(v=>v+1)}>Kiểm tra lại sau khi cập nhật database</button>:loading?<p role="status" className="ojt-dashboard-message">Đang tải…</p>:items.length>0&&<div className="divide-y divide-[var(--ojt-line)]">{items.map((r,i)=>{
    const canOpen=catalog.canOpenRecruitment&&r.canOpen;
    return <article key={r.id} className="space-y-4 p-4 sm:p-5"><div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="flex items-center gap-2 font-bold text-[var(--ojt-ink)]"><span className="shrink-0 rounded-md bg-[var(--ojt-paper)] px-2 py-1 text-xs font-medium tabular-nums text-[var(--ojt-muted)]">STT {i+1}</span><span>{r.roundNumber?`Đợt ${r.roundNumber}: `:''}{r.name}</span></h3><p className="mt-2 text-sm tabular-nums text-[var(--ojt-muted)]">{fmt(r.startsAt)} đến {fmt(r.endsAt)}</p></div><span className="self-start rounded-full bg-orange-50 px-3 py-1 text-xs font-semibold text-orange-700">{labels[r.currentPhase]||r.currentPhase}</span></div>
+    {r.officialSemesterName&&<span className="inline-flex items-center gap-1.5 rounded-md bg-[var(--qhdn-panel-tint)] px-2.5 py-1 text-xs font-semibold text-[var(--ojt-accent)]">
+      <CalendarDays size={14} aria-hidden="true" /> Kỳ thực tập chính thức {r.officialSemesterName}
+    </span>}
     {r.postingStartsAt&&<dl className="divide-y divide-[var(--ojt-line)] border-y border-[var(--ojt-line)]">{recruitmentPhases.map(phase=>{
      const active=phase.key==='posting'?r.canPost:phase.key==='application'?r.canApply:r.canRespond;
      return <div key={phase.key} className="grid gap-1.5 py-2.5 text-sm lg:grid-cols-[minmax(220px,1fr)_auto] lg:items-center lg:gap-4"><dt className="flex items-center gap-2 font-medium text-[var(--ojt-muted)]">{phase.label}{active && <span className="rounded bg-[var(--qhdn-panel-tint)] px-1.5 text-xs text-[var(--ojt-accent)]">Đang diễn ra</span>}</dt><dd className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-3.5 text-xs tabular-nums text-[var(--ojt-muted)] lg:pl-0"><time>{fmt(r[(phase.key+'StartsAt') as keyof PhaseSchedule])}</time><span>đến</span><time>{fmt(r[(phase.key+'EndsAt') as keyof PhaseSchedule])}</time></dd></div>;
@@ -235,6 +239,7 @@ export function RecruitmentRounds({selection:catalog,createRequest=0,refreshKey=
   </form>}</WorkflowModal>}
   {pendingOpen&&<WorkflowModal appearance="enterprise" title="Xác nhận mở đợt OJT" busy={busy} onClose={()=>setPendingOpen(null)}>
    {error&&<Notice>{error}</Notice>}
+   {pendingOpen.officialSemesterName&&<p className="mb-3 text-sm text-[var(--ojt-muted)]">Kỳ thực tập chính thức {pendingOpen.officialSemesterName}</p>}
    <RecruitmentConfirmationContent action="open" semesterName={catalog.selectedPeriod?.name} roundName={pendingOpen.name} busy={busy} disabled={loading||!catalog.canOpenRecruitment||!items.find(item=>item.id===pendingOpen.id)?.canOpen} onBack={()=>{setError('');setPendingOpen(null);}} onConfirm={()=>void confirmOpen()} />
   </WorkflowModal>}
   {extending&&<WorkflowModal appearance="enterprise" title="Gia hạn đợt tuyển dụng" busy={busy} onClose={()=>setExtending(null)}><form noValidate className="space-y-4" onSubmit={extend}>{error&&<Notice>{error}</Notice>}<p className="text-sm text-[var(--ojt-muted)]">Chỉ kéo dài thời điểm kết thúc của giai đoạn đang mở. Không mở lại ứng tuyển đã đóng.</p>{extensionPhases.map(phase=>dateField(`${phase.key}EndsAt`,'Kết thúc mới: '+phase.label,'Kết thúc mới: '+phase.label))}<button className={workflowPrimary} disabled={busy}>{busy?'Đang cập nhật…':'Xác nhận gia hạn'}</button></form></WorkflowModal>}
