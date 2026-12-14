@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, ChevronLeft, ChevronRight, ClipboardCheck, Eye, FilePenLine, Loader2, LockKeyhole, Pencil, Save, Search, Send } from 'lucide-react';
 import { notifyEnterprise } from '@/utils/enterprise/enterpriseToast';
-import { OjtCertificatePanel } from '@/components/common/OjtCertificateDialog';
 import { EnterpriseScreenHeader } from '@/components/enterprise/EnterpriseScreenHeader';
 import { EnterpriseDialog } from '@/components/enterprise/EnterpriseDialog';
 import { InternshipEvaluationDetailsDialog } from '@/components/enterprise/InternshipEvaluationDetailsDialog';
@@ -106,7 +105,6 @@ export function EnterpriseEvaluation() {
   const [confirmationError, setConfirmationError] = useState('');
   const [detailId, setDetailId] = useState<number | null>(null);
   const [evaluationDetailId, setEvaluationDetailId] = useState<number | null>(null);
-  const [certificateBusy, setCertificateBusy] = useState(false);
   const [editor, setEditor] = useState<ScoreEditor | null>(null);
   const [editorError, setEditorError] = useState('');
   const requestRef = useRef<AbortController | null>(null);
@@ -245,7 +243,7 @@ export function EnterpriseEvaluation() {
     finally { savingRef.current = false; setBusy(false); }
   };
   const saveEditor = async () => {
-    if (!editor || !editingRow || editingRow.locked || certificateBusy || savingRef.current) return;
+    if (!editor || !editingRow || editingRow.locked || savingRef.current) return;
     if (editingRow.criteria.some(c => (editor.scoreDetails[c.key]??'').trim() !== '' && parseEvaluationScore(editor.scoreDetails[c.key]) === null)) {
       setEditorError('Điểm phải từ 0 đến 10, tối đa 2 chữ số thập phân.');
       return;
@@ -403,7 +401,7 @@ export function EnterpriseEvaluation() {
       </div>
     </section>
     {evaluationDetail && <InternshipEvaluationDetailsDialog internship={evaluationDetail.internship} semesterLabel={evaluationDetail.semester} companyName={profile?.name} onClose={() => setEvaluationDetailId(null)} />}
-    {editor && editingRow && <EnterpriseDialog appearance="enterprise" wide title={`${editingRow.criteria.some(field => (editingRow.scoreDetails[field.key] ?? '').trim() !== '') ? 'Chỉnh sửa điểm' : 'Chấm điểm'} cho ${editingRow.fullName}`} busy={busy||certificateBusy} onClose={() => setEditor(null)}>
+    {editor && editingRow && <EnterpriseDialog appearance="enterprise" wide title={`${editingRow.criteria.some(field => (editingRow.scoreDetails[field.key] ?? '').trim() !== '') ? 'Chỉnh sửa điểm' : 'Chấm điểm'} cho ${editingRow.fullName}`} busy={busy} onClose={() => setEditor(null)}>
       <form onSubmit={event => { event.preventDefault(); void saveEditor(); }} className="space-y-4">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
           <span><strong className="font-semibold text-slate-800">MSSV:</strong> {editingRow.studentCode}</span>
@@ -435,13 +433,12 @@ export function EnterpriseEvaluation() {
         <label className="block text-sm font-semibold text-slate-700">Nhận xét <span className="font-normal text-slate-500">(không bắt buộc)</span>
           <textarea className={inputClass + ' mt-1.5 w-full font-normal'} rows={3} maxLength={5000} disabled={busy} value={editor.comments} onChange={event => setEditor({ ...editor, comments: event.target.value })} placeholder="Ưu điểm và những điểm sinh viên cần cải thiện…" />
         </label>
-        <div className="border-t border-slate-100 pt-3"><OjtCertificatePanel key={editingRow.id} assignmentId={editingRow.id} disabled={busy} compact onBusyChange={setCertificateBusy} onSaved={notifyEnterprise}/></div>
         {editorError && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{editorError}</p>}
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
           <p className="max-w-2xl text-xs leading-relaxed text-slate-500">Bạn vẫn có thể chỉnh sửa trước khi xác nhận gửi đến QHDN. Tiêu chí chưa nhập điểm sẽ được ghi nhận là thiếu điểm.</p>
           <div className="enterprise-dialog__actions">
-            <button type="button" className="enterprise-dialog__button" disabled={busy||certificateBusy} onClick={() => setEditor(null)}>Hủy</button>
-            <button type="submit" className="enterprise-dialog__button enterprise-dialog__button--primary" disabled={busy||certificateBusy}>{busy ? <><Loader2 size={16} className="motion-safe:animate-spin" />Đang lưu…</> : 'Lưu điểm'}</button>
+            <button type="button" className="enterprise-dialog__button" disabled={busy} onClick={() => setEditor(null)}>Hủy</button>
+            <button type="submit" className="enterprise-dialog__button enterprise-dialog__button--primary" disabled={busy}>{busy ? <><Loader2 size={16} className="motion-safe:animate-spin" />Đang lưu…</> : 'Lưu điểm'}</button>
           </div>
         </div>
       </form>
