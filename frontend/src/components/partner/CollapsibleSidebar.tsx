@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ChevronDown, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
-import { FptLogoIcon, SignOutIcon } from '@/components/common/icons/AppIcons';
+import { SignOutIcon } from '@/components/common/icons/AppIcons';
 import type { NavItem } from '@/types/common.types';
 
 interface SidebarProps {
@@ -122,14 +122,9 @@ export function CollapsibleSidebar({
           className={`flex min-h-0 flex-1 flex-col ${desktopOpen ? '' : 'lg:hidden'}`}>
           <div className="flex min-h-[73px] shrink-0 items-center justify-between gap-2 border-b border-white/10 px-3 py-3">
             <Link to={homePath} onClick={closeAfterNavigation}
-              className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-lg ${focusClass}`}>
-              <span className="grid size-10 shrink-0 place-items-center rounded-lg border border-white/10 bg-white/10" aria-hidden="true">
-                <FptLogoIcon size={28} />
-              </span>
-              <span className="min-w-0">
-                <span className="block text-sm font-bold leading-tight text-white">{title}</span>
-                <span className="mt-0.5 block text-[11px] leading-tight text-slate-300">{subtitle}</span>
-              </span>
+              className={`flex min-w-0 flex-1 flex-col items-start gap-1.5 rounded-lg ${focusClass}`}>
+              <img src="/fpt-university-logo.webp" alt={title} width={1200} height={468} className="h-auto w-28 max-w-full" />
+              <span className="text-[11px] leading-tight text-slate-300">{subtitle}</span>
             </Link>
             <button ref={closeButtonRef} id={`${id}-close-mobile`} type="button" onClick={onCloseMobile}
               aria-label="Đóng thanh điều hướng" aria-expanded={true} aria-controls={`${id}-navigation`}
