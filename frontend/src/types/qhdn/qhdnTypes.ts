@@ -373,6 +373,7 @@ export interface OjtResultItem {
   comments?: string;
   outcome?: string | null;
   ojtPassScore?: number | null;
+  failureReasons?: ('BELOW_THRESHOLD' | 'ZERO_WEIGHTED_CRITERION')[];
   student?: any;
   company?: any;
   position?: any;

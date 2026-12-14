@@ -6,8 +6,6 @@ import type { NavItem } from '@/types/common.types';
 
 interface SidebarProps {
   navItems: NavItem[];
-  title: string;
-  subtitle: string;
   homePath: string;
   id: string;
   desktopOpen: boolean;
@@ -20,20 +18,20 @@ interface SidebarProps {
 
 const desktopBreakpoint = '(min-width: 64rem)';
 const focusClass = 'focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-orange-300';
-const toggleClass = 'size-11 shrink-0 items-center justify-center rounded-lg text-slate-200 hover:bg-white/10 hover:text-white ' + focusClass;
+const toggleClass = 'size-11 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-white/10 hover:text-white ' + focusClass;
 const itemClass = 'flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm leading-snug transition-colors ' + focusClass;
 const matchesPath = (current: string, path: string) => !!path && (current === path || current.startsWith(path + '/'));
 
 export function SidebarMobileToggle({ id, open, onOpen }: { id: string; open: boolean; onOpen: () => void }) {
   return <button id={`${id}-open-mobile`} type="button" onClick={onOpen}
     aria-label="Mở thanh điều hướng" aria-expanded={open} aria-controls={`${id}-navigation`} tabIndex={open ? -1 : undefined}
-    className={`inline-flex size-11 shrink-0 items-center justify-center rounded-lg bg-[#111827] text-white hover:bg-slate-700 lg:hidden ${focusClass}`}>
+    className={`inline-flex size-11 shrink-0 items-center justify-center rounded-lg bg-[#111827] text-slate-400 hover:bg-slate-700 hover:text-white lg:hidden ${focusClass}`}>
     <PanelLeftOpen size={21} aria-hidden="true" />
   </button>;
 }
 
 export function CollapsibleSidebar({
-  navItems, title, subtitle, homePath, id, desktopOpen, isOpenMobile,
+  navItems, homePath, id, desktopOpen, isOpenMobile,
   onCloseDesktop, onOpenDesktop, onCloseMobile, onLogout,
 }: SidebarProps) {
   const { pathname } = useLocation();
@@ -122,9 +120,8 @@ export function CollapsibleSidebar({
           className={`flex min-h-0 flex-1 flex-col ${desktopOpen ? '' : 'lg:hidden'}`}>
           <div className="flex min-h-[73px] shrink-0 items-center justify-between gap-2 border-b border-white/10 px-3 py-3">
             <Link to={homePath} onClick={closeAfterNavigation}
-              className={`flex min-w-0 flex-1 flex-col items-start gap-1.5 rounded-lg ${focusClass}`}>
-              <img src="/fpt-university-logo.webp" alt={title} width={1200} height={468} className="h-auto w-28 max-w-full" />
-              <span className="text-[11px] leading-tight text-slate-300">{subtitle}</span>
+              className={`flex min-w-0 flex-1 items-center rounded-lg ${focusClass}`}>
+              <img src="/fpt-university-logo.webp" alt="FPT University" width={1200} height={468} className="h-auto w-28 max-w-full" />
             </Link>
             <button ref={closeButtonRef} id={`${id}-close-mobile`} type="button" onClick={onCloseMobile}
               aria-label="Đóng thanh điều hướng" aria-expanded={true} aria-controls={`${id}-navigation`}

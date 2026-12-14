@@ -10,8 +10,6 @@ import type { NavItem } from "@/types/common.types";
 export interface BaseLayoutProps {
   navItems: NavItem[];
   homePath?: string;
-  brandTitle?: string;
-  brandSubtitle?: string;
   userSummary?: HeaderUserSummary;
   children?: React.ReactNode;
 }
@@ -19,8 +17,6 @@ export interface BaseLayoutProps {
 export const BaseLayout: React.FC<BaseLayoutProps> = ({
   navItems,
   homePath = "/student/dashboard",
-  brandTitle = "FPT University",
-  brandSubtitle = "Hệ thống quản lý",
   userSummary,
   children,
 }) => {
@@ -42,8 +38,6 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
 
   const sidebarProps = {
     navItems,
-    title: brandTitle,
-    subtitle: brandSubtitle,
     homePath,
     ...sidebar,
     onLogout: handleLogout,
@@ -81,11 +75,7 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
             showLanguage={!isAdmin && !isEducation && !hideHeaderTools}
             onOpenMobileMenu={onOpenMobile}
             onLogout={handleLogout}
-            showSearch={
-              !hideHeaderTools &&
-              brandSubtitle !== "Phòng Đào tạo" &&
-              brandSubtitle !== "Quản trị viên"
-            }
+            showSearch={!isAdmin && !isEducation && !hideHeaderTools}
           />
 
           {/* Container chính thống nhất qua Dashboard & Modules */}

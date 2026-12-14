@@ -18,8 +18,9 @@ const item = {type:'object',properties:{
   confirmedAt:{type:'string',format:'date-time',nullable:true,description:'Compatibility alias for publication time in the unchanged Education view.'},
   comments:{type:'string',nullable:true},evaluatedBy:id,
   source:{type:'string',enum:['ENTERPRISE_EVALUATION','QHDN_PUBLICATION']},
-  outcome:{type:'string',enum:['PASSED','FAILED'],nullable:true,description:'ACADEMIC_HISTORY reads the latest OJT202 transcript attempt per academic semester; no score threshold is inferred. QHDN/Admin evaluation lists compare enterprise scores with the curriculum pass threshold.'},
-  ojtPassScore:{...score,nullable:true,description:'Curriculum score threshold for QHDN/Admin evaluation lists, not used to infer academic-history results.'}
+  outcome:{type:'string',enum:['PASSED','FAILED'],nullable:true,description:'ACADEMIC_HISTORY reads the latest OJT202 transcript attempt per academic semester. QHDN/Admin evaluation lists use the recorded transcript outcome for published results when available. Otherwise, an evaluation passes when the total meets the curriculum threshold and no weighted criterion has a score of zero.'},
+  ojtPassScore:{...score,nullable:true,description:'Curriculum score threshold for QHDN/Admin evaluation lists, not used to infer academic-history results.'},
+  failureReasons:{type:'array',items:{type:'string',enum:['BELOW_THRESHOLD','ZERO_WEIGHTED_CRITERION']},description:'For failed evaluations in QHDN/Admin lists, conditions detected from the assessment scores and the current curriculum threshold. Published outcomes remain based on the recorded transcript when available.'}
 }};
 
 const parameters = [
@@ -41,7 +42,7 @@ const officialResultPaths: Record<string,any> = {
     description:'ADMIN/OJT_COORD xem điểm doanh nghiệp đã gửi: SUBMITTED chờ công bố, PUBLISHED đã công bố. ACADEMIC chỉ xem điểm QHDN đã công bố, trả status=CONFIRMED, officialScore=overallScore và confirmedAt=publishedAt để tương thích màn hình Đào tạo hiện có; không cần xác nhận. id/evaluationId là EvaluationID, resultId=null. Sinh viên chỉ xem điểm của mình sau công bố qua students/me/internships.',
     security:[{bearerAuth:[]}],parameters,responses}},
   '/api/ojt-results/publish':{post:{tags:['OJT results'],summary:'Công bố điểm OJT cho sinh viên',
-    description:'QHDN công bố các đánh giá đủ điều kiện trong kỳ hoặc chỉ định evaluationIds. Trong cùng transaction, ghi điểm tổng và PASSED/FAILED của cột Kết quả QHDN vào lịch sử OJT202 (StudentCourseResults), cập nhật bản ghi đang học nếu có, giữ các lần học trước và tính lại kỳ. Dùng chung công thức ngưỡng OjtPassScore của khung với danh sách QHDN. Thiếu môn OJT202, ngưỡng đạt hoặc học kỳ sẽ rollback. Tạo thông báo và xếp email sau khi ghi lịch sử; không cần xác nhận Đào tạo. Lặp lại không thêm lần học hoặc thông báo trùng. Các kết quả đã công bố trước khi có đồng bộ không tự ghi bù.',
+    description:'QHDN công bố các đánh giá đủ điều kiện trong kỳ hoặc chỉ định evaluationIds. Trong cùng transaction, ghi điểm tổng và PASSED/FAILED của cột Kết quả QHDN vào lịch sử OJT202 (StudentCourseResults), cập nhật bản ghi đang học nếu có, giữ các lần học trước và tính lại kỳ. Kết quả đạt khi điểm tổng đạt ngưỡng OjtPassScore và không có tiêu chí có trọng số nào bị chấm 0 điểm. Thiếu môn OJT202, ngưỡng đạt hoặc học kỳ sẽ rollback. Tạo thông báo và xếp email sau khi ghi lịch sử; không cần xác nhận Đào tạo. Lặp lại không thêm lần học hoặc thông báo trùng. Các kết quả đã công bố trước khi có đồng bộ không tự ghi bù.',
     security:[{bearerAuth:[]}],requestBody:{required:true,content:{'application/json':{schema:{type:'object',additionalProperties:false,
       required:['ojtSemesterId','reason'],properties:{ojtSemesterId:id,evaluationIds:{type:'array',minItems:1,maxItems:500,items:id},reason:{type:'string',minLength:1,maxLength:2000}}}}}},
     responses:{202:{description:'Notifications created and emails queued',content:{'application/json':{schema:{type:'object',properties:{success:{type:'boolean'},data:{type:'object',properties:{

@@ -253,7 +253,6 @@ const routes: RouteObject[] = [
           <BaseLayout
             navItems={getMenuByRole("admin")}
             homePath="/admin/dashboard"
-            brandSubtitle="Quản trị viên"
           />
         ),
         children: [

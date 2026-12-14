@@ -8,7 +8,6 @@ export default function EducationLayout() {
     <BaseLayout
       navItems={getMenuByRole('education')}
       homePath="/education/dashboard"
-      brandSubtitle="Phòng Đào tạo"
     />
     <ActionToastContainer containerId={educationToastContainerId} label="Thông báo thao tác Đào tạo" />
   </>;
