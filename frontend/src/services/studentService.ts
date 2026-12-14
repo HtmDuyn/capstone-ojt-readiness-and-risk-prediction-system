@@ -18,6 +18,7 @@ import type {
   DashboardOverview,
   DashboardSummary,
   Internships,
+  Named,
   Opportunities,
   Page,
   Profile,
@@ -363,6 +364,9 @@ export const getTasks = (
   );
 export const getAssignedTasks = (semester: number | undefined, page: number, signal?: AbortSignal) =>
   getTasks(semester, page, signal);
+export const getTaskSemesters = (signal?: AbortSignal) =>
+  studentGet<{ taskSemesters: Named[] }>('/students/me/internships?include=task-semesters', signal)
+    .then(result => result.taskSemesters);
 export const getTaskSubmissions = (taskId: number, page: number, signal?: AbortSignal) =>
   studentGet<Page<TaskSubmission>>(`/students/me/tasks/${taskId}/submissions` + studentQuery({ page, limit: 20 }), signal);
 export const submitAssignedTask = (taskId: number, content: string, attachment?: File) => {
@@ -374,7 +378,7 @@ export const submitAssignedTask = (taskId: number, content: string, attachment?:
   return studentPost<TaskSubmission & { replayed: boolean }>(`/students/me/tasks/${taskId}/submissions`, data);
 };
 export const getOjtResults = (
-  semester: number,
+  semester: number | undefined,
   page: number,
   signal?: AbortSignal,
 ) =>

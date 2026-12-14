@@ -15,7 +15,7 @@ import { currentAssignment as findCurrentAssignment } from '../academic/academic
 import { studentAdmission } from '../admission.service';
 import { ownStudent,publicEligibility,type Row } from '../student-context.service';
 import { enrichStudentTasks,studentTaskProgress } from '../tasks/task.service';
-import { findAssessmentDeadline,findAssignmentSemester,findEligibilityCredits,ojtSemesterExistsForOverview } from './overview.repository';
+import { findAssessmentDeadline,findAssignmentSemester,findAssignmentSemesters,findEligibilityCredits,ojtSemesterExistsForOverview } from './overview.repository';
 
 async function currentConditionDecision(c:PoolClient,s:Row,term:number,source:Awaited<ReturnType<typeof loadAcademicProgress>>) {
   const condition=(await findEligibilityCredits(c, [s.ProgramID])).rows[0];
@@ -37,14 +37,19 @@ export async function internships(params:Row,actor:Actor,existingClient?:PoolCli
   const term=params.ojtSemesterId===undefined?undefined:positiveId(params.ojtSemesterId,'ojtSemesterId');
   const assignmentId=params.assignmentId===undefined?undefined:positiveId(params.assignmentId,'assignmentId');
   const resultId=params.resultId===undefined?undefined:positiveId(params.resultId,'resultId');
-  const include=enumValue(params.include??'all',['all','identity','assignment','tasks','results'],'include');
+  const include=enumValue(params.include??'all',['all','identity','assignment','tasks','task-semesters','results'],'include');
   if(include==='identity'&&assignmentId)throw invalid('Identity reads do not select an assignment.');
+  if(include==='task-semesters'&&(term||assignmentId))throw invalid('Task semester options do not accept semester or assignment filters.');
   if(resultId&&include!=='all'&&include!=='results')throw invalid('resultId requires include=results or all.');
   const tasksPage=pagination({page:params.tasksPage,limit:params.tasksLimit},[]);
   const resultsPage=pagination({page:params.resultsPage,limit:params.resultsLimit},[]);
   if([tasksPage,resultsPage].some(p=>p.offset>2147483647))throw invalid('Pagination exceeds allowed range.');
   return readTransaction(async c=>{
     const student=await ownStudent(c,actor);
+    if(include==='task-semesters'){
+      const { rows: taskSemesters } = await findAssignmentSemesters(c, student.StudentID);
+      return { studentId: student.StudentID, taskSemesters };
+    }
     if(term&&!(await ojtSemesterExistsForOverview(c, [term])).rowCount)throw invalid('OJT semester not found.',404);
     if(include==='identity')return {studentId:student.StudentID,ojtSemesterId:term??null};
     let selectedTerm=term;

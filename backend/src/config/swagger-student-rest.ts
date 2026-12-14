@@ -92,7 +92,7 @@ export function describeStudentRest(spec: Schema): Schema {
   }))});
   academic.properties.supplementaryCourses=reference('StudentSupplementaryCourses');
   const internship=object({studentId:id,ojtSemesterId:nullable(id),assignment:reference('StudentCurrentAssignment'),
-    tasks:data('/api/internship-tasks'),results:page(publishedResult),result:nullable(publishedResult)});
+    tasks:data('/api/internship-tasks'),taskSemesters:array(object({id,name:text})),results:page(publishedResult),result:nullable(publishedResult)});
   const dashboard = object({academic: reference('StudentAcademicSummary'), registrationWindows: page(window),
     comboWindows: page(window), internship:reference('StudentInternships'), notifications: reference('StudentNotifications'),
     jobApplications: data('/api/job-applications'),
@@ -152,9 +152,9 @@ export function describeStudentRest(spec: Schema): Schema {
   tasksOperation.tags=tasksOperation.tags.filter((tag:string)=>tag!=='Sinh viên');
   spec.paths['/api/students/me/internships']={get:{tags:['Sinh viên'],'x-roles':['STUDENT'],security:[{bearerAuth:[]}],
     summary:'Hồ sơ thực tập: phân công, nhiệm vụ và kết quả đã công bố',
-    description:'Gộp phân công hiện tại, nhiệm vụ và kết quả OJT. include=all mặc định giữ phản hồi đầy đủ. identity chỉ xác định hồ sơ; assignment/tasks/results chỉ tải phần được yêu cầu. Chi tiết results kèm resultId không tải thêm danh sách hoặc task. Bỏ bộ lọc kỳ: phân công đang hiệu lực mới nhất và lịch sử kết quả của mình. assignmentId chọn phân công lịch sử, resultId là EvaluationID của điểm QHDN đã công bố. Không thuộc mình trả 404. Phân trang độc lập.',
+    description:'Gộp phân công hiện tại, nhiệm vụ và kết quả OJT. include=all mặc định giữ phản hồi đầy đủ. identity chỉ xác định hồ sơ; assignment/tasks/results chỉ tải phần được yêu cầu. task-semesters trả các kỳ thực tập theo phân công của sinh viên. Chi tiết results kèm resultId không tải thêm danh sách hoặc task. Bỏ bộ lọc kỳ: phân công đang hiệu lực mới nhất và lịch sử kết quả của mình. assignmentId chọn phân công lịch sử, resultId là EvaluationID của điểm QHDN đã công bố. Không thuộc mình trả 404. Phân trang độc lập.',
     parameters:[...['ojtSemesterId','assignmentId','resultId','tasksPage','tasksLimit','resultsPage','resultsLimit'].map(name=>({in:'query',name,schema:{...id,...(name.endsWith('Limit')?{maximum:100}:{}),...(name.endsWith('Page')?{default:1}:{})}})),
-      {in:'query',name:'include',schema:{type:'string',enum:['all','identity','assignment','tasks','results'],default:'all'}}],
+      {in:'query',name:'include',schema:{type:'string',enum:['all','identity','assignment','tasks','task-semesters','results'],default:'all'}}],
     responses:{200:envelope(reference('StudentInternships')),400:{description:'Sai bộ lọc hoặc phân trang'},401:{description:'Chưa đăng nhập'},403:{description:'Sai quyền'},404:{description:'Không có kỳ/phân công/kết quả được phép xem'}}}};
 
   spec.paths['/api/students/me/ojt-risk-assessment']={get:{tags:['Sinh viên'],'x-roles':['STUDENT'],security:[{bearerAuth:[]}],

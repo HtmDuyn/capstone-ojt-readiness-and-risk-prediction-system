@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { useStudentPortal } from '@/contexts/StudentPortalContext';
 import { useStudentResource } from '@/hooks/student/useStudentResource';
-import { getAssignedTasks, getTaskSubmissions, submitAssignedTask } from '@/services/studentService';
+import { getAssignedTasks, getTaskSemesters, getTaskSubmissions, submitAssignedTask } from '@/services/studentService';
 import type { Task } from '@/types/student/portal';
 import { StudentBanner } from '@/components/student/StudentBanner';
 import { TaskSubmissionsDialog } from '@/components/student/TaskSubmissionsDialog';
@@ -321,8 +321,14 @@ function ProgressContent({ semesterId, semesterFilter, portalStatus }: {
 
 export default function StudentOJTProgress() {
   const portal = useStudentPortal();
-  const [semesterId,setSemesterId]=useState<number>();
-  const semesters=new Map(portal.profile?.ojtRegistrations.items.map(r=>[r.ojtSemesterId,r.semester?.name??r.semester?.code??`Kỳ OJT #${r.ojtSemesterId}`]));
+  const ready = !portal.loading && !portal.error && !!portal.profile;
+  const [requestedSemesterId, setRequestedSemesterId] = useState<number>();
+  const semesterOptions = useStudentResource(
+    ready ? `task-semesters:${portal.profile?.id}:${portal.revision}` : null,
+    getTaskSemesters,
+  );
+  const semesters = semesterOptions.data ?? [];
+  const semesterId = semesters.some(semester => semester.id === requestedSemesterId) ? requestedSemesterId : undefined;
 
   return (
     <div className="min-w-0 space-y-4 pb-6">
@@ -332,21 +338,22 @@ export default function StudentOJTProgress() {
         badge={null}
       />
 
-      {!portal.loading && !portal.error && portal.profile ? (
+      {ready ? (
         <ProgressContent
           key={semesterId??'all'}
           semesterId={semesterId}
           semesterFilter={
             <div className="student-panel flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-              <label htmlFor="ojt-semester-filter" className="text-sm font-medium text-slate-600">Đợt OJT</label>
-              <select id="ojt-semester-filter" value={semesterId ?? ''} onChange={event => setSemesterId(Number(event.target.value) || undefined)} className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 sm:w-auto">
+              <label htmlFor="ojt-semester-filter" className="text-sm font-medium text-slate-600">Kỳ thực tập</label>
+              <select id="ojt-semester-filter" value={semesterId ?? ''} disabled={semesterOptions.loading} onChange={event => setRequestedSemesterId(Number(event.target.value) || undefined)} className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 sm:w-auto">
                 <option value="">Tất cả kỳ OJT</option>
-                {Array.from(semesters, ([id, name]) => <option key={id} value={id}>{name}</option>)}
+                {semesters.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
               </select>
             </div>
           }
           portalStatus={<>
             <ResourceState loading={portal.loading} refreshing={portal.refreshing} error={portal.error} retry={portal.refresh} />
+            <ResourceState loading={semesterOptions.loading} error={semesterOptions.error} retry={semesterOptions.reload} />
             {portal.warnings.map(warning => (
               <div key={warning} role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
                 {warning}{' '}
