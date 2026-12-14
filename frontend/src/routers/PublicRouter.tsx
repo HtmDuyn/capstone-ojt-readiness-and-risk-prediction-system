@@ -38,6 +38,7 @@ const QhdnEnterpriseManagement = lazy(() => import("@/pages/qhdn/QhdnEnterprise"
 const QhdnOjtCoordination = lazy(() => import("@/pages/qhdn/QhdnOjtCoor"));
 const QhdnEnterpriseEvaluations = lazy(() => import("@/pages/qhdn/QhdnEvaluations"));
 const QhdnRegistrationWindows = lazy(() => import("@/pages/qhdn/QhdnRegistrationWindows"));
+const QhdnGradingDeadlinesPage = lazy(() => import("@/pages/qhdn/QhdnGradingDeadlinesPage"));
 
 const ROLE_LABELS: Record<UserRole, string> = {
   student: "Sinh viên",
@@ -298,6 +299,7 @@ const routes: RouteObject[] = [
           { path: "/qhdn/dashboard", element: <QhdnDashboard /> },
           { path: "/qhdn/profile", element: <AdminSettings variant="qhdn" /> },
           { path: "/qhdn/registration-windows", element: <QhdnRegistrationWindows /> },
+          { path: "/qhdn/grading-deadlines", element: <QhdnGradingDeadlinesPage /> },
           { path: "/qhdn/eligible-students", element: <Navigate to="/qhdn/registration-windows" replace /> },
           { path: "/qhdn/handoff", element: <Navigate to="/qhdn/registration-windows" replace /> },
           { path: "/qhdn/enterprises", element: <QhdnEnterpriseManagement /> },

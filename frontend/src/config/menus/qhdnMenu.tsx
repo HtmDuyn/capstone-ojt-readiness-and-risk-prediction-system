@@ -1,5 +1,5 @@
 import { DashboardGridIcon } from "@/components/common/icons/AppIcons";
-import { Bell, Building2, Handshake, Award, UserCheck } from "lucide-react";
+import { Bell, Building2, CalendarClock, Handshake, Award, UserCheck } from "lucide-react";
 import type { NavItem } from "@/types/common.types";
 
 export const QHDN_NAV_ITEMS: NavItem[] = [
@@ -46,6 +46,12 @@ export const QHDN_NAV_ITEMS: NavItem[] = [
         label: "Điều phối OJT",
         path: "/qhdn/coordination",
         icon: <Handshake size={16} />,
+      },
+      {
+        id: "grading-deadlines",
+        label: "Hạn chấm điểm",
+        path: "/qhdn/grading-deadlines",
+        icon: <CalendarClock size={16} />,
       },
     ],
     banner: {

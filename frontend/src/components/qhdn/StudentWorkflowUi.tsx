@@ -259,6 +259,7 @@ export function WorkflowModal({
   onClose,
   children,
   wide,
+  compact,
   scrollable,
   titleClassName,
   fullscreen = false,
@@ -271,6 +272,7 @@ export function WorkflowModal({
   onClose: () => void;
   children: ReactNode;
   wide?: boolean;
+  compact?: boolean;
   scrollable?: boolean;
   titleClassName?: string;
   fullscreen?: boolean;
@@ -306,8 +308,8 @@ export function WorkflowModal({
         aria-modal="true"
         aria-label={title}
         className={
-          enterprise ? `enterprise-dialog enterprise-dialog__frame outline-none ${fullscreen ? 'h-[92dvh] max-w-[820px]' : wide ? 'max-w-4xl' : 'max-w-2xl'}` : fullscreen ? 'flex h-[92dvh] max-h-[calc(100dvh-3rem)] w-full max-w-[760px] flex-col overflow-hidden rounded-2xl bg-white shadow-xl outline-none' : "my-3 w-full overflow-hidden rounded-3xl bg-white shadow-2xl outline-none sm:my-6 " +
-          (wide ? "max-w-4xl" : "max-w-2xl") +
+          enterprise ? `enterprise-dialog enterprise-dialog__frame outline-none ${fullscreen ? 'h-[92dvh] max-w-[820px]' : wide ? 'max-w-4xl' : compact ? 'max-w-md' : 'max-w-2xl'}` : fullscreen ? 'flex h-[92dvh] max-h-[calc(100dvh-3rem)] w-full max-w-[760px] flex-col overflow-hidden rounded-2xl bg-white shadow-xl outline-none' : "my-3 w-full overflow-hidden rounded-3xl bg-white shadow-2xl outline-none sm:my-6 " +
+          (wide ? "max-w-4xl" : compact ? "max-w-md" : "max-w-2xl") +
           (scrollable ? " flex max-h-[calc(100dvh-3rem)] flex-col sm:max-h-[calc(100dvh-6rem)]" : "")
         }
         onKeyDown={(e) => {

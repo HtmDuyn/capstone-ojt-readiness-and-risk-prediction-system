@@ -356,6 +356,24 @@ export const exportQhdnReport = async (
     })
   ).data;
 
+export interface QhdnInternshipReportRow {
+  companyId: number;
+  companyName: string;
+  assignedStudents: number;
+  totalResults: number;
+  publishedResults: number;
+}
+
+export const getQhdnInternshipReport = (ojtSemesterId: number, signal: AbortSignal) => {
+  const params = { ojtSemesterId, type: 'internships', format: 'json' };
+  return qhdnRead(qhdnReadKey('/qhdn/reports/export', params), async requestSignal => {
+    const response = await API.get<{ data: { items: QhdnInternshipReportRow[] } }>(
+      '/qhdn/reports/export', { params, signal: requestSignal },
+    );
+    return response.data.data.items;
+  }, signal);
+};
+
 export const previewEnterpriseImport = async (
   payload: EnterpriseImportPayload,
 ): Promise<ImportPreviewResponse> => {
