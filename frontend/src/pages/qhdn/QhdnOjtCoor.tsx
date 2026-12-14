@@ -14,7 +14,6 @@ import { loadAllPages } from '@/utils/shared/loadAllPages';
 import { getCoordinationStudentsPage, listPositions, submitQhdnBulkPlacements, submitQhdnPlacement } from '@/services/qhdnService';
 import { useQhdnCacheRefresh } from '@/hooks/qhdn/useQhdnCacheRefresh';
 import type { QhdnCoordinationHistoryEntry } from '@/types/qhdn/qhdnTypes';
-import './coordination.css';
 
 type Student = {
   id: number;
