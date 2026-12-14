@@ -73,7 +73,7 @@ export default function PasswordResetForm({ initialEmail, initialToken = "", onB
 
   return (
     <>
-      <h2 className="mb-5 text-center text-2xl font-extrabold text-gray-900">
+      <h2 className="mb-5 text-center text-2xl font-semibold text-gray-900 font-cinematic">
         {notice ? "Đặt lại mật khẩu" : "Quên mật khẩu"}
       </h2>
       <form onSubmit={handleSubmit}>

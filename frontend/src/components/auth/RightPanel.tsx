@@ -182,7 +182,7 @@ const RightPanel: React.FC<RightPanelProps> = ({
 
         {/* Title */}
         <div className="text-center mb-6" style={fadeStyle(0.04)}>
-          <h2 className="text-2xl lg:text-3xl font-extrabold text-gray-900 font-inter tracking-tight mb-1.5">
+          <h2 className="text-2xl lg:text-3xl font-semibold text-gray-900 font-cinematic tracking-tight mb-1.5">
             Đăng nhập hệ thống
           </h2>
           <p className="text-gray-500 text-xs lg:text-sm font-inter">

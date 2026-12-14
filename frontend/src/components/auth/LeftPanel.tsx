@@ -29,18 +29,8 @@ const LeftPanel: React.FC<LeftPanelProps> = () => {
       </div>
 
       {/* Header Logo */}
-      <div className="relative z-10 flex items-center justify-between">
-        <div className="flex items-center gap-3.5">
-          <div className="w-11 h-11 lg:w-13 lg:h-13 rounded-2xl bg-gradient-to-br from-orange-500 to-amber-600 flex items-center justify-center shadow-md shadow-orange-500/30 border border-white/80">
-            <span className="text-white font-black text-base lg:text-lg tracking-wider font-inter">FPT</span>
-          </div>
-          <div>
-            <h4 className="text-sm lg:text-base font-extrabold uppercase tracking-widest text-orange-950 font-inter">
-              FPT University
-            </h4>
-            <p className="text-xs text-gray-600 font-semibold font-inter">OJT Management System</p>
-          </div>
-        </div>
+      <div className="relative z-10">
+        <img src="/fpt-university-logo.webp" alt="FPT University" width={1200} height={468} className="h-auto w-[132px] max-w-full" />
       </div>
 
       <div className="relative z-10 my-auto w-full max-w-[32rem] py-4 lg:py-6">
@@ -51,9 +41,9 @@ const LeftPanel: React.FC<LeftPanelProps> = () => {
           </span>
         </div>
 
-        <h1 className="mb-4 text-[1.75rem] font-black leading-[1.08] tracking-tight text-slate-950 font-inter sm:text-3xl lg:text-[2.125rem] xl:text-[2.3rem]">
-          <span className="block lg:whitespace-nowrap">OJT Readiness&nbsp;&amp;</span>
-          <span className="block bg-gradient-to-r from-orange-600 via-amber-600 to-orange-700 bg-clip-text text-transparent lg:whitespace-nowrap font-inter">
+        <h1 className="mb-4 text-[1.75rem] font-semibold leading-[1.08] tracking-tight text-slate-950 font-cinematic sm:text-3xl lg:text-[2.125rem] xl:text-[2.3rem]">
+          <span className="block font-cinematic lg:whitespace-nowrap">OJT Readiness&nbsp;&amp;</span>
+          <span className="block bg-gradient-to-r from-orange-600 via-amber-600 to-orange-700 bg-clip-text text-transparent font-cinematic lg:whitespace-nowrap">
             Risk Prediction System
           </span>
         </h1>
