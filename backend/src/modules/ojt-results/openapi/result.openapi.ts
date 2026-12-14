@@ -56,4 +56,36 @@ const officialResultPaths: Record<string,any> = {
 
 export function describeOfficialResults(spec:Record<string,any>) {
   Object.assign(spec.paths, structuredClone(officialResultPaths));
+  const tag = ['OJT results'];
+  const pathId = { in: 'path', name: 'id', required: true, schema: id };
+  const companyId = { ...pathId, name: 'companyId' };
+  const moment = { type: 'string', format: 'date-time' };
+  const reason = { type: 'string', minLength: 1, maxLength: 2000 };
+  const operation = (summary: string, params: object[], properties?: Record<string, object>) => ({
+    tags: tag, summary, security: [{ bearerAuth: [] }], parameters: params,
+    ...(properties && { requestBody: { required: true, content: { 'application/json': { schema: {
+      type: 'object', additionalProperties: false, required: Object.keys(properties), properties,
+    } } } } }),
+    responses: { 200: { description: 'Success' }, 401: { description: 'Authentication required' },
+      403: { description: 'Role not permitted' }, 409: { description: 'Grading window or assignment conflict' } },
+  });
+  spec.paths['/api/qhdn/grading-deadlines/targets'] = {
+    get: operation('Xem kỳ OJT chính thức của các đợt đang mở', []),
+  };
+  spec.paths['/api/qhdn/grading-deadlines/{id}/overview'] = {
+    get: operation('Xem hạn và tiến độ chấm điểm theo kỳ OJT', [pathId]),
+  };
+  spec.paths['/api/qhdn/grading-deadlines/{id}'] = {
+    get: operation('Xem hạn chấm điểm theo kỳ OJT', [pathId]),
+    put: operation('Thiết lập hạn chấm điểm theo kỳ OJT', [pathId], { closesAt: moment }),
+  };
+  spec.paths['/api/qhdn/grading-deadlines/{id}/companies/{companyId}'] = {
+    put: operation('Gia hạn chấm điểm cho doanh nghiệp', [pathId, companyId], { closesAt: moment, reason }),
+  };
+  spec.paths['/api/qhdn/grading-deadlines/{id}/companies/{companyId}/assignments'] = {
+    get: operation('Xem phân công của doanh nghiệp trong kỳ OJT chính thức', [pathId, companyId]),
+  };
+  spec.paths['/api/qhdn/grading-assignments/{id}/semester'] = {
+    put: operation('Đổi kỳ OJT chính thức của hồ sơ chưa chấm', [pathId], { academicPeriodId: id, reason }),
+  };
 }

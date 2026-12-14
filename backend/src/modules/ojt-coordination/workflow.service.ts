@@ -3,6 +3,7 @@ import type { Actor } from "../../shared/actor.types";
 import { inputError as invalid } from '../../shared/errors';
 import { enumValue,inputObject,positiveId,requiredText } from '../../shared/validation/primitives';
 import { academicTransaction } from '../academic/academic-transaction.service';
+import { ensureOjtSemesterForPeriod } from '../academic/calendar/ojt-semester-link';
 import { fingerprint } from '../eligibility/checks/eligibility.service';
 import { assertScope } from '../enterprise-access/enterprise-access.service';
 import { log,persist,record } from '../ojt-catalog/catalog-record.service';
@@ -18,6 +19,7 @@ import { openRoundCoordinationBlockedReason } from '../qhdn/placements/placement
 import { findLatestPlacementApplication, findPlacementContext, lockLatestStudentCoordination } from '../qhdn/placements/placement.repository';
 import { hasPendingJobApplication } from '../students/applications/ojt-application.repository';
 import { notifyCoordination } from './coordination-notification.repository';
+import { officialInternshipPeriod } from './official-internship-period.repository';
 import { createInternshipAssignment,findCoordinationReplay,findCurrentEligibility,findLatestCoordinationId,findMatchingJobApplication,findRegistrationHandoff,hasActiveAssignment,hasAssignmentResult,hasCoordination,hasJobApplication,hasOfficialResult,hasSubmittedEvaluation,lockCoordinationDecision,lockDecisionPosition,saveCoordinationDecision,saveJobApplicationDecision } from './workflow.repository';
 
 const accepted=(value:unknown)=>['ACCEPTED','ACCEPT','APPROVED'].includes(String(value).toUpperCase());
@@ -139,8 +141,12 @@ export async function decision(id:number,body:unknown,actor:Actor,options: Decis
     if(accepted(before.Decision)||rejected(before.Decision))throw invalid('The enterprise decision is already final.',409,'DECISION_FINAL');
     if(value==='REJECTED'&&before.Decision!=='PENDING')throw invalid('Chỉ từ chối hồ sơ đang chờ duyệt.',409,'CANDIDATE_NOT_PENDING');
     if(before.HasAssignment)throw invalid('Coordination already has an assignment.',409);
+    let officialOjtSemesterId: number | undefined;
     if(value==='ACCEPTED'){
-      const position=(await lockDecisionPosition(c, [before.PositionID,before.EnterpriseID,r.StudentID,r.OJTSemesterID,id])).rows[0];
+      const periodId = await officialInternshipPeriod(c, r.StudentID, r.OJTSemesterID, id);
+      if (!periodId) throw invalid('Chưa xác định được kỳ OJT chính thức của sinh viên.',409,'OJT_OFFICIAL_SEMESTER_REQUIRED');
+      officialOjtSemesterId = await ensureOjtSemesterForPeriod(c,periodId);
+      const position=(await lockDecisionPosition(c, [before.PositionID,before.EnterpriseID,r.StudentID,r.OJTSemesterID,id,officialOjtSemesterId])).rows[0];
       if(!position)throw invalid('positions record not found.',404,'QHDN_RECORD_NOT_FOUND');
       if(position.CompanyStatus!=='ACTIVE'||position.DeletedAt||position.ArchivedAt)throw invalid('Doanh nghiệp hoặc vị trí không còn hoạt động.',409);
       if(position.HasStudentAssignment)throw invalid('Student already has an assignment in this semester.',409,'ASSIGNMENT_EXISTS');
@@ -150,8 +156,8 @@ export async function decision(id:number,body:unknown,actor:Actor,options: Decis
       if(position.EnterpriseID!==before.EnterpriseID)throw invalid('Coordination and position company do not match.',409,'POSITION_COMPANY_MISMATCH');
     }
     const after=(await saveCoordinationDecision(c, [id,value,value==='REJECTED'?reason:null])).rows[0];
-    if(value==='ACCEPTED'){
-      await createInternshipAssignment(c, [id,r.StudentID,before.EnterpriseID,before.PositionID,r.OJTSemesterID]);
+    if(officialOjtSemesterId !== undefined){
+      await createInternshipAssignment(c, [id,r.StudentID,before.EnterpriseID,before.PositionID,officialOjtSemesterId]);
     }
     if(before.ApplicationID)await saveJobApplicationDecision(c, [before.ApplicationID,value,actor.userId,reason]);
     await refreshSlots(c,before.PositionID);

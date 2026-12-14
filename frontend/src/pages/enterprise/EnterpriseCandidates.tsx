@@ -42,7 +42,7 @@ export const EnterpriseCandidates: React.FC = () => {
   const [selectedCandidate, setSelectedCandidate] = useState<EnterpriseCandidateItem | null>(null);
   const [selectedYearId, setSelectedYearId] = useState('');
   const defaultYearApplied = useRef(false);
-  const [selectedPeriodStatus, setSelectedPeriodStatus] = useState<'' | 'ACTIVE' | 'CLOSED'>('');
+  const [selectedPeriodStatus, setSelectedPeriodStatus] = useState<'' | 'ACTIVE' | 'CLOSED'>('ACTIVE');
   const [selectedRoundId, setSelectedRoundId] = useState('');
   const [filterStatus, setFilterStatus] = useState<string>('ALL');
   const [searchTerm, setSearchTerm] = useState('');
@@ -147,7 +147,7 @@ export const EnterpriseCandidates: React.FC = () => {
     () => new Map(candidatePeriods.map(period => [period.ojtSemesterId, period.periodStatus])),
     [candidatePeriods]
   );
-  const summaryScope = `${semesterIds}:${selectedRoundId}`;
+  const summaryScope = `${semesterIds}:${selectedRoundId}:${selectedPeriodStatus}`;
   const summary = candidateSummary?.scope === summaryScope ? candidateSummary.data : null;
   const availableRounds = candidateRounds;
 
@@ -210,7 +210,8 @@ export const EnterpriseCandidates: React.FC = () => {
         ojtSemesterIds: semesterIds,
       }, controller.signal);
       if (!controller.signal.aborted && res?.success && res.data) {
-        const items = res.data.items || [];
+        const items = (res.data.items || []).map(candidate =>
+          candidatePeriodStatuses.get(candidate.ojtSemesterId) === 'ACTIVE' ? candidate : { ...candidate, canRespond: false });
         setCandidates(items);
         const noLongerEligible = new Set(items.filter(candidate => !eligible(candidate)).map(candidate => candidate.id));
         if (noLongerEligible.size) {
@@ -228,7 +229,7 @@ export const EnterpriseCandidates: React.FC = () => {
     } finally {
       if (!controller.signal.aborted) setLoading(false);
     }
-  }, [periodsLoading, periodsError, semesterIds, page, selectedYearId, filterStatus, debouncedSearchTerm, selectedRoundId, summaryScope, refreshCount]);
+  }, [periodsLoading, periodsError, semesterIds, page, selectedYearId, filterStatus, debouncedSearchTerm, selectedRoundId, candidatePeriodStatuses, summaryScope, refreshCount]);
 
   useEffect(() => {
     let active = true;
@@ -723,6 +724,9 @@ export const EnterpriseCandidates: React.FC = () => {
                 </div>
                 <p className="mt-1 break-words text-xs text-[var(--ojt-muted)]">{candidate.position.title}</p>
                 {candidate.recruitmentRound?.name && <p className="mt-0.5 break-words text-xs text-[var(--ojt-muted)]">{candidate.recruitmentRound.name}</p>}
+                {candidate.officialSemesterName && <span className="mt-1 inline-block rounded bg-[var(--ojt-paper)] px-2 py-1 text-xs font-medium">
+                  Thực tập {candidate.officialSemesterName}{candidate.officialSemesterStatus === 'PLANNED' ? ' · Dự kiến' : ''}
+                </span>}
               </li>)}
             </ul>
             {rejection.candidateIds.length > rejection.profiles.length && <p className="border-t border-[var(--ojt-line)] py-2 text-xs font-medium text-[var(--ojt-muted)]">

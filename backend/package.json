@@ -13,6 +13,7 @@
     "dev": "tsx watch src/server.ts",
     "db:task-assigner": "node scripts/ensure-task-assigner.cjs",
     "db:backend:reset": "node scripts/run-db-backend.cjs",
+    "db:grading-deadlines": "node scripts/run-db-backend.cjs --grading-deadlines-only",
     "ojt:assess-due": "node dist/jobs/run-due-ojt-assessments.js",
     "jobs:provisioning": "node scripts/provisioning-jobs.cjs"
   },

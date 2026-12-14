@@ -13,7 +13,10 @@ export const findLatestCoordinationId = (c:PoolClient, params: any[]) =>
   c.query('SELECT "CoordinationID" FROM "StudentEnterpriseCoordination" WHERE "RegistrationID"=$1 ORDER BY "CoordinationID" DESC LIMIT 1', params);
 
 export const hasActiveAssignment = (c:PoolClient, params: any[]) =>
-  c.query(`SELECT 1 FROM "InternshipAssignments" a JOIN "StudentEnterpriseCoordination" co ON co."CoordinationID"=a."CoordinationID" JOIN "OJTRegistrations" r ON r."RegistrationID"=co."RegistrationID" WHERE a."StudentID"=$1 AND r."OJTSemesterID"=$2 AND COALESCE(UPPER(a."Status"),'ASSIGNED') NOT IN ('CANCELLED','CANCELED') LIMIT 1`, params);
+  c.query(`SELECT 1 FROM "InternshipAssignments" a JOIN "StudentEnterpriseCoordination" co USING ("CoordinationID")
+    JOIN "OJTRegistrations" r USING ("RegistrationID") WHERE a."StudentID"=$1
+      AND (r."OJTSemesterID"=$2 OR a."OfficialOJTSemesterID"=$2)
+      AND COALESCE(UPPER(a."Status"),'ASSIGNED') NOT IN ('CANCELLED','CANCELED') LIMIT 1`, params);
 
 export const hasOfficialResult = (c:PoolClient, params: any[]) =>
   c.query('SELECT 1 FROM "OJTResults" WHERE "AssignmentID"=$1', params);
@@ -41,7 +44,8 @@ export const lockDecisionPosition = (c:PoolClient, params: any[]) =>
   c.query(`SELECT p.*,company."Status" AS "CompanyStatus",
         EXISTS(SELECT 1 FROM "InternshipAssignments" a JOIN "StudentEnterpriseCoordination" co ON co."CoordinationID"=a."CoordinationID"
           JOIN "OJTRegistrations" reg ON reg."RegistrationID"=co."RegistrationID"
-          WHERE a."StudentID"=$3 AND reg."OJTSemesterID"=$4 AND COALESCE(UPPER(a."Status"),'ASSIGNED') NOT IN ('CANCELLED','CANCELED')) AS "HasStudentAssignment",
+          WHERE a."StudentID"=$3 AND (reg."OJTSemesterID"=$4 OR COALESCE(a."OfficialOJTSemesterID",reg."OJTSemesterID")=$6)
+            AND COALESCE(UPPER(a."Status"),'ASSIGNED') NOT IN ('CANCELLED','CANCELED')) AS "HasStudentAssignment",
         EXISTS(SELECT 1 FROM "StudentEnterpriseCoordination" co JOIN "OJTRegistrations" reg USING("RegistrationID")
           WHERE reg."StudentID"=$3 AND co."OJTSemesterID"=$4 AND co."Decision"='ACCEPTED' AND co."CoordinationID"<>$5) AS "HasAcceptedCoordination"
         FROM "InternshipPositions" p JOIN "Enterprises" company ON company."EnterpriseID"=$2
@@ -52,8 +56,8 @@ export const saveCoordinationDecision = (c:PoolClient, params: any[]) =>
 
 export const createInternshipAssignment = (c:PoolClient, params: any[]) =>
   c.query(`INSERT INTO "InternshipAssignments"
-        ("CoordinationID","StudentID","EnterpriseID","PositionID","StartDate","EndDate","Status")
-        SELECT $1,$2,$3,$4,"StartDate","EndDate",'ASSIGNED' FROM "OJTSemesters" WHERE "OJTSemesterID"=$5`, params);
+        ("CoordinationID","StudentID","EnterpriseID","PositionID","OfficialOJTSemesterID","StartDate","EndDate","Status")
+        SELECT $1,$2,$3,$4,"OJTSemesterID","StartDate","EndDate",'ASSIGNED' FROM "OJTSemesters" WHERE "OJTSemesterID"=$5`, params);
 
 export const saveJobApplicationDecision = (c:PoolClient, params: any[]) =>
   c.query('UPDATE "JobApplications" SET "Status"=$2,"ReviewedBy"=$3,"ReviewNote"=$4 WHERE "ApplicationID"=$1', params);

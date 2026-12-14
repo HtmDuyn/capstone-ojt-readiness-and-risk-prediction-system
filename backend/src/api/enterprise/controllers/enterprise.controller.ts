@@ -4,7 +4,7 @@ import { dashboardCandidates,enterpriseCandidateCV,enterpriseCandidatePeriods,en
 import { bulkAcceptance } from '../../../modules/enterprise/decisions/bulk-acceptance.service';
 import { bulkRejection } from '../../../modules/enterprise/decisions/bulk-rejection.service';
 import { bulkEvaluate,submitEvaluation } from '../../../modules/enterprise/evaluations/bulk-evaluation.service';
-import { enterpriseInternships } from '../../../modules/enterprise/internships/internship.service';
+import { enterpriseGradingPeriods, enterpriseInternships } from '../../../modules/enterprise/internships/internship.service';
 import { enterpriseProfile,updateEnterpriseProfile } from "../../../modules/enterprise/profile/enterprise-profile.service";
 import { deleteEnterprisePost,enterprisePosts,enterpriseWindows,saveEnterprisePost } from '../../../modules/enterprise/recruitment/enterprise-recruitment.service';
 import { assignTasks,dashboardTasks,deleteUnusedTask } from '../../../modules/internship-tasks/task.service';
@@ -63,6 +63,7 @@ export const postCandidatesRejectBulk = handle(req=>bulkRejection(req.body,req.u
 export const patchCandidatesIdDecision = handle(req=>decision(positiveId(req.params.id),req.body,req.user));
 
 export const getInternships = handle(req=>enterpriseInternships(req.query,req.user));
+export const getGradingPeriods = handle(req=>enterpriseGradingPeriods(req.user));
 
 export const getInternshipsGradingCriteria = handle(req=>getEnterpriseGradingCriteria(req.query,req.user));
 

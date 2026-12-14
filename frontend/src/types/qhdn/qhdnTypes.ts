@@ -625,6 +625,8 @@ export interface AcademicPeriodListResponse {
  */
 export interface RegistrationWindowItem {
   recruitmentRoundId?: number | null;
+  officialOjtSemesterId?: number | null;
+  officialSemesterName?: string | null;
   id: number;
   name: string;
   ojtSemesterId: number;

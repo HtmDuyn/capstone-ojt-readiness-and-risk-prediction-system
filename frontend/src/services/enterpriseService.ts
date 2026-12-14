@@ -235,9 +235,12 @@ export interface EnterpriseCandidateItem {
   rejectReason?: string | null;
   isLatestCoordination: boolean;
   canRespond?: boolean;
+  officialSemesterName?: string | null;
+  officialSemesterStatus?: string;
   recruitmentRound?: {
     id: number;
     name: string;
+    officialSemesterName?: string | null;
     resultsStartsAt: string | null;
     resultsEndsAt: string | null;
   } | null;
@@ -290,7 +293,9 @@ export interface EnterpriseInternshipItem {
   id: number; // AssignmentID
   studentId: number;
   ojtSemesterId: number;
-  periodStatus?: 'ACTIVE' | 'CLOSED';
+  officialSemesterName?: string;
+  gradingClosesAt?: string | null;
+  periodStatus?: 'ACTIVE' | 'CLOSED' | 'PLANNED' | 'ARCHIVED';
   recruitmentRound?: {
     id: number;
     name: string;
@@ -314,6 +319,14 @@ export interface EnterpriseInternshipItem {
   evaluationLocked?: boolean;
   application?: Record<string, unknown> | null;
   jobApplication?: Record<string, unknown> | null;
+}
+
+export interface EnterpriseGradingPeriod {
+  id: number;
+  code: string;
+  name: string;
+  status: 'ACTIVE' | 'PLANNED';
+  closesAt: string | null;
 }
 
 export interface InternshipEvaluationData {
@@ -375,7 +388,7 @@ export interface EnterpriseInternshipTask {
   companyName?: string;
   positionTitle?: string;
   semesterCode?: string;
-  periodStatus?: 'ACTIVE' | 'CLOSED';
+  periodStatus?: 'ACTIVE' | 'CLOSED' | 'PLANNED' | 'ARCHIVED';
   assignment?: {
     id: number;
     status: string;
@@ -567,6 +580,10 @@ export const enterpriseService = {
   // Khi không truyền page và limit, API trả toàn bộ danh sách.
   listInternships: async (params: PaginatedRequest = {}, signal?: AbortSignal): Promise<PaginatedResponse<EnterpriseInternshipItem>> => {
     return readEnterpriseEndpoint<PaginatedResponse<EnterpriseInternshipItem>>('/enterprise/internships', params, signal, 0);
+  },
+  listGradingPeriods: async (signal?: AbortSignal) => {
+    const { data } = await API.get<{ data: EnterpriseGradingPeriod[] }>('/enterprise/internships/grading-periods', { signal });
+    return data.data;
   },
   getOjtGradingCriteria: async (assignmentId:number, signal?:AbortSignal) => {
     return enterpriseRead(enterpriseReadKey('/enterprise/internships/grading-criteria',{assignmentId}),async requestSignal=>(await API.get<{success:boolean;data:{id:number|null;criteria:Array<{key:string;label:string;weight:number}>;name:string;version?:number}}>('/enterprise/internships/grading-criteria',{params:{assignmentId},signal:requestSignal})).data.data,signal,5*60_000);

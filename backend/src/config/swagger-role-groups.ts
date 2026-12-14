@@ -63,6 +63,9 @@ const accessGroups: { roles: RoleCode[]; operations: string[] }[] = [
   ] },
   { roles: ["ADMIN"], operations: [
     "GET /api/accounts",
+    "GET /api/admin/ai-config/provider",
+    "GET /api/admin/ai-config/job-matching",
+    "PUT /api/admin/ai-config/job-matching",
     "POST /api/admin/audit-logs/list",
     "POST /api/admin/dashboard",
 
@@ -95,6 +98,13 @@ const accessGroups: { roles: RoleCode[]; operations: string[] }[] = [
   ] },
   { roles: ["ADMIN","OJT_COORD"], operations: [
     "POST /api/ojt-results/publish",
+    "GET /api/qhdn/grading-deadlines/targets",
+    "GET /api/qhdn/grading-deadlines/{id}/overview",
+    "GET /api/qhdn/grading-deadlines/{id}",
+    "PUT /api/qhdn/grading-deadlines/{id}",
+    "PUT /api/qhdn/grading-deadlines/{id}/companies/{companyId}",
+    "GET /api/qhdn/grading-deadlines/{id}/companies/{companyId}/assignments",
+    "PUT /api/qhdn/grading-assignments/{id}/semester",
     "GET /api/assignments",
     "GET /api/companies",
     "GET /api/internship-evaluations",
@@ -145,6 +155,7 @@ const accessGroups: { roles: RoleCode[]; operations: string[] }[] = [
     "POST /api/enterprise/candidates/reject-bulk",
     "GET /api/enterprise/internships",
     "GET /api/enterprise/internships/grading-criteria",
+    "GET /api/enterprise/internships/grading-periods",
     "POST /api/enterprise/internships/evaluations/bulk",
     "GET /api/enterprise/profile",
     "PATCH /api/enterprise/profile",

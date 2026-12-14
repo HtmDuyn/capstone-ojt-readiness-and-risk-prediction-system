@@ -135,13 +135,16 @@ export function AcademicPeriodFilter({
   controlClassName = workflowInput,
   layout = "inline",
   showPeriodStatus = true,
+  periodLabel,
 }: {
   selection: ReturnType<typeof useQhdnAcademicPeriods>;
   disabled?: boolean;
   controlClassName?: string;
   layout?: "inline" | "grid";
   showPeriodStatus?: boolean;
+  periodLabel?: string;
 }) {
+  const label = periodLabel ?? (selection.semestersOnly ? 'Học kỳ chính' : 'Học kỳ / Block 3');
   return (
     <div className={layout === "grid" ? "contents" : "flex min-w-0 max-w-full flex-wrap items-end gap-3"}>
       <label className={layout === "grid" ? "flex min-w-0 flex-col gap-1 text-sm font-medium text-slate-700" : "flex flex-col gap-1.5 text-xs font-semibold text-slate-500"}>
@@ -153,8 +156,8 @@ export function AcademicPeriodFilter({
         </select>
       </label>
       <label className={layout === "grid" ? "flex min-w-0 flex-col gap-1 text-sm font-medium text-slate-700" : "flex min-w-0 flex-col gap-1.5 text-xs font-semibold text-slate-500"}>
-        {selection.semestersOnly ? 'Học kỳ chính' : 'Học kỳ / Block 3'}
-        <select aria-label={selection.semestersOnly ? 'Học kỳ chính' : 'Học kỳ / Block 3'} className={controlClassName + (layout === "grid" ? " max-w-full" : " max-w-full sm:max-w-md")}
+        {label}
+        <select aria-label={label} className={controlClassName + (layout === "grid" ? " max-w-full" : " max-w-full sm:max-w-md")}
           value={selection.periodId} disabled={disabled || selection.loading || !selection.filteredPeriods.length}
           onChange={(e) => selection.selectPeriod(e.target.value)}>
           {selection.allowAll && <option value="ALL">{selection.semestersOnly ? 'Tất cả học kỳ chính' : 'Tất cả học kỳ / Block 3'}</option>}
@@ -259,6 +262,7 @@ export function WorkflowModal({
   onClose,
   children,
   wide,
+  compact,
   scrollable,
   titleClassName,
   fullscreen = false,
@@ -271,6 +275,7 @@ export function WorkflowModal({
   onClose: () => void;
   children: ReactNode;
   wide?: boolean;
+  compact?: boolean;
   scrollable?: boolean;
   titleClassName?: string;
   fullscreen?: boolean;
@@ -306,8 +311,8 @@ export function WorkflowModal({
         aria-modal="true"
         aria-label={title}
         className={
-          enterprise ? `enterprise-dialog enterprise-dialog__frame outline-none ${fullscreen ? 'h-[92dvh] max-w-[820px]' : wide ? 'max-w-4xl' : 'max-w-2xl'}` : fullscreen ? 'flex h-[92dvh] max-h-[calc(100dvh-3rem)] w-full max-w-[760px] flex-col overflow-hidden rounded-2xl bg-white shadow-xl outline-none' : "my-3 w-full overflow-hidden rounded-3xl bg-white shadow-2xl outline-none sm:my-6 " +
-          (wide ? "max-w-4xl" : "max-w-2xl") +
+          enterprise ? `enterprise-dialog enterprise-dialog__frame outline-none ${fullscreen ? 'h-[92dvh] max-w-[820px]' : wide ? 'max-w-4xl' : compact ? 'max-w-md' : 'max-w-2xl'}` : fullscreen ? 'flex h-[92dvh] max-h-[calc(100dvh-3rem)] w-full max-w-[760px] flex-col overflow-hidden rounded-2xl bg-white shadow-xl outline-none' : "my-3 w-full overflow-hidden rounded-3xl bg-white shadow-2xl outline-none sm:my-6 " +
+          (wide ? "max-w-4xl" : compact ? "max-w-md" : "max-w-2xl") +
           (scrollable ? " flex max-h-[calc(100dvh-3rem)] flex-col sm:max-h-[calc(100dvh-6rem)]" : "")
         }
         onKeyDown={(e) => {

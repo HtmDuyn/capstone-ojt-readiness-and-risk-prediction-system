@@ -2,7 +2,8 @@ import type { Row } from '../ojt-registration/windows/window.types';
 import { currentRoundPhase,hasPhaseSchedule,phaseIsOpen,roundActions } from './windows/round-policy';
 
 export const windowApi=(w:Row)=>({id:w.WindowID,ojtSemesterId:w.OJTSemesterID,academicPeriodId:w.AcademicPeriodID,periodCode:w.PeriodCode,
- periodName:w.PeriodName,name:w.Name,startsAt:w.StartsAt,endsAt:w.EndsAt,status:w.Status,
+ periodName:w.PeriodName,officialOjtSemesterId:w.OfficialOJTSemesterID,officialSemesterName:w.OfficialSemesterName,
+ name:w.Name,startsAt:w.StartsAt,endsAt:w.EndsAt,status:w.Status,
  campaignId:w.CampaignID,roundNumber:w.RoundNumber,currentPhase:currentRoundPhase(w),...roundActions(w),
  postingStartsAt:w.PostingStartsAt,postingEndsAt:w.PostingEndsAt,applicationStartsAt:w.ApplicationStartsAt,applicationEndsAt:w.ApplicationEndsAt,
  resultsStartsAt:w.ResultsStartsAt,resultsEndsAt:w.ResultsEndsAt,

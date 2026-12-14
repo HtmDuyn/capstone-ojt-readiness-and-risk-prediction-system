@@ -36,7 +36,7 @@ export async function dashboardCandidates(actor: Actor) {
 
 export async function enterpriseCandidates(params: Row, actor: Actor) {
   const hasPagination = params.page !== undefined || params.limit !== undefined;
-  const page = pagination(params,['studentId','candidateId','academicYearId','ojtSemesterId','ojtSemesterIds','positionId','decision','search','roundId']);
+  const page = pagination(params,['studentId','candidateId','academicYearId','ojtSemesterId','ojtSemesterIds','positionId','decision','search','roundId','plannedInternship']);
   if(page.offset>2147483647)throw invalid('Pagination exceeds allowed range.');
   const id=params.candidateId===undefined?undefined:positiveId(params.candidateId,'candidateId');
   return readTransaction(async c => {
@@ -56,6 +56,7 @@ export async function enterpriseCandidates(params: Row, actor: Actor) {
     if(params.decision!==undefined)filters.decision=enumValue(params.decision,['PENDING','ACCEPTED','REJECTED'],'decision') as CandidateFilters['decision'];
     if(params.search!==undefined)filters.search=requiredText(params.search,'search',100);
     if(params.roundId!==undefined)filters.roundId=params.roundId==='unlinked'?'unlinked':positiveId(params.roundId,'roundId');
+    if(params.plannedInternship!==undefined)filters.plannedInternship=enumValue(params.plannedInternship,['true','false'],'plannedInternship')==='true';
     const rows=await enterpriseRepo.candidateRows(c,companyId,filters,hasPagination?page:undefined);
     const { matchingTotal: total, roundOptions: rounds, candidateSummary: summary } = rows[0];
     const items = rows.flatMap(({ matchingTotal, roundOptions, candidateSummary, ...item }) => item.id === null ? [] : [item]);

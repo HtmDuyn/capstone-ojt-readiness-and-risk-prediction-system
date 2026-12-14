@@ -31,3 +31,11 @@ export async function enterpriseInternships(params: Row, actor: Actor) {
     };
   });
 }
+
+export async function enterpriseGradingPeriods(actor: Actor) {
+  return readTransaction(async c => {
+    const companyId = await enterpriseScope(c, actor);
+    if (companyId === null) throw invalid('Enterprise role required.', 403, 'FORBIDDEN');
+    return internshipRepo.gradingPeriods(c, companyId);
+  });
+}

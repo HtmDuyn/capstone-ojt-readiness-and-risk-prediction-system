@@ -28,7 +28,8 @@ export const setNotificationRead = async (c: PoolClient, id: number, userId: num
 export const unreadNotifications = async (c: PoolClient, userId: number) => (await c.query('SELECT count(*)::int AS n FROM "Notifications" WHERE "UserID"=$1 AND COALESCE("IsRead",false)=false',[userId])).rows[0].n;
 
 export const currentAssignment = async (c: PoolClient, studentId: number, semesterId: number | null, assignmentId: number | null, activeOnly = false) => (await c.query(`SELECT a."AssignmentID" AS id,a."StudentID" AS "studentId",a."EnterpriseID" AS "enterpriseId",
-  e."Name" AS "enterpriseName",a."PositionID" AS "positionId",p."Title" AS title,p."OJTSemesterID" AS "ojtSemesterId",
+  e."Name" AS "enterpriseName",a."PositionID" AS "positionId",p."Title" AS title,
+  COALESCE(a."OfficialOJTSemesterID",co."OJTSemesterID") AS "ojtSemesterId",
   a."CoordinationID" AS "coordinationId",co."RegistrationID" AS "registrationId",
   jsonb_build_object('id',registration."RegistrationID",'studentId',registration."StudentID",'ojtSemesterId',registration."OJTSemesterID",'windowId',registration."WindowID",'status',registration."Status",'registeredAt',registration."RegisteredAt",'application',registration."Application"-'cvUrl') AS registration,
   a."EnterpriseSupervisorName" AS "enterpriseSupervisorName",a."AcademicSupervisorID" AS "academicSupervisorId",
@@ -40,7 +41,7 @@ export const currentAssignment = async (c: PoolClient, studentId: number, semest
   JOIN "OJTRegistrations" registration ON registration."RegistrationID"=co."RegistrationID"
   LEFT JOIN "Users" supervisor ON supervisor."UserID"=a."AcademicSupervisorID"
   WHERE a."StudentID"=$1 AND ($3::int IS NOT NULL OR COALESCE(UPPER(a."Status"),'') NOT IN ('CANCELLED','CANCELED'))
-  AND ($2::int IS NULL OR p."OJTSemesterID"=$2) AND ($3::int IS NULL OR a."AssignmentID"=$3)
+  AND ($2::int IS NULL OR COALESCE(a."OfficialOJTSemesterID",co."OJTSemesterID")=$2) AND ($3::int IS NULL OR a."AssignmentID"=$3)
   AND (NOT $4::boolean OR UPPER(a."Status") IN ('ACTIVE','IN_PROGRESS') OR (
     UPPER(a."Status")='ASSIGNED' AND (statement_timestamp() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date BETWEEN a."StartDate" AND a."EndDate"
   ))

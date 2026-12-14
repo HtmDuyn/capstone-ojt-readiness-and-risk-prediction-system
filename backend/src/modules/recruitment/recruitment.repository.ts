@@ -33,9 +33,12 @@ export { type Actor,type Row };
 export async function findWindowRecord(c: PoolClient,id: number) {
  const w=(await c.query(`SELECT w.*,p."PeriodCode",p."Name" AS "PeriodName",p."Kind",p."Status" AS "PeriodStatus",
  ${academicPeriodStatusSql('p')} AS "CalendarStatus",
- p."EndDate" AS "PeriodEndDate",o."AcademicPeriodID" AS "LinkedPeriodID",clock_timestamp() AS "DatabaseNow"
+ p."EndDate" AS "PeriodEndDate",o."AcademicPeriodID" AS "LinkedPeriodID",clock_timestamp() AS "DatabaseNow",
+ official."Name" AS "OfficialSemesterName"
  FROM "RecruitmentWindows" w JOIN "AcademicPeriods" p ON p."AcademicPeriodID"=w."AcademicPeriodID"
- JOIN "OJTSemesters" o ON o."OJTSemesterID"=w."OJTSemesterID" WHERE w."WindowID"=$1 FOR UPDATE OF w`,[id])).rows[0];
+ JOIN "OJTSemesters" o ON o."OJTSemesterID"=w."OJTSemesterID"
+ LEFT JOIN "OJTSemesters" official ON official."OJTSemesterID"=w."OfficialOJTSemesterID"
+ WHERE w."WindowID"=$1 FOR UPDATE OF w`,[id])).rows[0];
 
  return w;
 }

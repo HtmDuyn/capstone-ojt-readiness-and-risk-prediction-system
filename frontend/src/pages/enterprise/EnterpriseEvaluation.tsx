@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, ChevronLeft, ChevronRight, ClipboardCheck, Eye, FilePenLine, Loader2, LockKeyhole, Pencil, Save, Search, Send } from 'lucide-react';
+import { AlertCircle, CalendarClock, ChevronLeft, ChevronRight, ClipboardCheck, Eye, FilePenLine, Loader2, LockKeyhole, Pencil, Save, Search, Send } from 'lucide-react';
 import { notifyEnterprise } from '@/utils/enterprise/enterpriseToast';
 import { EnterpriseScreenHeader } from '@/components/enterprise/EnterpriseScreenHeader';
 import { EnterpriseDialog } from '@/components/enterprise/EnterpriseDialog';
 import { InternshipEvaluationDetailsDialog } from '@/components/enterprise/InternshipEvaluationDetailsDialog';
-import { enterpriseService, type EnterpriseInternshipItem, type EnterpriseInternshipTask } from '@/services/enterpriseService';
+import { enterpriseService, type EnterpriseGradingPeriod, type EnterpriseInternshipItem, type EnterpriseInternshipTask } from '@/services/enterpriseService';
+import { displayTaskTime, vietnamTaskMinute } from '@/utils/shared/taskTime';
 import { useEnterprise } from '@/contexts/EnterpriseContext';
 import { enterprisePeriodLabels } from '@/utils/enterprise/recruitment';
 import { internshipCachePrefixes, loadEnterprisePages, loadInternshipTasks } from '@/utils/enterprise/enterpriseLists';
@@ -55,10 +56,11 @@ function makeRow(item: EnterpriseInternshipItem, tasks: EnterpriseInternshipTask
   return {
     id: item.id, internship: item, fullName: item.student?.fullName || '', studentCode: item.student?.studentCode || '',
     position: item.position?.title || '',
-    semester: item.semester?.name || item.semester?.code || tasks[0]?.semesterCode || 'Chưa cập nhật kỳ OJT',
+    semester: item.officialSemesterName || item.semester?.name || item.semester?.code || tasks[0]?.semesterCode || 'Chưa cập nhật kỳ OJT',
     roundId: item.recruitmentRound?.id ?? null,
     roundName: item.recruitmentRound?.name || 'Không qua đợt tuyển dụng',
-    roundStatus: item.recruitmentRound?.periodStatus ?? item.periodStatus ?? null,
+    roundStatus: item.recruitmentRound?.periodStatus
+      ?? (item.periodStatus === 'ACTIVE' || item.periodStatus === 'CLOSED' ? item.periodStatus : null),
     comments: ev?.comments || '', status: ev?.status === 'SUBMITTED' ? 'SUBMITTED' : ev ? 'DRAFT' : 'NEW',
     locked: item.evaluationLocked === true || submitted || !templateId || !criteria.length
       || !['ASSIGNED','ACTIVE', 'IN_PROGRESS', 'COMPLETED'].includes(item.status?.toUpperCase()),
@@ -79,6 +81,7 @@ function evaluationState(row: EvaluationRow): 'saved' | 'submitted' | 'missing' 
 }
 
 const inputClass = 'min-h-11 rounded-lg border border-[var(--ojt-line)] bg-white px-3 py-2 text-sm text-slate-700 focus:border-orange-400 focus:outline-none focus:ring-2 focus:ring-orange-100 disabled:bg-slate-50 disabled:text-slate-400';
+const semesterSelectClass = 'mt-1.5 block min-h-11 w-full rounded-lg border border-[var(--ojt-line)] bg-white px-3 py-2 text-sm text-slate-700 disabled:bg-slate-50 disabled:text-slate-400';
 const secondaryClass = 'inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50';
 const iconActionClass = secondaryClass + ' !h-9 !w-9 shrink-0 !rounded-lg !p-0';
 const primaryClass = 'inline-flex items-center justify-center gap-2 min-h-11 rounded-lg enterprise-screen-primary px-4 py-2.5 text-sm font-semibold active:opacity-85 disabled:cursor-not-allowed disabled:opacity-50';
@@ -89,6 +92,8 @@ const emptyCriteria: EvaluationScores['criteria'] = [];
 export function EnterpriseEvaluation() {
   const { companyId, profile } = useEnterprise();
   const [rows, setRows] = useState<EvaluationRow[]>([]);
+  const [gradingPeriods, setGradingPeriods] = useState<EnterpriseGradingPeriod[]>([]);
+  const [gradingPeriodsError, setGradingPeriodsError] = useState(false);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -96,8 +101,9 @@ export function EnterpriseEvaluation() {
   const [taskError, setTaskError] = useState('');
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('all');
+  const [chosenSemesterId, setChosenSemesterId] = useState<string | null>(null);
   const [round, setRound] = useState('all');
-  const [roundStatus, setRoundStatus] = useState<'all' | 'ACTIVE' | 'CLOSED'>('ACTIVE');
+  const [roundStatus, setRoundStatus] = useState<'all' | 'ACTIVE' | 'CLOSED'>('all');
   const [column, setColumn] = useState('');
   const [bulkScore, setBulkScore] = useState('8');
   const [page, setPage] = useState(1);
@@ -123,13 +129,16 @@ export function EnterpriseEvaluation() {
     setError('');
     try {
       // Khi API nhiệm vụ lỗi, vẫn hiển thị danh sách và cho nhập điểm thủ công.
-      const [rosterResult, taskResult] = await Promise.allSettled([
+      const [rosterResult, taskResult, periodsResult] = await Promise.allSettled([
         loadEnterprisePages(
           page => enterpriseService.listInternships({ page, limit: 100 }, controller.signal), controller.signal, 'sinh viên thực tập'),
         companyId ? loadInternshipTasks(companyId, controller.signal)
           : Promise.reject(new Error('Không tìm thấy doanh nghiệp để tải task.')),
+        enterpriseService.listGradingPeriods(controller.signal),
       ] as const);
       if (controller.signal.aborted) return;
+      setGradingPeriodsError(periodsResult.status === 'rejected');
+      setGradingPeriods(periodsResult.status === 'fulfilled' ? periodsResult.value : []);
       if (rosterResult.status === 'rejected') throw rosterResult.reason;
       const byAssignment = new Map<number, EnterpriseInternshipTask[]>();
       if (taskResult.status === 'fulfilled') {
@@ -156,13 +165,42 @@ export function EnterpriseEvaluation() {
     queueMicrotask(() => { if (mounted) void fetchRows(); });
     return () => { mounted = false; requestRef.current?.abort(); };
   }, [fetchRows, cacheRevision]);
+  const semesters = useMemo(() => {
+    const options = new Map(rows.map(row => [
+      String(row.internship.ojtSemesterId),
+      row.internship.periodStatus === 'PLANNED' ? `${row.semester} · Dự kiến` : row.semester,
+    ]));
+    for (const period of gradingPeriods) {
+      options.set(String(period.id), period.status === 'PLANNED' ? `${period.name} · Dự kiến` : period.name);
+    }
+    return [...options];
+  }, [rows, gradingPeriods]);
+  const springPeriod = gradingPeriods.find(period => period.code === 'SPRING2027');
+  const springSemester = rows.find(row => ['spring 2027', 'spring2027'].includes(row.semester.trim().toLowerCase()));
+  const defaultSemesterId = String(springPeriod?.id ?? springSemester?.internship.ojtSemesterId ?? 'all');
+  const semesterId = chosenSemesterId === null ? defaultSemesterId
+    : semesters.some(([id]) => id === chosenSemesterId) ? chosenSemesterId : 'all';
+  const semesterRows = useMemo(() => {
+    if (semesterId === 'all') return rows;
+    return rows.filter(row => String(row.internship.ojtSemesterId) === semesterId);
+  }, [rows, semesterId]);
+  const semesterDeadlines = useMemo(() => {
+    const items = new Map(gradingPeriods.filter(period => semesterId === String(period.id)).map(period => [
+      `${period.id}:${period.closesAt ?? ''}`, { semester: period.name, closesAt: period.closesAt },
+    ]));
+    for (const row of semesterRows) {
+      const closesAt = row.internship.gradingClosesAt ?? null;
+      items.set(`${row.internship.ojtSemesterId}:${closesAt ?? ''}`, { semester: row.semester, closesAt });
+    }
+    return [...items.values()];
+  }, [gradingPeriods, semesterId, semesterRows]);
   const filtered = useMemo(() => {
     const query = search.trim().toLocaleLowerCase('vi');
-    return rows.filter(row => (!query || `${row.fullName} ${row.studentCode} ${row.position}`.toLocaleLowerCase('vi').includes(query))
+    return semesterRows.filter(row => (!query || `${row.fullName} ${row.studentCode} ${row.position}`.toLocaleLowerCase('vi').includes(query))
       && (round === 'all' || (row.roundId === null ? 'unlinked' : String(row.roundId)) === round)
       && (roundStatus === 'all' || row.roundStatus === roundStatus)
       && (status === 'all' || evaluationState(row) === status));
-  }, [rows, search, round, roundStatus, status]);
+  }, [semesterRows, search, round, roundStatus, status]);
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const visible = useMemo(() => filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), [filtered, page]);
   const editableVisible = useMemo(() => visible.filter(row => !row.locked), [visible]);
@@ -175,16 +213,16 @@ export function EnterpriseEvaluation() {
   const detail = detailId === null ? undefined : rows.find(row => row.id === detailId);
   const evaluationDetail = evaluationDetailId === null ? undefined : rows.find(row => row.id === evaluationDetailId);
   const editingRow = editor ? rows.find(row => row.id === editor.id) : undefined;
-  const rounds = useMemo(() => [...new Map(rows.filter(row => roundStatus === 'all' || row.roundStatus === roundStatus)
-    .map(row => [row.roundId === null ? 'unlinked' : String(row.roundId), row.roundName]))], [rows, roundStatus]);
-  useEffect(() => { setPage(1); }, [search, status, round, roundStatus]);
+  const rounds = useMemo(() => [...new Map(semesterRows.filter(row => roundStatus === 'all' || row.roundStatus === roundStatus)
+    .map(row => [row.roundId === null ? 'unlinked' : String(row.roundId), row.roundName]))], [semesterRows, roundStatus]);
+  useEffect(() => { setPage(1); }, [search, status, round, roundStatus, semesterId]);
   useEffect(() => {
     if (loading) return;
-    const context = [companyId, page, search, status, round, roundStatus].join('|');
+    const context = [companyId, page, search, status, round, roundStatus, semesterId].join('|');
     if (selectedPageContext.current === context) return;
     selectedPageContext.current = context;
     setSelected(new Set(editableVisible.map(row => row.id)));
-  }, [companyId, page, search, status, round, roundStatus, loading, editableVisible]);
+  }, [companyId, page, search, status, round, roundStatus, semesterId, loading, editableVisible]);
   useEffect(() => { if (page > totalPages) setPage(totalPages); }, [page, totalPages]);
   useEffect(() => { if (column && !bulkColumns.some(field => field.key === column)) setColumn(''); }, [column, bulkColumns]);
   useEffect(() => {
@@ -288,6 +326,10 @@ export function EnterpriseEvaluation() {
     <EnterpriseScreenHeader title="Đánh giá kết quả OJT"
       description="Chấm điểm, lưu đánh giá và gửi kết quả đến Phòng QHDN." />
     {error && <div role="alert" className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700"><AlertCircle size={18} />{error}</div>}
+    {gradingPeriodsError && <div role="status" className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+      <span>Không tải được lịch và hạn chấm điểm của các kỳ chưa có sinh viên.</span>
+      <button type="button" className="font-semibold underline" disabled={loading || busy} onClick={() => void fetchRows()}>Tải lại</button>
+    </div>}
     {taskError && <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">{taskError}</div>}
     {rows.some(row => !row.templateId && row.status !== 'SUBMITTED') && <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">Một số kỳ OJT chưa có quy ước chấm điểm do Phòng Đào tạo ban hành. Sinh viên thuộc các kỳ này sẽ được mở chấm điểm sau khi có bộ tiêu chí áp dụng.</div>}
     {rows.some(row => row.gradingChanged && !row.locked) && <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">Bộ tiêu chí áp dụng đã thay đổi so với đánh giá đã lưu. Vui lòng nhập lại điểm theo các cột và tỷ lệ mới trước khi lưu.</div>}
@@ -300,20 +342,42 @@ export function EnterpriseEvaluation() {
         <dl className="rounded-lg border border-[var(--enterprise-warm-line)] bg-[var(--enterprise-warm)] px-3 py-2">
           <dt className="text-xs font-semibold text-[var(--ojt-menu-accent-ink)]">Đã chốt điểm</dt>
           <dd className="enterprise-metric-value mt-0.5 text-[var(--ojt-menu-accent-ink)]">
-            {rows.filter(row => row.status === 'SUBMITTED').length} / {rows.length}{' '}
+            {semesterRows.filter(row => row.status === 'SUBMITTED').length} / {semesterRows.length}{' '}
             <span className="text-xs font-medium text-[var(--ojt-muted)]">sinh viên</span>
           </dd>
         </dl>
       </div>
       <div className="enterprise-screen-toolbar space-y-4 p-4 sm:p-5">
-        <div className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]">
+        <div className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1.4fr)_repeat(4,minmax(0,1fr))]">
           <label className="min-w-0 text-xs font-semibold text-slate-600">Tìm sinh viên<div className="relative mt-1.5"><Search size={16} className="absolute left-3 top-3 text-slate-400" /><input className={inputClass + ' w-full pl-9'} placeholder="Họ tên, mã sinh viên, vị trí…" value={search} disabled={busy || loading} onChange={e => setSearch(e.target.value)} /></div></label>
+          <label className="min-w-0 text-xs font-semibold text-slate-600">
+            Kỳ thực tập chính thức
+            <select aria-label="Lọc kỳ thực tập chính thức" className={semesterSelectClass}
+              value={semesterId} disabled={busy || loading} onChange={event => {
+                setChosenSemesterId(event.target.value);
+                setRoundStatus('all');
+                setRound('all');
+              }}>
+              <option value="all">Tất cả kỳ thực tập</option>
+              {semesters.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+            </select>
+          </label>
           <label className="text-xs font-semibold text-slate-600">Trạng thái đợt<select aria-label="Lọc trạng thái đợt OJT" className={inputClass + ' mt-1.5 block w-full'} value={roundStatus} disabled={busy || loading} onChange={e => { const value = e.target.value; setRoundStatus(value === 'ACTIVE' || value === 'CLOSED' ? value : 'all'); setRound('all'); }}><option value="all">Tất cả trạng thái đợt</option><option value="ACTIVE">{enterprisePeriodLabels.ACTIVE}</option><option value="CLOSED">{enterprisePeriodLabels.CLOSED}</option></select></label>
           <label className="min-w-0 max-w-full text-xs font-semibold text-slate-600">Đợt OJT<select aria-label="Lọc đợt OJT" className={inputClass + ' mt-1.5 block w-full'} value={round} disabled={busy || loading} onChange={e => setRound(e.target.value)}><option value="all">Tất cả đợt OJT</option>{rounds.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
           <label className="text-xs font-semibold text-slate-600">Trạng thái điểm<select aria-label="Lọc trạng thái điểm" className={inputClass + ' mt-1.5 block w-full'} value={status} disabled={busy || loading} onChange={e => setStatus(e.target.value)}><option value="all">Tất cả trạng thái điểm</option><option value="saved">Đã lưu</option><option value="submitted">Đã chốt điểm</option><option value="missing">Thiếu điểm</option></select></label>
         </div>
         <div className="flex flex-wrap items-end gap-3 border-t border-[var(--ojt-line)] pt-4">
-          <h3 className="w-full text-sm font-semibold">Nhập điểm hàng loạt</h3>
+          <div className="flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <h3 className="text-sm font-semibold">Nhập điểm hàng loạt</h3>
+            {semesterDeadlines.length > 0 && <div className="flex flex-wrap gap-2">
+              {semesterDeadlines.map(({ semester, closesAt }) => <span key={`${semester}:${closesAt}`}
+                className="inline-flex items-center gap-1.5 rounded-md border border-orange-300 bg-orange-100 px-2 py-1 text-xs font-semibold leading-5 text-orange-900">
+                <CalendarClock size={15} className="shrink-0" aria-hidden="true" />
+                {semesterDeadlines.length > 1 ? `${semester} · ` : ''}
+                {closesAt ? `Hạn gửi điểm ${displayTaskTime(vietnamTaskMinute(new Date(closesAt)))}` : 'QHDN chưa thiết lập hạn chấm điểm'}
+              </span>)}
+            </div>}
+          </div>
           <label className="text-xs font-semibold text-slate-600">Nhập điểm<input type="number" min={0} max={10} step="0.01" inputMode="decimal" placeholder="0 đến 10" className={inputClass + ' mt-1.5 block w-32'} value={bulkScore} disabled={busy || loading} aria-invalid={bulkScore !== '' && parseEvaluationScore(bulkScore) === null} onChange={e => setBulkScore(e.target.value)} /></label>
           <label className="text-xs font-semibold text-slate-600">Chọn cột điểm<select className={inputClass + ' mt-1.5 block'} value={column} disabled={busy || loading || !selectedRows.length} onChange={e => setColumn(e.target.value)}><option value="">Tất cả tiêu chí</option>{bulkColumns.map(field => <option key={field.key} value={field.key}>{field.label} ({field.weight}%)</option>)}</select></label>
           <button type="button" className={primaryClass} disabled={busy || loading || !selectedRows.length} onClick={() => void saveBulkScores()}><Save size={16} />Lưu điểm</button>
@@ -322,7 +386,7 @@ export function EnterpriseEvaluation() {
         <p className="text-xs leading-relaxed text-slate-500">Nhập điểm cho đúng các tiêu chí được ban hành. Khi chọn sinh viên thuộc nhiều bộ tiêu chí, áp dụng hàng loạt sẽ điền điểm vào tất cả tiêu chí của từng sinh viên.</p>
       </div>
       {loading ? <div role="status" className="flex items-center justify-center gap-2 py-20 text-sm text-slate-500"><Loader2 size={22} className="motion-safe:animate-spin text-orange-500" />Đang tải sinh viên và tiến độ task…</div>
-        : !rows.length ? <div className="space-y-3 p-12 text-center text-sm text-slate-500"><ClipboardCheck className="mx-auto text-slate-300" size={32} /><p>{error ? 'Không thể tải danh sách đánh giá.' : 'Chưa có sinh viên trong danh sách thực tập.'}</p>{error && <button type="button" className={secondaryClass} onClick={() => void fetchRows()}>Thử lại</button>}</div>
+        : !semesterRows.length ? <div className="space-y-3 p-12 text-center text-sm text-slate-500"><ClipboardCheck className="mx-auto text-slate-300" size={32} /><p>{error ? 'Không thể tải danh sách đánh giá.' : 'Chưa có sinh viên thực tập trong kỳ đã chọn.'}</p>{error && <button type="button" className={secondaryClass} onClick={() => void fetchRows()}>Thử lại</button>}</div>
         : <>
           <p className="px-4 py-2 text-xs text-[var(--ojt-muted)] max-md:hidden xl:hidden">Vuốt ngang bảng để xem các cột điểm và thao tác.</p>
           <div role="region" aria-label="Bảng điểm thực tập sinh" tabIndex={0} className="overflow-x-auto">
@@ -347,7 +411,12 @@ export function EnterpriseEvaluation() {
                 return <tr role="row" key={row.id} className={selected.has(row.id) ? 'bg-orange-50/40' : 'hover:bg-slate-50/50'}>
                   <td role="cell" className="px-4 py-5 align-top"><input type="checkbox" aria-label={`Chọn ${row.fullName} (${row.studentCode})`} className="mt-1 h-4 w-4 accent-orange-500" checked={selected.has(row.id)} disabled={busy || row.locked} onChange={() => toggle(row.id)} /></td>
                   <td role="cell" className="px-3 py-4 text-center tabular-nums text-slate-500">{(page - 1) * PAGE_SIZE + index + 1}</td>
-                  <td role="cell" className="px-3 py-4"><p className="font-semibold text-slate-900">{row.fullName}</p><p className="mt-0.5 text-xs text-slate-500">{row.studentCode} / {row.roundName}</p><p className="mt-1 text-xs text-slate-500">{row.position || 'Chưa có vị trí'}</p></td>
+                  <td role="cell" className="px-3 py-4">
+                    <p className="font-semibold text-slate-900">{row.fullName}</p>
+                    <p className="mt-0.5 text-xs text-slate-500">{row.studentCode} / {row.roundName}</p>
+                    <p className="mt-1 text-xs text-slate-500">{row.position || 'Chưa có vị trí'}</p>
+                    <p className="mt-1 text-xs font-medium text-slate-700">Kỳ OJT {row.semester}</p>
+                  </td>
                   <td role="cell" data-score-cell="tasks" className="px-3 py-4">
                     <span className="enterprise-score-label">Nhiệm vụ</span>
                     <p className="text-sm font-semibold tabular-nums text-slate-700">{taskError ? '—' : `${completed}/${row.tasks.length}`}</p>

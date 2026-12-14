@@ -356,6 +356,65 @@ export const exportQhdnReport = async (
     })
   ).data;
 
+export interface QhdnInternshipReportRow {
+  companyId: number;
+  companyName: string;
+  assignedStudents: number;
+  totalResults: number;
+  publishedResults: number;
+}
+
+export interface QhdnGradingWindow {
+  closesAt: string | null;
+  extensions: Record<number, string>;
+  canConfigure: boolean;
+}
+
+export interface QhdnGradingAssignment {
+  id: number;
+  studentCode: string;
+  fullName: string;
+  coordinationSemesterId: number;
+  officialSemesterId: number;
+  editable: boolean;
+}
+
+const gradingPath = (semesterId: string) => `/qhdn/grading-deadlines/${semesterId}`;
+
+export async function getQhdnGradingTargets(signal: AbortSignal) {
+  const { data } = await API.get<{ data: { periodId: number; semesterId: number }[] }>(
+    '/qhdn/grading-deadlines/targets', { signal },
+  );
+  return data.data;
+}
+
+export async function getQhdnGradingOverview(semesterId: string, signal: AbortSignal) {
+  const { data } = await API.get<{ data: { window: QhdnGradingWindow; companies: QhdnInternshipReportRow[] } }>(
+    `${gradingPath(semesterId)}/overview`, { signal },
+  );
+  return data.data;
+}
+
+export async function saveQhdnGradingWindow(semesterId: string, closesAt: string) {
+  return (await API.put<{ data: QhdnGradingWindow }>(gradingPath(semesterId), { closesAt })).data.data;
+}
+
+export async function extendQhdnGradingWindow(semesterId: string, companyId: number, closesAt: string, reason: string) {
+  return (await API.put<{ data: QhdnGradingWindow }>(
+    `${gradingPath(semesterId)}/companies/${companyId}`, { closesAt, reason },
+  )).data.data;
+}
+
+export async function getQhdnGradingAssignments(semesterId: string, companyId: number, signal: AbortSignal) {
+  return (await API.get<{ data: QhdnGradingAssignment[] }>(
+    `${gradingPath(semesterId)}/companies/${companyId}/assignments`, { signal },
+  )).data.data;
+}
+
+export async function changeQhdnOfficialSemester(assignmentId: number, academicPeriodId: number, reason: string) {
+  await API.put(`/qhdn/grading-assignments/${assignmentId}/semester`, { academicPeriodId, reason });
+}
+
 export const previewEnterpriseImport = async (
   payload: EnterpriseImportPayload,
 ): Promise<ImportPreviewResponse> => {

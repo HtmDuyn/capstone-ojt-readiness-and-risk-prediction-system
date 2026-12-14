@@ -4,7 +4,7 @@ export const findEligibilityCredits = (client:PoolClient, params:any[]) => clien
 
 export const ojtSemesterExistsForOverview = (client:PoolClient, params:any[]) => client.query('SELECT 1 FROM "OJTSemesters" WHERE "OJTSemesterID"=$1', params);
 
-export const findAssignmentSemester = (client:PoolClient, params:any[]) => client.query(`SELECT co."OJTSemesterID" AS id FROM "InternshipAssignments" a
+export const findAssignmentSemester = (client:PoolClient, params:any[]) => client.query(`SELECT COALESCE(a."OfficialOJTSemesterID",co."OJTSemesterID") AS id FROM "InternshipAssignments" a
         JOIN "StudentEnterpriseCoordination" co ON co."CoordinationID"=a."CoordinationID"
         WHERE a."AssignmentID"=$1 AND a."StudentID"=$2`, params);
 

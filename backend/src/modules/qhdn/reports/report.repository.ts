@@ -17,12 +17,12 @@ const coordinationCte=`WITH latest_coordination AS (
  WHERE ($1::int IS NULL OR r."OJTSemesterID"=$1) AND ($2::int IS NULL OR co."EnterpriseID"=$2)
 )`;
 
-const assignmentCte=`WITH scoped_assignments AS (
- SELECT a.*,r."OJTSemesterID" AS semester_id,r."RegistrationID" AS registration_id,
+const assignmentCte=(semesterSql = 'r."OJTSemesterID"')=>`WITH scoped_assignments AS (
+ SELECT a.*,${semesterSql} AS semester_id,r."RegistrationID" AS registration_id,
  COALESCE(UPPER(a."Status"),'ASSIGNED') AS assignment_status
  FROM "InternshipAssignments" a JOIN "StudentEnterpriseCoordination" co ON co."CoordinationID"=a."CoordinationID"
  JOIN "OJTRegistrations" r ON r."RegistrationID"=co."RegistrationID"
- WHERE ($1::int IS NULL OR r."OJTSemesterID"=$1) AND ($2::int IS NULL OR a."EnterpriseID"=$2)
+ WHERE ($1::int IS NULL OR ${semesterSql}=$1) AND ($2::int IS NULL OR a."EnterpriseID"=$2)
 )`;
 
 const acceptanceSql=`${coordinationCte}, latest_totals AS (
@@ -48,7 +48,7 @@ SELECT a.semester_id AS "ojtSemesterId",t."SemesterCode" AS "semesterCode",a.com
  FROM attempt_totals a LEFT JOIN latest_totals l USING(semester_id,company_id)
  JOIN "Enterprises" e ON e."EnterpriseID"=a.company_id JOIN "OJTSemesters" t ON t."OJTSemesterID"=a.semester_id`;
 
-const internshipSql=`${assignmentCte}
+const internshipSql=`${assignmentCte('COALESCE(a."OfficialOJTSemesterID",r."OJTSemesterID")')}
 SELECT a.semester_id AS "ojtSemesterId",t."SemesterCode" AS "semesterCode",a."EnterpriseID" AS "companyId",e."Name" AS "companyName",
  count(*)::int AS "totalAssignments",
  count(*) FILTER (WHERE a.assignment_status='ASSIGNED')::int AS assigned,
@@ -68,7 +68,7 @@ SELECT a.semester_id AS "ojtSemesterId",t."SemesterCode" AS "semesterCode",a."En
  LEFT JOIN ${officialEvaluationRelation} r ON r."AssignmentID"=a."AssignmentID"
  GROUP BY a.semester_id,t."SemesterCode",a."EnterpriseID",e."Name"`;
 
-const feedbackSql=`${assignmentCte}
+const feedbackSql=`${assignmentCte()}
 SELECT a.semester_id AS "ojtSemesterId",t."SemesterCode" AS "semesterCode",a."EnterpriseID" AS "companyId",e."Name" AS "companyName",
  count(*)::int AS "eligibleAssignments",count(v."EvaluationID")::int AS "evaluationCount",
  count(*) FILTER (WHERE v."EvaluationID" IS NULL)::int AS "missingEvaluations",
@@ -90,7 +90,7 @@ SELECT a.semester_id AS "ojtSemesterId",t."SemesterCode" AS "semesterCode",a."En
 
 const reportSql:Record<ReportType,string>={acceptance:acceptanceSql,internships:internshipSql,'enterprise-feedback':feedbackSql};
 
-const progressSql=`${assignmentCte}, accepted_placements AS (
+const progressSql=`${assignmentCte()}, accepted_placements AS (
    SELECT r."StudentID",latest."CoordinationID"
    FROM "OJTRegistrations" r
    LEFT JOIN LATERAL (SELECT co."CoordinationID",co."Decision" FROM "StudentEnterpriseCoordination" co
@@ -122,6 +122,10 @@ export const findReportSemester = (c:PoolClient, params:any[]) =>
 
 export const findReportCompany = (c:PoolClient, params:any[]) =>
   c.query('SELECT 1 FROM "Enterprises" WHERE "EnterpriseID"=$1', params);
+
+export const gradingProgressSql = `
+  SELECT "companyId", "companyName", "assignedStudents", "totalResults", "publishedResults"
+  FROM (${internshipSql}) progress WHERE "assignedStudents">0`;
 
 export const findReportPage = (c:PoolClient, type:ReportType, params:any[]) =>
   c.query(`WITH report_data AS MATERIALIZED (${reportSql[type]}), report_page AS (

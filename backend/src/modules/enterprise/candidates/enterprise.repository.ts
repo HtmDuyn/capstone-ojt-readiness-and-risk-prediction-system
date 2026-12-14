@@ -1,5 +1,6 @@
 import { currentProgramSemesterSql } from '../../students/profiles/student-semester.sql';
 import type { PoolClient } from 'pg';
+import { academicPeriodStatusSql } from '../../academic/calendar/period-status';
 import { postSelect } from '../../recruitment/recruitment.repository';
 import { cvMetadataSql } from '../../students/cv/cv.repository';
 import { companySemesterCapacitySql } from '../decisions/bulk-acceptance.repository';
@@ -7,7 +8,7 @@ import { activeRecruitmentWindowSql,enterpriseSemesterStatusSql,visibleEnterpris
 
 export type CandidateFilters = {
  candidateId?:number; studentId?:number; academicYearId?:number; ojtSemesterId?:number;
- ojtSemesterIds?:number[]; positionId?:number; decision?:'PENDING'|'ACCEPTED'|'REJECTED';
+ ojtSemesterIds?:number[]; plannedInternship?: boolean; positionId?:number; decision?:'PENDING'|'ACCEPTED'|'REJECTED';
  search?:string; roundId?:number|'unlinked';
 };
 
@@ -106,7 +107,12 @@ const candidateFrom = `FROM "StudentEnterpriseCoordination" co
   LEFT JOIN "OJTRegistrationWindows" review_intake ON review_intake."WindowID"=r."WindowID"
   LEFT JOIN "RecruitmentWindows" review_round
     ON review_round."WindowID"=COALESCE(review_post."WindowID",review_intake."RecruitmentRoundID")
-    AND review_round."OJTSemesterID"=r."OJTSemesterID"`;
+    AND review_round."OJTSemesterID"=r."OJTSemesterID"
+  LEFT JOIN "InternshipAssignments" candidate_assignment ON candidate_assignment."CoordinationID"=co."CoordinationID"
+  LEFT JOIN "OJTSemesters" official_term ON official_term."OJTSemesterID"=CASE WHEN candidate_assignment."AssignmentID" IS NOT NULL
+    THEN COALESCE(candidate_assignment."OfficialOJTSemesterID",r."OJTSemesterID")
+    ELSE COALESCE(review_round."OfficialOJTSemesterID",review_intake."OfficialOJTSemesterID",r."OJTSemesterID") END
+  LEFT JOIN "AcademicPeriods" official_period ON official_period."AcademicPeriodID"=official_term."AcademicPeriodID"`;
 
 const candidateFields = `CASE WHEN co."Decision"<>'PENDING' THEN false ELSE NOT EXISTS(
  SELECT 1 FROM "JobApplications" ja JOIN "RecruitmentPosts" post ON post."PostID"=ja."PostID"
@@ -117,8 +123,11 @@ const candidateFields = `CASE WHEN co."Decision"<>'PENDING' THEN false ELSE NOT 
  ) END AS "canRespond",co."CoordinationID" AS id,co."Source" AS source,(SELECT receipt."ReceivedAt" FROM "OJTActualReceipts" receipt WHERE receipt."CoordinationID"=co."CoordinationID") AS "receivedAt",co."EnterpriseID" AS "companyId",co."CoordinatedBy" AS "coordinatedBy",jsonb_build_object('id',r."RegistrationID",'status',r."Status",'registeredAt',r."RegisteredAt") AS registration,r."StudentID" AS "studentId",r."OJTSemesterID" AS "ojtSemesterId",co."PositionID" AS "positionId",co."ApplicationID" AS "applicationId",r."RegistrationID" AS "registrationId",${student} AS student,${position} AS position,
   COALESCE(co."Decision",'PENDING') AS decision,co."CoordinatedAt" AS "introducedAt",
   co."DecisionAt" AS "decisionAt",co."RejectReason" AS "rejectReason",
+  official_term."Name" AS "officialSemesterName",
+  (${enterpriseSemesterStatusSql('official_period','official_term')}) AS "officialSemesterStatus",
   CASE WHEN review_round."WindowID" IS NULL THEN NULL ELSE jsonb_build_object(
-    'id',review_round."WindowID",'name',review_round."Name",
+    'id',review_round."WindowID",'name',review_round."Name",'officialSemesterName',
+    (SELECT target."Name" FROM "OJTSemesters" target WHERE target."OJTSemesterID"=review_round."OfficialOJTSemesterID"),
     'resultsStartsAt',review_round."ResultsStartsAt",'resultsEndsAt',review_round."ResultsEndsAt") END AS "recruitmentRound",
   NOT EXISTS(SELECT 1 FROM "StudentEnterpriseCoordination" newer WHERE newer."RegistrationID"=co."RegistrationID" AND newer."CoordinationID">co."CoordinationID") AS "isLatestCoordination"`;
 
@@ -137,6 +146,7 @@ export async function candidateRows(c:PoolClient,companyId:number,filters:Candid
     if(filters.ojtSemesterIds!==undefined)addSemester('scope_term."OJTSemesterID"=ANY(?::int[])',filters.ojtSemesterIds);
     if(filters.ojtSemesterId!==undefined)addSemester('scope_term."OJTSemesterID"=?',filters.ojtSemesterId);
     if(filters.positionId!==undefined)add('co."PositionID"=?',filters.positionId);
+    if(filters.plannedInternship)where.push(`(${academicPeriodStatusSql('official_period')})='PLANNED' AND official_period."AcademicPeriodID" IS NOT NULL`);
     if(filters.decision!==undefined)matchingWhere.push(`decision=${bind(filters.decision)}`);
     if(filters.search!==undefined){
       const search=bind('%'+filters.search+'%');
@@ -155,7 +165,8 @@ export async function candidateRows(c:PoolClient,companyId:number,filters:Candid
         SELECT requested."OJTSemesterID" FROM requested_semesters requested WHERE ${visibleEnterpriseSemester('requested."OJTSemesterID"')}
       ), scoped_candidates AS MATERIALIZED (
         SELECT co."CoordinationID" AS id, r."StudentID" AS student_id, s."StudentCode" AS student_code,
-          u."FullName" AS student_name, COALESCE(co."Decision",'PENDING') AS decision, co."CoordinatedAt" AS coordinated_at
+          u."FullName" AS student_name, COALESCE(co."Decision",'PENDING') AS decision, co."CoordinatedAt" AS coordinated_at,
+          review_round."WindowID" AS round_id
         ${candidateFrom} WHERE ${where.join(' AND ')}
       ), matching AS MATERIALIZED (
         SELECT id FROM scoped_candidates ${matchingWhere.length ? `WHERE ${matchingWhere.join(' AND ')}` : ''}
@@ -177,6 +188,7 @@ export async function candidateRows(c:PoolClient,companyId:number,filters:Candid
           ORDER BY round."StartsAt" DESC,round."WindowID" DESC),'[]'::jsonb) AS items
         FROM "RecruitmentWindows" round JOIN requested_semesters USING("OJTSemesterID")
         WHERE ${visibleEnterpriseRecruitmentRoundSql('round')}
+        ${filters.plannedInternship && !roundId ? 'AND EXISTS (SELECT 1 FROM scoped_candidates scoped WHERE scoped.round_id=round."WindowID")' : ''}
       ), page_items AS (
         SELECT ${candidateFields},
           COALESCE((SELECT ja."ApplicationSnapshot"->'application' FROM "JobApplications" ja
