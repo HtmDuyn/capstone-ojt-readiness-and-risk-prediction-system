@@ -1364,7 +1364,7 @@ button.qhdn-page-stat:hover { border-color: var(--ojt-focus); }
   .qhdn-page-partner-table td:nth-child(2),
   .qhdn-page-partner-table td[colspan] { grid-column: 1 / -1; }
   .qhdn-page-partner-table td:first-child:not([colspan]) { display: none; }
-  .qhdn-page-partner-table td:last-child > div { justify-content: start; }
+  .qhdn-page-partner-table td:last-child { text-align: center; }
 }
 
 @media (min-width: 640px) {

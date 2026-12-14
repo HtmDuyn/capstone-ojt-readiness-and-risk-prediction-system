@@ -114,6 +114,7 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   SUBMIT_TASK: 'Nộp bài cho nhiệm vụ thực tập',
   SUPERSEDE_FOR_COORDINATION: 'Thay thế lượt điều phối trước',
   UPDATE_YEAR_CALENDAR: 'Cập nhật lịch học kỳ',
+  UPDATE_ENTERPRISE_CLASSIFICATION: 'Cập nhật phân loại doanh nghiệp',
   UPLOAD_CERTIFICATE: 'Tải lên chứng nhận OJT',
   VALIDATE_IMPORT: 'Kiểm tra dữ liệu nhập',
 };
@@ -137,6 +138,7 @@ const FIELD_NAMES: Record<string, string> = {
   actorrole: 'Vai trò thực hiện', enteredonbehalf: 'Nhập thay', source: 'Nguồn dữ liệu',
   requiredskills: 'Kỹ năng bắt buộc', suitablemajors: 'Chuyên ngành phù hợp',
   preferredskills: 'Kỹ năng ưu tiên', otherrequirements: 'Yêu cầu khác',
+  isprioritypartner: 'Đối tác ưu tiên',
 };
 
 export const actionLabel = (action: string) =>

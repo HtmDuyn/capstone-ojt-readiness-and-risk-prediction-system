@@ -1,4 +1,4 @@
-import { getQhdnPlacements, getQhdnPlacementsSummary, postQhdnPlacements, postQhdnBulkPlacements, getQhdnEligibleStudents, getQhdnCoordinationStudents, getQhdnStudentsId, getQhdnCompaniesIdProfile, patchQhdnCompaniesIdAccess, postOjtCoordinations, postOjtCoordinationsIdReassign, getQhdnDashboardSummary, getQhdnReportsExport, listCatalog } from '../controllers/coordination.controller';
+import { getQhdnPlacements, getQhdnPlacementsSummary, postQhdnPlacements, postQhdnBulkPlacements, getQhdnEligibleStudents, getQhdnCoordinationStudents, getQhdnStudentsId, getQhdnCompaniesIdProfile, patchQhdnCompaniesIdAccess, patchQhdnCompaniesIdClassification, postOjtCoordinations, postOjtCoordinationsIdReassign, getQhdnDashboardSummary, getQhdnReportsExport, listCatalog } from '../controllers/coordination.controller';
 
 import { Router } from 'express';
 import { authenticate } from '../../../middleware/authenticate';
@@ -16,6 +16,7 @@ router.get('/qhdn/coordination-students',...staff,getQhdnCoordinationStudents);
 router.get('/qhdn/students/:id',...staff,getQhdnStudentsId);
 router.get('/qhdn/companies/:id/profile',...staff,getQhdnCompaniesIdProfile);
 router.patch('/qhdn/companies/:id/access',...staff,patchQhdnCompaniesIdAccess);
+router.patch('/qhdn/companies/:id/classification',...staff,patchQhdnCompaniesIdClassification);
 for(const [path,resource] of [['companies','companies'],['positions','positions'],['ojt-coordinations','coordinations'],['assignments','assignments'],['internship-evaluations','evaluations']] as const){
   router.get(`/${path}`,...staff,listCatalog(resource));
 }

@@ -115,6 +115,13 @@ export const setCompanyAccess = async (id: number, status: 'ACTIVE' | 'INACTIVE'
   return response.data.data;
 };
 
+export const setCompanyClassification = async (id: number, isPriorityPartner: boolean) => {
+  const { data } = await API.patch<{ data: Pick<CompanyListItem, 'id' | 'isPriorityPartner'> }>(
+    `/qhdn/companies/${id}/classification`, { isPriorityPartner },
+  );
+  return data.data;
+};
+
 /**
  * GET /api/positions
  * Danh sách vị trí thực tập kèm thông tin doanh nghiệp và học kỳ.

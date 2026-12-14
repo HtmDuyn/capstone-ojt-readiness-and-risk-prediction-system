@@ -42,5 +42,32 @@
  *       '401': { description: Authentication required. }
  *       '403': { description: QHDN or Admin role required. }
  *       '404': { description: Company not found or already deleted. }
+ * /api/qhdn/companies/{id}/classification:
+ *   patch:
+ *     tags: [QHDN core]
+ *     summary: Change an enterprise's partner classification
+ *     description: Set isPriorityPartner to true for priority or false for standard.
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: integer, minimum: 1 }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             additionalProperties: false
+ *             required: [isPriorityPartner]
+ *             properties:
+ *               isPriorityPartner: { type: boolean }
+ *     responses:
+ *       '200': { description: Updated company classification. }
+ *       '400': { description: Invalid classification or unknown field. }
+ *       '401': { description: Authentication required. }
+ *       '403': { description: QHDN or Admin role required. }
+ *       '404': { description: Company not found or already deleted. }
  */
 export const companyAccessOpenApi = true;
