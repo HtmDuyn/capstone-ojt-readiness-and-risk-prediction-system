@@ -11,8 +11,6 @@ export interface PartnerLayoutProps {
   role: 'enterprise' | 'qhdn';
   navItems: NavItem[];
   homePath: string;
-  brandTitle?: string;
-  brandSubtitle?: string;
   userSummary?: PartnerHeaderUserSummary;
   children?: React.ReactNode;
 }
@@ -21,8 +19,6 @@ export const PartnerLayout: React.FC<PartnerLayoutProps> = ({
   role,
   navItems,
   homePath,
-  brandTitle = "FPT University",
-  brandSubtitle = "Hệ thống quản lý",
   userSummary,
   children,
 }) => {
@@ -55,8 +51,6 @@ export const PartnerLayout: React.FC<PartnerLayoutProps> = ({
         <CollapsibleSidebar
           {...sidebar}
           navItems={navItems}
-          title={brandTitle}
-          subtitle={brandSubtitle}
           homePath={homePath}
           onLogout={handleLogout}
         />

@@ -10,7 +10,6 @@ export default function QhdnLayout() {
         role="qhdn"
         navItems={getMenuByRole('qhdn')}
         homePath="/qhdn/dashboard"
-        brandSubtitle="Phòng Quan hệ Doanh nghiệp"
       />
       <ActionToastContainer containerId={qhdnToastContainerId} label="Thông báo thao tác QHDN" />
     </>

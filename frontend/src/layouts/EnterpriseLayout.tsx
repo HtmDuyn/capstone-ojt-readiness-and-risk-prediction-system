@@ -11,7 +11,6 @@ export default function EnterpriseLayout() {
       role="enterprise"
       navItems={getMenuByRole('enterprise')}
       homePath="/enterprise/dashboard"
-      brandSubtitle="Đối tác Doanh nghiệp"
     />
     <ActionToastContainer containerId={enterpriseToastContainerId} label="Thông báo thao tác Doanh nghiệp" />
   </EnterpriseProvider>;
