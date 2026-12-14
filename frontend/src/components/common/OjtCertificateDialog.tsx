@@ -9,7 +9,7 @@ import { friendlyErrorMessage } from '@/utils/shared/friendlyError';
 const primary = 'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-orange-500 px-3 py-2 text-xs font-semibold text-white hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-50';
 const secondary = 'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50';
 
-export function OjtCertificatePanel({assignmentId,studentName,onClose,disabled=false,readOnly=false,compact=false,onBusyChange,onSaved}:{assignmentId:number;studentName?:string;onClose?:()=>void;disabled?:boolean;readOnly?:boolean;compact?:boolean;onBusyChange?:(busy:boolean)=>void;onSaved?:(message:string)=>void}) {
+export function OjtCertificatePanel({assignmentId,studentName,onClose,readOnly=false,onBusyChange,onSaved}:{assignmentId:number;studentName?:string;onClose?:()=>void;readOnly?:boolean;onBusyChange?:(busy:boolean)=>void;onSaved?:(message:string)=>void}) {
   const [certificate,setCertificate] = useState<OjtCertificate|null>(null);
   const [file,setFile] = useState<File|null>(null);
   const [loading,setLoading] = useState(true);
@@ -31,7 +31,7 @@ export function OjtCertificatePanel({assignmentId,studentName,onClose,disabled=f
     return ()=>controller.abort();
   },[assignmentId,retry]);
   const upload = async () => {
-    if(readOnly||!file||!ready||loading||disabled||lock.current)return;
+    if(readOnly||!file||!ready||loading||lock.current)return;
     lock.current=true;setBusy(true);onBusyChange?.(true);setError('');setMessage('');
     try {
       const saved = await uploadOjtCertificate(assignmentId,file);
@@ -43,15 +43,15 @@ export function OjtCertificatePanel({assignmentId,studentName,onClose,disabled=f
     finally {lock.current=false;setBusy(false);onBusyChange?.(false);}
   };
   const download = async () => {
-    if(!certificate||disabled||lock.current)return;
+    if(!certificate||lock.current)return;
     lock.current=true;setBusy(true);onBusyChange?.(true);setError('');
     try{await downloadOjtCertificate(certificate);}catch(e){setError(friendlyErrorMessage(e,'Không tải được chứng chỉ.'));}
     finally{lock.current=false;setBusy(false);onBusyChange?.(false);}
   };
-  return <fieldset disabled={disabled} className="min-w-0 space-y-2.5">
+  return <fieldset className="min-w-0 space-y-2.5">
       {!studentName&&<legend className="mb-1 text-sm font-semibold text-slate-800">Chứng chỉ hoàn thành OJT <span className="font-normal text-slate-500">(không bắt buộc)</span></legend>}
       {studentName&&<p className="break-words text-sm font-semibold text-slate-800">{studentName}</p>}
-      {!readOnly&&!compact&&<p className="text-xs leading-relaxed text-slate-500">Sinh viên xem và tải chứng chỉ sau khi QHDN công bố kết quả OJT.</p>}
+      {!readOnly&&<p className="text-xs leading-relaxed text-slate-500">Sinh viên xem và tải chứng chỉ sau khi QHDN công bố kết quả OJT.</p>}
       {loading?<p role="status" className="text-xs text-slate-500">Đang tải chứng chỉ…</p>:certificate?<div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-start gap-2"><FileCheck2 size={18} className="mt-0.5 shrink-0 text-emerald-600" aria-hidden="true"/><div className="min-w-0"><p className="break-all text-sm font-medium text-slate-900">{certificate.fileName}</p><p className="mt-0.5 text-xs text-slate-500">{(certificate.size/1024/1024).toFixed(2)} MB · {dateText(certificate.uploadedAt)} · {certificate.uploadedRole==='ENTERPRISE'?'Doanh nghiệp':certificate.uploadedRole==='OJT_COORD'?'Phòng QHDN':'Quản trị viên'}</p></div></div>
         {readOnly

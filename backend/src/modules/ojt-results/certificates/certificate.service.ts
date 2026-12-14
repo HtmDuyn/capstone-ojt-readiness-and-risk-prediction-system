@@ -11,7 +11,6 @@ import { findAssignmentCertificate,findCertificateAssignment,findCertificateAssi
 import { validateCertificateFile } from './certificate.validation';
 
 async function assignmentScope(c: PoolClient, assignmentId: number, actor: Actor, write = false) {
-  if (write && !['ENTERPRISE','OJT_COORD','ADMIN'].includes(actor.roleCode)) throw invalid('Không có quyền tải chứng chỉ.', 403, 'FORBIDDEN');
   const row = await findCertificateAssignment(c, assignmentId, write);
   if (!row) throw invalid('Không tìm thấy hồ sơ thực tập.', 404);
   if (actor.roleCode === 'STUDENT') {
@@ -31,6 +30,7 @@ export async function getAssignmentCertificate(assignmentId: number, actor: Acto
 }
 
 export async function uploadCertificate(assignmentId: number, file: UploadedFile, actor: Actor) {
+  if (actor.roleCode !== 'OJT_COORD') throw invalid('Chỉ Phòng Quan hệ Doanh nghiệp được tải chứng chỉ lên.', 403, 'FORBIDDEN');
   validateCertificateFile(file);
   return academicTransaction(async c => {
     await assignmentScope(c, assignmentId, actor, true);

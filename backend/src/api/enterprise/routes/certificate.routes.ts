@@ -7,7 +7,6 @@ import { receiveCertificate } from '../middleware/certificate-upload';
 
 const router = Router();
 
-const staff = [authenticate, authorizeRoles('ENTERPRISE','OJT_COORD','ADMIN')];
-router.get('/internships/:id/certificate', ...staff, getInternshipsIdCertificate);
-router.put('/internships/:id/certificate', ...staff, receiveCertificate, putInternshipsIdCertificate);
+router.get('/internships/:id/certificate', authenticate, authorizeRoles('ENTERPRISE','OJT_COORD','ADMIN'), getInternshipsIdCertificate);
+router.put('/internships/:id/certificate', authenticate, authorizeRoles('OJT_COORD'), receiveCertificate, putInternshipsIdCertificate);
 export default router;

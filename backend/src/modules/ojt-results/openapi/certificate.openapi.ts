@@ -10,7 +10,7 @@ export function describeOjtCertificates(spec: Record<string, any>) {
   const pathId = [{in:'path',name:'id',required:true,schema:id}];
   spec.paths['/api/internships/{id}/certificate'] = {
     get:{...base,summary:'DN/QHDN xem chứng chỉ của phân công thực tập',parameters:pathId,responses:{...base.responses,200:response({...certificate,nullable:true})}},
-    put:{...base,summary:'DN/QHDN tải lên hoặc thay chứng chỉ hoàn thành OJT',description:'id là AssignmentID. DN chỉ thao tác với sinh viên thuộc DN. Mỗi phân công lưu một chứng chỉ hiện tại; tải lại cùng file không tạo bản mới. Sinh viên chỉ thấy sau khi QHDN công bố kết quả.',parameters:pathId,
+    put:{...base,summary:'QHDN tải lên hoặc thay chứng chỉ hoàn thành OJT',description:'Chỉ vai trò OJT_COORD được tải lên. id là AssignmentID. Mỗi phân công lưu một chứng chỉ hiện tại; tải lại cùng file không tạo bản mới. Sinh viên chỉ thấy sau khi QHDN công bố kết quả.',parameters:pathId,
       requestBody:{required:true,content:{'multipart/form-data':{schema:{type:'object',additionalProperties:false,required:['certificate'],properties:{certificate:{type:'string',format:'binary',description:'PDF, JPG hoặc PNG, tối đa 10 MB'}}}}}},
       responses:{...base.responses,200:response(certificate),400:{description:'File không hợp lệ'},413:{description:'Quá 10 MB'}}},
   };
