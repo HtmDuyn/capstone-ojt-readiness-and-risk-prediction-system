@@ -9,7 +9,7 @@ import type { CurriculumDetail, CurriculumSummary, Major } from '@/types/educati
 import { BookOpen, GraduationCap, Layers3, LibraryBig, ListChecks } from 'lucide-react';
 import React from "react";
 import { useEducationCacheRefresh } from '@/hooks/education/useEducationCacheRefresh';
-import { curriculumEntryKindLabel, groupCurriculumCombos } from '@/utils/education/curriculumDisplay';
+import { curriculumEntryKindLabel, curriculumPrerequisiteText, groupCurriculumCombos } from '@/utils/education/curriculumDisplay';
 const EducationCurriculumPlan: React.FC = () => {
   const [majors, setMajors] = React.useState<Major[]>([]),
     [programs, setPrograms] = React.useState<CurriculumSummary[]>([]),
@@ -249,7 +249,7 @@ const EducationCurriculumPlan: React.FC = () => {
                           <td className={`${educationTableCellClass} text-center tabular-nums text-slate-700`}>{course.semester}</td>
                           <td className={`${educationTableCellClass} text-center tabular-nums text-slate-700`}>{course.credits ?? '—'}</td>
                           <td className={`${educationTableCellClass} break-words text-xs text-slate-600`}>{label}</td>
-                          <td className={`${educationTableCellClass} break-words text-slate-600`}>{prerequisiteByCourse.get(course.courseId) || course.prerequisiteText || '—'}</td>
+                          <td className={`${educationTableCellClass} break-words text-slate-600`}>{curriculumPrerequisiteText(prerequisiteByCourse.get(course.courseId)) || curriculumPrerequisiteText(course.prerequisiteText)}</td>
                         </tr>
                       ))}
                     </React.Fragment>;
@@ -294,7 +294,7 @@ const EducationCurriculumPlan: React.FC = () => {
                           <td className={`${educationTableCellClass} break-words text-slate-700`}>{c.name}</td>
                           <td className={`${educationTableCellClass} text-center tabular-nums text-slate-700`}>{c.semester}</td>
                           <td className={`${educationTableCellClass} text-center tabular-nums text-slate-700`}>{c.credits ?? "—"}</td>
-                          <td className={`${educationTableCellClass} whitespace-pre-line break-words text-slate-600`}>{c.prerequisiteText || "—"}</td>
+                          <td className={`${educationTableCellClass} whitespace-pre-line break-words text-slate-600`}>{curriculumPrerequisiteText(c.prerequisiteText)}</td>
                         </tr>
                       ))}
                     </tbody>

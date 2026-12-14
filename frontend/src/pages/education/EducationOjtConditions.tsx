@@ -59,7 +59,7 @@ const EducationOjtConditions: React.FC = () => {
   ] as const;
   const visibleOtherStatuses = otherStatuses.filter(([, count]) => count > 0);
   const assessedCount = statusCounts.ELIGIBLE + statusCounts.NOT_ELIGIBLE + statusCounts.REVIEW_REQUIRED;
-  return <div className="space-y-5">
+  return <div className="min-w-0 max-w-full space-y-5">
     <PageBanner variant="education" title="Xét điều kiện đi OJT" description="Đối chiếu tín chỉ tích lũy với ngưỡng được cấu hình riêng cho từng khung chương trình." badge="Phòng Đào tạo" />
 
     <section className={educationPanelClass}>
@@ -76,12 +76,12 @@ const EducationOjtConditions: React.FC = () => {
       </div>}
     </section>
 
-    <section className="grid gap-4 sm:grid-cols-6 2xl:grid-cols-5">
-      <div className="min-w-0 sm:col-span-3 2xl:col-span-1"><EducationStatCard label="Tổng sinh viên" value={loading || !sourceLoaded.students ? '—' : targets.length} icon={<Users size={21}/>} tone="slate" /></div>
-      <div className="min-w-0 sm:col-span-3 2xl:col-span-1"><EducationStatCard label="Sinh viên đã xét" value={loading || !sourceLoaded.students || !sourceLoaded.results ? '—' : assessedCount} icon={<CheckCircle2 size={21}/>} tone="blue" /></div>
-      <div className="min-w-0 sm:col-span-2 2xl:col-span-1"><EducationStatCard label="Đủ điều kiện" value={loading || !sourceLoaded.students || !sourceLoaded.results ? '—' : statusCounts.ELIGIBLE} icon={<CircleCheck size={21}/>} tone="emerald" /></div>
-      <div className="min-w-0 sm:col-span-2 2xl:col-span-1"><EducationStatCard label="Chưa đủ điều kiện" value={loading || !sourceLoaded.students || !sourceLoaded.results ? '—' : statusCounts.NOT_ELIGIBLE} icon={<CircleX size={21}/>} tone="rose" /></div>
-      <div className="min-w-0 sm:col-span-2 2xl:col-span-1"><EducationStatCard label="Chưa xét" value={loading || !sourceLoaded.students || !sourceLoaded.results ? '—' : statusCounts.PENDING} icon={<Clock3 size={21}/>} tone="amber" /></div>
+    <section className="grid min-w-0 gap-4 sm:grid-cols-2 2xl:grid-cols-5">
+      <div className="min-w-0"><EducationStatCard label="Tổng sinh viên" value={loading || !sourceLoaded.students ? '—' : targets.length} icon={<Users size={21}/>} tone="slate" /></div>
+      <div className="min-w-0"><EducationStatCard label="Sinh viên đã xét" value={loading || !sourceLoaded.students || !sourceLoaded.results ? '—' : assessedCount} icon={<CheckCircle2 size={21}/>} tone="blue" /></div>
+      <div className="min-w-0"><EducationStatCard label="Đủ điều kiện" value={loading || !sourceLoaded.students || !sourceLoaded.results ? '—' : statusCounts.ELIGIBLE} icon={<CircleCheck size={21}/>} tone="emerald" /></div>
+      <div className="min-w-0"><EducationStatCard label="Chưa đủ điều kiện" value={loading || !sourceLoaded.students || !sourceLoaded.results ? '—' : statusCounts.NOT_ELIGIBLE} icon={<CircleX size={21}/>} tone="rose" /></div>
+      <div className="min-w-0"><EducationStatCard label="Chưa xét" value={loading || !sourceLoaded.students || !sourceLoaded.results ? '—' : statusCounts.PENDING} icon={<Clock3 size={21}/>} tone="amber" /></div>
     </section>
     {!loading && visibleOtherStatuses.length > 0 && <EducationNotice tone="warning" role="status" title="Trạng thái cần lưu ý">{visibleOtherStatuses.map(([label, count]) => `${label} ${count}`).join(' · ')}.</EducationNotice>}
     <section className={educationPanelClass}>
@@ -89,7 +89,7 @@ const EducationOjtConditions: React.FC = () => {
         <div className="flex min-w-0 items-start gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-orange-50 text-orange-600"><Users size={20} aria-hidden="true"/></span><div><h2 className="text-base font-bold text-slate-900">Danh sách sinh viên</h2><p className="mt-1 text-xs text-slate-500">Tra cứu kết quả theo hồ sơ học vụ và ngưỡng tín chỉ từng khung.</p></div></div><span className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold tabular-nums text-slate-600">{sourceLoaded.students ? `${visible.length} kết quả` : 'Đang tải…'}</span>
       </div>
       <div className={educationPanelBodyClass}><div className={`${educationFilterClass} space-y-4`}>
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(140px,180px)_minmax(180px,210px)]"><label className="grid min-w-0 gap-2 text-xs font-semibold text-slate-600 sm:col-span-2 xl:col-span-1">Tìm sinh viên
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]"><label className="grid min-w-0 gap-2 text-xs font-semibold text-slate-600 sm:col-span-2 xl:col-span-1">Tìm sinh viên
           <span className="relative block"><Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true"/><input aria-label="Tìm sinh viên" value={search} onChange={e => setSearch(e.target.value)} placeholder="Mã sinh viên hoặc họ tên" className={`${educationInputClass} pl-10 pr-11 font-normal`}/>{search && <button type="button" onClick={() => setSearch('')} aria-label="Xóa nội dung tìm kiếm" className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-r-xl text-slate-400 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500"><X size={16}/></button>}</span>
         </label><label className="grid min-w-0 gap-2 text-xs font-semibold text-slate-600">Khóa
           <select aria-label="Lọc theo khóa" disabled={!sourceLoaded.students} value={cohortFilter} onChange={event => setCohortFilter(event.target.value)} className={educationInputClass}><option value="ALL">Tất cả khóa</option>{[...new Set(targets.map(target => target.student.cohort?.code).filter((code): code is string => Boolean(code)))].sort((a, b) => a.localeCompare(b, 'vi')).map(code => <option key={code} value={code}>{code}</option>)}</select>
@@ -98,9 +98,9 @@ const EducationOjtConditions: React.FC = () => {
         </label></div>
         {(search || filter !== 'ALL' || cohortFilter !== 'ALL') && <div className="flex flex-wrap items-center justify-between gap-2"><p className="min-w-0 max-w-full break-words text-xs text-slate-500">Đang lọc {search && <>theo “{search}”</>}{(search && (filter !== 'ALL' || cohortFilter !== 'ALL')) && ' · '}{cohortFilter !== 'ALL' && `Khóa ${cohortFilter}`}{cohortFilter !== 'ALL' && filter !== 'ALL' && ' · '}{filter !== 'ALL' && ojtDisplayStatusLabels[filter as keyof typeof ojtDisplayStatusLabels]}</p><button type="button" onClick={() => { setSearch(''); setFilter('ALL'); setCohortFilter('ALL'); }} className={`${educationSecondaryButtonClass} w-full sm:w-auto`}><FilterX size={14}/>Xóa bộ lọc</button></div>}
       </div></div>
-      {visible.length > 0 && <div role="region" className={educationTableScrollClass} tabIndex={0} aria-label="Bảng kết quả xét điều kiện OJT"><table className={`${educationTableClass} min-w-[1160px]`}><thead className={`${educationTableHeadClass} sticky top-0`}><tr><th scope="col" className={`${educationTableHeaderCellClass} w-14 text-center`}>STT</th>{([
+      {visible.length > 0 && <div role="region" className={educationTableScrollClass} tabIndex={0} aria-label="Bảng kết quả xét điều kiện OJT"><table className={`${educationTableClass} min-w-[1360px] table-fixed`}><colgroup><col className="w-16"/><col className="w-36"/><col className="w-48"/><col className="w-20"/><col className="w-64"/><col className="w-28"/><col className="w-40"/><col/><col className="w-24"/></colgroup><thead className={`${educationTableHeadClass} sticky top-0`}><tr><th scope="col" className={`${educationTableHeaderCellClass} whitespace-nowrap text-center`}>STT</th>{([
         ['Mã số sinh viên', 'studentCode'], ['Họ và tên', 'fullName'], ['Khóa', 'cohort'], ['Chương trình', 'program'], ['Tín chỉ xét', 'credits'], ['Kết quả', 'status'], ['Lý do', 'reason'],
-      ] as const).map(([label, key]) => <th key={key} scope="col" aria-sort={sortKey === key ? sortDirection === 'asc' ? 'ascending' : 'descending' : 'none'} className={`${educationTableHeaderCellClass} ${key === 'cohort' || key === 'studentCode' ? 'w-36' : key === 'fullName' ? 'min-w-40' : ''}`}><button type="button" onClick={() => sortBy(key)} className={educationTableSortClass}>{label}{sortKey === key ? sortDirection === 'asc' ? <ArrowUp size={13} aria-hidden="true" /> : <ArrowDown size={13} aria-hidden="true" /> : <ArrowUpDown size={13} className="text-slate-400" aria-hidden="true" />}</button></th>)}<th scope="col" className={`${educationTableHeaderCellClass} text-center`}>Chi tiết</th></tr></thead><tbody>{sortedVisible.slice(pageStart, pageEnd).map((t, index) => {
+      ] as const).map(([label, key]) => <th key={key} scope="col" aria-sort={sortKey === key ? sortDirection === 'asc' ? 'ascending' : 'descending' : 'none'} className={`${educationTableHeaderCellClass} ${key === 'reason' ? '' : 'whitespace-nowrap'}`}><button type="button" onClick={() => sortBy(key)} className={educationTableSortClass}>{label}{sortKey === key ? sortDirection === 'asc' ? <ArrowUp size={13} aria-hidden="true" /> : <ArrowDown size={13} aria-hidden="true" /> : <ArrowUpDown size={13} className="text-slate-400" aria-hidden="true" />}</button></th>)}<th scope="col" className={`${educationTableHeaderCellClass} whitespace-nowrap text-center`}>Chi tiết</th></tr></thead><tbody>{sortedVisible.slice(pageStart, pageEnd).map((t, index) => {
         const r = results[t.student.id];
         const currentCredits = r?.earnedCredits ?? academicCredits[t.student.id];
         const requiredCredits = t.student.program?.eligibilityCredits ?? r?.rule?.minCredits;
@@ -108,14 +108,14 @@ const EducationOjtConditions: React.FC = () => {
         const displayStatus = statusByStudent[t.student.id];
         const statusLabel = ojtDisplayStatusLabels[displayStatus];
         return <tr key={t.student.id} className={`${educationTableRowClass} ${nearCreditThreshold ? '!bg-amber-50/60 focus-within:!bg-amber-50' : ''}`}>
-          <td className={`${educationTableCellClass} text-center text-xs tabular-nums text-slate-400`}>{String(pageStart + index + 1).padStart(2, '0')}</td>
+          <td className={`${educationTableCellClass} whitespace-nowrap text-center text-xs tabular-nums text-slate-400`}>{String(pageStart + index + 1).padStart(2, '0')}</td>
           <td className={`${educationTableCellClass} whitespace-nowrap font-semibold text-slate-700`}>{t.student.studentCode}</td>
-          <td className={`${educationTableCellClass} min-w-40 break-words font-medium text-slate-800`}>{t.student.fullName}</td>
-          <td className={`${educationTableCellClass} w-36 break-words`}><span className={educationTableCodeClass}>{t.student.cohort?.code ?? '—'}</span></td>
-          <td className={educationTableCellClass}><span className={educationTableCodeClass}>{t.student.program?.code ?? '—'}</span></td>
+          <td className={`${educationTableCellClass} break-words font-medium text-slate-800`}>{t.student.fullName}</td>
+          <td className={`${educationTableCellClass} whitespace-nowrap`}><span className={educationTableCodeClass}>{t.student.cohort?.code ?? '—'}</span></td>
+          <td className={`${educationTableCellClass} whitespace-nowrap`}><span className={`${educationTableCodeClass} whitespace-nowrap`}>{t.student.program?.code ?? '—'}</span></td>
           <td className={`${educationTableCellClass} whitespace-nowrap tabular-nums`} title={nearCreditThreshold ? 'Còn thiếu từ 1 đến 3 tín chỉ so với ngưỡng' : undefined}><span className={`font-bold ${nearCreditThreshold ? 'text-amber-800' : 'text-slate-800'}`}>{currentCredits ?? '—'}</span>{requiredCredits != null && <span className={`mt-0.5 block text-xs ${nearCreditThreshold ? 'font-semibold text-amber-700' : 'text-slate-500'}`}>/ {requiredCredits} tín chỉ</span>}</td>
           <td className={educationTableCellClass}><span className={`inline-flex whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-semibold ${sourceLoaded.results && displayStatus === 'ELIGIBLE' ? 'border-emerald-100 bg-emerald-50 text-emerald-700' : sourceLoaded.results && displayStatus === 'NOT_ELIGIBLE' ? 'border-rose-100 bg-rose-50 text-rose-700' : sourceLoaded.results && displayStatus === 'ERROR' ? 'border-red-100 bg-red-50 text-red-700' : 'border-slate-200 bg-slate-100 text-slate-600'}`}>{sourceLoaded.results ? statusLabel : 'Chưa tải kết quả'}</span></td>
-          <td className={`${educationTableCellClass} min-w-48 max-w-sm whitespace-normal break-words text-xs text-slate-600`}>{sourceLoaded.results ? educationOjtReason(r, failures[t.student.id], t.reason) : 'Chưa tải được kết quả xét.'}{savedResults[t.student.id] && <span className="mt-1 block text-xs font-medium text-emerald-700">Đã lưu kết quả</span>}</td>
+          <td className={`${educationTableCellClass} whitespace-normal break-words text-xs text-slate-600`}>{sourceLoaded.results ? educationOjtReason(r, failures[t.student.id], t.reason) : 'Chưa tải được kết quả xét.'}{savedResults[t.student.id] && <span className="mt-1 block text-xs font-medium text-emerald-700">Đã lưu kết quả</span>}</td>
           <td className={`${educationTableCellClass} text-center`}><button type="button" title="Xem chi tiết" aria-label={`Xem chi tiết ${t.student.studentCode}`} onClick={() => setDetailStudentId(t.student.id)} className={educationTableActionClass}><Eye size={18} aria-hidden="true" /></button></td>
         </tr>;
       })}</tbody></table></div>}
