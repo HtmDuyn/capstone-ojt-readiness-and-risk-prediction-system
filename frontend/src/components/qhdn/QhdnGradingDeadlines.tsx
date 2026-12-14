@@ -172,7 +172,8 @@ export function QhdnGradingDeadlines({ semesterId, semesterName, loadingSemester
     && (dialog?.kind !== 'extend' || !currentDeadline || proposedDeadline > currentDeadline);
 
   function openDialog(next: Dialog) {
-    setEndDraft(momentDraft(next.kind === 'semester' ? semesterDeadline : undefined, '23:59'));
+    const initialDeadline = next.kind === 'semester' ? semesterDeadline ?? maxDate : undefined;
+    setEndDraft(momentDraft(initialDeadline, '23:59'));
     setFormError('');
     setDialog(next);
   }
