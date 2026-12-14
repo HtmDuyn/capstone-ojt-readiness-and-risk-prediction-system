@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { CalendarClock, Clock3, Download, Settings2 } from 'lucide-react';
 import { useQhdnCacheRefresh } from '@/hooks/qhdn/useQhdnCacheRefresh';
-import { extendQhdnGradingWindow, getQhdnGradingWindow, getQhdnInternshipReport, saveQhdnGradingWindow,
+import { extendQhdnGradingWindow, getQhdnGradingOverview, saveQhdnGradingWindow,
   type QhdnGradingWindow, type QhdnInternshipReportRow } from '@/services/qhdnService';
 import { displayTaskTime, vietnamTaskMinute } from '@/utils/shared/taskTime';
 import { formatScheduleTimeInput, parseScheduleDate } from '@/utils/qhdn/qhdnRecruitmentSchedule';
@@ -127,10 +127,10 @@ export function QhdnGradingDeadlines({ semesterId, semesterName, loadingSemester
     const controller = new AbortController();
     setLoading(true);
     setReportError('');
-    void Promise.all([getQhdnInternshipReport(Number(semesterId), controller.signal), getQhdnGradingWindow(semesterId, controller.signal)])
-      .then(([items, window]) => {
+    void getQhdnGradingOverview(semesterId, controller.signal)
+      .then(({ companies, window }) => {
         if (controller.signal.aborted) return;
-        setRows(items.filter(row => row.assignedStudents > 0));
+        setRows(companies);
         setDeadlines(window);
       })
       .catch(error => {

@@ -1,4 +1,5 @@
 import type { PoolClient } from 'pg';
+import { query } from '../../../config/database';
 import { readTransaction } from '../../../database/read-transaction';
 import { writeTransaction } from '../../../database/write-transaction';
 import type { Actor } from '../../../shared/actor.types';
@@ -8,6 +9,7 @@ import { academicPeriodStatusSql } from '../../academic/calendar/period-status';
 import { ensureOjtSemesterForPeriod } from '../../academic/calendar/ojt-semester-link';
 import { timestamp } from '../../combo-registration/combo.validation';
 import { staff } from '../../ojt-catalog/staff.policy';
+import { gradingProgressSql } from '../../qhdn/reports/report.repository';
 import { audit } from '../../system/audit.repository';
 import { gradingCloseSql } from './grading-deadline.sql';
 
@@ -31,19 +33,18 @@ async function semester(c: PoolClient, id: number) {
   return row;
 }
 
+const windowConfigFields = `${gradingCloseSql('w."ClosesAt"', 'term."EndDate"')} AS "closesAt",
+      COALESCE((SELECT jsonb_object_agg(x."EnterpriseID",${gradingCloseSql('x."ClosesAt"', 'term."EndDate"')})
+        FROM "OJTGradingExtensions" x WHERE x."OJTSemesterID"=w."OJTSemesterID"),'{}'::jsonb) AS extensions`;
+
 async function windowConfig(c: PoolClient, id: number) {
   const { rows: [row] } = await c.query(`
-    SELECT ${gradingCloseSql('w."ClosesAt"', 'term."EndDate"')} AS "closesAt",
-      COALESCE((SELECT jsonb_object_agg(x."EnterpriseID",${gradingCloseSql('x."ClosesAt"', 'term."EndDate"')})
-        FROM "OJTGradingExtensions" x WHERE x."OJTSemesterID"=w."OJTSemesterID"),'{}'::jsonb) AS extensions
+    SELECT ${windowConfigFields}
     FROM "OJTGradingWindows" w JOIN "OJTSemesters" term USING ("OJTSemesterID") WHERE w."OJTSemesterID"=$1`, [id]);
   return row ?? { closesAt: null, extensions: {} };
 }
 
-async function canConfigure(c: PoolClient, id: number, status: string) {
-  if (status === 'ACTIVE') return true;
-  if (status === 'ARCHIVED') return false;
-  const { rows } = await c.query(`
+const activeCoordinationSql = `
     SELECT 1 ${assignmentScope}
     AND EXISTS (SELECT 1 FROM "OJTSemesters" source JOIN "AcademicPeriods" period USING ("AcademicPeriodID")
       WHERE source."OJTSemesterID"=r."OJTSemesterID" AND (${academicPeriodStatusSql('period')})='ACTIVE')
@@ -55,16 +56,65 @@ async function canConfigure(c: PoolClient, id: number, status: string) {
     SELECT 1 FROM "OJTRegistrationWindows" intake JOIN "AcademicPeriods" period USING ("AcademicPeriodID")
     WHERE intake."OfficialOJTSemesterID"=$1 AND intake."Status"='OPEN'
       AND (${academicPeriodStatusSql('period')})='ACTIVE'
-    LIMIT 1`, [id]);
-  return !!rows.length;
+  `;
+
+async function canConfigure(c: PoolClient, id: number, status: string) {
+  if (status === 'ACTIVE') return true;
+  if (status === 'ARCHIVED') return false;
+  const { rows: [row] } = await c.query<{ allowed: boolean }>(
+    `SELECT EXISTS (${activeCoordinationSql}) AS allowed`, [id],
+  );
+  return row.allowed;
+}
+
+export async function gradingTargets(actor: Actor) {
+  staff(actor);
+  return (await query<{ periodId: number; semesterId: number }>(`
+    WITH active_periods AS (
+      SELECT p."AcademicPeriodID", p."StartDate", p."EndDate", term."OJTSemesterID"
+      FROM "AcademicPeriods" p LEFT JOIN "OJTSemesters" term USING ("AcademicPeriodID")
+      WHERE p."Kind"='SEMESTER' AND (${academicPeriodStatusSql('p')})='ACTIVE'
+    )
+    SELECT p."AcademicPeriodID" AS "periodId", round."OfficialOJTSemesterID" AS "semesterId"
+    FROM active_periods p JOIN "RecruitmentWindows" round
+      ON (round."StartsAt" AT TIME ZONE 'Asia/Ho_Chi_Minh')::date BETWEEN p."StartDate" AND p."EndDate"
+    WHERE round."Status"='OPEN' AND round."OfficialOJTSemesterID" IS NOT NULL
+    UNION
+    SELECT p."AcademicPeriodID", COALESCE(round."OfficialOJTSemesterID", intake."OfficialOJTSemesterID")
+    FROM active_periods p JOIN "OJTRegistrationWindows" intake USING ("OJTSemesterID")
+    LEFT JOIN "RecruitmentWindows" round ON round."WindowID"=intake."RecruitmentRoundID"
+    WHERE intake."Status"='OPEN'
+      AND COALESCE(round."OfficialOJTSemesterID", intake."OfficialOJTSemesterID") IS NOT NULL
+  `)).rows;
+}
+
+async function readGradingWindow(c: PoolClient, id: number) {
+  const term = await semester(c, id);
+  return { ...await windowConfig(c, id), canConfigure: await canConfigure(c, id, term.status) };
 }
 
 export async function gradingWindow(id: number, actor: Actor) {
   staff(actor);
-  return readTransaction(async c => {
-    const term = await semester(c, id);
-    return { ...await windowConfig(c, id), canConfigure: await canConfigure(c, id, term.status) };
-  });
+  return readTransaction(c => readGradingWindow(c, id));
+}
+
+export async function gradingOverview(id: number, actor: Actor) {
+  staff(actor);
+  const { rows: [row] } = await query(`
+    SELECT ${windowConfigFields},
+      CASE (${academicPeriodStatusSql('period')})
+        WHEN 'ACTIVE' THEN true
+        WHEN 'ARCHIVED' THEN false
+        ELSE EXISTS (${activeCoordinationSql})
+      END AS "canConfigure",
+      (SELECT COALESCE(jsonb_agg(progress ORDER BY progress."companyId"), '[]'::jsonb)
+        FROM (${gradingProgressSql}) progress) AS companies
+    FROM "OJTSemesters" term JOIN "AcademicPeriods" period USING ("AcademicPeriodID")
+    LEFT JOIN "OJTGradingWindows" w ON w."OJTSemesterID"=term."OJTSemesterID"
+    WHERE term."OJTSemesterID"=$1 AND period."Kind"='SEMESTER'`, [id, null]);
+  if (!row) throw invalid('Không tìm thấy kỳ OJT chính thức.', 404, 'OJT_SEMESTER_NOT_FOUND');
+  const { companies, ...window } = row;
+  return { window, companies };
 }
 
 export async function saveGradingWindow(id: number, body: unknown, actor: Actor) {

@@ -69,6 +69,12 @@ export function describeOfficialResults(spec:Record<string,any>) {
     responses: { 200: { description: 'Success' }, 401: { description: 'Authentication required' },
       403: { description: 'Role not permitted' }, 409: { description: 'Grading window or assignment conflict' } },
   });
+  spec.paths['/api/qhdn/grading-deadlines/targets'] = {
+    get: operation('Xem kỳ OJT chính thức của các đợt đang mở', []),
+  };
+  spec.paths['/api/qhdn/grading-deadlines/{id}/overview'] = {
+    get: operation('Xem hạn và tiến độ chấm điểm theo kỳ OJT', [pathId]),
+  };
   spec.paths['/api/qhdn/grading-deadlines/{id}'] = {
     get: operation('Xem hạn chấm điểm theo kỳ OJT', [pathId]),
     put: operation('Thiết lập hạn chấm điểm theo kỳ OJT', [pathId], { closesAt: moment }),

@@ -123,6 +123,10 @@ export const findReportSemester = (c:PoolClient, params:any[]) =>
 export const findReportCompany = (c:PoolClient, params:any[]) =>
   c.query('SELECT 1 FROM "Enterprises" WHERE "EnterpriseID"=$1', params);
 
+export const gradingProgressSql = `
+  SELECT "companyId", "companyName", "assignedStudents", "totalResults", "publishedResults"
+  FROM (${internshipSql}) progress WHERE "assignedStudents">0`;
+
 export const findReportPage = (c:PoolClient, type:ReportType, params:any[]) =>
   c.query(`WITH report_data AS MATERIALIZED (${reportSql[type]}), report_page AS (
     SELECT * FROM report_data ORDER BY "ojtSemesterId","companyId" LIMIT $3 OFFSET $4

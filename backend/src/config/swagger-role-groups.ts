@@ -98,6 +98,8 @@ const accessGroups: { roles: RoleCode[]; operations: string[] }[] = [
   ] },
   { roles: ["ADMIN","OJT_COORD"], operations: [
     "POST /api/ojt-results/publish",
+    "GET /api/qhdn/grading-deadlines/targets",
+    "GET /api/qhdn/grading-deadlines/{id}/overview",
     "GET /api/qhdn/grading-deadlines/{id}",
     "PUT /api/qhdn/grading-deadlines/{id}",
     "PUT /api/qhdn/grading-deadlines/{id}/companies/{companyId}",

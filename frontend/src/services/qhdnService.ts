@@ -178,16 +178,6 @@ export const listRegistrationWindows = async (
   return qhdnRead(qhdnReadKey('/ojt-registration-windows',params),async requestSignal=>(await API.get<ListRegistrationWindowsResponse>("/ojt-registration-windows",{params,signal:requestSignal})).data,signal);
 };
 
-export const listRecruitmentRoundTargets = (openingAcademicPeriodId: number, signal: AbortSignal) => {
-  const params = { openingAcademicPeriodId };
-  return qhdnRead(qhdnReadKey('/recruitment/windows', params), async requestSignal => {
-    const { data } = await API.get<{ data: { items: { status: string; officialOjtSemesterId?: number | null }[] } }>(
-      '/recruitment/windows', { params, signal: requestSignal },
-    );
-    return data.data.items;
-  }, signal);
-};
-
 /**
  * POST /api/ojt-registration-windows
  * Tạo mới đợt đăng ký OJT (ở trạng thái DRAFT) với phạm vi danh sách sinh viên đủ điều kiện.
@@ -391,8 +381,18 @@ export interface QhdnGradingAssignment {
 
 const gradingPath = (semesterId: string) => `/qhdn/grading-deadlines/${semesterId}`;
 
-export async function getQhdnGradingWindow(semesterId: string, signal: AbortSignal) {
-  return (await API.get<{ data: QhdnGradingWindow }>(gradingPath(semesterId), { signal })).data.data;
+export async function getQhdnGradingTargets(signal: AbortSignal) {
+  const { data } = await API.get<{ data: { periodId: number; semesterId: number }[] }>(
+    '/qhdn/grading-deadlines/targets', { signal },
+  );
+  return data.data;
+}
+
+export async function getQhdnGradingOverview(semesterId: string, signal: AbortSignal) {
+  const { data } = await API.get<{ data: { window: QhdnGradingWindow; companies: QhdnInternshipReportRow[] } }>(
+    `${gradingPath(semesterId)}/overview`, { signal },
+  );
+  return data.data;
 }
 
 export async function saveQhdnGradingWindow(semesterId: string, closesAt: string) {
@@ -414,16 +414,6 @@ export async function getQhdnGradingAssignments(semesterId: string, companyId: n
 export async function changeQhdnOfficialSemester(assignmentId: number, academicPeriodId: number, reason: string) {
   await API.put(`/qhdn/grading-assignments/${assignmentId}/semester`, { academicPeriodId, reason });
 }
-
-export const getQhdnInternshipReport = (ojtSemesterId: number, signal: AbortSignal) => {
-  const params = { ojtSemesterId, type: 'internships', format: 'json' };
-  return qhdnRead(qhdnReadKey('/qhdn/reports/export', params), async requestSignal => {
-    const response = await API.get<{ data: { items: QhdnInternshipReportRow[] } }>(
-      '/qhdn/reports/export', { params, signal: requestSignal },
-    );
-    return response.data.data.items;
-  }, signal);
-};
 
 export const previewEnterpriseImport = async (
   payload: EnterpriseImportPayload,
