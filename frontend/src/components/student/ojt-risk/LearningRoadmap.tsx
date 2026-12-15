@@ -108,7 +108,7 @@ export function LearningRoadmap({ roadmap, embedded = false, timeline = false, a
             {requirement?.excludedFromOjtCredits === true && <p className="my-1 text-xs text-slate-500">Không tính vào tín chỉ xét OJT</p>}
             {timeline && <p className="mt-1 text-sm leading-6 text-slate-600">{course.explanation}</p>}
             <PrerequisiteDetails course={course} />
-            {course.feasibility&&<p className="mt-1 text-xs text-slate-500">{course.feasibility==='CONDITIONAL'?`Có thể học bù sớm nhất vào kỳ ${course.earliestSemester}. Hãy kiểm tra lịch mở lớp, số tín chỉ được đăng ký và ngày có điểm.`:'Theo lịch hiện tại, chưa tìm được cách học môn này kịp đợt xét OJT.'}</p>}
+            {course.feasibility === 'NOT_SCHEDULED_BEFORE_DEADLINE' && <p className="mt-1 text-xs text-slate-500">Theo lịch hiện tại, chưa tìm được cách học môn này kịp đợt xét OJT.</p>}
             {(course.canPlan || !!course.dependentCourses?.length) && <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs leading-6">
               {course.canPlan && <span className="inline-flex items-center gap-1.5 text-emerald-700">
                 <CheckCircle2 size={12} aria-hidden="true" /> Có thể lên kế hoạch học

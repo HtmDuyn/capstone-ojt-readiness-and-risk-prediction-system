@@ -123,9 +123,34 @@ export const findReportSemester = (c:PoolClient, params:any[]) =>
 export const findReportCompany = (c:PoolClient, params:any[]) =>
   c.query('SELECT 1 FROM "Enterprises" WHERE "EnterpriseID"=$1', params);
 
+// Older recruitment rounds without an official term belong to the next regular semester.
 export const gradingProgressSql = `
-  SELECT "companyId", "companyName", "assignedStudents", "totalResults", "publishedResults"
-  FROM (${internshipSql}) progress WHERE "assignedStudents">0`;
+  WITH assigned_progress AS (
+    SELECT * FROM (${internshipSql}) progress WHERE "assignedStudents">0
+  ), previous_recruiting_period AS (
+    SELECT source."AcademicPeriodID"
+    FROM "OJTSemesters" target JOIN "AcademicPeriods" official USING ("AcademicPeriodID")
+    JOIN "AcademicPeriods" source ON source."Kind"='SEMESTER' AND source."EndDate"<official."StartDate"
+    WHERE target."OJTSemesterID"=$1
+    ORDER BY source."EndDate" DESC,source."AcademicPeriodID" DESC LIMIT 1
+  ), company_ids AS (
+    SELECT "companyId" FROM assigned_progress
+    UNION
+    SELECT post."EnterpriseID" FROM "RecruitmentPosts" post
+    JOIN "Enterprises" company ON company."EnterpriseID"=post."EnterpriseID" AND company."DeletedAt" IS NULL
+    JOIN "OJTSemesters" source_term ON source_term."OJTSemesterID"=post."OJTSemesterID"
+    LEFT JOIN "RecruitmentWindows" round ON round."WindowID"=post."WindowID"
+    WHERE post."PublishedAt" IS NOT NULL AND post."Status" IN ('PUBLISHED','CLOSED','ARCHIVED')
+      AND ($2::int IS NULL OR post."EnterpriseID"=$2)
+      AND (round."OfficialOJTSemesterID"=$1 OR (round."OfficialOJTSemesterID" IS NULL
+        AND COALESCE(round."AcademicPeriodID",source_term."AcademicPeriodID")=(SELECT "AcademicPeriodID" FROM previous_recruiting_period)))
+  )
+  SELECT ids."companyId", company."Name" AS "companyName",
+    COALESCE(progress."assignedStudents",0) AS "assignedStudents",
+    COALESCE(progress."totalResults",0) AS "totalResults",
+    COALESCE(progress."publishedResults",0) AS "publishedResults"
+  FROM company_ids ids JOIN "Enterprises" company ON company."EnterpriseID"=ids."companyId"
+  LEFT JOIN assigned_progress progress USING ("companyId")`;
 
 export const findReportPage = (c:PoolClient, type:ReportType, params:any[]) =>
   c.query(`WITH report_data AS MATERIALIZED (${reportSql[type]}), report_page AS (

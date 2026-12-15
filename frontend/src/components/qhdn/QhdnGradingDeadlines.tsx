@@ -99,14 +99,12 @@ function Stat({ label, value }: { label: string; value?: number }) {
   </div>;
 }
 
-export function QhdnGradingDeadlines({ semesterId, semesterName, loadingSemester, transferPeriods, onTransfer, now,
+export function QhdnGradingDeadlines({ semesterId, semesterName, loadingSemester, now,
   semesterEndDate }: {
   semesterId: string;
   semesterName?: string;
   semesterEndDate?: string;
   loadingSemester: boolean;
-  transferPeriods: { id: number; name: string; ojtSemesterId: number | null }[];
-  onTransfer: () => void;
   now: string;
 }) {
   const [deadlines, setDeadlines] = useState<QhdnGradingWindow | null>(null);
@@ -150,6 +148,7 @@ export function QhdnGradingDeadlines({ semesterId, semesterName, loadingSemester
     return extension && (!semesterDeadline || extension > semesterDeadline) ? extension : semesterDeadline;
   };
   const companyStatus = (row: QhdnInternshipReportRow) => {
+    if (!row.assignedStudents) return { label: 'Chưa có sinh viên', tone: 'neutral' } as const;
     if (!remaining(row)) return { label: 'Hoàn thành', tone: 'success' } as const;
     const deadline = effectiveDeadline(row);
     if (deadline && deadline < now) return { label: 'Quá hạn', tone: 'danger' } as const;
@@ -165,8 +164,8 @@ export function QhdnGradingDeadlines({ semesterId, semesterName, loadingSemester
   const selectedCompany = dialog && dialog.kind !== 'semester' ? dialog.company : undefined;
   const currentDeadline = selectedCompany ? effectiveDeadline(selectedCompany) : semesterDeadline;
   const currentStatus = selectedCompany ? companyStatus(selectedCompany) : semesterStatus;
-  const companyProgress = selectedCompany
-    ? Math.round((1 - remaining(selectedCompany) / selectedCompany.assignedStudents) * 100) : 0;
+  const companyProgress = selectedCompany?.assignedStudents
+    ? Math.round((1 - remaining(selectedCompany) / selectedCompany.assignedStudents) * 100) : null;
   const proposedDeadline = parseMoment(endDraft);
   const preview = proposedDeadline && proposedDeadline >= now && (!maxDate || endDraft.date <= maxDate)
     && (dialog?.kind !== 'extend' || !currentDeadline || proposedDeadline > currentDeadline);
@@ -284,7 +283,7 @@ export function QhdnGradingDeadlines({ semesterId, semesterName, loadingSemester
       {loading || loadingSemester || !rows.length ? <tr>
         <td colSpan={companyHeaders.length} className="text-sm text-[var(--ojt-muted)]" role="status">
           {loading || loadingSemester ? 'Đang tải tiến độ…' : semesterId
-            ? 'Chưa có sinh viên được phân công thực tập trong học kỳ này.'
+            ? 'Chưa có doanh nghiệp tuyển dụng hoặc có sinh viên được phân công cho kỳ này.'
             : 'Chọn học kỳ có kỳ OJT để xem tiến độ.'}
         </td>
       </tr> : rows.map(row => {
@@ -334,22 +333,23 @@ export function QhdnGradingDeadlines({ semesterId, semesterName, loadingSemester
         </p>}
       </div>
       {dialog.kind === 'details' && selectedCompany ? <div className="space-y-4">
-        <div>
+        {companyProgress !== null && <div>
           <div className="flex items-center justify-between gap-2 text-sm font-semibold text-[var(--ojt-ink)]">
             <span>Tiến độ chấm điểm</span>
             <span className="tabular-nums">{companyProgress}%</span>
           </div>
           <progress aria-label="Tỷ lệ sinh viên đã được chấm điểm" value={companyProgress} max={100}
             className="mt-2 block h-2 w-full appearance-none overflow-hidden rounded-full bg-[var(--ojt-paper)] [&::-moz-progress-bar]:bg-[var(--enterprise-action)] [&::-webkit-progress-bar]:bg-[var(--ojt-paper)] [&::-webkit-progress-value]:bg-[var(--enterprise-action)]" />
-        </div>
+        </div>}
         <dl className="grid grid-cols-2 gap-2">
           <Stat label="Tổng sinh viên" value={selectedCompany.assignedStudents} />
           <Stat label="Đã chấm điểm" value={selectedCompany.totalResults} />
           <Stat label="Chưa chấm điểm" value={remaining(selectedCompany)} />
           <Stat label="Đã công bố" value={selectedCompany.publishedResults} />
         </dl>
-        <QhdnGradingAssignments semesterId={semesterId} companyId={selectedCompany.companyId} periods={transferPeriods}
-          onSaved={() => { setDialog(null); reload(); onTransfer(); }} />
+        {selectedCompany.assignedStudents > 0
+          ? <QhdnGradingAssignments semesterId={semesterId} companyId={selectedCompany.companyId} />
+          : <p className="text-sm text-[var(--ojt-muted)]">Doanh nghiệp chưa có sinh viên được phân công trong kỳ này.</p>}
         <div className="flex justify-end"><button type="button" className={workflowSecondary} onClick={() => setDialog(null)}>Đóng</button></div>
       </div> : <form noValidate onSubmit={event => void saveDeadline(event)} onChange={() => setFormError('')} className="space-y-4">
         {maxDate && <dl className="flex flex-wrap justify-between gap-2 text-sm">

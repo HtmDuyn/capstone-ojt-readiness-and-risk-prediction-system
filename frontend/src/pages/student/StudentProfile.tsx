@@ -184,8 +184,7 @@ export const StudentAcademicProfile = () => {
             {curriculum.data && (
               <>
                 <p className="text-sm text-slate-500">
-                  {curriculum.data.name} · {curriculum.data.code} · Phiên bản{' '}
-                  {curriculum.data.version}
+                  {curriculum.data.name} · {curriculum.data.code}
                 </p>
                 <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">Môn được viền vàng không được tính vào tín chỉ xét OJT.</p>
                 <div role="region" aria-label="Chương trình môn học có thể cuộn" tabIndex={0} className="max-h-[560px] overflow-auto rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500">
