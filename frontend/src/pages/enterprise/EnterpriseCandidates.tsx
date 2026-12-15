@@ -263,7 +263,7 @@ export const EnterpriseCandidates: React.FC = () => {
       const candidate = candidatesById.get(id);
       return candidate ? [candidate] : [];
     }).slice(0, 4);
-    setRejectionReason('');
+    setRejectionReason('chưa phù hợp với vị trí tuyển dụng');
     setRejectionError('');
     setSelectedCandidate(null);
     setRejection({ candidateIds, profiles });

@@ -58,7 +58,7 @@ interface FormValidationErrors {
 }
 const newPosition = (): PositionDraft => ({
   key: crypto.randomUUID(),
-  title: "Thực tập sinh Backend (mẫu)",
+  title: "Thực tập sinh Backend",
   description:
     "Tham gia phát triển API, tối ưu cơ sở dữ liệu và phối hợp với nhóm frontend.",
   requiredSkills: "Node.js\nSQL\nGit",
@@ -155,19 +155,21 @@ export function RecruitmentPostDialog({
       0,
   );
   const [title, setTitle] = useState(
-    post?.title ?? "Tuyển thực tập sinh phát triển phần mềm (mẫu)",
+    post?.title ?? "Tuyển thực tập sinh phát triển phần mềm",
   );
   const [content, setContent] = useState(
     post?.content ??
-      "Nội dung mẫu: giới thiệu doanh nghiệp, dự án thực tập và công việc sinh viên sẽ tham gia. Cập nhật phạm vi công việc, thời gian thực tập và hình thức hướng dẫn theo kế hoạch tuyển dụng thực tế.",
+      "Thực tập sinh tham gia dự án phát triển phần mềm, hỗ trợ phát triển tính năng, kiểm thử và sửa lỗi dưới sự hướng dẫn của nhóm kỹ thuật.",
   );
   const [benefits, setBenefits] = useState(
-    post?.benefits ??
-      "Quyền lợi mẫu: hướng dẫn chuyên môn và hỗ trợ xác nhận thực tập. Cập nhật các chế độ doanh nghiệp thực tế cung cấp trước khi công bố.",
+    post
+      ? post.benefits ?? ""
+      : "Được hướng dẫn chuyên môn và hỗ trợ xác nhận thực tập.",
   );
   const [instructions, setInstructions] = useState(
-    post?.applicationInstructions ??
-      "Hướng dẫn mẫu: nộp CV và đường dẫn sản phẩm nếu có. Cập nhật hình thức liên hệ và quy trình phỏng vấn của doanh nghiệp trước khi công bố.",
+    post
+      ? post.applicationInstructions ?? ""
+      : "Nộp CV và đính kèm đường dẫn tới sản phẩm hoặc dự án đã thực hiện nếu có.",
   );
   const [positions, setPositions] = useState<PositionDraft[]>(
     post?.positions?.length
