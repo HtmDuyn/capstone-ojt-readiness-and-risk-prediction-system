@@ -66,11 +66,6 @@ export default function QhdnGradingDeadlinesPage() {
     return () => controller.abort();
   }, [revision]);
 
-  const transferPeriods = selection.periods.flatMap(period => {
-    const id = linkedOjtSemesterId(period);
-    return period.status !== 'CLOSED' ? [{ id: period.id, name: period.name, ojtSemesterId: id }] : [];
-  });
-
   return (
     <div className="qhdn-page qhdn-page--warm">
       <QhdnPageHeader title="Hạn chấm điểm"
@@ -101,10 +96,9 @@ export default function QhdnGradingDeadlinesPage() {
         </div>}
         {waitingForTargets ? <p role="status" className="px-5 py-4 text-sm text-[var(--ojt-muted)]">Đang xác định kỳ thực tập của đợt đang mở…</p>
         : <QhdnGradingDeadlines key={semesterId} semesterId={semesterId}
-          semesterName={selectedPeriod?.name} loadingSemester={loading} transferPeriods={transferPeriods}
+          semesterName={selectedPeriod?.name} loadingSemester={loading}
           semesterEndDate={selectedPeriod?.endDate}
-          now={now}
-          onTransfer={selection.reload} />}
+          now={now} />}
       </div>
     </div>
   );

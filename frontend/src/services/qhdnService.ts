@@ -411,10 +411,6 @@ export async function getQhdnGradingAssignments(semesterId: string, companyId: n
   )).data.data;
 }
 
-export async function changeQhdnOfficialSemester(assignmentId: number, academicPeriodId: number, reason: string) {
-  await API.put(`/qhdn/grading-assignments/${assignmentId}/semester`, { academicPeriodId, reason });
-}
-
 export const previewEnterpriseImport = async (
   payload: EnterpriseImportPayload,
 ): Promise<ImportPreviewResponse> => {
