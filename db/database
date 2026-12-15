@@ -10752,5 +10752,196 @@ WHERE assignment."CoordinationID"=coordination."CoordinationID"
   AND enterprise."EnterpriseCode"='TECHVIET'
   AND period."PeriodCode"='SPRING2027';
 
+-- BEGIN FALL2026 ADDITIONAL 20 CANDIDATES
+-- Two copies per source; preserve academics and application source, accept all 20.
+-- Round-robin across seven enterprises (3,3,3,3,3,3,2); randomize the open position.
+-- Mapping: Users -> Students -> placements/transcripts/combos/career/skills;
+-- each calculated eligibility result has its own new batch and studentId.
+-- Registrations -> applications -> coordination -> Spring2027 assignments
+-- -> tasks -> progress updates all use newly allocated ownership IDs.
+-- Academic catalogs and recruitment posts/positions are shared, not duplicated.
+-- Optional academic/profile rows are copied only when the source has data.
+-- No copied CV files, consent, sessions, notifications, operational jobs or AI caches.
+-- No evaluations/receipts/OJT results are created for ASSIGNED internships.
+-- Task dates retain the source December 2026 demo timeline.
+-- Reruns skip existing student codes; the final check rejects incomplete mappings.
+DO $additional_fall_candidates$
+DECLARE
+  sample record; original record; original_user record; original_application record;
+  original_registration record; original_coordination record; vacancy record;
+  new_user int; new_student int; new_registration int; new_application int; new_coordination int;
+  official_term record; submitter int; saved_result record; new_batch int;
+  selection record; new_selection int; source_assignment record; source_task record;
+  new_assignment int; new_task int; target_enterprise text;
+BEGIN
+  SELECT t.* INTO STRICT official_term FROM public."OJTSemesters" t
+    JOIN public."AcademicPeriods" p USING ("AcademicPeriodID") WHERE p."PeriodCode"='SPRING2027';
+  FOR sample IN SELECT * FROM (VALUES
+    ('IS211621','IS211801','Nguyễn Hải Nam','0912800001','namnh'),
+    ('SE211622','SE211802','Trần Minh Châu','0912800002','chautm'),
+    ('IS211641','IS211803','Lê Quang Huy','0912800003','huylq'),
+    ('SE211642','SE211804','Phạm Ngọc Ánh','0912800004','anhpn'),
+    ('IS211701','IS211805','Võ Đức Trung','0912800005','trungvd'),
+    ('IS211702','IS211806','Đặng Khánh Linh','0912800006','linhdk'),
+    ('IS211704','IS211807','Bùi Anh Tuấn','0912800007','tuanba'),
+    ('IS211705','IS211808','Đỗ Hoàng Phúc','0912800008','phucdh'),
+    ('SE211706','SE211809','Nguyễn Bảo Trân','0912800009','trannb'),
+    ('SE211707','SE211810','Trần Nhật Minh','0912800010','minhtn'),
+    ('IS211621','IS211811','Lê Gia Khánh','0912800011','khanhlg'),
+    ('SE211622','SE211812','Phạm Thanh Thảo','0912800012','thaopt'),
+    ('IS211641','IS211813','Võ Quốc Việt','0912800013','vietvq'),
+    ('SE211642','SE211814','Đặng Hà My','0912800014','mydh'),
+    ('IS211701','IS211815','Bùi Minh Triết','0912800015','trietbm'),
+    ('IS211702','IS211816','Đỗ Ngọc Hân','0912800016','handn'),
+    ('IS211704','IS211817','Nguyễn Tiến Dũng','0912800017','dungnt'),
+    ('IS211705','IS211818','Trần Hoài An','0912800018','anth'),
+    ('SE211706','SE211819','Lê Phương Nhi','0912800019','nhilp'),
+    ('SE211707','SE211820','Phạm Tuấn Kiệt','0912800020','kietpt')
+  ) AS copies(source_code,code,full_name,phone,email_prefix) LOOP
+    -- The student suffix fixes the company independently of loop order.
+    target_enterprise := (ARRAY['DATAVIT','SAIGONSOFT','FINNEXT','NEXUSLAB','BLUEOCEAN','GREENBYTE','CLOUDNOVA'])
+      [1+((right(sample.code,3)::int-801)%7)];
+    -- Reruns keep the selected destination and never duplicate accounts.
+    IF EXISTS (SELECT 1 FROM public."Students" WHERE "StudentCode"=sample.code) THEN CONTINUE; END IF;
+    SELECT * INTO STRICT original FROM public."Students" WHERE "StudentCode"=sample.source_code;
+    SELECT * INTO STRICT original_user FROM public."Users" WHERE "UserID"=original."UserID";
+    SELECT a.* INTO STRICT original_application FROM public."JobApplications" a
+      JOIN public."RecruitmentPosts" p USING ("PostID")
+      WHERE a."StudentID"=original."StudentID" AND p."SubmissionKey"='SEED-FALL2026-COORDINATION';
+    SELECT * INTO STRICT original_registration FROM public."OJTRegistrations"
+      WHERE "RegistrationID"=original_application."RegistrationID";
+    SELECT * INTO STRICT original_coordination FROM public."StudentEnterpriseCoordination"
+      WHERE "ApplicationID"=original_application."ApplicationID";
+    SELECT p."PostID",p."EnterpriseID",p."OJTSemesterID",pos."PositionID" INTO vacancy
+      FROM public."RecruitmentPosts" p
+      JOIN public."RecruitmentPostPositions" link USING ("PostID","EnterpriseID","OJTSemesterID")
+      JOIN public."InternshipPositions" pos USING ("PositionID","EnterpriseID","OJTSemesterID")
+      JOIN public."Enterprises" e ON e."EnterpriseID"=p."EnterpriseID"
+      JOIN public."OJTSemesters" t ON t."OJTSemesterID"=p."OJTSemesterID"
+      JOIN public."AcademicPeriods" period ON period."AcademicPeriodID"=t."AcademicPeriodID"
+      JOIN public."RecruitmentWindows" w ON w."WindowID"=p."WindowID" AND w."OJTSemesterID"=p."OJTSemesterID"
+      WHERE period."PeriodCode"='FALL2026' AND e."EnterpriseCode"=target_enterprise AND e."Status"='ACTIVE'
+        AND w."Status"='OPEN'
+        AND statement_timestamp() BETWEEN COALESCE(w."ApplicationStartsAt",w."StartsAt") AND COALESCE(w."ApplicationEndsAt",w."EndsAt")
+        AND p."Status"='PUBLISHED' AND (p."DeadlineAt" IS NULL OR p."DeadlineAt">statement_timestamp())
+        AND pos."Status"='OPEN' AND pos."RemainingSlots">0
+      ORDER BY random() LIMIT 1;
+    IF NOT FOUND THEN RAISE EXCEPTION 'No open Fall2026 vacancy at % for %',target_enterprise,sample.code; END IF;
+
+    INSERT INTO public."Users" ("Username","PasswordHash","Email","Phone","FullName","RoleID","Status","MustChangePassword","AuthVersion")
+      VALUES (lower(sample.code),original_user."PasswordHash",sample.email_prefix||lower(sample.code)||'@fpt.edu.vn',sample.phone,
+        sample.full_name,original_user."RoleID",'ACTIVE',false,0) RETURNING "UserID" INTO new_user;
+    INSERT INTO public."Students" ("UserID","StudentCode","ProgramID","EnrollmentYear","CurrentSemester","Status","CohortCode")
+      VALUES (new_user,sample.code,original."ProgramID",original."EnrollmentYear",original."CurrentSemester",'ACTIVE',original."CohortCode")
+      RETURNING "StudentID" INTO new_student;
+    INSERT INTO public."StudentAcademicPlacements" ("StudentID","CohortID","GroupCode","EntryAcademicPeriodID","CurrentAcademicPeriodID","ActualSemester","UpdatedBy")
+      SELECT new_student,"CohortID","GroupCode","EntryAcademicPeriodID","CurrentAcademicPeriodID","ActualSemester","UpdatedBy"
+      FROM public."StudentAcademicPlacements" WHERE "StudentID"=original."StudentID";
+    INSERT INTO public."StudentCourseResults" ("StudentID","CourseID","SemesterTaken","AcademicYearID","Score","Grade","Status","AcademicPeriodID","AttemptNumber","GradePoints","SourceReference","RecordedBy")
+      SELECT new_student,"CourseID","SemesterTaken","AcademicYearID","Score","Grade","Status","AcademicPeriodID","AttemptNumber","GradePoints",
+        'SEED_FALL2026_COPY_'||sample.source_code,"RecordedBy"
+      FROM public."StudentCourseResults" WHERE "StudentID"=original."StudentID";
+    -- Each saved result owns a matching batch; the original 30-student batch is immutable.
+    SELECT * INTO STRICT saved_result FROM public."StudentOJTCalculatedResults" WHERE "StudentID"=original."StudentID";
+    INSERT INTO public."OJTEligibilityResultBatches" ("IdempotencyKey","RequestHash","SavedBy","SavedCount","Results")
+      VALUES ('seed-fall2026-copy-'||sample.code,
+        md5(sample.code)||md5(saved_result."Result"::text),saved_result."SavedBy",1,
+        jsonb_build_array(jsonb_set(saved_result."Result",'{studentId}',to_jsonb(new_student))))
+      RETURNING "BatchID" INTO new_batch;
+    INSERT INTO public."StudentOJTCalculatedResults" ("StudentID","BatchID","ProgramID","Status","Result","CheckedAt","SavedAt","SavedBy")
+      VALUES (new_student,new_batch,original."ProgramID",saved_result."Status",
+        jsonb_set(saved_result."Result",'{studentId}',to_jsonb(new_student)),saved_result."CheckedAt",now(),saved_result."SavedBy");
+    INSERT INTO public."StudentAcademicProgressCache" ("StudentID","ProgramID","IsDirty")
+      VALUES (new_student,original."ProgramID",true)
+      ON CONFLICT ("StudentID") DO UPDATE SET "IsDirty"=true;
+    -- Optional rows follow the source only when present. Do not invent consent or share a CV path.
+    INSERT INTO public."StudentCareerProfiles" ("StudentID","CareerSummary","Languages","Preferences")
+      SELECT new_student,"CareerSummary","Languages","Preferences"
+      FROM public."StudentCareerProfiles" WHERE "StudentID"=original."StudentID";
+    INSERT INTO public."StudentMatchingSkills" ("StudentID","SkillID","Level","Evidence","VerifiedBy")
+      SELECT new_student,"SkillID","Level","Evidence","VerifiedBy"
+      FROM public."StudentMatchingSkills" WHERE "StudentID"=original."StudentID";
+    INSERT INTO public."StudentOJTEligibility" ("StudentID","OJTSemesterID","Status","CheckedDate","CheckedBy","MissingCredits","MissingCoursesNote","Details")
+      SELECT new_student,"OJTSemesterID","Status","CheckedDate","CheckedBy","MissingCredits","MissingCoursesNote",
+        CASE WHEN "Details" IS NULL THEN NULL ELSE "Details"||jsonb_build_object('studentId',new_student) END
+      FROM public."StudentOJTEligibility" WHERE "StudentID"=original."StudentID";
+    FOR selection IN SELECT * FROM public."StudentComboSelections" WHERE "StudentID"=original."StudentID" LOOP
+      INSERT INTO public."StudentComboSelections" ("StudentID","ProgramID","ProgramComboID","SelectedAt","SelectionPurpose","SelectionSource","ConfirmedAt","ConfirmedBy")
+        VALUES (new_student,original."ProgramID",selection."ProgramComboID",selection."SelectedAt",selection."SelectionPurpose",
+          'SYNTHETIC',selection."ConfirmedAt",selection."ConfirmedBy") RETURNING "SelectionID" INTO new_selection;
+      INSERT INTO public."StudentComboCourseSelections" ("SelectionID","ProgramComboID","ComboCourseID")
+        SELECT new_selection,"ProgramComboID","ComboCourseID" FROM public."StudentComboCourseSelections"
+        WHERE "SelectionID"=selection."SelectionID";
+    END LOOP;
+
+    submitter := CASE WHEN original_coordination."Source"='QHDN_COORDINATION'
+      THEN original_coordination."CoordinatedBy" ELSE new_user END;
+    INSERT INTO public."OJTRegistrations" ("StudentID","OJTSemesterID","ProgramID","Application","Status","SubmittedBy","PathwaySnapshot","RegisteredAt")
+      VALUES (new_student,vacancy."OJTSemesterID",original."ProgramID",'{}',original_registration."Status",submitter,
+        original_registration."PathwaySnapshot",original_registration."RegisteredAt") RETURNING "RegistrationID" INTO new_registration;
+    INSERT INTO public."JobApplications" ("StudentID","OJTSemesterID","RegistrationID","EnterpriseID","PositionID","PostID","Status","AppliedAt","UpdatedAt")
+      VALUES (new_student,vacancy."OJTSemesterID",new_registration,vacancy."EnterpriseID",vacancy."PositionID",vacancy."PostID",
+        'ACCEPTED',original_application."AppliedAt",TIMESTAMPTZ '2026-11-20 09:00+07') RETURNING "ApplicationID" INTO new_application;
+    INSERT INTO public."StudentEnterpriseCoordination" ("RegistrationID","EnterpriseID","PositionID","CoordinatedBy","CoordinatedAt","Decision","DecisionAt","RejectReason","ApplicationID","OJTSemesterID","Source","CoordinationReason")
+      VALUES (new_registration,vacancy."EnterpriseID",vacancy."PositionID",submitter,original_coordination."CoordinatedAt",
+        'ACCEPTED',TIMESTAMP '2026-11-20 09:00',NULL,new_application,
+        vacancy."OJTSemesterID",original_coordination."Source",original_coordination."CoordinationReason") RETURNING "CoordinationID" INTO new_coordination;
+    -- Every new candidate is accepted and has an official Spring2027 assignment.
+      INSERT INTO public."InternshipAssignments" ("CoordinationID","StudentID","EnterpriseID","PositionID","StartDate","EndDate","Status","OfficialOJTSemesterID")
+        VALUES (new_coordination,new_student,vacancy."EnterpriseID",vacancy."PositionID",official_term."StartDate",official_term."EndDate",'ASSIGNED',official_term."OJTSemesterID")
+        RETURNING "AssignmentID" INTO new_assignment;
+      FOR source_assignment IN SELECT * FROM public."InternshipAssignments"
+        WHERE "CoordinationID"=original_coordination."CoordinationID" AND "StudentID"=original."StudentID" LOOP
+        FOR source_task IN SELECT * FROM public."InternshipTasks" WHERE "AssignmentID"=source_assignment."AssignmentID" LOOP
+          -- Preserve the source demo timeline; all ownership IDs are newly allocated.
+          INSERT INTO public."InternshipTasks" ("AssignmentID","TaskName","Description","AssignedDate","DueDate","Status","AssignedAt","DueAt","AssignedByName")
+            VALUES (new_assignment,source_task."TaskName",source_task."Description",source_task."AssignedDate",source_task."DueDate",
+              source_task."Status",source_task."AssignedAt",source_task."DueAt",NULL) RETURNING "TaskID" INTO new_task;
+          INSERT INTO public."TaskProgressUpdates" ("TaskID","UpdatedByStudentID","UpdateDate","ProgressDescription","PercentComplete")
+            SELECT new_task,new_student,"UpdateDate","ProgressDescription","PercentComplete"
+            FROM public."TaskProgressUpdates" WHERE "TaskID"=source_task."TaskID" AND "UpdatedByStudentID"=original."StudentID";
+        END LOOP;
+      END LOOP;
+      UPDATE public."InternshipPositions" SET "RemainingSlots"="RemainingSlots"-1 WHERE "PositionID"=vacancy."PositionID";
+  END LOOP;
+END $additional_fall_candidates$;
+DO $verify_additional_fall_mapping$
+DECLARE copies int; accepted int;
+BEGIN
+  SELECT count(*),count(*) FILTER (WHERE c."Decision"='ACCEPTED') INTO copies,accepted
+  FROM public."Students" s
+  JOIN public."Users" u USING ("UserID")
+  JOIN public."StudentAcademicPlacements" placement USING ("StudentID")
+  JOIN public."StudentAcademicProgressCache" cache USING ("StudentID")
+  JOIN public."StudentOJTCalculatedResults" saved USING ("StudentID")
+  JOIN public."OJTEligibilityResultBatches" batch USING ("BatchID")
+  JOIN public."OJTRegistrations" r ON r."StudentID"=s."StudentID"
+  JOIN public."JobApplications" a ON a."RegistrationID"=r."RegistrationID" AND a."StudentID"=s."StudentID"
+  JOIN public."StudentEnterpriseCoordination" c ON c."ApplicationID"=a."ApplicationID" AND c."RegistrationID"=r."RegistrationID"
+  JOIN public."Enterprises" e ON e."EnterpriseID"=a."EnterpriseID" AND e."EnterpriseID"=c."EnterpriseID"
+  JOIN public."RecruitmentPostPositions" link ON link."PostID"=a."PostID" AND link."PositionID"=a."PositionID"
+    AND link."EnterpriseID"=a."EnterpriseID" AND link."OJTSemesterID"=r."OJTSemesterID"
+  JOIN public."OJTSemesters" t ON t."OJTSemesterID"=r."OJTSemesterID"
+  JOIN public."AcademicPeriods" p ON p."AcademicPeriodID"=t."AcademicPeriodID"
+  WHERE s."StudentCode" ~ '^(IS|SE)2118(0[1-9]|1[0-9]|20)$'
+    AND e."EnterpriseCode"=(ARRAY['DATAVIT','SAIGONSOFT','FINNEXT','NEXUSLAB','BLUEOCEAN','GREENBYTE','CLOUDNOVA'])
+      [1+((right(s."StudentCode",3)::int-801)%7)] AND p."PeriodCode"='FALL2026'
+    AND a."Status"='ACCEPTED' AND c."Decision"='ACCEPTED' AND c."RejectReason" IS NULL AND c."DecisionAt" IS NOT NULL
+    AND saved."Result"->>'studentId'=s."StudentID"::text
+    AND batch."SavedCount"=1 AND batch."Results"->0=saved."Result"
+    AND u."Username"=lower(s."StudentCode")
+    AND (c."Decision"<>'ACCEPTED' OR EXISTS (
+      SELECT 1 FROM public."InternshipAssignments" assignment
+      JOIN public."OJTSemesters" official ON official."OJTSemesterID"=assignment."OfficialOJTSemesterID"
+      JOIN public."AcademicPeriods" period ON period."AcademicPeriodID"=official."AcademicPeriodID"
+      WHERE assignment."CoordinationID"=c."CoordinationID" AND assignment."StudentID"=s."StudentID"
+        AND assignment."EnterpriseID"=c."EnterpriseID" AND assignment."PositionID"=c."PositionID"
+        AND period."PeriodCode"='SPRING2027'));
+  IF copies<>20 OR accepted<>20 THEN
+    RAISE EXCEPTION 'Incomplete Fall2026 candidate mapping: % of 20 candidates, % of 20 accepted',copies,accepted;
+  END IF;
+END $verify_additional_fall_mapping$;
+-- END FALL2026 ADDITIONAL 20 CANDIDATES
+
 COMMIT;
 -- END OJT202 ELIGIBILITY GATE V1
