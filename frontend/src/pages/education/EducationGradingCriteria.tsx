@@ -13,7 +13,7 @@ type CriterionDraft = Omit<Criterion, 'weight'> & { weight: string };
 type Version = { id: number; ojtSemesterId: number | null; effectiveFrom: string | null; effectiveAt: string | null; name: string; criteria: Criterion[]; version: number };
 const defaultCriteria: CriterionDraft[] = [
   { key: 'criterion_1', label: 'Kỹ năng chuyên ngành', weight: '60' },
-  { key: 'criterion_2', label: 'Kỹ năng mềm và thái độ làm việc', weight: '40' },
+  { key: 'criterion_2', label: 'Kỹ năng mềm ', weight: '40' },
 ];
 const effectiveDateFormat = new Intl.DateTimeFormat('vi-VN', {
   timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric',
